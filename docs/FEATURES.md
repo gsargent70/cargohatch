@@ -131,6 +131,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | NAV-16 | Open a folder in the app from other programs (CLI, desktop file, "Open in…" handler); replace the default file manager for folders | A (xdg-mime inode/directory) | M | Idea |  |
 | NAV-17 | Complete network server names in the path field | L | S | Idea | Split from NAV-03; needs NET-01 |
 | NAV-18 | Typing or passing a **file's path** opens its folder with the file selected | L | S | Done v0.2.0 | Was IDEA-12. In the location bar, on the command line, and for locked tabs. A hidden file says why it can't be seen |
+| NAV-19 | **Warn before ejecting a drive with files open in an editor**: before Eject (NAV-15), look for Neovim/Vim swap files naming files on the drive, LibreOffice and Emacs lock files on it, and programs started with a file from it; ask "may have unsaved changes — Eject anyway?" | L | S | Idea | From testing NAV-15 on 2026-11-29: editors (Neovim, OmaWrite) don't keep files open, so the drive isn't busy and ejects with their work unsaved. Best effort; OmaWrite leaves no sign |
 
 ## 4. File display: view modes and columns (VIEW)
 
