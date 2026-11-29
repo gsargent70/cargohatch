@@ -74,6 +74,7 @@
 #include "tabbar.h"
 #include "tabsizedialog.h"
 #include "mountwatcher.h"
+#include "drives.h"
 #include "taboptions.h"
 #include "guidewindow.h"
 #include <QScrollBar>
@@ -1246,6 +1247,84 @@ private slots:
         o.position = TabOptions::Position::Top;
         display.setOptions(o);
         QVERIFY(!edge->isVisible());
+    }
+
+    void onlyDrivesOfTheirOwnCanBeEjected()
+    {
+        using Drives::isEjectable;
+        QVERIFY(isEjectable("/run/media/me/STICK", "/dev/sdc1", "/"));
+        QVERIFY(isEjectable("/media/STICK", "/dev/sdc1", "/"));
+        QVERIFY(isEjectable("/mnt/data", "/dev/sda1", "/"));
+        QVERIFY(isEjectable("/data", "/dev/sdb1", "/"));
+        QVERIFY(!isEjectable("/", "/dev/nvme0n1p2", "/"));
+        QVERIFY(!isEjectable("/home", "/dev/sda1", "/home"));
+        QVERIFY(!isEjectable("/boot", "/dev/nvme0n1p1", "/"));
+        QVERIFY(!isEjectable("/srv/files", "/dev/sdb1", "/"));
+        QVERIFY(!isEjectable("/run/user/1000/gvfs", "gvfsd-fuse", "/"));
+        QVERIFY(!isEjectable("/mnt/nas", "//nas/share", "/"));
+        QVERIFY(!isEjectable("/mnt/image", "/dev/loop0", "/"));
+        // Where the tests run is no drive of its own.
+        QTemporaryDir dir;
+        QVERIFY(Drives::ejectableMount(dir.path()).isEmpty());
+    }
+
+    void busyDrivesSayWhoIsUsingThem()
+    {
+        QTemporaryDir dir;
+        QFile open(dir.path() + "/held.txt");
+        QVERIFY(open.open(QIODevice::WriteOnly));
+        const QString me = QStringLiteral("(%1)").arg(QCoreApplication::applicationPid());
+        const QStringList users = Drives::usersOf(canonical(dir.path()));
+        QVERIFY2(std::any_of(users.cbegin(), users.cend(), [&](const QString &u) { return u.endsWith(me); }),
+                 qPrintable(users.join(", ")));
+        open.close();
+        QVERIFY(!Drives::usersOf(canonical(dir.path())).contains(me));
+    }
+
+    void ejectingTellsHowItWent()
+    {
+        struct Fake : DriveEjector {
+            QString device;
+            Result result;
+            void eject(const QString &d, QObject *context, std::function<void(const Result &)> done) override {
+                device = d;
+                QTimer::singleShot(0, context, [done, r = result] { done(r); });
+            }
+        } fake;
+        QTemporaryDir dir;
+        const QString drive = canonical(dir.path());
+        write(drive + "/song.txt", "la");
+        MainWindow w(drive);
+        w.setDriveEjector(&fake);
+        w.viewerPane()->showPath(drive + "/song.txt");
+
+        fake.result.ok = fake.result.removable = true;
+        w.ejectMount(drive, "/dev/sdz1", "STICK");
+        QCOMPARE(fake.device, QString("/dev/sdz1"));
+        // The viewer lets go of what it was showing from the drive.
+        QVERIFY(w.viewerPane()->path().isEmpty());
+        QTRY_COMPARE(w.statusBar()->currentMessage(), QString("STICK can be removed safely"));
+
+        fake.result.removable = false;
+        w.ejectMount(drive, "/dev/sdz1", "DATA");
+        QTRY_COMPARE(w.statusBar()->currentMessage(), QString("DATA is unmounted"));
+
+        // Busy: a message says which programs still have it open.
+        fake.result = {};
+        fake.result.busy = true;
+        QFile held(drive + "/song.txt");
+        QVERIFY(held.open(QIODevice::ReadOnly));
+        QString said;
+        QTimer::singleShot(300, &w, [&] {
+            if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+                said = box->text() + '\n' + box->informativeText();
+                box->accept();
+            }
+        });
+        w.ejectMount(drive, "/dev/sdz1", "STICK");
+        QTRY_VERIFY(!said.isEmpty());
+        QVERIFY2(said.contains("still using it"), qPrintable(said));
+        QVERIFY2(said.contains(QStringLiteral("(%1)").arg(QCoreApplication::applicationPid())), qPrintable(said));
     }
 
     void tabSizesShowAsTheyChange()

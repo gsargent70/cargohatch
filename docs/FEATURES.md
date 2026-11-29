@@ -127,7 +127,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | NAV-12 | Limit path / root lock (`LIMITPATH`): the tab can't leave a subtree | L | S | Idea |  |
 | NAV-13 | Go to containing folder of a selected item, shortcut or search result | L | S | Idea |  |
 | NAV-14 | Mouse: wheel+Shift for back/forward, side buttons | L | S | Idea |  |
-| NAV-15 | **Eject a drive from CargoHatch**: Eject on a drive's right-click menu in the folder tree, and Go → Eject This Drive for the current folder's drive. Unmounts through udisks2 (no root), then powers a USB stick off so it's safe to pull out; says which program is still using it if the drive is busy. Tabs on it close (TAB-20) | A (udisks) | S | Planned | Asked for 2026-11-29: there's no way to eject from inside CargoHatch. Was "Eject device from Go" |
+| NAV-15 | **Eject a drive from CargoHatch**: Eject on a drive's right-click menu in the folder tree, and Go → Eject This Drive for the current folder's drive. Unmounts through udisks2 (no root), then powers a USB stick off so it's safe to pull out; says which program is still using it if the drive is busy. Tabs on it close (TAB-20) | A (udisks) | S | Done (unreleased) | Asked for 2026-11-29. Eject Drive on the tree's right-click menu and Go → Eject This Drive, for block-device mounts outside the system's folders (Drives::isEjectable). udisks2 over D-Bus (UDisksEjector): unmounts every mounted filesystem on the drive (and unlocked LUKS ones, then locks them), then PowerOff, or Eject for removable media; internal disks just unmount. Busy: lists the user's programs holding it (from /proc). The viewer lets go first. Network shares not covered (NET-14) |
 | NAV-16 | Open a folder in the app from other programs (CLI, desktop file, "Open in…" handler); replace the default file manager for folders | A (xdg-mime inode/directory) | M | Idea |  |
 | NAV-17 | Complete network server names in the path field | L | S | Idea | Split from NAV-03; needs NET-01 |
 | NAV-18 | Typing or passing a **file's path** opens its folder with the file selected | L | S | Done v0.2.0 | Was IDEA-12. In the location bar, on the command line, and for locked tabs. A hidden file says why it can't be seen |
@@ -515,7 +515,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
 - **v0.4.0** (2026-11-29): REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14, TAB-16, TAB-17
-- **Unreleased:** TAB-20, TAB-21
+- **Unreleased:** TAB-20, TAB-21, NAV-15
 
 ---
 

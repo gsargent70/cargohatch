@@ -11,6 +11,7 @@
 #include "listerstate.h"
 #include "taboptions.h"
 
+class DriveEjector;
 class FolderPicker;
 class FolderTab;
 class FolderTree;
@@ -229,6 +230,12 @@ public slots:
     void selectMatching();
     // Used by "Browse…" when asking for a folder; the desktop portal if unset.
     void setFolderPicker(FolderPicker *picker) { m_picker = picker; }
+    // NAV-15: ejects the drive `path` is on, if it can be ejected.
+    void ejectDrive(const QString &path);
+    // Ejects the drive mounted at `mountPoint` from `device`, called `name`.
+    void ejectMount(const QString &mountPoint, const QString &device, const QString &name);
+    // Used for ejecting; udisks if unset.
+    void setDriveEjector(DriveEjector *ejector) { m_ejector = ejector; }
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -321,6 +328,11 @@ private:
     TabSwitcher *m_switcher;
 
     FolderPicker *m_picker = nullptr;
+    DriveEjector *m_ejector = nullptr;
+    QAction *m_ejectDrive;
+    // Which drive Go > Eject This Drive would eject, worked out once per
+    // folder rather than on every update.
+    QString m_ejectCheckedFor, m_ejectMount;
     QMenu *m_editMenu, *m_whenExistsMenu, *m_pasteLinkMenu, *m_copyNamesMenu;
     QAction *m_createFolder, *m_cut, *m_copy, *m_paste, *m_pasteSymlink, *m_pasteRelative, *m_pasteHardlink;
     QList<QAction *> m_copyNameActions;

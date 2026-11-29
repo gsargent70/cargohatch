@@ -16,6 +16,7 @@
 #include <QMenuBar>
 #include <QPushButton>
 #include <QSettings>
+#include <QStorageInfo>
 #include <QSplitter>
 #include <QStatusBar>
 #include <QTimer>
@@ -41,6 +42,7 @@
 #include "savedsets.h"
 #include "tabsizedialog.h"
 #include "mountwatcher.h"
+#include "drives.h"
 #include "tabswitcher.h"
 #include "terminal.h"
 #include "renamedialog.h"
@@ -749,6 +751,8 @@ void MainWindow::createActions() {
         action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O)}, [this] { showFolderOnOtherSide(); });
     m_goMenu->addSeparator();
     m_focusTree = action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_E)}, [this] { focusTree(); });
+    m_goMenu->addSeparator();
+    m_ejectDrive = action(m_goMenu, {}, [this] { ejectDrive(activeTab()->currentPath()); });
 
     // Tabs: every tab command, and what the tab's own menu offers.
     m_newTab = action(m_tabsMenu, {QKeySequence(Qt::CTRL | Qt::Key_T)}, [this] {
@@ -1355,7 +1359,50 @@ void MainWindow::moveTabToOtherSide(int fromSide, int index) {
     tab->setFocus();
 }
 
+void MainWindow::ejectDrive(const QString &path) {
+    QString device;
+    const QString mountPoint = Drives::ejectableMount(path, &device);
+    if (mountPoint.isEmpty()) {
+        showBriefly(tr("This folder isn't on a drive that can be ejected"));
+        return;
+    }
+    ejectMount(mountPoint, device, QStorageInfo(mountPoint).displayName());
+}
+
+void MainWindow::ejectMount(const QString &mountPoint, const QString &device, const QString &name) {
+    // The viewer may be playing or holding a file from it.
+    const QString shown = m_viewer->path();
+    if (shown == mountPoint || shown.startsWith(mountPoint + '/')) {
+        m_viewer->stop();
+        m_viewer->showPath({}, true);
+    }
+    showBriefly(tr("Ejecting %1…").arg(name));
+    static UDisksEjector udisks;
+    DriveEjector *ejector = m_ejector ? m_ejector : &udisks;
+    ejector->eject(device, this, [this, mountPoint, name](const DriveEjector::Result &result) {
+        if (result.ok) {
+            showBriefly(result.removable ? tr("%1 can be removed safely").arg(name)
+                                         : tr("%1 is unmounted").arg(name));
+            return;
+        }
+        QString text = tr("%1 couldn't be ejected.").arg(name);
+        QString detail = result.error;
+        if (result.busy) {
+            text = tr("%1 couldn't be ejected because something is still using it.").arg(name);
+            const QStringList users = Drives::usersOf(mountPoint);
+            detail = users.isEmpty() ? tr("Close any files or folders open on it, then try again.")
+                                     : tr("Close any files or folders open on it in these programs, then try "
+                                          "again:\n\n%1").arg(users.join('\n'));
+        }
+        QMessageBox box(QMessageBox::Warning, tr("Eject %1").arg(name), text, QMessageBox::Ok, this);
+        box.setInformativeText(detail);
+        box.exec();
+    });
+}
+
 void MainWindow::closeTabsOn(const QStringList &mountPoints) {
+    // Go > Eject This Drive looks again.
+    m_ejectCheckedFor.clear();
     if (!m_options.closeTabsOnEject)
         return;
     auto gone = [&mountPoints](const QString &path) {
@@ -1510,6 +1557,11 @@ void MainWindow::updateChrome() {
     m_back->setEnabled(tab->history().canGoBack());
     m_forward->setEnabled(tab->history().canGoForward());
     m_up->setEnabled(tab->currentPath() != "/");
+    if (m_ejectCheckedFor != tab->currentPath()) {
+        m_ejectCheckedFor = tab->currentPath();
+        m_ejectMount = Drives::ejectableMount(m_ejectCheckedFor);
+    }
+    m_ejectDrive->setEnabled(!m_ejectMount.isEmpty());
     m_nextTab->setEnabled(display->tabCount() > 1);
     m_previousTab->setEnabled(display->tabCount() > 1);
     const int allTabs = display->tabCount() + (m_dual ? m_displays[1 - m_active]->tabCount() : 0);
@@ -1763,6 +1815,7 @@ void MainWindow::retranslate() {
     m_swapFolders->setText(tr("Swap Folders with Other Side"));
     m_folderToOtherSide->setText(tr("Show This Folder on Other Side"));
     m_focusTree->setText(tr("Folder Tree"));
+    m_ejectDrive->setText(tr("Eject This Drive"));
 
     m_tabsMenu->setTitle(tr("&Tabs"));
     m_newTab->setText(tr("New Tab"));
@@ -2721,6 +2774,8 @@ QMenu *MainWindow::treeMenu(int t, const QString &path) {
     connect(menu->addAction(tr("Open in Terminal")), &QAction::triggered, this, [this, path] { openTerminal(path); });
     connect(menu->addAction(tr("Add to Favourites…")), &QAction::triggered, this, [this, path] { addFavorite(path); });
     menu->addSeparator();
+    if (!Drives::ejectableMount(path).isEmpty())
+        connect(menu->addAction(tr("Eject Drive")), &QAction::triggered, this, [this, path] { ejectDrive(path); });
     connect(menu->addAction(tr("Collapse All")), &QAction::triggered, tree, &FolderTree::collapseAll);
     menu->addAction(m_treeOptions);
     return menu;

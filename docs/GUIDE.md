@@ -350,6 +350,20 @@ open a terminal in them, and files can be dropped on them.
 - **Appearance**: arrows or plus and minus boxes, the indent, the row
   height, selecting the full row, and a heading.
 
+### Ejecting drives
+
+To take out a USB stick or another drive, right-click it in the folder
+tree and choose **Eject Drive**, or, from any folder on it, choose **Go →
+Eject This Drive**. CargoHatch unmounts everything on the drive and, if it
+can, powers it off, then says it can be removed safely. A disk built into
+the computer is only unmounted. Tabs on the drive close, as long as **Close
+Tabs When Their Drive Is Removed** is on.
+
+If a program still has a file or folder open on the drive, it can't be
+ejected; CargoHatch lists the programs using it, so you know what to close
+first. Only drives of their own can be ejected: not the one with the system
+or your home folder, and not network shares.
+
 ## Seeing your files
 
 ### View modes

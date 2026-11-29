@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Eject a USB stick or other drive from CargoHatch: Eject Drive on its
+  right-click menu in the folder tree, or Go → Eject This Drive. It unmounts
+  the drive and powers it off, and if something still has it open, says
+  which programs.
 - Tabs on a USB stick, another drive or a network share close when it's
   ejected, unmounted or disconnected, ready to reopen with Reopen Closed
   Tab. Settings → Tabs → Close Tabs When Their Drive Is Removed turns this

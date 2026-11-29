@@ -1,0 +1,267 @@
+#include "drives.h"
+
+#include <QDBusArgument>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusMetaType>
+#include <QDBusObjectPath>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QDBusVariant>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QPointer>
+#include <QStorageInfo>
+
+#include <memory>
+
+namespace {
+
+bool isUnder(const QString &path, const QString &folder) {
+    return path == folder || path.startsWith(folder.endsWith('/') ? folder : folder + '/');
+}
+
+using Interfaces = QMap<QString, QVariantMap>;
+using Objects = QMap<QDBusObjectPath, Interfaces>;
+
+const QString kService = QStringLiteral("org.freedesktop.UDisks2");
+const QString kBlock = QStringLiteral("org.freedesktop.UDisks2.Block");
+const QString kFilesystem = QStringLiteral("org.freedesktop.UDisks2.Filesystem");
+const QString kEncrypted = QStringLiteral("org.freedesktop.UDisks2.Encrypted");
+const QString kDrive = QStringLiteral("org.freedesktop.UDisks2.Drive");
+
+// udisks gives paths as NUL-terminated byte arrays.
+QString bytesPath(const QVariant &value) {
+    QByteArray bytes = value.toByteArray();
+    if (bytes.isEmpty() && value.canConvert<QDBusArgument>())
+        qvariant_cast<QDBusArgument>(value) >> bytes;
+    if (bytes.endsWith('\0'))
+        bytes.chop(1);
+    return QFile::decodeName(bytes);
+}
+
+bool hasMountPoints(const QVariant &value) {
+    if (value.canConvert<QDBusArgument>()) {
+        QList<QByteArray> points;
+        qvariant_cast<QDBusArgument>(value) >> points;
+        return !points.isEmpty();
+    }
+    return !value.toList().isEmpty();
+}
+
+QString objectPath(const QVariant &value) {
+    return qvariant_cast<QDBusObjectPath>(value).path();
+}
+
+// One ejection: a chain of udisks calls, each waiting for the last.
+class Ejection : public std::enable_shared_from_this<Ejection> {
+public:
+    QString device;
+    bool dryRun = false;
+    QPointer<QObject> context;
+    std::function<void(const DriveEjector::Result &)> done;
+
+    void start() {
+        QDBusMessage call = QDBusMessage::createMethodCall(kService, "/org/freedesktop/UDisks2",
+                                                           "org.freedesktop.DBus.ObjectManager", "GetManagedObjects");
+        send(call, [self = shared_from_this()](const QDBusMessage &reply) { self->plan(reply); });
+    }
+
+private:
+    QStringList m_unmount; // filesystems, in order
+    QStringList m_lock;    // encrypted containers to close after
+    QString m_drive;
+    bool m_powerOff = false, m_eject = false;
+
+    void send(const QDBusMessage &call, std::function<void(const QDBusMessage &)> next) {
+        auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call, 60000));
+        QObject::connect(watcher, &QDBusPendingCallWatcher::finished, watcher,
+                         [self = shared_from_this(), next](QDBusPendingCallWatcher *w) {
+                             w->deleteLater();
+                             const QDBusMessage reply = w->reply();
+                             if (reply.type() == QDBusMessage::ErrorMessage)
+                                 self->fail(reply.errorName(), reply.errorMessage());
+                             else
+                                 next(reply);
+                         });
+    }
+
+    void finish(const DriveEjector::Result &result) {
+        if (context && done)
+            done(result);
+        done = nullptr;
+    }
+
+    void fail(const QString &name, const QString &message) {
+        DriveEjector::Result result;
+        result.busy = name.endsWith(".DeviceBusy") || message.contains("busy", Qt::CaseInsensitive);
+        result.error = message.isEmpty() ? name : message;
+        finish(result);
+    }
+
+    void plan(const QDBusMessage &reply) {
+        const Objects objects = qdbus_cast<Objects>(reply.arguments().value(0));
+        // The block whose device is the one mounted, and its drive. An
+        // unlocked encrypted disk's filesystem sits on a block with no drive,
+        // backed by one that has it.
+        QString block;
+        for (auto it = objects.cbegin(); it != objects.cend(); ++it) {
+            const QVariantMap props = it.value().value(kBlock);
+            if (props.isEmpty())
+                continue;
+            QStringList names{bytesPath(props.value("Device")), bytesPath(props.value("PreferredDevice"))};
+            if (names.contains(device) || QFileInfo(device).canonicalFilePath() == names.first())
+                block = it.key().path();
+        }
+        if (block.isEmpty())
+            return fail({}, QObject::tr("udisks doesn't know the drive %1.").arg(device));
+        auto driveOf = [&objects](const QString &path) {
+            const QVariantMap props = objects.value(QDBusObjectPath(path)).value(kBlock);
+            QString drive = objectPath(props.value("Drive"));
+            const QString backing = objectPath(props.value("CryptoBackingDevice"));
+            if ((drive.isEmpty() || drive == "/") && !backing.isEmpty() && backing != "/")
+                drive = objectPath(objects.value(QDBusObjectPath(backing)).value(kBlock).value("Drive"));
+            return drive;
+        };
+        m_drive = driveOf(block);
+        if (m_drive.isEmpty() || m_drive == "/") {
+            m_unmount << block;
+        } else {
+            for (auto it = objects.cbegin(); it != objects.cend(); ++it) {
+                if (!it.value().contains(kBlock) || driveOf(it.key().path()) != m_drive)
+                    continue;
+                const QVariantMap fs = it.value().value(kFilesystem);
+                if (it.value().contains(kFilesystem) && hasMountPoints(fs.value("MountPoints")))
+                    m_unmount << it.key().path();
+                const QString backing = objectPath(it.value().value(kBlock).value("CryptoBackingDevice"));
+                if (!backing.isEmpty() && backing != "/" && objects.value(QDBusObjectPath(backing)).contains(kEncrypted))
+                    m_lock << backing;
+            }
+            const QVariantMap drive = objects.value(QDBusObjectPath(m_drive)).value(kDrive);
+            m_powerOff = drive.value("CanPowerOff").toBool();
+            m_eject = drive.value("Ejectable").toBool() && drive.value("MediaRemovable").toBool();
+        }
+        if (m_unmount.isEmpty())
+            m_unmount << block;
+        if (dryRun) {
+            DriveEjector::Result result;
+            result.ok = true;
+            result.error = QStringLiteral("unmount %1; lock %2; drive %3%4").arg(
+                m_unmount.join(','), m_lock.join(','), m_drive,
+                m_powerOff ? QStringLiteral(" power off") : m_eject ? QStringLiteral(" eject") : QString());
+            return finish(result);
+        }
+        next();
+    }
+
+    void next() {
+        QVariantMap options;
+        if (!m_unmount.isEmpty()) {
+            const QString path = m_unmount.takeFirst();
+            QDBusMessage call = QDBusMessage::createMethodCall(kService, path, kFilesystem, "Unmount");
+            call << options;
+            return send(call, [self = shared_from_this()](const QDBusMessage &) { self->next(); });
+        }
+        if (!m_lock.isEmpty()) {
+            const QString path = m_lock.takeFirst();
+            QDBusMessage call = QDBusMessage::createMethodCall(kService, path, kEncrypted, "Lock");
+            call << options;
+            return send(call, [self = shared_from_this()](const QDBusMessage &) { self->next(); });
+        }
+        if (m_powerOff || m_eject) {
+            const QString method = m_powerOff ? "PowerOff" : "Eject";
+            m_powerOff = m_eject = false;
+            QDBusMessage call = QDBusMessage::createMethodCall(kService, m_drive, kDrive, method);
+            call << options;
+            return send(call, [self = shared_from_this()](const QDBusMessage &) {
+                DriveEjector::Result result;
+                result.ok = result.removable = true;
+                self->finish(result);
+            });
+        }
+        DriveEjector::Result result;
+        result.ok = true;
+        finish(result);
+    }
+};
+
+} // namespace
+
+Q_DECLARE_METATYPE(Interfaces)
+Q_DECLARE_METATYPE(Objects)
+
+bool Drives::isSystemFolder(const QString &mountPoint) {
+    if (mountPoint == "/")
+        return true;
+    for (const char *part : {"/boot", "/efi", "/home", "/var", "/usr", "/opt", "/tmp", "/root", "/srv", "/nix", "/swap",
+                             "/.snapshots", "/snap", "/etc", "/proc", "/sys", "/dev", "/run/user"})
+        if (isUnder(mountPoint, QString::fromLatin1(part)))
+            return true;
+    return false;
+}
+
+bool Drives::isEjectable(const QString &mountPoint, const QString &device, const QString &homeMount) {
+    if (!device.startsWith("/dev/") || device.startsWith("/dev/loop") || device.startsWith("/dev/zram"))
+        return false;
+    // Places drives are put for the user are fine, even under /run.
+    const bool forUser = isUnder(mountPoint, "/run/media") || isUnder(mountPoint, "/media") || isUnder(mountPoint, "/mnt");
+    return mountPoint != homeMount && (forUser || (!isSystemFolder(mountPoint) && !isUnder(mountPoint, "/run")));
+}
+
+QString Drives::ejectableMount(const QString &path, QString *device) {
+    const QStorageInfo storage(path);
+    if (!storage.isValid())
+        return {};
+    const QString mountPoint = storage.rootPath();
+    const QString dev = QString::fromLocal8Bit(storage.device());
+    if (!isEjectable(mountPoint, dev, QStorageInfo(QDir::homePath()).rootPath()))
+        return {};
+    if (device)
+        *device = dev;
+    return mountPoint;
+}
+
+QStringList Drives::usersOf(const QString &mountPoint) {
+    QStringList users;
+    const QDir proc("/proc");
+    for (const QString &pid : proc.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        bool number = false;
+        pid.toInt(&number);
+        if (!number)
+            continue;
+        const QString base = "/proc/" + pid;
+        QStringList links{base + "/cwd", base + "/exe"};
+        for (const QString &fd : QDir(base + "/fd").entryList(QDir::Files | QDir::System | QDir::NoDotAndDotDot))
+            links << base + "/fd/" + fd;
+        bool using_ = false;
+        for (const QString &link : std::as_const(links)) {
+            const QString target = QFile::symLinkTarget(link);
+            if (!target.isEmpty() && isUnder(target, mountPoint)) {
+                using_ = true;
+                break;
+            }
+        }
+        if (!using_)
+            continue;
+        QFile comm(base + "/comm");
+        const QString name = comm.open(QIODevice::ReadOnly) ? QString::fromLocal8Bit(comm.readAll()).trimmed() : pid;
+        users << QStringLiteral("%1 (%2)").arg(name, pid);
+    }
+    return users;
+}
+
+void UDisksEjector::eject(const QString &device, QObject *context, std::function<void(const Result &)> done) {
+    static const bool registered = [] {
+        qDBusRegisterMetaType<Interfaces>();
+        qDBusRegisterMetaType<Objects>();
+        return true;
+    }();
+    Q_UNUSED(registered);
+    auto ejection = std::make_shared<Ejection>();
+    ejection->device = device;
+    ejection->dryRun = dryRun;
+    ejection->context = context;
+    ejection->done = std::move(done);
+    ejection->start();
+}

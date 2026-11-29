@@ -17,6 +17,7 @@ HEADERS += \
     src/treeoptions.h \
     src/tabsizedialog.h \
     src/mountwatcher.h \
+    src/drives.h \
     src/foldertreemodel.h \
     src/foldertree.h \
     src/pathcompleter.h \
@@ -72,6 +73,7 @@ SOURCES += \
     src/treeoptions.cpp \
     src/tabsizedialog.cpp \
     src/mountwatcher.cpp \
+    src/drives.cpp \
     src/foldertreemodel.cpp \
     src/foldertree.cpp \
     src/pathcompleter.cpp \
