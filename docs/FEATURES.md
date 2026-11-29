@@ -53,7 +53,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | LST-06 | Swap the two sides; copy path to the other side; open the item in the other side (`OPENINDUAL/LEFT/RIGHT/DEST`) | L | M | Done v0.1.0 |  |
 | LST-07 | Adjustable split size between displays (`DUALSIZE`) | L | S | Done v0.1.0 |  |
 | LST-08 | **Folder tree** panel: on/off/toggle; left/right; one tree per side, or one shared tree | L | L | Done v0.2.0 | F9. Content, looks and following are TREE-01/03/04 |
-| LST-09 | **Viewer pane** (preview panel): horizontal/vertical, size, lock | L | L | Done (unreleased) | One pane per window, showing the active side's item under the cursor. F11 or View → Viewer Pane; beside or below the files; resized with its splitter; locked from its padlock or the View menu. Remembered with the window and in layouts |
+| LST-09 | **Viewer pane** (preview panel): horizontal/vertical, size, lock | L | L | Done v0.3.0 | One pane per window, showing the active side's item under the cursor. F11 or View → Viewer Pane; beside or below the files; resized with its splitter; locked from its padlock or the View menu. Remembered with the window and in layouts |
 | LST-10 | **Metadata pane** (edit tags/properties of the selection) | L | L | Idea |  |
 | LST-11 | **Utility panel** with modes: Find, Simple Find, Advanced Find, Sync, Duplicates, Undo log, File log, FTP log, Script log, Diagnostic log, Email | L | L | Idea |  |
 | LST-12 | Status bar (on/off); styles: single, dual, independent, at bottom | L | S | Idea |  |
@@ -264,14 +264,14 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 |---|---|---|---|---|---|
 | REN-01 | **Inline rename** (F2) with selection modes (name only, all, extension, home/end) and control keys to switch parts | L | M | Done v0.2.0 | F2 cycles name / whole / extension; configurable control keys are IDEA-06 |
 | REN-02 | Inline: rename all selected at once; move to next/prev file keeping the cursor; rename into another dir by typing a path; auto-number on clash; suggestion popups | L | M | Idea |  |
-| REN-03 | **Advanced Rename dialog** with live **preview list** | L | L | Done (unreleased) | Rename Several (Shift+F2): every new name previewed as the choices change, problems in red with the reason. Numbering is REN-06, presets REN-09 |
-| REN-04 | Modes: standard wildcard (`*`→`*`), **regex** find/replace, find & replace text, **script** (JS rename function) | L | L | Done (unreleased) | Finding text, wildcards (whole names; each `*`/`?` in Replace takes the next piece), regular expression (`\1` groups), and a JavaScript expression or function body given name, stem, extension, isFolder and number, sandboxed and stopped after 2 s |
-| REN-05 | Case actions: upper, lower, first word, all words; extension upper/lower | L | S | Done (unreleased) | In Rename Several (Shift+F2): lower, UPPER, first word, every word; extensions lower or upper |
+| REN-03 | **Advanced Rename dialog** with live **preview list** | L | L | Done v0.3.0 | Rename Several (Shift+F2): every new name previewed as the choices change, problems in red with the reason. Numbering is REN-06, presets REN-09 |
+| REN-04 | Modes: standard wildcard (`*`→`*`), **regex** find/replace, find & replace text, **script** (JS rename function) | L | L | Done v0.3.0 | Finding text, wildcards (whole names; each `*`/`?` in Replace takes the next piece), regular expression (`\1` groups), and a JavaScript expression or function body given name, stem, extension, isFolder and number, sandboxed and stopped after 2 s |
+| REN-05 | Case actions: upper, lower, first word, all words; extension upper/lower | L | S | Done v0.3.0 | In Rename Several (Shift+F2): lower, UPPER, first word, every word; extensions lower or upper |
 | REN-06 | **Numbering** from N by step; auto-number on clash; macros (multi-step recorded rename) | L | M | Idea |  |
 | REN-07 | **Metadata-based names** using `{field}` codes (EXIF date, ID3 artist, dimensions…) | L | L | Idea |  |
 | REN-08 | Recurse into sub-folders; rename folders as well; rename "matching" files together (same stem) | L | M | Idea |  |
 | REN-09 | Presets (save/load/history); Undo rename; paste names from clipboard (one per line) | L | M | Idea |  |
-| REN-10 | Ignore extension, case-sensitive match, apply even if no match | L | S | Done (unreleased) | In Rename Several: match case, leave extensions out, change capitalisation where Find doesn't match |
+| REN-10 | Ignore extension, case-sensitive match, apply even if no match | L | S | Done v0.3.0 | In Rename Several: match case, leave extensions out, change capitalisation where Find doesn't match |
 
 ## 12. Other file commands (FCMD)
 
@@ -370,7 +370,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 
 | ID | Feature | Fit | Size | Status | Notes |
 |---|---|---|---|---|---|
-| VWR-01 | **Viewer pane** preview of images, text, documents, audio, video, hex | L | L | Done (unreleased) | Images (animated too, big ones scaled as read), text (UTF-8 or Latin-1, the first 512 KB), a hex dump of anything else (the first 64 KB), the first page of PDFs with poppler's pdftoppm, audio and video with Qt Multimedia, and folder item counts. Read on worker threads. Office documents are VWR-10 |
+| VWR-01 | **Viewer pane** preview of images, text, documents, audio, video, hex | L | L | Done v0.3.0 | Images (animated too, big ones scaled as read), text (UTF-8 or Latin-1, the first 512 KB), a hex dump of anything else (the first 64 KB), the first page of PDFs with poppler's pdftoppm, audio and video with Qt Multimedia, and folder item counts. Read on worker threads. Office documents are VWR-10 |
 | VWR-02 | **Standalone image viewer**: zoom modes, fit, fullscreen, next/prev in folder, slideshow (fade, random, speed), rotate, flip, crop, save-as, gamma, checkerboard for alpha, histogram/info overlay, magnifier | L | L | Idea |  |
 | VWR-03 | Lister-linked viewer (follows the selection, both ways); reuse the existing viewer | L | M | Idea |  |
 | VWR-04 | **Marked pictures**: mark images in the viewer to build a list, then send it to a collection | L | M | Idea |  |
@@ -507,7 +507,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 
 - **v0.1.0** (pre-release, 2026-11-21): LST-01/02/03/04/06/07/19/20 (in part)/21/26 (in part), TAB-01/02/04/05/07/08/09/10/11/12/13/15/18/19, NAV-01/02
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
-- **Unreleased:** LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
+- **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
 
 ---
 

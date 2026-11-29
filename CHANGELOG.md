@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 (2026-11-28)
+
+A viewer pane, and renaming many items at once. CargoHatch now also needs
+`qt6-multimedia` and `qt6-declarative`.
 
 - A viewer pane (F11, or View → Viewer Pane) previews the item under the
   cursor: images, including animated ones; text; a hex dump of other files;
@@ -17,7 +20,7 @@
   place in the list. It can match case, leave extensions out, and change
   the capitalisation even where Find doesn't match. It never renames over
   another item, and stops names that would clash, become hidden or be too
-  long. CargoHatch now needs `qt6-declarative`, for the scripts.
+  long.
 - Settings → Viewer Pane can keep the last item in view when nothing is
   selected, and wrap long lines of text.
 
