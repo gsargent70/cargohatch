@@ -89,10 +89,10 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 |---|---|---|---|---|---|
 | TAB-01 | Tabs per file display; new, close, duplicate, move to other side, reorder | L | M | Done v0.1.0 |  |
 | TAB-02 | Tab bar position: above, below, left, right (vertical tabs) | L | M | Done v0.1.0 |  |
-| TAB-03 | Tab sizing: same-size, fixed size, min/max, shrink to fit, vertical width | L | M | Done (unreleased) | Settings → Tabs → Tab Sizes…: same size (widest or a set width), no wider/narrower than, shrink to fit before scrolling, vertical width (widest up to 240 px, or set). Previews live; Cancel restores. Dragging the edge of a vertical bar split out as TAB-21 |
+| TAB-03 | Tab sizing: same-size, fixed size, min/max, shrink to fit, vertical width | L | M | Done v0.4.0 | Settings → Tabs → Tab Sizes…: same size (widest or a set width), no wider/narrower than, shrink to fit before scrolling, vertical width (widest up to 240 px, or set). Previews live; Cancel restores. Dragging the edge of a vertical bar split out as TAB-21 |
 | TAB-04 | New-tab button; double-click empty bar for a new tab; open new tabs next to the active one | L | S | Done v0.1.0 |  |
 | TAB-05 | Overflow menu when tabs exceed the space | L | S | Done v0.1.0 |  |
-| TAB-06 | Tab label options: drive letter, folder icon, tab index, truncate with "…" | L | S | Done (unreleased) | Settings → Tabs: Show Folder Icons on Tabs (theme icon; lock/link icon wins), Number the Tabs ("1: src", renumbered as tabs move), Show Drive Names on Tabs ("[USBSTICK] photos": block devices and network shares other than the system and home drives; Linux has no drive letters), Shorten Long Names: in the middle, at the end, or by fading out |
+| TAB-06 | Tab label options: drive letter, folder icon, tab index, truncate with "…" | L | S | Done v0.4.0 | Settings → Tabs: Show Folder Icons on Tabs (theme icon; lock/link icon wins), Number the Tabs ("1: src", renumbered as tabs move), Show Drive Names on Tabs ("[USBSTICK] photos": block devices and network shares other than the system and home drives; Linux has no drive letters), Shorten Long Names: in the middle, at the end, or by fading out |
 | TAB-07 | Close behaviours: middle-click, double-click, close buttons (small), close on device eject, Lister closes with its last tab | L | M | Done v0.1.0 | Closing tabs on device eject split out as TAB-20 |
 | TAB-08 | **Tab locking**: lock, lock with changes allowed, lock-and-reuse; padlock icon | L | M | Done v0.1.0 |  |
 | TAB-09 | **Linked tabs** across sides (show the pair together) | L | M | Done v0.1.0 |  |
@@ -100,10 +100,10 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | TAB-11 | Rename tab (custom label) | L | S | Done v0.1.0 |  |
 | TAB-12 | Reopen closed tab (undo close) | L | S | Done v0.1.0 |  |
 | TAB-13 | **Tab groups**: save and load named sets of tabs (per side, with formats, active tab, locks, links, colours) | L | M | Done v0.1.0 |  |
-| TAB-14 | Split tabs to the right into dual display or a new Lister | L | M | Done (unreleased) | Tabs → Split Tabs to the Right → To the Other Side / To a New Window, also on the tab's right-click menu. The chosen tab and those after it move; not on the first tab. Other side: turns dual on (adding no tab of its own), appends after its tabs. New window: saved and reopened like Duplicate Window, keeps the window's tree/viewer choices. History, views, names, colours, locks kept; links dropped |
+| TAB-14 | Split tabs to the right into dual display or a new Lister | L | M | Done v0.4.0 | Tabs → Split Tabs to the Right → To the Other Side / To a New Window, also on the tab's right-click menu. The chosen tab and those after it move; not on the first tab. Other side: turns dual on (adding no tab of its own), appends after its tabs. New window: saved and reopened like Duplicate Window, keeps the window's tree/viewer choices. History, views, names, colours, locks kept; links dropped |
 | TAB-15 | Find an existing tab for a folder instead of opening a duplicate | L | S | Done v0.1.0 |  |
-| TAB-16 | Per-tab format lock; process file changes in background tabs | L | M | Done (unreleased) | Background half: Settings → Tabs → Update Background Tabs as Files Change (on by default, as before). Off, tabs out of sight (or on a hidden side) note changes and read the folder again when shown. Per-tab format lock folded into FMT-06: tabs already keep their own format, and nothing changes it while navigating until folder formats (FMT-01) exist |
-| TAB-17 | Drag over a tab to activate it after a delay | L | S | Done (unreleased) | Switching on hover was already there at a fixed 0.7 s; Settings → Tabs → Switch to a Tab When Dragging Over It: Never, 0.4, 0.7 (default) or 1.5 s |
+| TAB-16 | Per-tab format lock; process file changes in background tabs | L | M | Done v0.4.0 | Background half: Settings → Tabs → Update Background Tabs as Files Change (on by default, as before). Off, tabs out of sight (or on a hidden side) note changes and read the folder again when shown. Per-tab format lock folded into FMT-06: tabs already keep their own format, and nothing changes it while navigating until folder formats (FMT-01) exist |
+| TAB-17 | Drag over a tab to activate it after a delay | L | S | Done v0.4.0 | Switching on hover was already there at a fixed 0.7 s; Settings → Tabs → Switch to a Tab When Dragging Over It: Never, 0.4, 0.7 (default) or 1.5 s |
 | TAB-18 | Tab home folder (first folder, or a specific folder); `Go HOMEDIR` | L | S | Done v0.1.0 |  |
 | TAB-19 | Tab list menu, tab switcher popup | L | M | Done v0.1.0 |  |
 | TAB-20 | Close tabs whose device is ejected | A (udisks) | S | Idea | Split from TAB-07 |
@@ -270,10 +270,10 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | REN-03 | **Advanced Rename dialog** with live **preview list** | L | L | Done v0.3.0 | Rename Several (Shift+F2): every new name previewed as the choices change, problems in red with the reason. Numbering is REN-06, presets REN-09 |
 | REN-04 | Modes: standard wildcard (`*`→`*`), **regex** find/replace, find & replace text, **script** (JS rename function) | L | L | Done v0.3.0 | Finding text, wildcards (whole names; each `*`/`?` in Replace takes the next piece), regular expression (`\1` groups), and a JavaScript expression or function body given name, stem, extension, isFolder and number, sandboxed and stopped after 2 s |
 | REN-05 | Case actions: upper, lower, first word, all words; extension upper/lower | L | S | Done v0.3.0 | In Rename Several (Shift+F2): lower, UPPER, first word, every word; extensions lower or upper |
-| REN-06 | **Numbering** from N by step; auto-number on clash; macros (multi-step recorded rename) | L | M | Done (unreleased) | `[#]` in Replace with counts from a start by a step over the items Find matches, `[###]` pads it; with Find empty, Replace is the whole name. "Add (2), (3)… to names that are taken". Macros split out as REN-11 |
+| REN-06 | **Numbering** from N by step; auto-number on clash; macros (multi-step recorded rename) | L | M | Done v0.4.0 | `[#]` in Replace with counts from a start by a step over the items Find matches, `[###]` pads it; with Find empty, Replace is the whole name. "Add (2), (3)… to names that are taken". Macros split out as REN-11 |
 | REN-07 | **Metadata-based names** using `{field}` codes (EXIF date, ID3 artist, dimensions…) | L | L | Idea |  |
 | REN-08 | Recurse into sub-folders; rename folders as well; rename "matching" files together (same stem) | L | M | Idea |  |
-| REN-09 | Presets (save/load/history); Undo rename; paste names from clipboard (one per line) | L | M | Done (unreleased) | Presets menu in Rename Several: saved presets, the last ten choices, save and delete. Edit → Undo Rename (Ctrl+Z) for F2 and Rename Several, 20 deep per window. "List of names" mode, one per line, with Paste Names and Copy Current Names |
+| REN-09 | Presets (save/load/history); Undo rename; paste names from clipboard (one per line) | L | M | Done v0.4.0 | Presets menu in Rename Several: saved presets, the last ten choices, save and delete. Edit → Undo Rename (Ctrl+Z) for F2 and Rename Several, 20 deep per window. "List of names" mode, one per line, with Paste Names and Copy Current Names |
 | REN-10 | Ignore extension, case-sensitive match, apply even if no match | L | S | Done v0.3.0 | In Rename Several: match case, leave extensions out, change capitalisation where Find doesn't match |
 | REN-11 | Macros: several rename steps recorded and run in one go | L | M | Idea | Split from REN-06 |
 
@@ -495,7 +495,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | CFG-14 | Cloud storage awareness (sync status columns, allow download of placeholders) | A | M | Idea |  |
 | CFG-15 | External tools: text viewer, script editor, external image formats | L | M | Idea |  |
 | CFG-16 | **About window** with the logo, version and licence | L | S | Done v0.2.0 | Was IDEA-15. Under Help. Credits the user and Claude |
-| CFG-17 | **User guide** that goes through every feature and how to use it | L | M | Done (unreleased) | Was IDEA-31. docs/GUIDE.md, by task, also in the program under Help → User Guide (Shift+F1) with its contents down the side and a find field. A test fails if a menu command isn't in it |
+| CFG-17 | **User guide** that goes through every feature and how to use it | L | M | Done v0.4.0 | Was IDEA-31. docs/GUIDE.md, by task, also in the program under Help → User Guide (Shift+F1) with its contents down the side and a find field. A test fails if a menu command isn't in it |
 
 ---
 
@@ -514,7 +514,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 - **v0.1.0** (pre-release, 2026-11-21): LST-01/02/03/04/06/07/19/20 (in part)/21/26 (in part), TAB-01/02/04/05/07/08/09/10/11/12/13/15/18/19, NAV-01/02
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
-- **Unreleased:** REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14, TAB-16, TAB-17
+- **v0.4.0** (2026-11-29): REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14, TAB-16, TAB-17
 
 ---
 

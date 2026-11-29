@@ -1,7 +1,24 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 (2026-11-29)
 
+A user guide, numbering and presets for renaming, Undo Rename, and more
+choices for tabs. Nothing new to install.
+
+- A user guide, which goes through every feature a task at a time: in
+  `docs/GUIDE.md`, and in CargoHatch under Help → User Guide (Shift+F1),
+  with its sections down the side and a field to find words in it.
+- Rename Several numbers names: `[#]` in Replace with counts from a number
+  you choose, by a step you choose, and `[###]` pads it to three digits.
+  With Find left empty, Replace with is the whole name, so `Holiday [##]`
+  numbers a whole selection. It can also add (2), (3)… to names that are
+  taken, rather than stopping.
+- Rename Several can take its new names from a list, one per line, pasted
+  from the clipboard or edited in place.
+- Rename Several keeps presets, and its Presets menu brings back the last
+  ten sets of choices.
+- Edit → Undo Rename (Ctrl+Z) puts back the names the last rename changed,
+  by F2 or Rename Several, as far back as twenty renames.
 - Settings → Tabs → Tab Sizes… sets how wide tabs are: every tab the same
   size (as wide as the widest, or a width you choose), the widest and
   narrowest a tab can be, whether tabs shrink to fit before the bar
@@ -21,20 +38,6 @@
   turns it off.
 - Names on tabs down the left or right line up at the left, rather than
   each being centred.
-- A user guide, which goes through every feature a task at a time: in
-  `docs/GUIDE.md`, and in CargoHatch under Help → User Guide (Shift+F1),
-  with its sections down the side and a field to find words in it.
-- Rename Several numbers names: `[#]` in Replace with counts from a number
-  you choose, by a step you choose, and `[###]` pads it to three digits.
-  With Find left empty, Replace with is the whole name, so `Holiday [##]`
-  numbers a whole selection. It can also add (2), (3)… to names that are
-  taken, rather than stopping.
-- Rename Several can take its new names from a list, one per line, pasted
-  from the clipboard or edited in place.
-- Rename Several keeps presets, and its Presets menu brings back the last
-  ten sets of choices.
-- Edit → Undo Rename (Ctrl+Z) puts back the names the last rename changed,
-  by F2 or Rename Several, as far back as twenty renames.
 
 ## 0.3.0 (2026-11-28)
 
