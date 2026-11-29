@@ -11,6 +11,8 @@
   the drive's name on tabs for folders on a USB stick, another drive or a
   network share. Long names can be shortened in the middle, at the end, or
   by fading out.
+- Names on tabs down the left or right line up at the left, rather than
+  each being centred.
 - A user guide, which goes through every feature a task at a time: in
   `docs/GUIDE.md`, and in CargoHatch under Help → User Guide (Shift+F1),
   with its sections down the side and a field to find words in it.

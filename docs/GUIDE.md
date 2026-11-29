@@ -112,7 +112,8 @@ sort.
 - **Tabs → Move Tab to Other Side** (Ctrl+Shift+M), or drag a tab across.
   Dragging also reorders tabs.
 - **View → Tab Position** puts the tabs at the **Top**, **Bottom**, **Left**
-  or **Right** of each side.
+  or **Right** of each side. Down the left or right, names read level and
+  line up at the left, like a list.
 
 ### Naming and colouring tabs
 

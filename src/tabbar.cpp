@@ -17,6 +17,7 @@ bool verticalShape(QTabBar::Shape shape) {
 // text left to right, buttons at the right-hand end. The tab's outline is
 // still drawn for its real side.
 //
+// Names on a vertical tab start at the left, so they line up like a list.
 // It also fades out the end of a name too long for its tab, when asked to
 // (TAB-06), rather than cutting it short with "…".
 class HorizontalLabelStyle : public QProxyStyle {
@@ -30,7 +31,9 @@ public:
                     flat.shape = QTabBar::RoundedNorth;
                 const auto *bar = qobject_cast<const FolderTabBar *>(widget);
                 const bool fade = bar && bar->shortening() == FolderTabBar::Shortening::Fade;
-                if (!fade || !drawFaded(flat, painter, widget))
+                // Down the side, names line up at the left like a list.
+                const bool left = verticalShape(tab->shape);
+                if (!(fade || left) || !drawOwnText(flat, painter, widget, fade, left))
                     QProxyStyle::drawControl(element, &flat, painter, widget);
                 return;
             }
@@ -38,13 +41,18 @@ public:
         QProxyStyle::drawControl(element, option, painter, widget);
     }
 
-    // Draws the label with the end of its name fading away, if the name is
-    // too long to fit; false if it fits and needs nothing special.
-    bool drawFaded(const QStyleOptionTab &tab, QPainter *painter, const QWidget *widget) const {
+    // Draws the label's text at the left of its space, rather than centred,
+    // when `left`; and with the end fading away if `fade` and the name is
+    // too long to fit. False if neither applies, for the style to draw it.
+    bool drawOwnText(const QStyleOptionTab &tab, QPainter *painter, const QWidget *widget, bool fade,
+                     bool left) const {
         const QRect textRect = subElementRect(SE_TabBarTabText, &tab, widget);
         QString plain = tab.text;
         plain.replace(QLatin1String("&&"), QLatin1String("&"));
-        if (textRect.width() <= 0 || tab.fontMetrics.horizontalAdvance(plain) <= textRect.width())
+        if (textRect.width() <= 0)
+            return false;
+        fade = fade && tab.fontMetrics.horizontalAdvance(plain) > textRect.width();
+        if (!fade && !left)
             return false;
         // The icon and anything else, without the text.
         QStyleOptionTab bare(tab);
@@ -60,12 +68,14 @@ public:
         const QRect area(QPoint(), textRect.size());
         proxy()->drawItemText(&p, area, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextShowMnemonic, tab.palette,
                               tab.state & State_Enabled, tab.text, QPalette::WindowText);
-        const int band = qMin(area.width() / 2, 3 * tab.fontMetrics.averageCharWidth());
-        QLinearGradient gradient(area.right() - band, 0, area.right(), 0);
-        gradient.setColorAt(0, Qt::black);
-        gradient.setColorAt(1, Qt::transparent);
-        p.setCompositionMode(QPainter::CompositionMode_DestinationIn);
-        p.fillRect(QRect(area.right() - band, 0, band + 1, area.height()), gradient);
+        if (fade) {
+            const int band = qMin(area.width() / 2, 3 * tab.fontMetrics.averageCharWidth());
+            QLinearGradient gradient(area.right() - band, 0, area.right(), 0);
+            gradient.setColorAt(0, Qt::black);
+            gradient.setColorAt(1, Qt::transparent);
+            p.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+            p.fillRect(QRect(area.right() - band, 0, band + 1, area.height()), gradient);
+        }
         p.end();
         painter->drawImage(textRect.topLeft(), text);
         return true;
