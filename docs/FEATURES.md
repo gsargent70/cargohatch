@@ -369,6 +369,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | NET-11 | **Edit remote file → re-upload when changed** (with checksum detection) | L | M | Idea |  |
 | NET-12 | Network drive credentials (`Go NETUSER/NETPASS`) | A (smb via gvfs) | M | Idea |  |
 | NET-13 | Send files by email via SMTP (SSL/TLS, auth) | L | M | Idea |  |
+| NET-14 | **Connect to a share**: type `smb://`, `sftp://` or `nfs://` in the location bar (or pick File → Connect to Server…) and CargoHatch mounts it through gio and opens it; gvfs mounts show in the tree's drives with a readable name | A (gio/gvfs) | M | Idea | Asked 2026-11-29: today a share has to be mounted outside CargoHatch first |
 
 ## 18. Viewer, preview and QuickShow (VWR)
 
