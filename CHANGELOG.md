@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A user guide, which goes through every feature a task at a time: in
+  `docs/GUIDE.md`, and in CargoHatch under Help → User Guide (Shift+F1),
+  with its sections down the side and a field to find words in it.
 - Rename Several numbers names: `[#]` in Replace with counts from a number
   you choose, by a step you choose, and `[###]` pads it to three digits.
   With Find left empty, Replace with is the whole name, so `Holiday [##]`

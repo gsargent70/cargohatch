@@ -72,6 +72,10 @@
 #include "mainwindow.h"
 #include "tabbar.h"
 #include "taboptions.h"
+#include "guidewindow.h"
+#include <QScrollBar>
+#include <QTextBlock>
+#include <QTextBrowser>
 #include "tabswitcher.h"
 #include "terminal.h"
 #include "theme.h"
@@ -5577,6 +5581,84 @@ private slots:
             if (!a->isSeparator() && a->isVisible())
                 names << a->text().section('\t', 0, 0).remove('&');
         return names;
+    }
+
+    void guideCoversEveryMenuCommand()
+    {
+        QTemporaryDir dir;
+        MainWindow w(dir.path());
+        // Lines of the guide break anywhere, so a name may run onto the next.
+        const QString guide = GuideWindow::markdown().simplified();
+        QVERIFY(guide.startsWith("# CargoHatch User Guide"));
+        // A command added to the menus fails this until the guide says what
+        // it does.
+        QStringList missing;
+        std::function<void(QMenu *)> walk = [&](QMenu *menu) {
+            emit menu->aboutToShow();
+            for (QAction *a : menu->actions()) {
+                if (a->isSeparator())
+                    continue;
+                QString text = a->text().section('\t', 0, 0).remove('&').trimmed();
+                if (text.endsWith(QChar(0x2026)))
+                    text.chop(1);
+                // Folder aliases are listed by name, not described.
+                if (!text.isEmpty() && !text.startsWith('~') && !guide.contains(text) && !missing.contains(text))
+                    missing << text;
+                if (a->menu())
+                    walk(a->menu());
+            }
+        };
+        for (QAction *a : w.menuBar()->actions()) {
+            const QString title = a->text().remove('&');
+            if (!guide.contains(title))
+                missing << title;
+            walk(a->menu());
+        }
+        QVERIFY2(missing.isEmpty(), qPrintable("Not in the guide: " + missing.join(", ")));
+    }
+
+    void guideWindowFindsItsWay()
+    {
+        QCOMPARE(GuideWindow::slug("Sides, source and destination"), QString("sides-source-and-destination"));
+        QCOMPARE(GuideWindow::slug("One item: F2"), QString("one-item-f2"));
+        QVERIFY(QFile::exists(":/guide/screenshot.png"));
+        GuideWindow guide;
+        guide.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&guide));
+        const QStringList headings = guide.headings();
+        QVERIFY(headings.contains("Renaming"));
+        QVERIFY(headings.contains("Numbering"));
+        QVERIFY(!headings.contains("Contents"));
+        // Every link within the guide goes to one of its headings.
+        static const QRegularExpression link("\\]\\(#([^)]+)\\)");
+        int links = 0;
+        for (auto it = link.globalMatch(GuideWindow::markdown()); it.hasNext(); ++links) {
+            const QString target = it.next().captured(1);
+            QVERIFY2(guide.showHeading(target), qPrintable(target));
+        }
+        QVERIFY(links > 10);
+        QVERIFY(guide.showHeading("The viewer pane"));
+        QVERIFY(guide.browser()->verticalScrollBar()->value() > 0);
+        QCOMPARE(guide.browser()->textCursor().block().text(), QString("The viewer pane"));
+        // Finding selects the words, from the top.
+        guide.findField()->setText("Ctrl+Shift+D");
+        QCOMPARE(guide.browser()->textCursor().selectedText(), QString("Ctrl+Shift+D"));
+        QVERIFY(guide.find("Ctrl+Shift+D"));
+        QVERIFY(!guide.find("no such words in it"));
+    }
+
+    void helpMenuOpensTheGuide()
+    {
+        QTemporaryDir dir;
+        MainWindow w(dir.path());
+        w.show();
+        QAction *open = menuEntry(w, {"Help", "User Guide"});
+        QVERIFY(open);
+        QCOMPARE(open->shortcut(), QKeySequence(Qt::SHIFT | Qt::Key_F1));
+        open->trigger();
+        QTRY_VERIFY(w.findChild<GuideWindow *>() && w.findChild<GuideWindow *>()->isVisible());
+        open->trigger();
+        QCOMPARE(w.findChildren<GuideWindow *>().size(), 1);
     }
 
     void menuBarKeepsSettingsApartFromCommands()

@@ -26,6 +26,7 @@ HEADERS += \
     src/aliasdialog.h \
     src/aboutdialog.h \
     src/shortcutsdialog.h \
+    src/guidewindow.h \
     src/quickfilter.h \
     src/namematch.h \
     src/findbar.h \
@@ -78,6 +79,7 @@ SOURCES += \
     src/aliasdialog.cpp \
     src/aboutdialog.cpp \
     src/shortcutsdialog.cpp \
+    src/guidewindow.cpp \
     src/quickfilter.cpp \
     src/namematch.cpp \
     src/findbar.cpp \

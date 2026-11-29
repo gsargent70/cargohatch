@@ -17,6 +17,7 @@ class FolderTree;
 class ViewerPane;
 class ListerManager;
 class ShortcutsDialog;
+class GuideWindow;
 class OperationRunner;
 class QAction;
 class QActionGroup;
@@ -208,6 +209,8 @@ public slots:
     void showAbout();
     // CUST-17: every key, gathered from the menus.
     void showShortcuts();
+    // CFG-17: the user guide, beside the window.
+    void showGuide();
     // The right-click menu for the selection in the active tab, or for its
     // folder (CUST-15). It deletes itself once closed.
     QMenu *contextMenu(bool onItems);
@@ -339,6 +342,8 @@ private:
     QMenu *m_tabLockMenu, *m_tabColorMenu, *m_tabSettingsMenu, *m_windowSettingsMenu;
     QAction *m_open, *m_makeHome, *m_linkTab, *m_shortcuts, *m_renameSeveral;
     QPointer<ShortcutsDialog> m_shortcutsDialog;
+    QAction *m_guide = nullptr;
+    QPointer<GuideWindow> m_guideWindow;
     QAction *m_filterBar, *m_findNext, *m_findPrevious;
     QMenu *m_aliasMenu, *m_completionMenu;
     FolderPicker *folderPicker() const;

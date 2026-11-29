@@ -23,6 +23,7 @@
 
 #include "aboutdialog.h"
 #include "shortcutsdialog.h"
+#include "guidewindow.h"
 #include "aliasdialog.h"
 #include "createfolder.h"
 #include "favoritesdialog.h"
@@ -959,6 +960,7 @@ void MainWindow::createActions() {
 
     // CUST-17: every key, listed from these menus.
     // ? opens it too, from the file list (see eventFilter).
+    m_guide = action(m_helpMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F1)}, [this] { showGuide(); });
     m_shortcuts = action(m_helpMenu, {QKeySequence(Qt::Key_F1)}, [this] { showShortcuts(); });
     m_helpMenu->addSeparator();
     m_about = action(m_helpMenu, {}, [this] { showAbout(); });
@@ -1706,6 +1708,7 @@ void MainWindow::retranslate() {
     m_globalFilters->setText(tr("Global Filters…"));
 
     m_helpMenu->setTitle(tr("&Help"));
+    m_guide->setText(tr("User Guide"));
     m_shortcuts->setText(tr("Keyboard Shortcuts"));
     m_about->setText(tr("About CargoHatch"));
     updateChrome();
@@ -2608,6 +2611,17 @@ void MainWindow::editAliases() {
 
 void MainWindow::showAbout() {
     AboutDialog(this).exec();
+}
+
+void MainWindow::showGuide() {
+    // Like the shortcuts, it stays open beside the window.
+    if (!m_guideWindow) {
+        m_guideWindow = new GuideWindow(this);
+        m_guideWindow->setAttribute(Qt::WA_DeleteOnClose);
+    }
+    m_guideWindow->show();
+    m_guideWindow->raise();
+    m_guideWindow->activateWindow();
 }
 
 void MainWindow::showShortcuts() {

@@ -101,6 +101,8 @@ still change between versions.
   `xdg-terminal-exec`) and the standard trash.
 - Every key is listed under **Help → Keyboard Shortcuts** (F1, or ? in the
   file list), with a search field.
+- The [user guide](docs/GUIDE.md) goes through every feature and how to use
+  it, and is also in CargoHatch under **Help → User Guide** (Shift+F1).
 
 ## Install
 
@@ -182,6 +184,7 @@ CargoHatch is written in C++17 with Qt 6 Widgets and built with qmake.
 | Ctrl+N, Ctrl+Shift+W | New window, close window |
 | Ctrl+Q | Quit |
 | F1, ? | Every key, in a window you can search |
+| Shift+F1 | The user guide |
 
 ## Settings
 

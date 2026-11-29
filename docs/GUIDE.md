@@ -1,0 +1,667 @@
+# CargoHatch User Guide
+
+CargoHatch is a file manager for people who move a lot of files around: two
+sides of tabs, a source and a destination, and a key for almost everything.
+This guide goes through what it can do and how to use it, a task at a time.
+
+Every key is also listed under **Help → Keyboard Shortcuts** (F1, or ? in the
+file list), which you can search and keep open beside the window while you
+try things. This guide is under **Help → User Guide** (Shift+F1) as well.
+
+![CargoHatch with two sides, the folder tree and the viewer pane](screenshot.png)
+
+## Contents
+
+- [The window](#the-window)
+- [Sides, source and destination](#sides-source-and-destination)
+- [Tabs](#tabs)
+- [Windows and layouts](#windows-and-layouts)
+- [Getting around](#getting-around)
+- [Favourites and folder aliases](#favourites-and-folder-aliases)
+- [The folder tree](#the-folder-tree)
+- [Seeing your files](#seeing-your-files)
+- [The viewer pane](#the-viewer-pane)
+- [Selecting and finding](#selecting-and-finding)
+- [Copying and moving](#copying-and-moving)
+- [The clipboard](#the-clipboard)
+- [Deleting](#deleting)
+- [Renaming](#renaming)
+- [Creating folders and opening a terminal](#creating-folders-and-opening-a-terminal)
+- [Settings](#settings)
+- [Starting CargoHatch](#starting-cargohatch)
+
+## The window
+
+From the top, a CargoHatch window has:
+
+- **The menu bar.** File acts on the selected items, Edit copies, moves,
+  selects and finds, View changes what you see, Go moves between folders,
+  Tabs holds every tab command, Favourites your saved places, Window your
+  windows and layouts, Settings every choice that stays set, and Help this
+  guide.
+- **The favourites bar**, if you turn it on (Ctrl+Shift+B).
+- **One or two sides**, each with its own row of tabs, a location bar with
+  back, forward and up buttons, and the file list.
+- **The folder tree** (F9) and **the viewer pane** (F11), if they're on.
+- **The status bar**, with how many items there are, how many are selected,
+  and anything that went wrong. An error clears on the next key or click,
+  or by itself after eight seconds.
+
+Each tab has a right-click menu, and so does the file list: on items it
+offers what you can do with them, and on empty space it offers to create a
+folder, paste, copy the folder's path, open a terminal, select, change the
+view and the sort, and add the folder to your favourites.
+
+## Sides, source and destination
+
+**View → Dual Display** (Ctrl+Shift+D) shows two sides. **View → Dual Display
+Layout** puts them **Side by Side** or **Stacked**, and **Switch Layout**
+(Ctrl+Shift+L) swaps between the two. Drag the line between the sides to
+size them, or use **Even Split** (Alt+=), **Widen This Side** (Alt+]) and
+**Narrow This Side** (Alt+[).
+
+The side you're working in is the active one; **Go → Other Side** (Tab)
+moves to the other. The active side is the **source** and the other is the
+**destination**: **Edit → Copy to Other Side** (F5) and **Move to Other Side**
+(F6) take the source's selected items to the destination's folder. Each
+side shows which it is.
+
+Normally the roles follow you, so whichever side you click in is the
+source. **View → Source and Destination** can fix them instead:
+
+- **Follow the Active Side**: the usual way.
+- **Keep This Side as Source**: this side stays the source while you work
+  in the other one. F5 and F6 still copy from here, and the menus say
+  **Copy from Source Side**, so you can browse the destination while the
+  selection waits.
+- **Keep This Side as Destination**: this side stays the destination.
+
+Two more commands work between the sides:
+
+- **Go → Swap Folders with Other Side** (Ctrl+U) trades the two folders.
+- **Go → Show This Folder on Other Side** (Ctrl+Shift+O) opens the same
+  folder over there.
+
+With only one side showing, separate windows can play the two parts: turn
+on **Settings → Windows → Pair Windows as Source and Destination**. The
+window you use becomes the source and the one you used before it the
+destination, so F5 in one window copies to the folder in the other. **View
+→ Source and Destination** can keep a window in its role, and a window kept
+as the destination copies and moves from the source window: its menus say
+**Copy from Source Window**.
+
+## Tabs
+
+Each side has its own tabs, each with its own folder, history, view and
+sort.
+
+- **Tabs → New Tab** (Ctrl+T), or the + button, or a double-click on the
+  empty part of the tab bar.
+- **Tabs → Duplicate Tab** opens another tab on the same folder.
+- **Tabs → Close Tab** (Ctrl+W), the tab's close button, or a middle-click.
+- **Tabs → Recently Closed Tabs** lists the tabs you closed; **Reopen Last
+  Closed Tab** (Ctrl+Shift+T) brings back the last one, with its history.
+- **Tabs → Next Tab** (Ctrl+PgDown) and **Previous Tab** (Ctrl+PgUp) go
+  along the row.
+- **Tabs → Switch Tab** (Ctrl+Tab) opens a switcher with the tabs you used
+  most recently first. Hold Ctrl and press Tab to move down the list, or
+  Ctrl+Shift+Tab to move up, and let go of Ctrl to switch.
+- **Tabs → All Tabs** (Ctrl+Shift+A) lists every tab on the side, as does
+  the list button on the tab bar, which helps when there are more tabs than
+  fit.
+- **Tabs → Move Tab to Other Side** (Ctrl+Shift+M), or drag a tab across.
+  Dragging also reorders tabs.
+- **View → Tab Position** puts the tabs at the **Top**, **Bottom**, **Left**
+  or **Right** of each side.
+
+### Naming and colouring tabs
+
+**Tabs → Rename Tab** gives a tab a name of its own; leave the name empty to
+show the folder's name again. **Tabs → Colour** gives it one of the theme's
+colours (**No Colour**, **Red**, **Orange**, **Yellow**, **Green**, **Cyan**,
+**Blue** or **Magenta**). **Use This Colour for This Folder and Below**
+colours every tab that opens there or in a folder inside it, and **Forget
+the Colour for This Folder** removes that rule. The rules are kept in the
+settings file under `tabColorRules`, where they can be edited by hand, with
+`*` and `?` as wildcards.
+
+### Locking tabs
+
+**Tabs → Lock Tab** keeps a tab on its folder, so you can't lose it or close
+it by mistake. A locked tab shows a padlock.
+
+- **Unlocked**: the usual tab.
+- **Locked**: the tab stays on its folder. Opening another folder from it
+  opens a new tab beside it.
+- **Locked, Changes Allowed**: you can browse away from the folder, but the
+  tab can't be closed, and its right-click menu can take it back to the
+  folder it was locked on.
+- **Locked, Reusing One Tab**: like Locked, but the other folders all open
+  in one tab beside it, rather than a new tab each time.
+
+### Home folders and linked tabs
+
+Each tab has a home folder, the one it first opened. **Tabs → Go to the
+Tab's Home Folder** (Alt+Home) goes back there, and **Make This Folder the
+Tab's Home** changes it.
+
+**Tabs → Link with Other Side's Current Tab** pairs the tab with the one
+showing on the other side. Switching to either brings the other forward
+too, so a pair of folders you work between stays together. The same command
+unlinks them.
+
+### Tab groups
+
+A tab group is a named set of tabs, with their folders, views, locks,
+colours and links. **Tabs → Tab Groups → Save Tabs as Group** saves the
+window's tabs. **Open Group** replaces the unlocked tabs with the group's,
+**Add Group's Tabs** adds them to the ones already open, and **Delete
+Group** forgets one.
+
+Choices for tabs are under **Settings → Tabs**: **Show New Tab Button**,
+**Close Buttons on Tabs**, **Open New Tabs Next to Current**, **Switch to an
+Open Tab Instead of Duplicating** (opening a folder that's already open in a
+tab goes to that tab), **Double-Click Closes Tab**, **Closing Last Tab
+Closes Window**, and **Ctrl+Tab Opens Switcher** (otherwise Ctrl+Tab goes
+to the next tab).
+
+## Windows and layouts
+
+- **File → New Window** (Ctrl+N), and **Window → Duplicate Window** for one
+  just like this.
+- **File → Close Window** (Ctrl+Shift+W) and **File → Quit** (Ctrl+Q).
+- **Window → Recently Closed Windows** lists the windows you closed, and
+  **Reopen Last Closed Window** (Ctrl+Shift+N) brings the last one back, tabs
+  and all.
+
+The last window you close comes back the next time you start CargoHatch,
+with its tabs, history, sides and panels, as long as **Settings → Windows →
+Remember Window on Close** is on. **Window → Save as Default Window** makes
+this window the one new windows start from.
+
+A **layout** is every open window at once. **Window → Layouts → Save Windows
+as Layout** saves them under a name, **Open Layout** opens them again, and
+**Delete Layout** forgets one. A layout can also be opened from the command
+line, as `cargohatch --layout Work`.
+
+## Getting around
+
+### Opening things
+
+- **File → Open** (Enter) opens every selected item: files in the
+  applications set up for them, folders in new tabs after the current one.
+  It asks first if that's more than ten items. A double-click opens the item
+  you click.
+- **File → Open in New Tab** (Ctrl+Enter) opens a folder in a new tab on
+  this side, and **Open on Other Side** (Shift+Enter) on the other.
+
+### Back, forward and up
+
+- **Go → Back** (Alt+Left) and **Forward** (Alt+Right), or the mouse's side
+  buttons. Hold the back or forward button, or click its arrow, for the list
+  of folders you went through.
+- **Go → Up** (Alt+Up, or Backspace) goes to the folder above. The cursor
+  lands on the folder you came from, framed in the accent colour, so you can
+  see where you were.
+- **Go → Root** (Ctrl+\\) goes to the top of the drive the folder is on, and
+  from there to `/`.
+
+### The location bar
+
+The location bar shows the folder as a row of buttons, one per folder in the
+path. Click one to go there. Click › beside one for a menu of the folders
+inside it. After going up, the folders you came from stay in the bar,
+dimmed, so you can click your way back down.
+
+**Go → Edit Path** (Ctrl+L), or a click on the bar's empty space, turns it
+into a field to type a path in. Tab completes it, and Enter goes there; Esc
+puts the buttons back. Typing a file's path opens its folder with the file
+selected. Paths can start with `~` for your home folder, or with a folder
+alias (see below); typing `~` on its own lists the aliases.
+
+**Settings → Path Completion** sets how typing a path helps: **Complete
+Paths** fills in the rest of a name as you type, **Show a List** shows the
+choices under the field, **Only When an Arrow Key Is Pressed** waits for ↓
+before showing it, and **Local Drives Only** leaves out network mounts,
+which can be slow to read.
+
+## Favourites and folder aliases
+
+### Favourites
+
+**Favourites → Add to Favourites** (Ctrl+B) saves the current folder under a
+name of your choice, in a branch if you like, or on the favourites bar.
+Files can be favourites too, added from Edit Favourites.
+Favourites appear in the Favourites menu, in the folder tree and on the
+favourites bar.
+
+**Favourites → Edit Favourites** opens the list to add folders, files,
+branches and separators, edit them, move them up and down, sort them, or
+delete them. Deleting a favourite never touches the folder itself.
+
+**Favourites → Show Favourites Bar** (Ctrl+Shift+B) shows them as a bar of
+buttons across the top of the window. A branch on the bar opens as a menu
+that can also open all its folders in tabs. Right-click the bar to add the
+current folder.
+
+### Folder aliases
+
+A folder alias is a short name for a folder, typed with a `~` in front
+wherever a path goes: `~downloads/invoices`. CargoHatch has built-in ones,
+which follow your system's folder settings:
+
+| Alias | Folder |
+|---|---|
+| `~home` | Your home folder |
+| `~desktop`, `~documents`, `~downloads`, `~music`, `~pictures`, `~videos` | Those folders in your home folder |
+| `~config`, `~data`, `~cache` | Where programs keep settings, data and caches |
+| `~trash` | The trash |
+| `~media` | Where removable drives appear |
+| `~temp` | The folder for temporary files |
+
+**Favourites → Folder Aliases → Add Alias for This Folder** makes one of your
+own for the current folder, and **Edit Aliases** lists them all to add,
+edit, duplicate or delete, including deleting those whose folders have
+gone. An alias of your own can take the place of a built-in one. The menu
+also lists every alias, to go straight there.
+
+## The folder tree
+
+**View → Folder Tree** (F9) shows a tree of folders beside the files, with
+your home folder, the whole file system, drives and network mounts, your
+favourites and the trash. It follows the folder you're in, and clicking a
+folder in it opens that folder. **Go → Folder Tree** (Ctrl+Shift+E) moves the
+keyboard into it. Moving with the arrow keys opens each folder after a
+moment's pause, or straight away with Enter; Ctrl+Enter opens it in a new
+tab and Shift+Enter on the other side. Esc or Tab goes back to the files. Folders in the tree have a right-click menu too, which can
+open a terminal in them, and files can be dropped on them.
+
+**Settings → Folder Tree Options** sets:
+
+- **Position**: one tree for both sides or one for each, on the left or
+  right.
+- **Contents**: whether it shows drives and network mounts, favourites, the
+  trash, hidden folders (when hidden files show), and system folders such as
+  `/proc` and `/sys`.
+- **Following**: whether it expands to the current folder, and collapses
+  the other branches except those open in other tabs.
+- **Appearance**: arrows or plus and minus boxes, the indent, the row
+  height, selecting the full row, and a heading.
+
+## Seeing your files
+
+### View modes
+
+**View → View Mode** has seven ways to show a folder, each remembered by the
+tab:
+
+- **Large Icons** (Ctrl+1) and **Small Icons** (Ctrl+2).
+- **List** (Ctrl+3): names in columns, reading down and then across.
+- **Details** (Ctrl+4): a row per item, with columns.
+- **Power** (Ctrl+5): like Details, but a click adds an item to the
+  selection or takes it out, without holding Ctrl, for building up a
+  selection with the mouse.
+- **Thumbnails** (Ctrl+6): pictures of images, 128 pixels across.
+- **Tiles** (Ctrl+7): large icons with the name, type and size beside them.
+
+**Next View Mode** (Ctrl+Shift+V) steps through them.
+
+### Columns
+
+In Details and Power, **View → Columns** shows or hides each column:
+**Name**, **Extension**, **Size**, **Type**, **Modified**, **Created**,
+**Accessed**, **Permissions**, **Owner**, **Group**, **Link Target** (where a
+symbolic link points) and **Full Path**. Drag a column's heading to move it,
+drag its edge to size it, or use **Size All Columns to Fit**. Right-click a
+heading for the same choices.
+
+### Sorting
+
+Click a column heading to sort by it, and again to reverse it. **View → Sort
+By** has the same choices for every view mode, plus:
+
+- **Reverse Order**.
+- **Folders First**, **Files First**, or **Folders and Files Mixed**.
+- **Keep Folders in Name Order**: folders stay sorted by name whatever the
+  files are sorted by.
+- **Sort Numbers by Value (2 before 10)**: so `file2` comes before
+  `file10`.
+- **Ignore Hyphens and Apostrophes**: so `co-op` sorts with `coop`.
+- **Sort Names Before Extensions**: so `report.pdf` comes before
+  `report-old.pdf`.
+
+**View → Default Format → Make This Format the Default** makes the tab's
+view mode, columns and sort the ones new tabs start with, and **Go Back to
+the Default Format** puts a tab back to it.
+
+### Hidden files
+
+Names starting with a dot are hidden, as are the names listed in a folder's
+`.hidden` file. **View → Show Hidden Files** (Ctrl+H) shows them. When you
+type the path of a hidden file, CargoHatch says why you can't see it.
+
+**Settings → Global Filters** hides more, in every folder of every window:
+patterns for files and for folders, such as `*.bak;*~` or
+`__pycache__;node_modules`, as wildcards or regular expressions. It also
+turns the hiding of dotfiles and `.hidden` names on and off.
+
+## The viewer pane
+
+**View → Viewer Pane** (F11) shows what's under the cursor on the active
+side:
+
+- **Images**, including animated ones, fitted to the pane. Its Fit button
+  switches between fitting and actual size.
+- **Text**, from the first 512 KB of a file. Its Hex button switches to a
+  hex dump and back.
+- **A hex dump** of anything else, from the first 64 KB.
+- **The first page of a PDF**, if poppler is installed.
+- **Audio and video**, with a play button and a slider to move through it.
+- **For a folder**, how many items are in it.
+
+Below the preview are the item's type, size and date, and a picture's
+dimensions or a recording's length. The arrows in the pane's
+title move the cursor through the list without leaving the pane.
+
+**View → Viewer Pane Layout** puts it **Beside the Files** or **Below the
+Files**, and **Switch Layout** swaps between them. Drag its edge to size it.
+**Lock Viewer Pane**, or the padlock in the pane's title, keeps the current
+item in view while you move on, for comparing it with others.
+
+**Settings → Viewer Pane** has **Keep the Last Item When Nothing Is
+Selected**, and **Wrap Long Lines of Text**.
+
+## Selecting and finding
+
+### Selecting
+
+Click to select one item, Ctrl+click to add or remove one, Shift+click for a
+run of them, or drag across empty space. In Power mode, a click adds or
+removes without Ctrl.
+
+- **Edit → Select All** (Ctrl+A).
+- **Edit → Select → Files Only** and **Folders Only**.
+- **Edit → Select → None** (Esc).
+- **Edit → Select → Invert Selection** (Ctrl+I).
+- **Edit → Select → Reselect Previous** (Ctrl+Shift+R) brings back the
+  selection from before the last command, such as a copy or a rename.
+- **Edit → Select → Select Matching** (Ctrl+S) selects by name: wildcards
+  such as `*.jpg;*.png` (separate several with `;`) or a regular expression
+  that matches the whole name, for files, folders or both. It can select
+  only the matching items, add them to the selection, or take them out of
+  it, and remembers the patterns you used.
+
+### Find as you type
+
+Type in the file list and CargoHatch jumps to the first name that matches,
+in a small field at the bottom. Every matching name is highlighted, and
+marked on the scroll bar. **Edit → Find Next** (F3) and **Find Previous**
+(Shift+F3), or ↓ and ↑ while the field is open, go between the matches. Esc
+closes the field; Enter closes it too, or opens the item if you choose.
+
+**Settings → Find as You Type** sets how it looks:
+
+- **Anywhere in the Name**: matches inside names, not only at the start,
+  though names that start with the text come first.
+- **Ignore Accents**: `cafe` finds `café`.
+- **Ignore Extensions**: doesn't match the text in extensions.
+- **Prefer Shorter Names**: jumps to the shortest match.
+- **Repeating a Letter Steps Through Names**: pressing `d` again and again
+  goes through the names starting with d.
+- **Highlight Matches**, **Mark Matches on the Scroll Bar**, and **Keep
+  Highlights Until Escape**.
+- **Enter Opens the Found Item**.
+
+### The filter bar
+
+**View → Filter Bar** (Ctrl+F) shows only the names that match what you
+type: part of a name, or wildcards such as `*.jpg;*.png`. Esc shows
+everything again, and Enter or an arrow key goes back to the list. Its
+Options menu has **Match Part of the Name**, **Match Any Word** (any of
+several words separated by spaces), **Ignore Accents**, **Ignore
+Extensions** and **Regular Expression**, and **Make These the Defaults**.
+
+**Settings → Filter Bar** has **Filter While Typing** (otherwise it filters
+when you press Enter), **Select the First Match**, and **Clear When Changing
+Folders**.
+
+## Copying and moving
+
+### To the other side, or anywhere
+
+- **Edit → Copy to Other Side** (F5) and **Move to Other Side** (F6) take
+  the selected items to the destination's folder.
+- **Edit → Copy To** (Shift+F5) and **Move To** (Shift+F6) ask where, with a
+  field to type a path (aliases work) or the desktop's folder chooser. A
+  folder that doesn't exist yet is created.
+- **File → Duplicate** (Ctrl+D) copies the selected items in the same
+  folder, with "(2)" and so on added to their names.
+
+### When a name is taken
+
+When an item with the same name is already there, CargoHatch asks, showing
+both side by side with their sizes, dates and pictures, and which is newer
+or larger. The choices are:
+
+- **Replace** it, or **Replace if Newer**.
+- **Skip** this item.
+- **Rename the Copy**, to a name it suggests or one you choose.
+- **Rename the Existing File**, and copy the new one in beside it.
+- **Move the Existing File to Trash, Then Copy**.
+- **Resume**: carry on from where an earlier copy of a big file stopped.
+- For folders, **Merge**: put the incoming folder's contents into the
+  existing one.
+
+**Do this for the rest as well** answers the same for every other name that
+clashes. **Settings → When Names Are Taken** sets the answer once for good:
+**Ask**, **Skip**, **Replace**, **Replace if Newer**, **Rename the Copy**,
+**Rename the Existing Item**, **Resume** or **Move the Existing Item to
+Trash**, plus **Ask Before Merging Folders** and **Ask Before Replacing
+Read-Only Files**.
+
+### The progress window
+
+Copies and moves that take more than a moment show a progress window, with a
+graph of the speed and the time left. It can **Pause** and **Resume**,
+**Skip File** to leave the file being copied and go on, or **Abort**, which
+stops but keeps what's done. **Unattended** stops it asking: anything that
+would need an answer is skipped and listed at the end.
+
+### Drag and drop
+
+Drag files to the other side, to a tab (hold them over it to switch to it),
+to a folder, to the folder tree, to the location bar, to another window, or
+to another program. The status bar says what letting go will do. Hold:
+
+- **Ctrl** to copy,
+- **Shift** to move,
+- **Ctrl+Shift** to make links,
+- **Alt** to be asked.
+
+With no key held, **Settings → When Dropping Files** decides: **Move on the
+Same Drive, Copy Between Drives**, which is the usual way, or always
+**Copy**, always **Move**, or **Ask**. Files from other programs are copied.
+
+## The clipboard
+
+- **Edit → Cut** (Ctrl+X), **Copy** (Ctrl+C) and **Paste** (Ctrl+V) work
+  with other file managers in both directions. Right-click a folder to
+  **Paste Into Folder**.
+- **Edit → Paste as Link** makes links to the copied items instead: a
+  **Symbolic Link**, a **Relative Symbolic Link** (one that still works if
+  both are moved together), or a **Hard Link** (another name for the same
+  file, on the same drive).
+
+**Edit → Copy Names** copies the selected items as text:
+
+- **Full Paths** (Ctrl+Shift+C), **Names** (Ctrl+Alt+C), **Names Without
+  Extensions**, **Folder Paths** (the folders they're in), **URLs**, and
+  **Paths Quoted for the Shell**, ready to paste into a terminal.
+- **On One Line** puts them on one line with spaces between, rather than one
+  per line.
+- **Custom Format** writes them however you like, showing what it gives as
+  you type. The codes are `{path}`, `{name}`, `{stem}` (the name without its
+  extension), `{ext}`, `{folder}` (the folder's path), `{parent}` (the
+  folder's name), `{alias}` (the path with a folder alias), `{url}`,
+  `{quoted}`, `{size}`, `{bytes}` and `{date}`, with `\t` for a tab and `\n`
+  for a new line. So `[{name}]({url})` makes Markdown links.
+
+## Deleting
+
+- **File → Move to Trash** (Delete) moves the selected items to the trash,
+  where they can be put back from (`~trash`).
+- **File → Delete Permanently** (Shift+Delete) deletes them for good, after
+  asking.
+
+**Settings → Deleting** has:
+
+- **Delete Moves to Trash**: turn it off and Delete deletes for good, while
+  Shift+Delete moves to the trash.
+- **Ask Before Moving to Trash** and **Ask Before Deleting Permanently**.
+- **Ask About Each File When Deleting Permanently** and **Ask About Each
+  Folder When Deleting Permanently**.
+- **Delete Read-Only Files Without Asking**.
+- **Select the Next Item After Deleting**, so you can carry on from where
+  you were.
+
+## Renaming
+
+### One item: F2
+
+**File → Rename** (F2) edits the name in place. Press F2 again to select the
+whole name, and again for just the extension. Enter renames, Esc doesn't.
+**Settings → Rename Starts With** sets what's selected first: **The Name
+Without Extension Selected**, **The Whole Name Selected**, **The Extension
+Selected**, **The Cursor at the Start**, or **The Cursor at the End**.
+
+CargoHatch never renames over another item: if the name is taken, it says
+so and leaves both alone.
+
+### Several items: Rename Several
+
+Select the items and choose **File → Rename Several** (Shift+F2), or from
+the right-click menu. The dialog shows every name and what it will become,
+as you type. Names that won't change are dimmed, and a name with a problem
+is red, with the reason below the list; Rename stays off until every
+problem is sorted out.
+
+**Rename by** chooses how the new names are worked out:
+
+- **Finding text**: Find is plain text, and every place it occurs is
+  replaced with Replace with. Leave Replace with empty to remove it. Leave
+  Find empty and Replace with becomes the whole name.
+- **Wildcards**: Find is a pattern for the whole name, where `*` matches any
+  run of characters and `?` one character. Each `*` or `?` in Replace with
+  takes what the next one in Find matched. So Find `*.jpeg` and Replace with
+  `*.jpg` changes the extension, and `IMG_*_*.png` to `*-*.png` turns
+  `IMG_2026_0001.png` into `2026-0001.png`.
+- **Regular expression**: Find is a regular expression, replaced wherever it
+  matches, and `\1` in Replace with is what its first group in brackets
+  matched, `\2` the second, and so on. So `^img_(\d+) (.*)` to `\2 (\1)`
+  turns `img_0003 sunset.jpeg` into `sunset (0003).jpeg`.
+- **Script**: a short piece of JavaScript works out each name. It gets
+  `name`, `stem` (the name without its extension), `extension`, `isFolder`
+  and `number` (the item's place in the list, from 1), and gives back the
+  new name. A single expression is enough, such as
+  `stem.replace(/_/g, " ")`; for more than one line, use `return`.
+  Giving back nothing leaves the name as it is, so
+  `if (isFolder) return;` skips folders. The script can't reach your files
+  or anything else, and one that runs for more than two seconds is stopped.
+  A mistake in it is shown with its line number.
+- **List of names**: each line is the new name for the item in the same
+  place in the list, and an empty line leaves its item as it is. The list
+  starts as the names as they are. **Paste Names** fills it from the
+  clipboard, and **Copy Current Names** copies the names, to edit in another
+  program and paste back.
+
+The options below apply to them all:
+
+- **Match case**: Find matches only the same capitals.
+- **Leave extensions out of it**: Find, Replace with and the capitalisation
+  leave each file's extension alone, and a script or list gives just the
+  stem. With wildcards, which always cover the whole name, it only keeps the
+  extension out of the capitalisation. Folders never have extensions.
+- **Capitalisation**: **Leave as it is**, **lower case**, **UPPER CASE**,
+  **First word capitalised** or **Every Word Capitalised**.
+- **Extensions**: leave them as they are, or make them lower or UPPER case.
+- **Change capitalisation even where Find doesn't match**: otherwise names
+  Find doesn't match are left alone.
+- **Add (2), (3)… to names that are taken**: a new name that's already
+  there, or that two items would share, gets a number rather than stopping
+  the rename.
+
+### Numbering
+
+In Replace with, `[#]` is a number that counts up through the items Find
+matches. `[###]` gives it three digits, as 001. Under it, **[#] in Replace
+with counts from** sets the first number and the step, which can be
+negative to count down. So with Finding text, Find empty and Replace with
+`Holiday [##]`, a selection of photos becomes `Holiday 01.jpg`,
+`Holiday 02.jpg` and so on.
+
+### Presets
+
+The **Presets** button keeps sets of choices for next time. **Save as
+Preset** names the current choices, picking a preset from the menu loads
+it, and **Delete Preset** removes one. **Recent** brings back the choices of
+the last ten renames. The choices you last used are there the next time
+you open the dialog, apart from Find and Replace with.
+
+### Undo
+
+**Edit → Undo Rename** (Ctrl+Z) puts back the names the last rename changed,
+whether by F2 or Rename Several. Press it again to go one rename further
+back, up to twenty, in each window. If something else has taken one of the
+old names since, that item stays as it is and the status bar says why.
+
+## Creating folders and opening a terminal
+
+**File → Create Folder** (F7) asks for a name, with a free one such as "New
+Folder" already filled in.
+
+- Type a path such as `2026/Receipts` to make folders inside each other.
+- Tick **Create several, one on each line** to make many at once. Braces
+  make sets: `2026/{Jan,Feb,Mar}` makes three folders inside 2026, and
+  `Disc {01..12}` makes twelve. Shift+Enter, or Enter on an empty line,
+  creates them.
+- **Then** chooses what happens next: **Select it**, **Open it**, **Open it
+  in a new tab**, or **Open it on the other side**.
+
+**File → Open Terminal Here** (Shift+F4) opens your terminal in the current
+folder. Right-click a folder, in the list or the tree, to **Open in
+Terminal** there. CargoHatch starts the terminal through
+`xdg-terminal-exec`, falling back to `$TERMINAL`.
+
+## Settings
+
+The Settings menu holds every choice that stays set. Each applies at once,
+to every window, and is saved in `~/.config/cargohatch/cargohatch.conf`.
+They're described with the features they belong to above:
+
+- **When Names Are Taken** and **When Dropping Files**: under Copying and
+  moving.
+- **Deleting**: under Deleting.
+- **Rename Starts With**: under Renaming.
+- **Find as You Type**, **Filter Bar**: under Selecting and finding.
+- **Path Completion**: under Getting around.
+- **Tabs**: under Tabs.
+- **Viewer Pane**: under The viewer pane.
+- **Windows**: **Remember Window on Close** and **Pair Windows as Source and
+  Destination**, under Windows and layouts and under Sides, source and
+  destination.
+- **Folder Tree Options** and **Global Filters**: under The folder tree and
+  Seeing your files.
+
+CargoHatch follows the Omarchy theme, changing with it, and outlines its
+menus in the theme's accent colour.
+
+**Help → About CargoHatch** shows the version and the licence.
+
+## Starting CargoHatch
+
+Start it from the app launcher, or from a terminal:
+
+- `cargohatch` opens the window you last closed.
+- `cargohatch ~/Pictures` opens a folder; `cargohatch ~/Pictures/cat.jpg`
+  opens its folder with the file selected.
+- `cargohatch --layout Work` opens a saved layout.

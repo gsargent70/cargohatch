@@ -38,7 +38,6 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 | IDEA-19 | Open several files of one type in one application window (all the pictures in one viewer), where the application takes several files | Came up with FCMD-21, which opens each file on its own |
 | IDEA-29 | An AppImage for other distributions, built by the release workflow beside the Arch package | Bundles Qt, so programs CargoHatch starts (open with, terminals) must get the system's environment back, not the AppImage's; follows the desktop's Qt theme less well |
 | IDEA-30 | A Flatpak | Its sandbox works against a file manager: it needs the whole file system, and opening files in other programs or a terminal needs to reach past the sandbox |
-| IDEA-31 | A user guide that goes through every feature and how to use it, readable on GitHub and from Help → User Guide in the program | Only the README overview and the Keyboard Shortcuts window exist; a test could check the guide mentions every menu command, so it keeps up |
 
 ---
 
@@ -494,6 +493,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | CFG-14 | Cloud storage awareness (sync status columns, allow download of placeholders) | A | M | Idea |  |
 | CFG-15 | External tools: text viewer, script editor, external image formats | L | M | Idea |  |
 | CFG-16 | **About window** with the logo, version and licence | L | S | Done v0.2.0 | Was IDEA-15. Under Help. Credits the user and Claude |
+| CFG-17 | **User guide** that goes through every feature and how to use it | L | M | Done (unreleased) | Was IDEA-31. docs/GUIDE.md, by task, also in the program under Help → User Guide (Shift+F1) with its contents down the side and a find field. A test fails if a menu command isn't in it |
 
 ---
 
@@ -512,7 +512,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 - **v0.1.0** (pre-release, 2026-11-21): LST-01/02/03/04/06/07/19/20 (in part)/21/26 (in part), TAB-01/02/04/05/07/08/09/10/11/12/13/15/18/19, NAV-01/02
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
-- **Unreleased:** REN-06, REN-09
+- **Unreleased:** REN-06, REN-09, CFG-17
 
 ---
 

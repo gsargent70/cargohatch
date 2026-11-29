@@ -3,6 +3,8 @@
         <file alias="i18n/en.json">i18n/en.json</file>
         <file alias="logo.png">../assets/logo/cargohatch.png</file>
         <file alias="LICENSE">../LICENSE</file>
+        <file alias="guide/GUIDE.md">../docs/GUIDE.md</file>
+        <file alias="guide/screenshot.png">../docs/screenshot.png</file>
     </qresource>
     <qresource prefix="/icons">
         <file alias="16.png">../assets/icons/hicolor/16x16/apps/cargohatch.png</file>
