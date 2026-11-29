@@ -31,6 +31,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.closeButtons = settings.value("tabs/closeButtons", o.closeButtons).toBool();
     o.doubleClickCloses = settings.value("tabs/doubleClickCloses", o.doubleClickCloses).toBool();
     o.closeWindowWithLastTab = settings.value("tabs/closeWindowWithLastTab", o.closeWindowWithLastTab).toBool();
+    o.closeTabsOnEject = settings.value("tabs/closeOnEject", o.closeTabsOnEject).toBool();
     o.ctrlTabSwitcher = settings.value("tabs/ctrlTabSwitcher", o.ctrlTabSwitcher).toBool();
     o.findExistingTab = settings.value("tabs/findExistingTab", o.findExistingTab).toBool();
     o.defaultFormat = settings.value("format/default").toString();
@@ -143,6 +144,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("tabs/closeButtons", closeButtons);
     settings.setValue("tabs/doubleClickCloses", doubleClickCloses);
     settings.setValue("tabs/closeWindowWithLastTab", closeWindowWithLastTab);
+    settings.setValue("tabs/closeOnEject", closeTabsOnEject);
     settings.setValue("tabs/ctrlTabSwitcher", ctrlTabSwitcher);
     settings.setValue("tabs/findExistingTab", findExistingTab);
     if (!defaultFormat.isEmpty())

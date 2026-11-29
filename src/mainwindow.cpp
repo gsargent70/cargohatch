@@ -40,6 +40,7 @@
 #include "nameformat.h"
 #include "savedsets.h"
 #include "tabsizedialog.h"
+#include "mountwatcher.h"
 #include "tabswitcher.h"
 #include "terminal.h"
 #include "renamedialog.h"
@@ -172,6 +173,7 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
             activateSide(side);
     });
     qApp->installEventFilter(this);
+    connect(MountWatcher::instance(), &MountWatcher::removed, this, &MainWindow::closeTabsOn);
 
     if (m_manager)
         connect(m_manager, &ListerManager::windowsChanged, this, &MainWindow::updateChrome);
@@ -945,6 +947,7 @@ void MainWindow::createActions() {
     m_tabSettingsMenu->addSeparator();
     m_optDoubleClickCloses = option(m_tabSettingsMenu, &TabOptions::doubleClickCloses);
     m_optCloseWithLastTab = option(m_tabSettingsMenu, &TabOptions::closeWindowWithLastTab);
+    m_optCloseOnEject = option(m_tabSettingsMenu, &TabOptions::closeTabsOnEject);
     m_tabSettingsMenu->addSeparator();
     m_optSwitcher = option(m_tabSettingsMenu, &TabOptions::ctrlTabSwitcher);
     m_tabSettingsMenu->addSeparator();
@@ -1154,6 +1157,7 @@ void MainWindow::updateOptionActions() {
     m_optCloseButtons->setChecked(m_options.closeButtons);
     m_optDoubleClickCloses->setChecked(m_options.doubleClickCloses);
     m_optCloseWithLastTab->setChecked(m_options.closeWindowWithLastTab);
+    m_optCloseOnEject->setChecked(m_options.closeTabsOnEject);
     m_optFindExisting->setChecked(m_options.findExistingTab);
     m_optSwitcher->setChecked(m_options.ctrlTabSwitcher);
     m_optTabIcons->setChecked(m_options.tabFolderIcons);
@@ -1349,6 +1353,33 @@ void MainWindow::moveTabToOtherSide(int fromSide, int index) {
     m_displays[1 - fromSide]->insertTab(tab);
     activateSide(1 - fromSide);
     tab->setFocus();
+}
+
+void MainWindow::closeTabsOn(const QStringList &mountPoints) {
+    if (!m_options.closeTabsOnEject)
+        return;
+    auto gone = [&mountPoints](const QString &path) {
+        for (const QString &point : mountPoints)
+            if (path == point || path.startsWith(point.endsWith('/') ? point : point + '/'))
+                return true;
+        return false;
+    };
+    for (FileDisplay *display : m_displays) {
+        // From the end, so the indexes still to look at don't move.
+        for (int i = display->tabCount() - 1; i >= 0; --i) {
+            FolderTab *tab = display->tab(i);
+            if (!gone(tab->currentPath()))
+                continue;
+            if (display->tabCount() > 1) {
+                display->closeTab(i, true);
+            } else {
+                // A side keeps a tab. Its folder is gone, so a lock on it has
+                // nothing left to hold.
+                tab->setLock(FolderTab::Lock::None);
+                tab->openPath(QDir::homePath());
+            }
+        }
+    }
 }
 
 void MainWindow::splitTabs(int side, int index, bool newWindow) {
@@ -1800,6 +1831,9 @@ void MainWindow::retranslate() {
     m_optFindExisting->setText(tr("Switch to an Open Tab Instead of Duplicating"));
     m_optDoubleClickCloses->setText(tr("Double-Click Closes Tab"));
     m_optCloseWithLastTab->setText(tr("Closing Last Tab Closes Window"));
+    m_optCloseOnEject->setText(tr("Close Tabs When Their Drive Is Removed"));
+    m_optCloseOnEject->setToolTip(tr("When a USB stick is ejected or a share disconnected, its tabs close. "
+                                     "Reopen Closed Tab brings them back."));
     m_optSwitcher->setText(tr("Ctrl+Tab Opens Switcher"));
     m_tabSizes->setText(tr("Tab Sizes…"));
     m_optTabIcons->setText(tr("Show Folder Icons on Tabs"));

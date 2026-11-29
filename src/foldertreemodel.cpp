@@ -1,4 +1,5 @@
 #include "foldertreemodel.h"
+#include "mountwatcher.h"
 
 #include <QCollator>
 #include <QDir>
@@ -120,17 +121,7 @@ QStringList FolderTreeModel::drivesFrom(const QByteArray &mounts, const QString 
         const QList<QByteArray> fields = line.split(' ');
         if (fields.size() < 3)
             continue;
-        // Spaces and such are written as octal.
-        QByteArray raw;
-        const QByteArray &field = fields.at(1);
-        for (int i = 0; i < field.size(); ++i) {
-            bool octal = false;
-            const int code = field.at(i) == '\\' ? field.mid(i + 1, 3).toInt(&octal, 8) : 0;
-            if (octal)
-                i += 3;
-            raw += octal ? char(code) : field.at(i);
-        }
-        const QString at = QFile::decodeName(raw);
+        const QString at = MountWatcher::unescape(fields.at(1));
         const QByteArray &type = fields.at(2);
         bool network = false;
         for (const char *name : {"nfs", "cifs", "smb", "sshfs", "rclone", "davfs", "ceph", "9p", "glusterfs"})

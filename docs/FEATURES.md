@@ -106,8 +106,8 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | TAB-17 | Drag over a tab to activate it after a delay | L | S | Done v0.4.0 | Switching on hover was already there at a fixed 0.7 s; Settings → Tabs → Switch to a Tab When Dragging Over It: Never, 0.4, 0.7 (default) or 1.5 s |
 | TAB-18 | Tab home folder (first folder, or a specific folder); `Go HOMEDIR` | L | S | Done v0.1.0 |  |
 | TAB-19 | Tab list menu, tab switcher popup | L | M | Done v0.1.0 |  |
-| TAB-20 | Close tabs whose device is ejected | A (udisks) | S | Idea | Split from TAB-07 |
-| TAB-21 | Drag the inner edge of tabs down the side to set their width | L | S | Idea | Split from TAB-03 |
+| TAB-20 | Close tabs whose device is ejected | A (udisks) | S | Done (unreleased) | Split from TAB-07. Settings → Tabs → Close Tabs When Their Drive Is Removed (on by default). Watches /proc/self/mounts (MountWatcher, no udisks needed); tabs in or under a mount point that goes close, locked ones too, onto the Reopen Closed Tab list; a side's only tab goes home instead |
+| TAB-21 | Drag the inner edge of tabs down the side to set their width | L | S | Done (unreleased) | Split from TAB-03. Drag the handle between side tabs and the files: previews in that display, sets Tab Sizes' side Width for every window on release; double-click goes back to fitting names |
 
 ## 3. Navigation and the path field (NAV)
 
@@ -515,6 +515,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
 - **v0.4.0** (2026-11-29): REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14, TAB-16, TAB-17
+- **Unreleased:** TAB-20, TAB-21
 
 ---
 

@@ -5,6 +5,7 @@
 #include <QApplication>
 #include <QBoxLayout>
 #include <QDir>
+#include <functional>
 #include <QEvent>
 #include <QFileIconProvider>
 #include <QStorageInfo>
@@ -52,6 +53,47 @@ QTabBar::Shape shapeFor(TabOptions::Position position) {
     return QTabBar::RoundedNorth;
 }
 
+// A thin strip that reports being dragged sideways, and double-clicked.
+class EdgeHandle : public QWidget {
+public:
+    std::function<void()> pressed;
+    std::function<void(int dx)> dragged;
+    std::function<void()> released;
+    std::function<void()> doubleClicked;
+
+    explicit EdgeHandle(QWidget *parent) : QWidget(parent) {
+        setCursor(Qt::SizeHorCursor);
+        setFixedWidth(5);
+    }
+
+protected:
+    void mousePressEvent(QMouseEvent *event) override {
+        if (event->button() != Qt::LeftButton)
+            return;
+        m_start = event->globalPosition().toPoint().x();
+        m_dragging = true;
+        pressed();
+    }
+    void mouseMoveEvent(QMouseEvent *event) override {
+        if (m_dragging)
+            dragged(event->globalPosition().toPoint().x() - m_start);
+    }
+    void mouseReleaseEvent(QMouseEvent *event) override {
+        if (m_dragging && event->button() == Qt::LeftButton) {
+            m_dragging = false;
+            released();
+        }
+    }
+    void mouseDoubleClickEvent(QMouseEvent *event) override {
+        if (event->button() == Qt::LeftButton)
+            doubleClicked();
+    }
+
+private:
+    int m_start = 0;
+    bool m_dragging = false;
+};
+
 } // namespace
 
 FileDisplay::FileDisplay(QWidget *parent)
@@ -65,6 +107,30 @@ FileDisplay::FileDisplay(QWidget *parent)
       m_listButton(barButton(m_header)),
       m_listMenu(new QMenu(this)) {
     m_tabBar = new FolderTabBar(m_header);
+    auto *edge = new EdgeHandle(this);
+    m_edge = edge;
+    edge->setToolTip(tr("Drag to set how wide the tabs are; double-click to fit them to their names"));
+    edge->pressed = [this] { m_dragStartWidth = m_tabBar->count() ? m_tabBar->tabRect(0).width() : m_tabBar->width(); };
+    // Dragging shows the width here as it changes; letting go sets it for
+    // every window, as Tab Sizes does.
+    edge->dragged = [this](int dx) {
+        TabSizing sizing = m_options.sizing;
+        sizing.verticalFixed = true;
+        const int towards = m_options.position == TabOptions::Position::Left ? dx : -dx;
+        sizing.verticalWidth = qBound(TabSizing::kSmallest, m_dragStartWidth + towards, TabSizing::kLargest);
+        m_tabBar->setSizing(sizing);
+    };
+    edge->released = [this] {
+        TabOptions options = m_options;
+        options.sizing = m_tabBar->sizing();
+        if (options.sizing != m_options.sizing)
+            emit optionsChangeRequested(options);
+    };
+    edge->doubleClicked = [this] {
+        TabOptions options = m_options;
+        options.sizing.verticalFixed = false;
+        emit optionsChangeRequested(options);
+    };
     m_tabBar->setDocumentMode(true);
     m_tabBar->setMovable(true);
     m_tabBar->setUsesScrollButtons(true);
@@ -231,15 +297,20 @@ void FileDisplay::rebuildLayout() {
     case TabOptions::Position::Right: {
         auto *row = new QHBoxLayout;
         row->setSpacing(0);
-        if (m_options.position == TabOptions::Position::Left)
+        if (m_options.position == TabOptions::Position::Left) {
             row->addWidget(m_header);
+            row->addWidget(m_edge);
+        }
         row->addWidget(m_stack, 1);
-        if (m_options.position == TabOptions::Position::Right)
+        if (m_options.position == TabOptions::Position::Right) {
+            row->addWidget(m_edge);
             row->addWidget(m_header);
+        }
         outer->addLayout(row, 1);
         break;
     }
     }
+    m_edge->setVisible(vertical);
     m_roleLabel->setAlignment(vertical ? Qt::AlignLeft | Qt::AlignVCenter : Qt::AlignRight | Qt::AlignVCenter);
 }
 
@@ -350,11 +421,11 @@ FolderTab *FileDisplay::duplicateTab(int index) {
     return copy;
 }
 
-bool FileDisplay::closeTab(int index) {
+bool FileDisplay::closeTab(int index, bool evenIfLocked) {
     if (index < 0 || index >= tabCount())
         return false;
     FolderTab *closing = tab(index);
-    if (closing->isLocked()) {
+    if (closing->isLocked() && !evenIfLocked) {
         closing->showError(tr("This tab is locked. Unlock it to close it."));
         return false;
     }

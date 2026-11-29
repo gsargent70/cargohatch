@@ -54,6 +54,9 @@ struct TabOptions {
     bool doubleClickCloses = false;
     // Closing the last tab closes the window, or in a dual display, that side.
     bool closeWindowWithLastTab = false;
+    // Tabs showing a folder on a drive that's ejected or unmounted close,
+    // ready to reopen (TAB-20).
+    bool closeTabsOnEject = true;
     // Ctrl+Tab shows the tab switcher; otherwise it steps to the next tab.
     bool ctrlTabSwitcher = true;
     // Opening a folder in a new tab switches to a tab already showing it

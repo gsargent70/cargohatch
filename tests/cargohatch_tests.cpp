@@ -73,6 +73,7 @@
 #include "mainwindow.h"
 #include "tabbar.h"
 #include "tabsizedialog.h"
+#include "mountwatcher.h"
 #include "taboptions.h"
 #include "guidewindow.h"
 #include <QScrollBar>
@@ -1140,6 +1141,111 @@ private slots:
         QSettings settings(conf.path() + "/c.conf", QSettings::IniFormat);
         QCOMPARE(TabOptions::load(settings).tabDragSwitchMs, 400);
         QVERIFY(!TabOptions::load(settings).updateBackgroundTabs);
+    }
+
+    void mountWatcherSeesDrivesGo()
+    {
+        const QByteArray before = "/dev/nvme0n1p2 / ext4 rw 0 0\n"
+                                  "/dev/sdb1 /run/media/me/MY\\040STICK vfat rw 0 0\n"
+                                  "//nas/share /mnt/nas cifs rw 0 0\n";
+        QCOMPARE(MountWatcher::mountPoints(before),
+                 QSet<QString>({"/", "/run/media/me/MY STICK", "/mnt/nas"}));
+        MountWatcher *watcher = MountWatcher::instance();
+        QSignalSpy spy(watcher, &MountWatcher::removed);
+        watcher->update(before); // the machine's own mounts "go" here
+        spy.clear();
+        watcher->update(before);
+        QCOMPARE(spy.count(), 0); // nothing changed
+        watcher->update("/dev/nvme0n1p2 / ext4 rw 0 0\n");
+        QCOMPARE(spy.count(), 1);
+        QCOMPARE(spy.at(0).at(0).toStringList(), QStringList({"/mnt/nas", "/run/media/me/MY STICK"}));
+        // Put back what the machine really has, for the tests after.
+        QFile real("/proc/self/mounts");
+        QVERIFY(real.open(QIODevice::ReadOnly));
+        watcher->update(real.readAll());
+    }
+
+    void tabsCloseWhenTheirDriveGoes()
+    {
+        QTemporaryDir dir;
+        const QString drive = canonical(dir.path()) + "/stick";
+        for (const char *n : {"stick/photos", "stick/music", "stickers", "other"})
+            QDir(dir.path()).mkpath(n);
+        MainWindow w(drive + "/photos");
+        FileDisplay *left = w.display(0);
+        left->addTab(dir.path() + "/other");
+        left->addTab(drive + "/music");
+        left->tab(2)->setLock(FolderTab::Lock::Locked);
+        left->addTab(dir.path() + "/stickers"); // only starts the same
+        w.setDual(true);
+        FileDisplay *right = w.display(1);
+        right->tab(0)->openPath(drive);
+        QTRY_COMPARE(right->tab(0)->currentPath(), drive);
+
+        TabOptions o;
+        o.closeTabsOnEject = false;
+        w.setTabOptions(o);
+        w.closeTabsOn({drive});
+        QCOMPARE(left->tabCount(), 4);
+
+        o.closeTabsOnEject = true;
+        w.setTabOptions(o);
+        w.closeTabsOn({drive});
+        QCOMPARE(left->tabCount(), 2);
+        QCOMPARE(left->tab(0)->currentPath(), canonical(dir.path() + "/other"));
+        QCOMPARE(left->tab(1)->currentPath(), canonical(dir.path() + "/stickers"));
+        // Ready to come back when the drive does.
+        QCOMPARE(w.closedTabs().size(), 2);
+        // A side's only tab goes home instead, lock or not.
+        QCOMPARE(right->tabCount(), 1);
+        QTRY_COMPARE(right->tab(0)->currentPath(), canonical(QDir::homePath()));
+    }
+
+    void dragTheEdgeOfSideTabs()
+    {
+        QTemporaryDir dir;
+        FileDisplay display;
+        display.addTab(dir.path());
+        TabOptions o;
+        o.position = TabOptions::Position::Left;
+        display.setOptions(o);
+        display.resize(800, 400);
+        display.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&display));
+        QWidget *edge = display.tabEdge();
+        QTRY_VERIFY(edge->isVisible());
+        QVERIFY(edge->x() > display.tabBar()->mapTo(&display, QPoint()).x());
+        const int before = display.tabBar()->tabRect(0).width();
+        QSignalSpy spy(&display, &FileDisplay::optionsChangeRequested);
+
+        auto drag = [&](int dx) {
+            const QPoint at = edge->rect().center();
+            QTest::mousePress(edge, Qt::LeftButton, {}, at);
+            QMouseEvent move(QEvent::MouseMove, QPointF(at + QPoint(dx, 0)), edge->mapToGlobal(QPointF(at + QPoint(dx, 0))),
+                             Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
+            QApplication::sendEvent(edge, &move);
+            QTest::mouseRelease(edge, Qt::LeftButton, {}, at + QPoint(dx, 0));
+        };
+        drag(60);
+        QCOMPARE(spy.count(), 1);
+        TabSizing sizing = spy.last().at(0).value<TabOptions>().sizing;
+        QVERIFY(sizing.verticalFixed);
+        QCOMPARE(sizing.verticalWidth, before + 60);
+
+        // On the right, the inner edge is the left one: dragging left widens.
+        o.position = TabOptions::Position::Right;
+        o.sizing = sizing;
+        display.setOptions(o);
+        QTRY_VERIFY(edge->x() < display.tabBar()->mapTo(&display, QPoint()).x());
+        drag(-30);
+        QCOMPARE(spy.last().at(0).value<TabOptions>().sizing.verticalWidth, before + 90);
+
+        QTest::mouseDClick(edge, Qt::LeftButton);
+        QVERIFY(!spy.last().at(0).value<TabOptions>().sizing.verticalFixed);
+
+        o.position = TabOptions::Position::Top;
+        display.setOptions(o);
+        QVERIFY(!edge->isVisible());
     }
 
     void tabSizesShowAsTheyChange()

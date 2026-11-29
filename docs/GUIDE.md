@@ -174,6 +174,13 @@ tab goes to that tab), **Double-Click Closes Tab**, **Closing Last Tab
 Closes Window**, and **Ctrl+Tab Opens Switcher** (otherwise Ctrl+Tab goes
 to the next tab).
 
+**Close Tabs When Their Drive Is Removed** (on to begin with) closes the
+tabs showing a folder on a USB stick, another drive or a network share as
+soon as it's ejected, unmounted or disconnected, locked tabs included.
+They go on the list of closed tabs, so **Reopen Closed Tab** brings them
+back once the drive is back. A side's only tab can't close, so it goes to
+your home folder instead.
+
 **Settings → Tabs → Tab Sizes…** sets how wide tabs are. The tabs in the
 window change as you choose, so you can see the effect before pressing OK.
 Cancel puts them back as they were.
@@ -189,7 +196,9 @@ Cancel puts them back as they were.
     The bar only scrolls after that. Turn this off and the bar scrolls as
     soon as the tabs don't fit.
 - For tabs down the side, every tab is as wide as the widest name, up to
-  240 pixels, or all one **Width**.
+  240 pixels, or all one **Width**. You can also drag the edge between the
+  tabs and the files to set the width, which changes it in every window.
+  Double-click that edge to go back to fitting the names.
 
 **Restore Defaults** sets every choice back to how tabs start out.
 

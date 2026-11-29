@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Tabs on a USB stick, another drive or a network share close when it's
+  ejected, unmounted or disconnected, ready to reopen with Reopen Closed
+  Tab. Settings → Tabs → Close Tabs When Their Drive Is Removed turns this
+  off.
+- Drag the edge between tabs down the side and the files to set how wide
+  the tabs are; double-click it to fit them to their names again.
+
 ## 0.4.0 (2026-11-29)
 
 A user guide, numbering and presets for renaming, Undo Rename, and more

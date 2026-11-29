@@ -52,6 +52,8 @@ public:
     FolderTab *restoreTab(const ListerState::Tab &state, int index);
     // What restoreTab() needs to bring `tab` back.
     static ListerState::Tab tabState(const FolderTab *tab);
+    // The handle along the inner edge of tabs down the side (TAB-21).
+    QWidget *tabEdge() const { return m_edge; }
     // Whether new windows can be opened, for Split Tabs to the Right.
     void setCanOpenWindows(bool can) { m_canOpenWindows = can; }
     // For tab labels (TAB-06): the name of the drive `path` is on, if it's
@@ -64,7 +66,9 @@ public:
     FolderTab *duplicateTab(int index);
     // The last tab isn't closed here: a display always shows a folder. The
     // window is told instead. Locked tabs stay until they are unlocked.
-    bool closeTab(int index);
+    // A locked tab only closes when `evenIfLocked`, as when its drive has
+    // gone (TAB-20).
+    bool closeTab(int index, bool evenIfLocked = false);
     // Closes every tab, leaving the display empty; for a side that is going
     // away.
     void closeAllTabs();
@@ -150,6 +154,10 @@ private:
 
     FolderTabBar *m_tabBar;
     FileDropTarget *m_tabDrops = nullptr;
+    // The inner edge of tabs down the side, dragged to set their width
+    // (TAB-21).
+    QWidget *m_edge = nullptr;
+    int m_dragStartWidth = 0;
     // Pauses the lists of tabs out of sight, when background tabs don't
     // update (TAB-16).
     void updatePausing();
