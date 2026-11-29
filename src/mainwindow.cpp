@@ -20,6 +20,8 @@
 #include <QSplitter>
 #include <QStatusBar>
 #include <QTimer>
+#include <QFutureWatcher>
+#include <QtConcurrent>
 #include <QWindow>
 #include <QTreeView>
 
@@ -1370,6 +1372,50 @@ void MainWindow::ejectDrive(const QString &path) {
 }
 
 void MainWindow::ejectMount(const QString &mountPoint, const QString &device, const QString &name) {
+    // First, whether an editor has work from it that could be lost (NAV-19).
+    // That means looking through the drive, so it's done off to one side.
+    showBriefly(tr("Checking %1…").arg(name));
+    auto *watcher = new QFutureWatcher<QList<Drives::OpenWork>>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, mountPoint, device, name] {
+        watcher->deleteLater();
+        // A file an editor has saved has nothing to lose.
+        QList<Drives::OpenWork> work = watcher->result();
+        work.removeIf([](const Drives::OpenWork &w) { return w.known && !w.unsaved; });
+        if (!work.isEmpty() && !confirmEject(mountPoint, name, work)) {
+            showBriefly(tr("%1 wasn't ejected").arg(name));
+            return;
+        }
+        ejectNow(mountPoint, device, name);
+    });
+    const QStringList folders = m_editorSwapFolders.isEmpty() ? Drives::swapFolders() : m_editorSwapFolders;
+    watcher->setFuture(QtConcurrent::run([mountPoint, folders] { return Drives::openWork(mountPoint, folders); }));
+}
+
+bool MainWindow::confirmEject(const QString &mountPoint, const QString &name, const QList<Drives::OpenWork> &work) {
+    bool unsaved = false;
+    QStringList lines;
+    for (const Drives::OpenWork &w : work) {
+        const QString file = QDir(mountPoint).relativeFilePath(w.file);
+        const QString program = w.program.isEmpty() ? tr("a program") : w.program;
+        if (w.known && w.unsaved) {
+            unsaved = true;
+            lines << tr("%1 in %2, with changes not saved").arg(file, program);
+        } else {
+            lines << tr("%1 in %2, which may have changes not saved").arg(file, program);
+        }
+    }
+    QMessageBox box(QMessageBox::Warning, tr("Eject %1").arg(name),
+                    unsaved ? tr("Files on %1 are open with changes not saved.").arg(name)
+                            : tr("Files on %1 may still be open in other programs.").arg(name),
+                    QMessageBox::NoButton, this);
+    box.setInformativeText(tr("Save and close them first, or the changes may be lost:\n\n%1").arg(lines.join('\n')));
+    QPushButton *eject = box.addButton(tr("Eject Anyway"), QMessageBox::DestructiveRole);
+    box.setDefaultButton(box.addButton(QMessageBox::Cancel));
+    box.exec();
+    return box.clickedButton() == eject;
+}
+
+void MainWindow::ejectNow(const QString &mountPoint, const QString &device, const QString &name) {
     // The viewer may be playing or holding a file from it.
     const QString shown = m_viewer->path();
     if (shown == mountPoint || shown.startsWith(mountPoint + '/')) {

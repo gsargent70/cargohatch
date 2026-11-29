@@ -6,6 +6,10 @@
   right-click menu in the folder tree, or Go → Eject This Drive. It unmounts
   the drive and powers it off, and if something still has it open, says
   which programs.
+- Before ejecting, CargoHatch checks for files from the drive still open in
+  an editor, from Neovim's and Vim's swap files (which say whether there are
+  unsaved changes), LibreOffice's and Emacs's lock files, and programs
+  started with a file from it, and asks before going on.
 - Tabs on a USB stick, another drive or a network share close when it's
   ejected, unmounted or disconnected, ready to reopen with Reopen Closed
   Tab. Settings → Tabs → Close Tabs When Their Drive Is Removed turns this

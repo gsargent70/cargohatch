@@ -4,6 +4,7 @@
 #include <QPointer>
 
 #include "favoritesbar.h"
+#include "drives.h"
 #include "filedisplay.h"
 #include "filedrag.h"
 #include "fileops.h"
@@ -236,6 +237,9 @@ public slots:
     void ejectMount(const QString &mountPoint, const QString &device, const QString &name);
     // Used for ejecting; udisks if unset.
     void setDriveEjector(DriveEjector *ejector) { m_ejector = ejector; }
+    // Where to look for editors' swap files before ejecting (NAV-19), for
+    // tests; the usual places if unset.
+    void setSwapFolders(const QStringList &folders) { m_editorSwapFolders = folders; }
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -329,6 +333,10 @@ private:
 
     FolderPicker *m_picker = nullptr;
     DriveEjector *m_ejector = nullptr;
+    QStringList m_editorSwapFolders;
+    // Asks whether to eject although `work` may be open; true to go on.
+    bool confirmEject(const QString &mountPoint, const QString &name, const QList<Drives::OpenWork> &work);
+    void ejectNow(const QString &mountPoint, const QString &device, const QString &name);
     QAction *m_ejectDrive;
     // Which drive Go > Eject This Drive would eject, worked out once per
     // folder rather than on every update.

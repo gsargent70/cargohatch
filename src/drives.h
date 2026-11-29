@@ -26,6 +26,38 @@ QString ejectableMount(const QString &path, QString *device = nullptr);
 // keeping it. Only the user's own programs can be seen.
 QStringList usersOf(const QString &mountPoint);
 
+// A file on a drive that a program seems to be working on (NAV-19).
+// Editors read a file and close it, so the drive isn't busy, but ejecting
+// can still lose their unsaved work.
+struct OpenWork {
+    QString file;
+    QString program;
+    int pid = 0;
+    // Whether it has changes not saved yet, when the program says so.
+    bool unsaved = false;
+    bool known = false;
+};
+
+// What a Vim or Neovim swap file says: the editor's process and whether
+// the file has unsaved changes.
+struct VimSwap {
+    bool valid = false;
+    int pid = 0;
+    bool dirty = false;
+};
+VimSwap readVimSwap(const QByteArray &header);
+
+// Where Neovim and Vim keep swap files away from the files themselves.
+QStringList swapFolders();
+
+// The files on the drive at `mountPoint` that seem open in a program:
+// Neovim and Vim swap files (in `swapFolders` or beside the file),
+// LibreOffice and Emacs lock files, and programs started with a file from
+// it. Only signs left by programs still running count. The drive is looked
+// through for lock files for at most `budgetMs`.
+QList<OpenWork> openWork(const QString &mountPoint, const QStringList &swapFolders = Drives::swapFolders(),
+                         int budgetMs = 1500);
+
 } // namespace Drives
 
 // Does the ejecting, for MainWindow; tests give it a stand-in.

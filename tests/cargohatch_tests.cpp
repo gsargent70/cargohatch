@@ -41,6 +41,7 @@
 #include <QCompleter>
 #include <QContextMenuEvent>
 #include <QMessageBox>
+#include <QtEndian>
 #include <QInputDialog>
 #include <QTreeWidget>
 #include "findbar.h"
@@ -1298,9 +1299,10 @@ private slots:
         w.setDriveEjector(&fake);
         w.viewerPane()->showPath(drive + "/song.txt");
 
+        w.setSwapFolders({drive + "/no-swaps-here"});
         fake.result.ok = fake.result.removable = true;
         w.ejectMount(drive, "/dev/sdz1", "STICK");
-        QCOMPARE(fake.device, QString("/dev/sdz1"));
+        QTRY_COMPARE(fake.device, QString("/dev/sdz1"));
         // The viewer lets go of what it was showing from the drive.
         QVERIFY(w.viewerPane()->path().isEmpty());
         QTRY_COMPARE(w.statusBar()->currentMessage(), QString("STICK can be removed safely"));
@@ -1325,6 +1327,101 @@ private slots:
         QTRY_VERIFY(!said.isEmpty());
         QVERIFY2(said.contains("still using it"), qPrintable(said));
         QVERIFY2(said.contains(QStringLiteral("(%1)").arg(QCoreApplication::applicationPid())), qPrintable(said));
+    }
+
+    void editorsWorkOnADriveIsFound()
+    {
+        QTemporaryDir dir;
+        const QString drive = canonical(dir.path());
+        QDir(drive).mkpath("docs");
+        QDir(drive).mkpath("swaps");
+        for (const char *n : {"docs/a.txt", "docs/b.txt", "docs/c.txt", "docs/d.odt", "docs/e.txt", "docs/f.txt"})
+            write(drive + '/' + n, "x");
+        const int me = int(QCoreApplication::applicationPid());
+        auto swap = [](int pid, bool dirty) {
+            QByteArray b(4096, '\0');
+            b.replace(0, 12, QByteArray("b0VIM 8.1", 12));
+            qToLittleEndian<quint32>(quint32(pid), b.data() + 24);
+            b[1007] = char(dirty ? 0x55 : 0);
+            return b;
+        };
+        QCOMPARE(Drives::readVimSwap(swap(1234, true)).pid, 1234);
+        QVERIFY(Drives::readVimSwap(swap(1234, true)).dirty);
+        QVERIFY(!Drives::readVimSwap(swap(1234, false)).dirty);
+        QVERIFY(!Drives::readVimSwap("not a swap file").valid);
+
+        // Neovim's own swap folder: names are the path with "/" as "%".
+        QString encoded = drive + "/docs/a.txt";
+        encoded.replace('/', '%');
+        write(drive + "/swaps/" + encoded + ".swp", swap(me, true));
+        // An editor that has gone leaves its swap file behind: ignored.
+        QString stale = drive + "/docs/b.txt";
+        stale.replace('/', '%');
+        write(drive + "/swaps/" + stale + ".swp", swap(999999, true));
+        // Vim's swap file beside the file.
+        write(drive + "/docs/.c.txt.swp", swap(me, false));
+        // Emacs's lock link.
+        QVERIFY(QFile::link(QStringLiteral("me@host.%1:1700000000").arg(me), drive + "/docs/.#e.txt"));
+        // A program started with a file from the drive.
+        QProcess started;
+        started.start("sh", {"-c", "sleep 30; true", "sh", drive + "/docs/f.txt"});
+        QVERIFY(started.waitForStarted());
+        auto stop = qScopeGuard([&] { started.kill(); started.waitForFinished(); });
+
+        const QList<Drives::OpenWork> work = Drives::openWork(drive, {drive + "/swaps"});
+        auto find = [&](const QString &name) -> const Drives::OpenWork * {
+            for (const Drives::OpenWork &w : work)
+                if (w.file == drive + "/docs/" + name)
+                    return &w;
+            return nullptr;
+        };
+        QVERIFY(find("a.txt") && find("a.txt")->known && find("a.txt")->unsaved);
+        QCOMPARE(find("a.txt")->pid, me);
+        QVERIFY(!find("b.txt"));
+        QVERIFY(find("c.txt") && find("c.txt")->known && !find("c.txt")->unsaved);
+        QVERIFY(find("e.txt") && !find("e.txt")->known);
+        QVERIFY(find("f.txt") && !find("f.txt")->known);
+        QCOMPARE(find("f.txt")->pid, int(started.processId()));
+        QVERIFY(!find("d.odt")); // no lock file
+
+        // Ejecting asks first, and Cancel keeps the drive.
+        struct Fake : DriveEjector {
+            int calls = 0;
+            void eject(const QString &, QObject *context, std::function<void(const Result &)> done) override {
+                ++calls;
+                Result r;
+                r.ok = r.removable = true;
+                QTimer::singleShot(0, context, [done, r] { done(r); });
+            }
+        } fake;
+        MainWindow w(drive);
+        w.setDriveEjector(&fake);
+        w.setSwapFolders({drive + "/swaps"});
+        auto answer = [&](bool ejectAnyway, QString *said) {
+            QTimer::singleShot(300, &w, [=] {
+                auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                if (!box)
+                    return;
+                *said = box->text() + '\n' + box->informativeText();
+                for (QAbstractButton *b : box->buttons())
+                    if ((box->buttonRole(b) == QMessageBox::DestructiveRole) == ejectAnyway &&
+                        (ejectAnyway || box->standardButton(b) == QMessageBox::Cancel))
+                        b->click();
+            });
+        };
+        QString said;
+        answer(false, &said);
+        w.ejectMount(drive, "/dev/sdz1", "STICK");
+        QTRY_VERIFY(!said.isEmpty());
+        QVERIFY2(said.contains("changes not saved") && said.contains("docs/a.txt"), qPrintable(said));
+        QVERIFY2(!said.contains("c.txt"), qPrintable(said)); // saved: nothing to lose
+        QTRY_COMPARE(w.statusBar()->currentMessage(), QString("STICK wasn't ejected"));
+        QCOMPARE(fake.calls, 0);
+
+        said.clear();
+        answer(true, &said);
+        w.ejectMount(drive, "/dev/sdz1", "STICK");
+        QTRY_COMPARE(fake.calls, 1);
     }
 
     void tabSizesShowAsTheyChange()

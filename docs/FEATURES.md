@@ -131,7 +131,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | NAV-16 | Open a folder in the app from other programs (CLI, desktop file, "Open in…" handler); replace the default file manager for folders | A (xdg-mime inode/directory) | M | Idea |  |
 | NAV-17 | Complete network server names in the path field | L | S | Idea | Split from NAV-03; needs NET-01 |
 | NAV-18 | Typing or passing a **file's path** opens its folder with the file selected | L | S | Done v0.2.0 | Was IDEA-12. In the location bar, on the command line, and for locked tabs. A hidden file says why it can't be seen |
-| NAV-19 | **Warn before ejecting a drive with files open in an editor**: before Eject (NAV-15), look for Neovim/Vim swap files naming files on the drive, LibreOffice and Emacs lock files on it, and programs started with a file from it; ask "may have unsaved changes — Eject anyway?" | L | S | Idea | From testing NAV-15 on 2026-11-29: editors (Neovim, OmaWrite) don't keep files open, so the drive isn't busy and ejects with their work unsaved. Best effort; OmaWrite leaves no sign |
+| NAV-19 | **Warn before ejecting a drive with files open in an editor**: before Eject (NAV-15), look for Neovim/Vim swap files naming files on the drive, LibreOffice and Emacs lock files on it, and programs started with a file from it; ask "may have unsaved changes — Eject anyway?" | L | S | Done (unreleased) | From testing NAV-15 on 2026-11-29. Drives::openWork, run off the main thread before ejecting: Neovim/Vim swap files in their swap folders (path with / as %) or beside the file, read for the editor's pid (alive only) and the unsaved flag (byte 1007 = 0x55, checked against real nvim); LibreOffice locks (while soffice runs), Emacs lock links (pid alive), and processes whose arguments name a file on the drive. Saved files don't count. Asks Eject Anyway / Cancel. OmaWrite leaves no sign |
 
 ## 4. File display: view modes and columns (VIEW)
 
@@ -516,7 +516,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
 - **v0.4.0** (2026-11-29): REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14, TAB-16, TAB-17
-- **Unreleased:** TAB-20, TAB-21, NAV-15
+- **Unreleased:** TAB-20, TAB-21, NAV-15, NAV-19
 
 ---
 

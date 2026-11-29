@@ -9,12 +9,19 @@
 #include <QDBusPendingReply>
 #include <QDBusVariant>
 #include <QDir>
+#include <QDirIterator>
+#include <QElapsedTimer>
+#include <QStandardPaths>
+#include <QtEndian>
 #include <QFile>
 #include <QFileInfo>
+#include <QCoreApplication>
 #include <QPointer>
 #include <QStorageInfo>
 
 #include <memory>
+
+#include <unistd.h>
 
 namespace {
 
@@ -249,6 +256,137 @@ QStringList Drives::usersOf(const QString &mountPoint) {
         users << QStringLiteral("%1 (%2)").arg(name, pid);
     }
     return users;
+}
+
+namespace {
+
+bool running(int pid) {
+    return pid > 0 && QFileInfo::exists(QStringLiteral("/proc/%1").arg(pid));
+}
+
+QString programOf(int pid) {
+    QFile comm(QStringLiteral("/proc/%1/comm").arg(pid));
+    return comm.open(QIODevice::ReadOnly) ? QString::fromLocal8Bit(comm.readAll()).trimmed() : QString();
+}
+
+} // namespace
+
+Drives::VimSwap Drives::readVimSwap(const QByteArray &header) {
+    // Block 0 of a swap file: "b0", the version, then four 4-byte numbers
+    // (page size, time, inode, process id), and much later a byte that is
+    // 0x55 while the file has unsaved changes.
+    VimSwap swap;
+    if (header.size() < 1008 || !header.startsWith("b0"))
+        return swap;
+    swap.valid = true;
+    swap.pid = int(qFromLittleEndian<quint32>(header.constData() + 24));
+    swap.dirty = quint8(header.at(1007)) == 0x55;
+    return swap;
+}
+
+QStringList Drives::swapFolders() {
+    const QString home = QDir::homePath();
+    QString state = qEnvironmentVariable("XDG_STATE_HOME");
+    if (state.isEmpty())
+        state = home + "/.local/state";
+    return {state + "/nvim/swap", state + "/vim/swap", home + "/.vim/swap", home + "/.cache/vim/swap"};
+}
+
+QList<Drives::OpenWork> Drives::openWork(const QString &mountPoint, const QStringList &swapFolders, int budgetMs) {
+    QList<OpenWork> found;
+    QSet<QString> seen;
+    auto add = [&](const QString &file, const QString &program, int pid, bool known, bool unsaved) {
+        if (seen.contains(file))
+            return;
+        seen.insert(file);
+        found << OpenWork{file, program, pid, unsaved, known};
+    };
+    auto swapFile = [&](const QString &swapPath, const QString &file) {
+        QFile f(swapPath);
+        if (!f.open(QIODevice::ReadOnly))
+            return;
+        const VimSwap swap = readVimSwap(f.read(1100));
+        // A swap file left by an editor that has gone is old news.
+        if (swap.valid && running(swap.pid))
+            add(file, programOf(swap.pid), swap.pid, true, swap.dirty);
+    };
+
+    // Swap files kept together, named after the whole path with each "/"
+    // as "%".
+    QString prefix = mountPoint;
+    prefix.replace('/', '%');
+    for (const QString &folder : swapFolders) {
+        for (const QFileInfo &info : QDir(folder).entryInfoList({"*.sw?"}, QDir::Files | QDir::Hidden)) {
+            const QString name = info.fileName();
+            if (!name.startsWith(prefix + '%'))
+                continue;
+            QString file = name.left(name.size() - 4);
+            file.replace('%', '/');
+            swapFile(info.filePath(), file);
+        }
+    }
+
+    // Swap and lock files beside the files, on the drive itself, as far as
+    // time allows.
+    QElapsedTimer clock;
+    clock.start();
+    QDirIterator it(mountPoint, {".*.sw?", ".~lock.*#", ".#*"},
+                    QDir::Files | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+    bool office = false, officeChecked = false;
+    while (it.hasNext() && clock.elapsed() < budgetMs) {
+        const QString path = it.next();
+        const QFileInfo info = it.fileInfo();
+        const QString name = info.fileName();
+        const QString dir = info.path();
+        if (name.startsWith(".~lock.") && name.endsWith('#')) {
+            // LibreOffice's lock names no process; count it while
+            // LibreOffice runs.
+            if (!officeChecked) {
+                officeChecked = true;
+                for (const QString &pid : QDir("/proc").entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+                    const QString program = programOf(pid.toInt());
+                    if (program == "soffice.bin" || program == "soffice")
+                        office = true;
+                }
+            }
+            if (office)
+                add(dir + '/' + name.mid(7, name.size() - 8), QStringLiteral("LibreOffice"), 0, false, false);
+        } else if (name.startsWith(".#")) {
+            // Emacs: a link to "user@host.pid:boot".
+            char raw[256];
+            const ssize_t n = ::readlink(QFile::encodeName(path).constData(), raw, sizeof raw - 1);
+            const QString lock = n > 0 ? QString::fromLocal8Bit(raw, int(n)) : QString();
+            const int pid = lock.section(':', 0, 0).section('.', -1).toInt();
+            if (running(pid))
+                add(dir + '/' + name.mid(2), programOf(pid), pid, false, false);
+        } else if (name.startsWith('.') && name.size() > 5) {
+            swapFile(path, dir + '/' + name.mid(1, name.size() - 5));
+        }
+    }
+
+    // Programs started with a file from the drive.
+    const QString inside = mountPoint.endsWith('/') ? mountPoint : mountPoint + '/';
+    const qint64 self = QCoreApplication::applicationPid();
+    for (const QString &entry : QDir("/proc").entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const int pid = entry.toInt();
+        if (pid <= 0 || pid == self)
+            continue;
+        QFile cmdline(QStringLiteral("/proc/%1/cmdline").arg(pid));
+        if (!cmdline.open(QIODevice::ReadOnly))
+            continue;
+        const QList<QByteArray> args = cmdline.readAll().split('\0');
+        for (int i = 1; i < args.size(); ++i) {
+            const QString arg = QFile::decodeName(args.at(i));
+            if (arg.startsWith(inside) && QFileInfo(arg).isFile()) {
+                bool already = false;
+                for (const OpenWork &w : std::as_const(found))
+                    already |= w.pid == pid || w.file == arg;
+                if (!already)
+                    add(arg, programOf(pid), pid, false, false);
+            }
+        }
+    }
+    return found;
 }
 
 void UDisksEjector::eject(const QString &device, QObject *context, std::function<void(const Result &)> done) {

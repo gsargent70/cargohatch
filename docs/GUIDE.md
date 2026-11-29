@@ -359,6 +359,16 @@ can, powers it off, then says it can be removed safely. A disk built into
 the computer is only unmounted. Tabs on the drive close, as long as **Close
 Tabs When Their Drive Is Removed** is on.
 
+Editors usually read a file and let it go, so a drive can be ejected
+while an editor still has unsaved work from it. Before ejecting, CargoHatch
+looks for signs of that: Neovim's and Vim's swap files, which also say
+whether there are changes not saved; LibreOffice's and Emacs's lock files;
+and programs that were started with a file from the drive. If it finds any,
+it lists them and asks before going on: **Eject Anyway**, or **Cancel** to
+save and close them first. A file an editor has open but saved doesn't
+count, as there's nothing to lose. Not every program leaves a sign, so
+it's worth saving your work before ejecting all the same.
+
 If a program still has a file or folder open on the drive, it can't be
 ejected; CargoHatch lists the programs using it, so you know what to close
 first. Only drives of their own can be ejected: not the one with the system
