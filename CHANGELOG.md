@@ -7,6 +7,10 @@
   narrowest a tab can be, whether tabs shrink to fit before the bar
   scrolls, and the width of tabs down the side. The window shows each
   choice as you make it.
+- Settings → Tabs can show folder icons on tabs, number the tabs, and put
+  the drive's name on tabs for folders on a USB stick, another drive or a
+  network share. Long names can be shortened in the middle, at the end, or
+  by fading out.
 - A user guide, which goes through every feature a task at a time: in
   `docs/GUIDE.md`, and in CargoHatch under Help → User Guide (Shift+F1),
   with its sections down the side and a field to find words in it.

@@ -17,6 +17,13 @@ TabOptions TabOptions::load(QSettings &settings) {
         if (position == kPositions[i])
             o.position = Position(i);
     o.sizing = TabSizing::load(settings);
+    o.tabFolderIcons = settings.value("tabs/folderIcons", o.tabFolderIcons).toBool();
+    o.tabNumbers = settings.value("tabs/numbers", o.tabNumbers).toBool();
+    o.tabDriveNames = settings.value("tabs/driveNames", o.tabDriveNames).toBool();
+    const QString shorten = settings.value("tabs/shorten", "middle").toString();
+    o.tabShortening = shorten == "end"    ? FolderTabBar::Shortening::End
+                      : shorten == "fade" ? FolderTabBar::Shortening::Fade
+                                          : FolderTabBar::Shortening::Middle;
     o.newTabButton = settings.value("tabs/newTabButton", o.newTabButton).toBool();
     o.openNextToCurrent = settings.value("tabs/openNextToCurrent", o.openNextToCurrent).toBool();
     o.closeButtons = settings.value("tabs/closeButtons", o.closeButtons).toBool();
@@ -121,6 +128,12 @@ TabOptions TabOptions::load(QSettings &settings) {
 void TabOptions::save(QSettings &settings) const {
     settings.setValue("tabs/position", kPositions[int(position)]);
     sizing.save(settings);
+    settings.setValue("tabs/folderIcons", tabFolderIcons);
+    settings.setValue("tabs/numbers", tabNumbers);
+    settings.setValue("tabs/driveNames", tabDriveNames);
+    settings.setValue("tabs/shorten", tabShortening == FolderTabBar::Shortening::End    ? "end"
+                                      : tabShortening == FolderTabBar::Shortening::Fade ? "fade"
+                                                                                        : "middle");
     settings.setValue("tabs/newTabButton", newTabButton);
     settings.setValue("tabs/openNextToCurrent", openNextToCurrent);
     settings.setValue("tabs/closeButtons", closeButtons);

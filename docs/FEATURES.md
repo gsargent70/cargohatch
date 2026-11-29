@@ -92,7 +92,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | TAB-03 | Tab sizing: same-size, fixed size, min/max, shrink to fit, vertical width | L | M | Done (unreleased) | Settings → Tabs → Tab Sizes…: same size (widest or a set width), no wider/narrower than, shrink to fit before scrolling, vertical width (widest up to 240 px, or set). Previews live; Cancel restores. Dragging the edge of a vertical bar split out as TAB-21 |
 | TAB-04 | New-tab button; double-click empty bar for a new tab; open new tabs next to the active one | L | S | Done v0.1.0 |  |
 | TAB-05 | Overflow menu when tabs exceed the space | L | S | Done v0.1.0 |  |
-| TAB-06 | Tab label options: drive letter, folder icon, tab index, truncate with "…" | L | S | Idea |  |
+| TAB-06 | Tab label options: drive letter, folder icon, tab index, truncate with "…" | L | S | Done (unreleased) | Settings → Tabs: Show Folder Icons on Tabs (theme icon; lock/link icon wins), Number the Tabs ("1: src", renumbered as tabs move), Show Drive Names on Tabs ("[USBSTICK] photos": block devices and network shares other than the system and home drives; Linux has no drive letters), Shorten Long Names: in the middle, at the end, or by fading out |
 | TAB-07 | Close behaviours: middle-click, double-click, close buttons (small), close on device eject, Lister closes with its last tab | L | M | Done v0.1.0 | Closing tabs on device eject split out as TAB-20 |
 | TAB-08 | **Tab locking**: lock, lock with changes allowed, lock-and-reuse; padlock icon | L | M | Done v0.1.0 |  |
 | TAB-09 | **Linked tabs** across sides (show the pair together) | L | M | Done v0.1.0 |  |
@@ -513,7 +513,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 - **v0.1.0** (pre-release, 2026-11-21): LST-01/02/03/04/06/07/19/20 (in part)/21/26 (in part), TAB-01/02/04/05/07/08/09/10/11/12/13/15/18/19, NAV-01/02
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
-- **Unreleased:** REN-06, REN-09, CFG-17, TAB-03
+- **Unreleased:** REN-06, REN-09, CFG-17, TAB-03, TAB-06
 
 ---
 

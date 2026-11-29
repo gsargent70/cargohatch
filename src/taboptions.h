@@ -34,6 +34,13 @@ struct TabOptions {
 
     Position position = Position::Top;
     TabSizing sizing;
+    // What tab labels show besides the name (TAB-06): the folder's icon,
+    // the tab's number, and for a folder on another drive, the drive's name;
+    // and how a long name is shortened.
+    bool tabFolderIcons = false;
+    bool tabNumbers = false;
+    bool tabDriveNames = false;
+    FolderTabBar::Shortening tabShortening = FolderTabBar::Shortening::Middle;
     bool newTabButton = true;
     // New tabs open beside the current one rather than at the end.
     bool openNextToCurrent = false;

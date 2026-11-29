@@ -938,6 +938,22 @@ void MainWindow::createActions() {
     m_optSwitcher = option(m_tabSettingsMenu, &TabOptions::ctrlTabSwitcher);
     m_tabSettingsMenu->addSeparator();
     m_tabSizes = action(m_tabSettingsMenu, {}, [this] { editTabSizes(); });
+    m_optTabIcons = option(m_tabSettingsMenu, &TabOptions::tabFolderIcons);
+    m_optTabNumbers = option(m_tabSettingsMenu, &TabOptions::tabNumbers);
+    m_optTabDrives = option(m_tabSettingsMenu, &TabOptions::tabDriveNames);
+    m_shortenMenu = m_tabSettingsMenu->addMenu(QString());
+    auto *shortenings = new QActionGroup(this);
+    for (int i = 0; i < 3; ++i) {
+        QAction *a = m_shortenMenu->addAction(QString());
+        a->setCheckable(true);
+        shortenings->addAction(a);
+        m_shortenActions << a;
+        connect(a, &QAction::triggered, this, [this, i] {
+            TabOptions options = m_options;
+            options.tabShortening = FolderTabBar::Shortening(i);
+            setTabOptions(options);
+        });
+    }
     m_viewerSettingsMenu = m_settingsMenu->addMenu(QString());
     choice(m_viewerSettingsMenu, &TabOptions::viewerKeepLast, QT_TR_NOOP("Keep the Last Item When Nothing Is Selected"));
     choice(m_viewerSettingsMenu, &TabOptions::viewerWrap, QT_TR_NOOP("Wrap Long Lines of Text"));
@@ -1115,6 +1131,10 @@ void MainWindow::updateOptionActions() {
     m_optCloseWithLastTab->setChecked(m_options.closeWindowWithLastTab);
     m_optFindExisting->setChecked(m_options.findExistingTab);
     m_optSwitcher->setChecked(m_options.ctrlTabSwitcher);
+    m_optTabIcons->setChecked(m_options.tabFolderIcons);
+    m_optTabNumbers->setChecked(m_options.tabNumbers);
+    m_optTabDrives->setChecked(m_options.tabDriveNames);
+    m_shortenActions.at(int(m_options.tabShortening))->setChecked(true);
 }
 
 void MainWindow::closeLastTab(int side) {
@@ -1704,6 +1724,15 @@ void MainWindow::retranslate() {
     m_optCloseWithLastTab->setText(tr("Closing Last Tab Closes Window"));
     m_optSwitcher->setText(tr("Ctrl+Tab Opens Switcher"));
     m_tabSizes->setText(tr("Tab Sizes…"));
+    m_optTabIcons->setText(tr("Show Folder Icons on Tabs"));
+    m_optTabNumbers->setText(tr("Number the Tabs"));
+    m_optTabDrives->setText(tr("Show Drive Names on Tabs"));
+    m_optTabDrives->setToolTip(tr("For folders on a drive other than the system's, such as a USB stick or a "
+                                  "network share"));
+    m_shortenMenu->setTitle(tr("Shorten Long Names"));
+    m_shortenActions.at(0)->setText(tr("In the Middle"));
+    m_shortenActions.at(1)->setText(tr("At the End"));
+    m_shortenActions.at(2)->setText(tr("By Fading Out"));
     m_viewerSettingsMenu->setTitle(tr("Viewer Pane"));
     m_windowSettingsMenu->setTitle(tr("Windows"));
     m_rememberOnClose->setText(tr("Remember Window on Close"));

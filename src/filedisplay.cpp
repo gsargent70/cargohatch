@@ -4,8 +4,10 @@
 
 #include <QApplication>
 #include <QBoxLayout>
+#include <QDir>
 #include <QEvent>
 #include <QFileIconProvider>
+#include <QStorageInfo>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QLabel>
@@ -107,6 +109,7 @@ FileDisplay::FileDisplay(QWidget *parent)
         m_stack->removeWidget(moved);
         m_stack->insertWidget(to, moved);
         m_stack->setCurrentIndex(m_tabBar->currentIndex());
+        updateNumbers();
     });
     connect(m_tabBar, &QWidget::customContextMenuRequested, this, &FileDisplay::showTabMenu);
 
@@ -142,6 +145,7 @@ void FileDisplay::setOptions(const TabOptions &options) {
     m_options = options;
     m_newTabButton->setVisible(options.newTabButton);
     m_tabBar->setSizing(options.sizing);
+    m_tabBar->setShortening(options.tabShortening);
     if (moved)
         rebuildLayout();
     for (int i = 0; i < tabCount(); ++i) {
@@ -385,6 +389,7 @@ FolderTab *FileDisplay::takeTab(int index) {
     taken->setParent(nullptr);
     if (tabCount() > 0)
         m_stack->setCurrentIndex(m_tabBar->currentIndex());
+    updateNumbers();
     updateCloseButtons();
     scheduleOverflowCheck();
     emit tabCountChanged();
@@ -399,6 +404,7 @@ void FileDisplay::insertTab(FolderTab *tab, int index) {
     if (m_options.closeButtons)
         addCloseButton(tab);
     updateTabLabel(tab);
+    updateNumbers();
     m_tabBar->setCurrentIndex(at);
     m_stack->setCurrentIndex(at);
     updateCloseButtons();
@@ -453,7 +459,14 @@ void FileDisplay::updateTabLabel(FolderTab *tab) {
     const int index = indexOf(tab);
     if (index < 0)
         return;
-    m_tabBar->setTabText(index, escaped(tab->displayName()));
+    QString label = tab->displayName();
+    if (m_options.tabDriveNames) {
+        if (const QString drive = driveName(tab->currentPath()); !drive.isEmpty())
+            label = tr("[%1] %2", "a drive's name, then a folder's").arg(drive, label);
+    }
+    if (m_options.tabNumbers)
+        label = tr("%1: %2", "a tab's number, then its label").arg(index + 1).arg(label);
+    m_tabBar->setTabText(index, escaped(label));
     QStringList tip{tab->currentPath()};
     switch (tab->lock()) {
     case FolderTab::Lock::Locked:
@@ -471,12 +484,47 @@ void FileDisplay::updateTabLabel(FolderTab *tab) {
     if (tab->linkedTab())
         tip << tr("Linked with %1 on the other side").arg(tab->linkedTab()->displayName());
     m_tabBar->setTabToolTip(index, tip.join('\n'));
-    m_tabBar->setTabIcon(index, tab->isLocked()     ? Icons::padlock(palette())
-                                : tab->linkedTab() ? Icons::link(palette())
-                                                   : QIcon());
+    // A lock or a link says more than the folder's icon, so it shows
+    // instead.
+    m_tabBar->setTabIcon(index, tab->isLocked()           ? Icons::padlock(palette())
+                                : tab->linkedTab()       ? Icons::link(palette())
+                                : m_options.tabFolderIcons ? folderIcon(tab->currentPath())
+                                                         : QIcon());
     const QString colorName = !tab->colorName().isEmpty() ? tab->colorName() : m_options.colorFor(tab->currentPath());
     m_tabBar->setTabColor(index, colorName.isEmpty() ? QColor() : hue(colorName));
     scheduleOverflowCheck();
+}
+
+void FileDisplay::updateNumbers() {
+    if (!m_options.tabNumbers)
+        return;
+    for (int i = 0; i < tabCount(); ++i)
+        updateTabLabel(tab(i));
+}
+
+QString FileDisplay::driveName(const QString &path) {
+    // Only real drives and network shares: the drive holding the system or
+    // the home folder is where most folders are, and isn't worth saying,
+    // and /proc, /tmp and the like aren't drives at all.
+    static const QStringList network{"nfs", "nfs4", "cifs", "smb3", "fuse.sshfs", "fuse.rclone", "9p"};
+    const QStorageInfo storage(path);
+    if (!storage.isValid() || storage.isRoot() || storage.rootPath() == QStorageInfo(QDir::homePath()).rootPath())
+        return {};
+    if (!storage.device().startsWith("/dev/") && !network.contains(QString::fromLatin1(storage.fileSystemType())))
+        return {};
+    // A tab on the drive's own top folder already shows its name.
+    if (QDir(path) == QDir(storage.rootPath()))
+        return {};
+    const QString name = storage.name();
+    return name.isEmpty() ? QFileInfo(storage.rootPath()).fileName() : name;
+}
+
+QIcon FileDisplay::folderIcon(const QString &path) {
+    // The theme's icon for this folder, so Home, Downloads and the like get
+    // their own where the theme has them.
+    static QFileIconProvider provider;
+    const QIcon icon = provider.icon(QFileInfo(path));
+    return icon.isNull() ? provider.icon(QFileIconProvider::Folder) : icon;
 }
 
 void FileDisplay::addCloseButton(FolderTab *tab) {

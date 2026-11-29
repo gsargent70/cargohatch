@@ -51,6 +51,10 @@ public:
     FolderTab *restoreTab(const ListerState::Tab &state, int index);
     // What restoreTab() needs to bring `tab` back.
     static ListerState::Tab tabState(const FolderTab *tab);
+    // For tab labels (TAB-06): the name of the drive `path` is on, if it's
+    // a drive other than the system's or home's; and the folder's icon.
+    static QString driveName(const QString &path);
+    static QIcon folderIcon(const QString &path);
     // Opens `path` in a new tab at `index` (or where new tabs go), or, with
     // the option on, switches to a tab already showing it (TAB-15).
     FolderTab *openInNewTab(const QString &path, int index = -1);
@@ -120,6 +124,8 @@ private:
     void applySortOptions(FolderTab *tab) const;
     void connectTab(FolderTab *tab);
     void updateTabLabel(FolderTab *tab);
+    // With tab numbers showing, every label changes when tabs move.
+    void updateNumbers();
     void showTabMenu(const QPoint &pos);
     void openRedirected(FolderTab *from, const QString &path);
     QColor hue(const QString &name) const;

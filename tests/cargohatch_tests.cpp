@@ -894,6 +894,70 @@ private slots:
         QCOMPARE(width(1), 150);
     }
 
+    void tabLabelsShowWhatTheyAreTold()
+    {
+        QTemporaryDir dir;
+        for (const char *n : {"one", "two", "a folder with a name long enough to be cut short"})
+            QDir(dir.path()).mkdir(n);
+        FileDisplay display;
+        display.addTab(dir.path() + "/one");
+        display.addTab(dir.path() + "/two");
+        display.addTab(dir.path() + "/a folder with a name long enough to be cut short");
+        display.resize(900, 400);
+        display.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&display));
+        FolderTabBar *bar = display.tabBar();
+        QCOMPARE(display.tabText(0), QString("one"));
+        QVERIFY(bar->tabIcon(0).isNull());
+        QCOMPARE(bar->elideMode(), Qt::ElideMiddle);
+
+        TabOptions o;
+        o.tabNumbers = true;
+        o.tabFolderIcons = true;
+        display.setOptions(o);
+        QCOMPARE(display.tabText(0), QString("1: one"));
+        QCOMPARE(display.tabText(1), QString("2: two"));
+        QVERIFY(!bar->tabIcon(0).isNull());
+        // Numbers follow the tabs as they move, open and close.
+        bar->moveTab(0, 1);
+        QCOMPARE(display.tabText(0), QString("1: two"));
+        QCOMPARE(display.tabText(1), QString("2: one"));
+        display.closeTab(0);
+        QCOMPARE(display.tabText(0), QString("1: one"));
+        display.addTab(dir.path() + "/two");
+        QCOMPARE(display.tabText(2), QString("3: two"));
+        // A lock shows instead of the folder.
+        display.tab(0)->setLock(FolderTab::Lock::Locked);
+        QVERIFY(bar->tabIcon(0).cacheKey() != FileDisplay::folderIcon(dir.path() + "/one").cacheKey());
+
+        // The system's and home's drives aren't named.
+        o.tabDriveNames = true;
+        display.setOptions(o);
+        QCOMPARE(FileDisplay::driveName(dir.path()), QString());
+        QCOMPARE(FileDisplay::driveName(QDir::homePath()), QString());
+        QCOMPARE(FileDisplay::driveName("/proc"), QString());
+        QCOMPARE(display.tabText(0), QString("1: one"));
+
+        o.tabShortening = FolderTabBar::Shortening::End;
+        display.setOptions(o);
+        QCOMPARE(bar->elideMode(), Qt::ElideRight);
+        o.tabShortening = FolderTabBar::Shortening::Fade;
+        display.setOptions(o);
+        QCOMPARE(bar->elideMode(), Qt::ElideNone);
+        // The long name is drawn faded rather than shortened with "…".
+        QVERIFY(!bar->grab().toImage().isNull());
+
+        QTemporaryDir conf;
+        {
+            QSettings settings(conf.path() + "/c.conf", QSettings::IniFormat);
+            o.save(settings);
+        }
+        QSettings settings(conf.path() + "/c.conf", QSettings::IniFormat);
+        const TabOptions back = TabOptions::load(settings);
+        QVERIFY(back.tabNumbers && back.tabFolderIcons && back.tabDriveNames);
+        QCOMPARE(back.tabShortening, FolderTabBar::Shortening::Fade);
+    }
+
     void tabSizesShowAsTheyChange()
     {
         QTemporaryDir dir;

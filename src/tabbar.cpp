@@ -1,5 +1,6 @@
 #include "tabbar.h"
 
+#include <QLinearGradient>
 #include <QPainter>
 #include <QProxyStyle>
 #include <QSettings>
@@ -15,20 +16,59 @@ bool verticalShape(QTabBar::Shape shape) {
 // Lays out and draws the inside of a vertical tab as if the tab were on top:
 // text left to right, buttons at the right-hand end. The tab's outline is
 // still drawn for its real side.
+//
+// It also fades out the end of a name too long for its tab, when asked to
+// (TAB-06), rather than cutting it short with "…".
 class HorizontalLabelStyle : public QProxyStyle {
 public:
     void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
                      const QWidget *widget) const override {
         if (element == CE_TabBarTabLabel) {
-            if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option);
-                tab && verticalShape(tab->shape)) {
+            if (const auto *tab = qstyleoption_cast<const QStyleOptionTab *>(option)) {
                 QStyleOptionTab flat(*tab);
-                flat.shape = QTabBar::RoundedNorth;
-                QProxyStyle::drawControl(element, &flat, painter, widget);
+                if (verticalShape(tab->shape))
+                    flat.shape = QTabBar::RoundedNorth;
+                const auto *bar = qobject_cast<const FolderTabBar *>(widget);
+                const bool fade = bar && bar->shortening() == FolderTabBar::Shortening::Fade;
+                if (!fade || !drawFaded(flat, painter, widget))
+                    QProxyStyle::drawControl(element, &flat, painter, widget);
                 return;
             }
         }
         QProxyStyle::drawControl(element, option, painter, widget);
+    }
+
+    // Draws the label with the end of its name fading away, if the name is
+    // too long to fit; false if it fits and needs nothing special.
+    bool drawFaded(const QStyleOptionTab &tab, QPainter *painter, const QWidget *widget) const {
+        const QRect textRect = subElementRect(SE_TabBarTabText, &tab, widget);
+        QString plain = tab.text;
+        plain.replace(QLatin1String("&&"), QLatin1String("&"));
+        if (textRect.width() <= 0 || tab.fontMetrics.horizontalAdvance(plain) <= textRect.width())
+            return false;
+        // The icon and anything else, without the text.
+        QStyleOptionTab bare(tab);
+        bare.text.clear();
+        QProxyStyle::drawControl(CE_TabBarTabLabel, &bare, painter, widget);
+
+        const qreal ratio = painter->device()->devicePixelRatioF();
+        QImage text(textRect.size() * ratio, QImage::Format_ARGB32_Premultiplied);
+        text.setDevicePixelRatio(ratio);
+        text.fill(Qt::transparent);
+        QPainter p(&text);
+        p.setFont(painter->font());
+        const QRect area(QPoint(), textRect.size());
+        proxy()->drawItemText(&p, area, Qt::AlignLeft | Qt::AlignVCenter | Qt::TextShowMnemonic, tab.palette,
+                              tab.state & State_Enabled, tab.text, QPalette::WindowText);
+        const int band = qMin(area.width() / 2, 3 * tab.fontMetrics.averageCharWidth());
+        QLinearGradient gradient(area.right() - band, 0, area.right(), 0);
+        gradient.setColorAt(0, Qt::black);
+        gradient.setColorAt(1, Qt::transparent);
+        p.setCompositionMode(QPainter::CompositionMode_DestinationIn);
+        p.fillRect(QRect(area.right() - band, 0, band + 1, area.height()), gradient);
+        p.end();
+        painter->drawImage(textRect.topLeft(), text);
+        return true;
     }
 
     QRect subElementRect(SubElement element, const QStyleOption *option, const QWidget *widget) const override {
@@ -103,6 +143,14 @@ void TabSizing::save(QSettings &settings) const {
     settings.setValue("tabs/shrinkToFit", shrinkToFit);
     settings.setValue("tabs/verticalFixed", verticalFixed);
     settings.setValue("tabs/verticalWidth", verticalWidth);
+}
+
+void FolderTabBar::setShortening(Shortening how) {
+    m_shortening = how;
+    setElideMode(how == Shortening::Middle ? Qt::ElideMiddle
+                 : how == Shortening::End  ? Qt::ElideRight
+                                           : Qt::ElideNone);
+    update();
 }
 
 FolderTabBar::FolderTabBar(QWidget *parent) : QTabBar(parent) {

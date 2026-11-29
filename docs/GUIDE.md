@@ -184,6 +184,21 @@ Cancel puts them back as they were.
 
 **Restore Defaults** sets every choice back to how tabs start out.
 
+Further down **Settings → Tabs** are choices for what a tab shows:
+
+- **Show Folder Icons on Tabs**: the folder's icon, which is the theme's
+  own for Home, Downloads and the like. A locked or linked tab shows its
+  padlock or link instead.
+- **Number the Tabs**: `1: src`, `2: Downloads` and so on, in order along
+  the bar. The numbers update as tabs move.
+- **Show Drive Names on Tabs**: for a folder on another drive, such as a
+  USB stick or a network share, the drive's name comes first:
+  `[USBSTICK] photos`. Folders on the drive with the system or your home
+  folder don't get one.
+- **Shorten Long Names**: a name too long for its tab is cut **In the
+  Middle** with "…" (so the start and end both show), **At the End** with
+  "…", or **By Fading Out** towards the end.
+
 ## Windows and layouts
 
 - **File → New Window** (Ctrl+N), and **Window → Duplicate Window** for one

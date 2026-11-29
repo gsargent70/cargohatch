@@ -60,6 +60,11 @@ public:
     void setSizing(const TabSizing &sizing);
     TabSizing sizing() const { return m_sizing; }
 
+    // How a name too long for its tab is shortened (TAB-06).
+    enum class Shortening { Middle, End, Fade };
+    void setShortening(Shortening how);
+    Shortening shortening() const { return m_shortening; }
+
     QSize minimumSizeHint() const override;
 
     // A tab's colour, drawn as a band along its outer edge (TAB-10). An
@@ -78,4 +83,5 @@ private:
     QSize naturalSize(int index) const;
 
     TabSizing m_sizing;
+    Shortening m_shortening = Shortening::Middle;
 };
