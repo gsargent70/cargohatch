@@ -127,7 +127,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | NAV-12 | Limit path / root lock (`LIMITPATH`): the tab can't leave a subtree | L | S | Idea |  |
 | NAV-13 | Go to containing folder of a selected item, shortcut or search result | L | S | Idea |  |
 | NAV-14 | Mouse: wheel+Shift for back/forward, side buttons | L | S | Idea |  |
-| NAV-15 | Eject device from Go | A (udisks) | S | Idea |  |
+| NAV-15 | **Eject a drive from CargoHatch**: Eject on a drive's right-click menu in the folder tree, and Go → Eject This Drive for the current folder's drive. Unmounts through udisks2 (no root), then powers a USB stick off so it's safe to pull out; says which program is still using it if the drive is busy. Tabs on it close (TAB-20) | A (udisks) | S | Planned | Asked for 2026-11-29: there's no way to eject from inside CargoHatch. Was "Eject device from Go" |
 | NAV-16 | Open a folder in the app from other programs (CLI, desktop file, "Open in…" handler); replace the default file manager for folders | A (xdg-mime inode/directory) | M | Idea |  |
 | NAV-17 | Complete network server names in the path field | L | S | Idea | Split from NAV-03; needs NET-01 |
 | NAV-18 | Typing or passing a **file's path** opens its folder with the file selected | L | S | Done v0.2.0 | Was IDEA-12. In the location bar, on the command line, and for locked tabs. A hidden file says why it can't be seen |
