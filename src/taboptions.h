@@ -41,6 +41,12 @@ struct TabOptions {
     bool tabNumbers = false;
     bool tabDriveNames = false;
     FolderTabBar::Shortening tabShortening = FolderTabBar::Shortening::Middle;
+    // Tabs out of sight keep their lists up to date as files change, or
+    // catch up when they're shown (TAB-16).
+    bool updateBackgroundTabs = true;
+    // Holding dragged files over a tab switches to it after this long, in
+    // milliseconds; 0 never does (TAB-17).
+    int tabDragSwitchMs = 700;
     bool newTabButton = true;
     // New tabs open beside the current one rather than at the end.
     bool openNextToCurrent = false;

@@ -14,6 +14,11 @@
 - Tabs → Split Tabs to the Right moves a tab and every tab after it to the
   other side, or to a new window, keeping their history, views and locks.
   It's on each tab's right-click menu too.
+- Settings → Tabs → Update Background Tabs as Files Change can be turned
+  off, so tabs out of sight catch up when shown rather than as files change.
+- Holding dragged files over a tab still switches to it, and Settings →
+  Tabs → Switch to a Tab When Dragging Over It sets how long that takes, or
+  turns it off.
 - Names on tabs down the left or right line up at the left, rather than
   each being centred.
 - A user guide, which goes through every feature a task at a time: in

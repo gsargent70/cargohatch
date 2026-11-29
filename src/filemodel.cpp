@@ -63,7 +63,27 @@ FileModel::FileModel(QObject *parent) : QAbstractTableModel(parent) {
     m_refreshTimer.setSingleShot(true);
     m_refreshTimer.setInterval(250);
     connect(&m_refreshTimer, &QTimer::timeout, this, &FileModel::refresh);
-    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_refreshTimer.start(); });
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] {
+        if (m_paused)
+            m_stale = true;
+        else
+            m_refreshTimer.start();
+    });
+}
+
+void FileModel::setPaused(bool paused) {
+    if (paused == m_paused)
+        return;
+    m_paused = paused;
+    if (paused) {
+        if (m_refreshTimer.isActive()) {
+            m_refreshTimer.stop();
+            m_stale = true;
+        }
+    } else if (m_stale) {
+        m_stale = false;
+        refresh();
+    }
 }
 
 QList<FileEntry> FileModel::readFolder(const QString &path) {
@@ -152,6 +172,7 @@ void FileModel::setFolder(const QString &path) {
     ++m_thumbnailGeneration;
     endResetModel();
     ++m_generation;
+    m_stale = false;
     if (!path.isEmpty())
         m_watcher.addPath(path);
     startRead(false);

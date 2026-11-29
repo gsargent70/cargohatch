@@ -185,10 +185,19 @@ FileDropTarget::FileDropTarget(QWidget *area, Finder placeAt)
     area->setAcceptDrops(true);
     area->installEventFilter(this);
     m_hoverTimer.setSingleShot(true);
+    m_hoverDelay = kHoverMs;
     m_hoverTimer.setInterval(kHoverMs);
     connect(&m_hoverTimer, &QTimer::timeout, this, [this] { m_hover(m_pos); });
     m_scrollTimer.setInterval(kScrollMs);
     connect(&m_scrollTimer, &QTimer::timeout, this, [this] { scrollNear(m_pos); });
+}
+
+void FileDropTarget::setHoverDelay(int ms) {
+    m_hoverDelay = qMax(0, ms);
+    if (m_hoverDelay > 0)
+        m_hoverTimer.setInterval(m_hoverDelay);
+    else
+        m_hoverTimer.stop();
 }
 
 bool FileDropTarget::eventFilter(QObject *watched, QEvent *event) {
@@ -311,7 +320,7 @@ FileDrag::Action FileDropTarget::consider(QDropEvent *event) {
     }
     if (place.folder != m_place.folder || place.rect != m_place.rect) {
         m_hoverTimer.stop();
-        if (m_hover && !place.folder.isEmpty())
+        if (m_hover && m_hoverDelay > 0 && !place.folder.isEmpty())
             m_hoverTimer.start();
     }
     m_place = place;

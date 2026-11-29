@@ -5,6 +5,7 @@
 #include "listerstate.h"
 #include "taboptions.h"
 
+class FileDropTarget;
 class FolderTab;
 class FolderTabBar;
 class History;
@@ -120,6 +121,8 @@ signals:
 
 protected:
     void changeEvent(QEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+    void hideEvent(QHideEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
@@ -146,6 +149,10 @@ private:
     void checkOverflow();
 
     FolderTabBar *m_tabBar;
+    FileDropTarget *m_tabDrops = nullptr;
+    // Pauses the lists of tabs out of sight, when background tabs don't
+    // update (TAB-16).
+    void updatePausing();
     QStackedWidget *m_stack;
     QWidget *m_header;
     QWidget *m_strip;

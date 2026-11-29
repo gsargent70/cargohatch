@@ -70,6 +70,11 @@ public:
     // Reads the folder again and merges the differences.
     void refresh();
     bool isLoading() const { return m_loading; }
+    // While paused, changes on disk are noted but not read; resuming reads
+    // the folder again if anything changed (TAB-16, for tabs out of sight).
+    void setPaused(bool paused);
+    bool isPaused() const { return m_paused; }
+    bool isStale() const { return m_stale; }
 
     const FileEntry &entry(int row) const { return m_entries.at(row); }
     QString filePath(int row) const;
@@ -136,6 +141,8 @@ private:
     int m_generation = 0;
     bool m_loading = false;
     bool m_rereadWanted = false;
+    bool m_paused = false;
+    bool m_stale = false;
     QFileSystemWatcher m_watcher;
     QTimer m_refreshTimer;
     SortOptions m_sortOptions;

@@ -20,6 +20,8 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.tabFolderIcons = settings.value("tabs/folderIcons", o.tabFolderIcons).toBool();
     o.tabNumbers = settings.value("tabs/numbers", o.tabNumbers).toBool();
     o.tabDriveNames = settings.value("tabs/driveNames", o.tabDriveNames).toBool();
+    o.updateBackgroundTabs = settings.value("tabs/updateBackground", o.updateBackgroundTabs).toBool();
+    o.tabDragSwitchMs = qBound(0, settings.value("tabs/dragSwitchMs", o.tabDragSwitchMs).toInt(), 5000);
     const QString shorten = settings.value("tabs/shorten", "middle").toString();
     o.tabShortening = shorten == "end"    ? FolderTabBar::Shortening::End
                       : shorten == "fade" ? FolderTabBar::Shortening::Fade
@@ -129,6 +131,8 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("tabs/position", kPositions[int(position)]);
     sizing.save(settings);
     settings.setValue("tabs/folderIcons", tabFolderIcons);
+    settings.setValue("tabs/updateBackground", updateBackgroundTabs);
+    settings.setValue("tabs/dragSwitchMs", tabDragSwitchMs);
     settings.setValue("tabs/numbers", tabNumbers);
     settings.setValue("tabs/driveNames", tabDriveNames);
     settings.setValue("tabs/shorten", tabShortening == FolderTabBar::Shortening::End    ? "end"

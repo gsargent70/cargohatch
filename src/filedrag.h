@@ -111,6 +111,9 @@ public:
     FileDropTarget(QWidget *area, Finder placeAt);
     // Called when files have been held over one place for a moment.
     void setHover(std::function<void(const QPoint &)> hover) { m_hover = std::move(hover); }
+    // How long "a moment" is, in milliseconds; 0 never calls it.
+    void setHoverDelay(int ms);
+    int hoverDelay() const { return m_hoverDelay; }
 
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
@@ -130,6 +133,7 @@ private:
     std::function<void(const QPoint &)> m_hover;
     QPointer<QWidget> m_marker;
     QTimer m_hoverTimer;
+    int m_hoverDelay;
     QTimer m_scrollTimer;
     QPoint m_pos;
     QStringList m_paths;

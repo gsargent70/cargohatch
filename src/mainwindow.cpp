@@ -11,6 +11,7 @@
 #include <QKeyEvent>
 #include <QInputDialog>
 #include <QLabel>
+#include <QLocale>
 #include <QMessageBox>
 #include <QMenuBar>
 #include <QPushButton>
@@ -43,6 +44,10 @@
 #include "terminal.h"
 #include "renamedialog.h"
 #include "viewerpane.h"
+
+// Choices for switching to a tab files are dragged over (TAB-17), in
+// milliseconds.
+static constexpr int kDragSwitchTimes[] = {0, 400, 700, 1500};
 
 MainWindow::MainWindow(const QString &startPath, QSettings *settings, QWidget *parent)
     : MainWindow(ListerState::startingIn(settings ? ListerState::load(*settings, "lister") : ListerState(), startPath),
@@ -947,6 +952,20 @@ void MainWindow::createActions() {
     m_optTabIcons = option(m_tabSettingsMenu, &TabOptions::tabFolderIcons);
     m_optTabNumbers = option(m_tabSettingsMenu, &TabOptions::tabNumbers);
     m_optTabDrives = option(m_tabSettingsMenu, &TabOptions::tabDriveNames);
+    m_optBackgroundTabs = option(m_tabSettingsMenu, &TabOptions::updateBackgroundTabs);
+    m_dragSwitchMenu = m_tabSettingsMenu->addMenu(QString());
+    auto *dragSwitches = new QActionGroup(this);
+    for (int ms : kDragSwitchTimes) {
+        QAction *a = m_dragSwitchMenu->addAction(QString());
+        a->setCheckable(true);
+        a->setData(ms);
+        dragSwitches->addAction(a);
+        connect(a, &QAction::triggered, this, [this, ms] {
+            TabOptions options = m_options;
+            options.tabDragSwitchMs = ms;
+            setTabOptions(options);
+        });
+    }
     m_shortenMenu = m_tabSettingsMenu->addMenu(QString());
     auto *shortenings = new QActionGroup(this);
     for (int i = 0; i < 3; ++i) {
@@ -1141,6 +1160,9 @@ void MainWindow::updateOptionActions() {
     m_optTabNumbers->setChecked(m_options.tabNumbers);
     m_optTabDrives->setChecked(m_options.tabDriveNames);
     m_shortenActions.at(int(m_options.tabShortening))->setChecked(true);
+    m_optBackgroundTabs->setChecked(m_options.updateBackgroundTabs);
+    for (QAction *a : m_dragSwitchMenu->actions())
+        a->setChecked(a->data().toInt() == m_options.tabDragSwitchMs);
 }
 
 void MainWindow::closeLastTab(int side) {
@@ -1785,6 +1807,13 @@ void MainWindow::retranslate() {
     m_optTabDrives->setText(tr("Show Drive Names on Tabs"));
     m_optTabDrives->setToolTip(tr("For folders on a drive other than the system's, such as a USB stick or a "
                                   "network share"));
+    m_optBackgroundTabs->setText(tr("Update Background Tabs as Files Change"));
+    m_optBackgroundTabs->setToolTip(tr("Off, tabs you can't see catch up when you switch to them"));
+    m_dragSwitchMenu->setTitle(tr("Switch to a Tab When Dragging Over It"));
+    for (QAction *a : m_dragSwitchMenu->actions()) {
+        const int ms = a->data().toInt();
+        a->setText(ms == 0 ? tr("Never") : tr("After %1 Seconds").arg(QLocale().toString(ms / 1000.0, 'g', 2)));
+    }
     m_shortenMenu->setTitle(tr("Shorten Long Names"));
     m_shortenActions.at(0)->setText(tr("In the Middle"));
     m_shortenActions.at(1)->setText(tr("At the End"));

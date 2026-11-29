@@ -193,7 +193,7 @@ Cancel puts them back as they were.
 
 **Restore Defaults** sets every choice back to how tabs start out.
 
-Further down **Settings → Tabs** are choices for what a tab shows:
+Further down **Settings → Tabs** are more choices for tabs:
 
 - **Show Folder Icons on Tabs**: the folder's icon, which is the theme's
   own for Home, Downloads and the like. A locked or linked tab shows its
@@ -204,6 +204,16 @@ Further down **Settings → Tabs** are choices for what a tab shows:
   USB stick or a network share, the drive's name comes first:
   `[USBSTICK] photos`. Folders on the drive with the system or your home
   folder don't get one.
+- **Update Background Tabs as Files Change**: on, as it starts, every tab
+  keeps its list up to date as files are added, changed or removed, even
+  tabs you can't see. Turn it off and only the tabs showing do; the others
+  catch up when you switch to them. That saves work when many tabs show
+  folders that change a lot, such as a downloads or build folder.
+- **Switch to a Tab When Dragging Over It**: hold dragged files over a tab
+  and it comes to the front, so you can drop them into its folder. Choose
+  how long you hold first: **After 0.4 Seconds**, **After 0.7 Seconds** (as
+  it starts) or **After 1.5 Seconds**, or **Never**, to drop onto the tab
+  itself without it switching.
 - **Shorten Long Names**: a name too long for its tab is cut **In the
   Middle** with "…" (so the start and end both show), **At the End** with
   "…", or **By Fading Out** towards the end.

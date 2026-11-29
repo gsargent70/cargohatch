@@ -102,8 +102,8 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | TAB-13 | **Tab groups**: save and load named sets of tabs (per side, with formats, active tab, locks, links, colours) | L | M | Done v0.1.0 |  |
 | TAB-14 | Split tabs to the right into dual display or a new Lister | L | M | Done (unreleased) | Tabs → Split Tabs to the Right → To the Other Side / To a New Window, also on the tab's right-click menu. The chosen tab and those after it move; not on the first tab. Other side: turns dual on (adding no tab of its own), appends after its tabs. New window: saved and reopened like Duplicate Window, keeps the window's tree/viewer choices. History, views, names, colours, locks kept; links dropped |
 | TAB-15 | Find an existing tab for a folder instead of opening a duplicate | L | S | Done v0.1.0 |  |
-| TAB-16 | Per-tab format lock; process file changes in background tabs | L | M | Idea |  |
-| TAB-17 | Drag over a tab to activate it after a delay | L | S | Idea |  |
+| TAB-16 | Per-tab format lock; process file changes in background tabs | L | M | Done (unreleased) | Background half: Settings → Tabs → Update Background Tabs as Files Change (on by default, as before). Off, tabs out of sight (or on a hidden side) note changes and read the folder again when shown. Per-tab format lock folded into FMT-06: tabs already keep their own format, and nothing changes it while navigating until folder formats (FMT-01) exist |
+| TAB-17 | Drag over a tab to activate it after a delay | L | S | Done (unreleased) | Switching on hover was already there at a fixed 0.7 s; Settings → Tabs → Switch to a Tab When Dragging Over It: Never, 0.4, 0.7 (default) or 1.5 s |
 | TAB-18 | Tab home folder (first folder, or a specific folder); `Go HOMEDIR` | L | S | Done v0.1.0 |  |
 | TAB-19 | Tab list menu, tab switcher popup | L | M | Done v0.1.0 |  |
 | TAB-20 | Close tabs whose device is ejected | A (udisks) | S | Idea | Split from TAB-07 |
@@ -183,7 +183,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | FMT-03 | **Wildcard/regex path formats** (e.g. `*/Photos*` → thumbnails) | L | M | Idea |  |
 | FMT-04 | **Content-type formats**: auto-format when ≥ N% of files are images/music/video, with thresholds | L | M | Idea |  |
 | FMT-05 | Automatically remember edited formats (LRU cap, clear) | L | M | Idea |  |
-| FMT-06 | Format lock (stop formats changing while navigating) per tab or side | L | S | Idea |  |
+| FMT-06 | Format lock (stop formats changing while navigating) per tab or side | L | S | Idea | Includes the per-tab format lock from TAB-16; needs FMT-01 |
 | FMT-07 | Share a format to or from the clipboard (text) | L | S | Idea |  |
 | FMT-08 | Per-folder toolbars, labels and tab colours (folder-matched settings) | L | M | Idea |  |
 
@@ -514,7 +514,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 - **v0.1.0** (pre-release, 2026-11-21): LST-01/02/03/04/06/07/19/20 (in part)/21/26 (in part), TAB-01/02/04/05/07/08/09/10/11/12/13/15/18/19, NAV-01/02
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
-- **Unreleased:** REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14
+- **Unreleased:** REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14, TAB-16, TAB-17
 
 ---
 

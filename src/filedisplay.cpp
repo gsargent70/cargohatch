@@ -73,7 +73,7 @@ FileDisplay::FileDisplay(QWidget *parent)
     m_tabBar->setContextMenuPolicy(Qt::CustomContextMenu);
     m_tabBar->installEventFilter(this);
     // Files can be dropped on a tab, or held over it to show its folder.
-    auto *drops = new FileDropTarget(m_tabBar, [this](const QPoint &pos) -> FileDropTarget::Place {
+    auto *drops = m_tabDrops = new FileDropTarget(m_tabBar, [this](const QPoint &pos) -> FileDropTarget::Place {
         const int index = m_tabBar->tabAt(pos);
         return index < 0 ? FileDropTarget::Place{} : FileDropTarget::Place{tab(index)->currentPath(), m_tabBar->tabRect(index)};
     });
@@ -102,6 +102,7 @@ FileDisplay::FileDisplay(QWidget *parent)
         if (index < 0 || index >= m_stack->count())
             return;
         m_stack->setCurrentIndex(index);
+        updatePausing();
         emit currentTabChanged(currentTab());
     });
     connect(m_tabBar, &QTabBar::tabMoved, this, [this](int from, int to) {
@@ -146,6 +147,7 @@ void FileDisplay::setOptions(const TabOptions &options) {
     m_newTabButton->setVisible(options.newTabButton);
     m_tabBar->setSizing(options.sizing);
     m_tabBar->setShortening(options.tabShortening);
+    m_tabDrops->setHoverDelay(options.tabDragSwitchMs);
     if (moved)
         rebuildLayout();
     for (int i = 0; i < tabCount(); ++i) {
@@ -165,6 +167,7 @@ void FileDisplay::setOptions(const TabOptions &options) {
         applySortOptions(tab(i));
     }
     updateCloseButtons();
+    updatePausing();
     scheduleOverflowCheck();
 }
 
@@ -407,6 +410,7 @@ void FileDisplay::insertTab(FolderTab *tab, int index) {
     updateNumbers();
     m_tabBar->setCurrentIndex(at);
     m_stack->setCurrentIndex(at);
+    updatePausing();
     updateCloseButtons();
     scheduleOverflowCheck();
     emit tabCountChanged();
@@ -493,6 +497,22 @@ void FileDisplay::updateTabLabel(FolderTab *tab) {
     const QString colorName = !tab->colorName().isEmpty() ? tab->colorName() : m_options.colorFor(tab->currentPath());
     m_tabBar->setTabColor(index, colorName.isEmpty() ? QColor() : hue(colorName));
     scheduleOverflowCheck();
+}
+
+void FileDisplay::updatePausing() {
+    const bool shown = isVisible();
+    for (int i = 0; i < tabCount(); ++i)
+        tab(i)->model()->setPaused(!m_options.updateBackgroundTabs && (!shown || i != currentIndex()));
+}
+
+void FileDisplay::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    updatePausing();
+}
+
+void FileDisplay::hideEvent(QHideEvent *event) {
+    QWidget::hideEvent(event);
+    updatePausing();
 }
 
 void FileDisplay::updateNumbers() {

@@ -1036,6 +1036,112 @@ private slots:
         QCOMPARE(back.tabShortening, FolderTabBar::Shortening::Fade);
     }
 
+    void pausedListsCatchUpWhenResumed()
+    {
+        QTemporaryDir dir;
+        FileModel model;
+        model.setFolder(dir.path());
+        QTRY_VERIFY(!model.isLoading());
+        model.setPaused(true);
+        write(dir.path() + "/new.txt", "x");
+        QTRY_VERIFY(model.isStale());
+        QTest::qWait(400); // longer than the gathering of changes
+        QCOMPARE(model.rowCount(), 0);
+        model.setPaused(false);
+        QVERIFY(!model.isStale());
+        QTRY_COMPARE(model.rowCount(), 1);
+    }
+
+    void backgroundTabsUpdateOrWait()
+    {
+        QTemporaryDir dir;
+        QDir(dir.path()).mkdir("a");
+        QDir(dir.path()).mkdir("b");
+        FileDisplay display;
+        display.addTab(dir.path() + "/a");
+        display.addTab(dir.path() + "/b");
+        display.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&display));
+        FolderTab *a = display.tab(0);
+        QTRY_VERIFY(!a->model()->isLoading());
+
+        // As before: a tab out of sight keeps up.
+        write(dir.path() + "/a/one.txt", "x");
+        QTRY_COMPARE(a->model()->rowCount(), 1);
+
+        TabOptions o;
+        o.updateBackgroundTabs = false;
+        display.setOptions(o);
+        QVERIFY(a->model()->isPaused());
+        QVERIFY(!display.tab(1)->model()->isPaused());
+        write(dir.path() + "/a/two.txt", "x");
+        QTRY_VERIFY(a->model()->isStale());
+        QCOMPARE(a->model()->rowCount(), 1);
+        display.setCurrentIndex(0);
+        QVERIFY(!a->model()->isPaused());
+        QTRY_COMPARE(a->model()->rowCount(), 2);
+        QVERIFY(display.tab(1)->model()->isPaused());
+
+        // A side out of sight waits as a whole.
+        display.hide();
+        QVERIFY(a->model()->isPaused());
+        display.show();
+        QVERIFY(!a->model()->isPaused());
+        o.updateBackgroundTabs = true;
+        display.setOptions(o);
+        QVERIFY(!display.tab(1)->model()->isPaused());
+    }
+
+    void holdingFilesOverATabSwitchesToIt()
+    {
+        QTemporaryDir dir;
+        QDir(dir.path()).mkdir("a");
+        QDir(dir.path()).mkdir("b");
+        write(dir.path() + "/file.txt", "x");
+        FileDisplay display;
+        display.addTab(dir.path() + "/a");
+        display.addTab(dir.path() + "/b");
+        display.resize(800, 300);
+        display.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&display));
+        FolderTabBar *bar = display.tabBar();
+        auto hold = [&](int ms) {
+            QMimeData mime;
+            mime.setUrls({QUrl::fromLocalFile(dir.path() + "/file.txt")});
+            const QPoint pos = bar->tabRect(0).center();
+            const auto actions = Qt::CopyAction | Qt::MoveAction;
+            QDragEnterEvent enter(pos, actions, &mime, Qt::LeftButton, {});
+            QApplication::sendEvent(bar, &enter);
+            QDragMoveEvent move(pos, actions, &mime, Qt::LeftButton, {});
+            QApplication::sendEvent(bar, &move);
+            QTest::qWait(ms);
+            QDragLeaveEvent leave;
+            QApplication::sendEvent(bar, &leave);
+        };
+        TabOptions o;
+        o.tabDragSwitchMs = 0;
+        display.setOptions(o);
+        hold(900);
+        QCOMPARE(display.currentIndex(), 1);
+
+        o.tabDragSwitchMs = 400;
+        display.setOptions(o);
+        hold(150);
+        QCOMPARE(display.currentIndex(), 1); // not yet
+        hold(700);
+        QCOMPARE(display.currentIndex(), 0);
+
+        QTemporaryDir conf;
+        {
+            QSettings settings(conf.path() + "/c.conf", QSettings::IniFormat);
+            o.updateBackgroundTabs = false;
+            o.save(settings);
+        }
+        QSettings settings(conf.path() + "/c.conf", QSettings::IniFormat);
+        QCOMPARE(TabOptions::load(settings).tabDragSwitchMs, 400);
+        QVERIFY(!TabOptions::load(settings).updateBackgroundTabs);
+    }
+
     void tabSizesShowAsTheyChange()
     {
         QTemporaryDir dir;
@@ -5876,6 +5982,11 @@ private slots:
 
     void guideCoversEveryMenuCommand()
     {
+        // The guide is in English, numbers and all, whatever language an
+        // earlier test left set.
+        const QLocale before;
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+        auto restore = qScopeGuard([before] { QLocale::setDefault(before); });
         QTemporaryDir dir;
         MainWindow w(dir.path());
         // Lines of the guide break anywhere, so a name may run onto the next.

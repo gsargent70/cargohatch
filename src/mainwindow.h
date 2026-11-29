@@ -394,7 +394,8 @@ private:
     QAction *m_optNewTabButton, *m_optNextToCurrent, *m_optCloseButtons, *m_optDoubleClickCloses;
     QAction *m_optCloseWithLastTab, *m_optSwitcher, *m_tabSizes;
     QAction *m_optTabIcons, *m_optTabNumbers, *m_optTabDrives;
-    QMenu *m_shortenMenu;
+    QMenu *m_shortenMenu, *m_dragSwitchMenu;
+    QAction *m_optBackgroundTabs;
     QList<QAction *> m_shortenActions;
     QActionGroup *m_tabPositionGroup;
     QAction *m_dualAction, *m_sideBySide, *m_stacked, *m_toggleLayout;
