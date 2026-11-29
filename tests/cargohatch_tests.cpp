@@ -52,6 +52,7 @@
 #include <QComboBox>
 #include <QMimeData>
 #include <QPlainTextEdit>
+#include <QSpinBox>
 #include <QStatusBar>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -5304,6 +5305,177 @@ private slots:
         QCOMPARE(dialog.rules().script, QString("isFolder ? undefined : stem.toLowerCase()"));
     }
 
+    void renameSeveralNumbersNames()
+    {
+        auto names = [](const QList<BatchRename::Item> &plan) {
+            QStringList out;
+            for (const BatchRename::Item &item : plan)
+                out << item.newName;
+            return out;
+        };
+        const QList<QPair<QString, bool>> photos = {{"x.jpg", false}, {"y.jpg", false}, {"z.jpg", false}};
+        // With Find empty, Replace is the whole stem.
+        BatchRename r;
+        r.replace = "Holiday [##]";
+        QCOMPARE(names(r.plan(photos, {})), QStringList({"Holiday 01.jpg", "Holiday 02.jpg", "Holiday 03.jpg"}));
+        r.numberFrom = 10;
+        r.numberStep = 5;
+        r.replace = "[###]-[#]";
+        QCOMPARE(names(r.plan(photos, {})), QStringList({"010-10.jpg", "015-15.jpg", "020-20.jpg"}));
+        r.numberFrom = 2;
+        r.numberStep = -1;
+        r.replace = "[#]";
+        QCOMPARE(names(r.plan(photos, {})), QStringList({"2.jpg", "1.jpg", "0.jpg"}));
+        // Only names Find matches take a number.
+        r = BatchRename();
+        r.find = "img";
+        r.replace = "pic[#]";
+        QCOMPARE(names(r.plan({{"img a", false}, {"doc", false}, {"img b", false}}, {})),
+                 QStringList({"pic1 a", "doc", "pic2 b"}));
+        r.mode = BatchRename::Mode::Wildcards;
+        r.find = "*.jpeg";
+        r.replace = "[#] *.jpg";
+        QCOMPARE(r.apply("cat.jpeg", false), QString("1 cat.jpg"));
+        r.mode = BatchRename::Mode::RegularExpression;
+        r.find = "^(\\w)";
+        r.replace = "\\1[##]";
+        QCOMPARE(r.apply("cat.jpeg", false), QString("c01at.jpeg"));
+
+        // Taken names get (2), (3)… when asked, past other names in the folder.
+        BatchRename same;
+        same.replace = "same";
+        const QList<QPair<QString, bool>> mixed = {{"a.txt", false}, {"b.txt", false}, {"Folder", true}, {"c.txt", false}};
+        QList<BatchRename::Item> plan = same.plan(mixed, {"same.txt"});
+        QVERIFY(!plan.at(0).problem.isEmpty());
+        same.numberClashes = true;
+        plan = same.plan(mixed, {"same.txt"});
+        QCOMPARE(names(plan), QStringList({"same (2).txt", "same (3).txt", "same", "same (4).txt"}));
+        for (const BatchRename::Item &item : plan)
+            QVERIFY2(item.problem.isEmpty(), qPrintable(item.problem));
+    }
+
+    void renameSeveralTakesAListOfNames()
+    {
+        BatchRename r;
+        r.mode = BatchRename::Mode::List;
+        // An extension that's already there isn't added twice; empty lines and
+        // items past the end of the list keep their names.
+        r.names = {"one.txt", "", " three "};
+        const QList<QPair<QString, bool>> items = {{"a.txt", false}, {"b.txt", false}, {"c.txt", false}, {"d.txt", false}};
+        QList<BatchRename::Item> plan = r.plan(items, {});
+        QCOMPARE(plan.at(0).newName, QString("one.txt"));
+        QVERIFY(!plan.at(1).changes());
+        QCOMPARE(plan.at(2).newName, QString("three.txt"));
+        QVERIFY(!plan.at(3).changes());
+        r.ignoreExtension = false;
+        QCOMPARE(r.plan(items, {}).at(2).newName, QString("three"));
+        r.ignoreExtension = true;
+        r.nameCase = BatchRename::Case::Upper;
+        QCOMPARE(r.plan(items, {}).at(0).newName, QString("ONE.txt"));
+
+        // The dialog starts with the names as they are, and can paste others.
+        RenameDialog dialog(BatchRename(), {{"a.txt", false}, {"b.txt", false}}, {});
+        QCOMPARE(dialog.listField()->toPlainText(), QString("a.txt\nb.txt"));
+        dialog.modeBox()->setCurrentIndex(dialog.modeBox()->findData(int(BatchRename::Mode::List)));
+        QVERIFY(dialog.findField()->isHidden());
+        QVERIFY(!dialog.listField()->isHidden());
+        QVERIFY(!dialog.canRename());
+        QGuiApplication::clipboard()->setText("first.txt\r\nsecond\r\n");
+        dialog.pasteNames();
+        QCOMPARE(dialog.listField()->toPlainText(), QString("first.txt\nsecond"));
+        QCOMPARE(dialog.previewList()->topLevelItem(1)->text(1), QString("second.txt"));
+        QVERIFY(dialog.canRename());
+    }
+
+    void renameSeveralKeepsPresets()
+    {
+        BatchRename r;
+        r.mode = BatchRename::Mode::RegularExpression;
+        r.find = "(\\d+)";
+        r.replace = "#\\1";
+        r.nameCase = BatchRename::Case::EveryWord;
+        r.extensionCase = BatchRename::ExtensionCase::Lower;
+        r.numberFrom = 7;
+        r.numberStep = 2;
+        r.numberClashes = true;
+        r.matchCase = true;
+        r.ignoreExtension = false;
+        QCOMPARE(BatchRename::fromMap(r.toMap()).toMap(), r.toMap());
+
+        // In the settings, with the last few renames, newest first and once each.
+        QTemporaryDir dir;
+        const QString file = dir.path() + "/c.conf";
+        {
+            QSettings settings(file, QSettings::IniFormat);
+            TabOptions o;
+            o.renamePresets.insert("Numbers", r);
+            o.renameRules = r;
+            for (int i = 0; i < 12; ++i) {
+                BatchRename recent;
+                recent.find = QString::number(i);
+                o.rememberRename(recent);
+            }
+            BatchRename again;
+            again.find = "5";
+            o.rememberRename(again);
+            QCOMPARE(o.renameRecent.size(), 10);
+            QCOMPARE(o.renameRecent.first().find, QString("5"));
+            QCOMPARE(o.renameRecent.at(1).find, QString("11"));
+            o.save(settings);
+        }
+        QSettings settings(file, QSettings::IniFormat);
+        const TabOptions back = TabOptions::load(settings);
+        QCOMPARE(back.renamePresets.keys(), QStringList({"Numbers"}));
+        QCOMPARE(back.renamePresets.value("Numbers").toMap(), r.toMap());
+        QCOMPARE(back.renameRecent.size(), 10);
+        QCOMPARE(back.renameRecent.first().find, QString("5"));
+        // The last choices come back, but not what was found and replaced.
+        QCOMPARE(back.renameRules.mode, BatchRename::Mode::RegularExpression);
+        QCOMPARE(back.renameRules.numberFrom, 7);
+        QVERIFY(back.renameRules.find.isEmpty());
+
+        // Choices kept by 0.3.0 still come back.
+        QSettings old(dir.path() + "/old.conf", QSettings::IniFormat);
+        old.setValue("rename/mode", 3);
+        old.setValue("rename/script", "stem");
+        old.setValue("rename/case", 2);
+        const TabOptions migrated = TabOptions::load(old);
+        QCOMPARE(migrated.renameRules.mode, BatchRename::Mode::Script);
+        QCOMPARE(migrated.renameRules.script, QString("stem"));
+        QCOMPARE(migrated.renameRules.nameCase, BatchRename::Case::Upper);
+
+        // The dialog saves, loads and deletes them from its Presets menu.
+        RenameDialog dialog(BatchRename(), {{"a1.txt", false}}, {});
+        dialog.setRecent({r});
+        dialog.findField()->setText("a");
+        dialog.replaceField()->setText("b");
+        dialog.savePreset("A to B");
+        dialog.findField()->clear();
+        QMenu *menu = dialog.presetsMenu();
+        emit menu->aboutToShow();
+        QAction *load = nullptr;
+        QMenu *recent = nullptr;
+        for (QAction *a : menu->actions()) {
+            if (a->text() == "A to B")
+                load = a;
+            if (a->menu() && a->text() == "Recent")
+                recent = a->menu();
+        }
+        QVERIFY(load);
+        QVERIFY(recent);
+        QCOMPARE(recent->actions().first()->text(),
+                 QString("Regular expression: (\\d+) → #\\1, Every Word Capitalised, extensions lower case"));
+        load->trigger();
+        QCOMPARE(dialog.findField()->text(), QString("a"));
+        QCOMPARE(dialog.previewList()->topLevelItem(0)->text(1), QString("b1.txt"));
+        recent->actions().first()->trigger();
+        QCOMPARE(dialog.rules().mode, BatchRename::Mode::RegularExpression);
+        QCOMPARE(dialog.numberFromBox()->value(), 7);
+        QVERIFY(dialog.numberClashesBox()->isChecked());
+        dialog.deletePreset("A to B");
+        QVERIFY(dialog.presets().isEmpty());
+    }
+
     void renameSeveralFromTheWindow()
     {
         QTemporaryDir dir;
@@ -5327,6 +5499,53 @@ private slots:
         QVERIFY(tab->renameItems(r.plan(items, {})));
         QVERIFY(QFile::exists(dir.path() + "/a.txt"));
         QTRY_COMPARE(tab->selectedPaths(), QStringList({canonical(dir.path()) + "/a.txt", canonical(dir.path()) + "/b.txt"}));
+    }
+
+    void undoRenamePutsNamesBack()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        write(d + "/a.txt", "a");
+        write(d + "/b.txt", "b");
+        write(d + "/c.txt", "c");
+        MainWindow w(d);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+        QAction *undo = menuEntry(w, {"Edit", "Undo Rename"});
+        QVERIFY(undo);
+        QCOMPARE(undo->shortcut(), QKeySequence(QKeySequence::Undo));
+        QVERIFY(!undo->isEnabled());
+
+        // F2's rename, then Rename Several's, which trades two names.
+        QVERIFY(tab->renameItem("c.txt", "see.txt"));
+        QVERIFY(undo->isEnabled());
+        BatchRename::Item a{"a.txt", false, "b.txt", true, {}};
+        BatchRename::Item b{"b.txt", false, "a.txt", true, {}};
+        QVERIFY(tab->renameItems({a, b}));
+        QCOMPARE(read(d + "/a.txt"), QByteArray("b"));
+        QCOMPARE(undo->text(), QString("Undo Rename of 2 Items"));
+        QCOMPARE(w.renameHistory().size(), 2);
+
+        // Each undo goes one rename back, and isn't itself kept to undo.
+        undo->trigger();
+        QCOMPARE(read(d + "/a.txt"), QByteArray("a"));
+        QCOMPARE(read(d + "/b.txt"), QByteArray("b"));
+        QCOMPARE(undo->text(), QString("Undo Rename"));
+        QCOMPARE(w.renameHistory().size(), 1);
+        undo->trigger();
+        QVERIFY(QFile::exists(d + "/c.txt"));
+        QVERIFY(!undo->isEnabled());
+        QTRY_COMPARE(tab->selectedPaths(), QStringList({canonical(d) + "/c.txt"}));
+
+        // A name taken since stops that one, and says so.
+        QVERIFY(tab->renameItem("c.txt", "d.txt"));
+        write(d + "/c.txt", "new");
+        undo->trigger();
+        QVERIFY(QFile::exists(d + "/d.txt"));
+        QCOMPARE(read(d + "/c.txt"), QByteArray("new"));
+        QVERIFY(tab->statusText().contains("c.txt"));
     }
 
     static QAction *menuEntry(QMainWindow &w, const QStringList &path)

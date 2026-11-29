@@ -136,6 +136,15 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         connect(display, &FileDisplay::openSelectionRequested, this, &MainWindow::openSelection);
         connect(display, &FileDisplay::tabPathChanged, this, &MainWindow::updateChrome);
         connect(display, &FileDisplay::tabStatusChanged, this, &MainWindow::updateChrome);
+        connect(display, &FileDisplay::tabRenamed, this,
+                [this](const QString &folder, const QList<QPair<QString, QString>> &moves) {
+                    if (m_undoingRename)
+                        return;
+                    m_renameHistory.append({folder, moves});
+                    while (m_renameHistory.size() > kMaxRenameHistory)
+                        m_renameHistory.removeFirst();
+                    updateUndoRename();
+                });
         connect(display, &FileDisplay::tabPreviewChanged, this, [this](FolderTab *tab) {
             if (tab == activeTab())
                 updatePreview();
@@ -551,6 +560,8 @@ void MainWindow::createActions() {
     // Edit: the clipboard, copying and moving, selecting and finding.
     // Text fields take the clipboard keys first, so typing a path or a name
     // copies and pastes text as usual.
+    m_undoRename = action(m_editMenu, {QKeySequence::Undo}, [this] { undoRename(); });
+    m_editMenu->addSeparator();
     m_cut = action(m_editMenu, {QKeySequence::Cut}, [this] { copyToClipboard(true); });
     m_copy = action(m_editMenu, {QKeySequence::Copy}, [this] { copyToClipboard(false); });
     m_paste = action(m_editMenu, {QKeySequence::Paste}, [this] { pasteFiles(); });
@@ -1549,6 +1560,7 @@ void MainWindow::retranslate() {
     m_quit->setText(tr("Quit"));
 
     m_editMenu->setTitle(tr("&Edit"));
+    updateUndoRename();
     m_cut->setText(tr("Cut"));
     m_copy->setText(tr("Copy"));
     m_paste->setText(tr("Paste"));
@@ -2373,32 +2385,76 @@ void MainWindow::renameSeveral() {
     QSet<QString> others = tab->itemNames();
     for (const auto &item : items)
         others.remove(item.first);
-    BatchRename rules;
-    rules.mode = BatchRename::Mode(m_options.renameMode);
-    rules.script = m_options.renameScript;
-    rules.matchCase = m_options.renameMatchCase;
-    rules.ignoreExtension = m_options.renameIgnoreExtension;
-    rules.applyWithoutMatch = m_options.renameApplyWithoutMatch;
-    rules.nameCase = BatchRename::Case(m_options.renameCase);
-    rules.extensionCase = BatchRename::ExtensionCase(m_options.renameExtensionCase);
-    RenameDialog dialog(rules, items, others, this);
-    if (dialog.exec() != QDialog::Accepted)
-        return;
-    const BatchRename chosen = dialog.rules();
+    RenameDialog dialog(m_options.renameRules, items, others, this);
+    dialog.setPresets(m_options.renamePresets);
+    dialog.setRecent(m_options.renameRecent);
+    const bool accepted = dialog.exec() == QDialog::Accepted;
     TabOptions options = m_options;
-    options.renameMode = int(chosen.mode);
-    options.renameScript = chosen.script;
-    options.renameMatchCase = chosen.matchCase;
-    options.renameIgnoreExtension = chosen.ignoreExtension;
-    options.renameApplyWithoutMatch = chosen.applyWithoutMatch;
-    options.renameCase = int(chosen.nameCase);
-    options.renameExtensionCase = int(chosen.extensionCase);
-    setTabOptions(options);
+    options.renamePresets = dialog.presets();
+    const BatchRename chosen = dialog.rules();
+    if (accepted) {
+        options.renameRules = chosen;
+        // A list of names is for these items only.
+        if (chosen.mode != BatchRename::Mode::List)
+            options.rememberRename(chosen);
+    }
+    auto same = [](const QMap<QString, BatchRename> &a, const QMap<QString, BatchRename> &b) {
+        if (a.keys() != b.keys())
+            return false;
+        for (auto it = a.begin(); it != a.end(); ++it)
+            if (it.value().toMap() != b.value(it.key()).toMap())
+                return false;
+        return true;
+    };
+    // Presets saved or deleted stay so, even if the rename is cancelled.
+    if (accepted || !same(options.renamePresets, m_options.renamePresets))
+        setTabOptions(options);
+    if (!accepted)
+        return;
     // The folder may have changed while the dialog was open.
     QSet<QString> now = tab->itemNames();
     for (const auto &item : items)
         now.remove(item.first);
     tab->renameItems(chosen.plan(items, now));
+}
+
+void MainWindow::undoRename() {
+    if (m_renameHistory.isEmpty())
+        return;
+    const RenameRecord last = m_renameHistory.takeLast();
+    QList<BatchRename::Item> items;
+    for (const auto &[from, to] : last.moves) {
+        BatchRename::Item item;
+        item.oldName = to;
+        item.newName = from;
+        item.matched = true;
+        items << item;
+    }
+    // A tab showing the folder selects the names it gets back.
+    FolderTab *shown = nullptr;
+    for (FolderTab *tab : tabsByRecentUse())
+        if (tab->currentPath() == last.folder) {
+            shown = tab;
+            break;
+        }
+    m_undoingRename = true;
+    if (shown) {
+        shown->renameItems(items);
+    } else {
+        const QStringList errors = BatchRename::perform(last.folder, items);
+        if (!errors.isEmpty())
+            activeTab()->showError(errors.first());
+    }
+    m_undoingRename = false;
+    updateUndoRename();
+}
+
+void MainWindow::updateUndoRename() {
+    if (!m_undoRename)
+        return;
+    const int count = m_renameHistory.isEmpty() ? 0 : int(m_renameHistory.last().moves.size());
+    m_undoRename->setText(count > 1 ? tr("Undo Rename of %n Items", "", count) : tr("Undo Rename"));
+    m_undoRename->setEnabled(count > 0);
 }
 
 void MainWindow::setViewerShown(bool shown) {

@@ -41,13 +41,22 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.deleteReadOnlyWithoutAsking = settings.value("delete/readOnlyWithoutAsking", o.deleteReadOnlyWithoutAsking).toBool();
     o.selectNextAfterDelete = settings.value("delete/selectNext", o.selectNextAfterDelete).toBool();
     o.renameSelect = settings.value("rename/select", o.renameSelect).toString();
-    o.renameMode = qBound(0, settings.value("rename/mode", o.renameMode).toInt(), 3);
-    o.renameScript = settings.value("rename/script", o.renameScript).toString();
-    o.renameMatchCase = settings.value("rename/matchCase", o.renameMatchCase).toBool();
-    o.renameIgnoreExtension = settings.value("rename/ignoreExtension", o.renameIgnoreExtension).toBool();
-    o.renameApplyWithoutMatch = settings.value("rename/applyWithoutMatch", o.renameApplyWithoutMatch).toBool();
-    o.renameCase = qBound(0, settings.value("rename/case", o.renameCase).toInt(), 4);
-    o.renameExtensionCase = qBound(0, settings.value("rename/extensionCase", o.renameExtensionCase).toInt(), 2);
+    if (settings.contains("rename/rules")) {
+        o.renameRules = BatchRename::fromMap(settings.value("rename/rules").toMap());
+    } else {
+        // As 0.3.0 kept them.
+        const BatchRename defaults;
+        QVariantMap old = defaults.toMap();
+        for (const char *key : {"mode", "script", "matchCase", "ignoreExtension", "applyWithoutMatch", "case", "extensionCase"})
+            if (settings.contains(QStringLiteral("rename/") + key))
+                old[key] = settings.value(QStringLiteral("rename/") + key);
+        o.renameRules = BatchRename::fromMap(old);
+    }
+    const QVariantMap presets = settings.value("rename/presets").toMap();
+    for (auto it = presets.begin(); it != presets.end(); ++it)
+        o.renamePresets.insert(it.key(), BatchRename::fromMap(it.value().toMap()));
+    for (const QVariant &rules : settings.value("rename/recent").toList())
+        o.renameRecent << BatchRename::fromMap(rules.toMap());
     GlobalFilter &f = o.filter;
     f.showHidden = settings.value("filters/showHidden", f.showHidden).toBool();
     f.hideListed = settings.value("filters/hideListed", f.hideListed).toBool();
@@ -136,13 +145,20 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("delete/readOnlyWithoutAsking", deleteReadOnlyWithoutAsking);
     settings.setValue("delete/selectNext", selectNextAfterDelete);
     settings.setValue("rename/select", renameSelect);
-    settings.setValue("rename/mode", renameMode);
-    settings.setValue("rename/script", renameScript);
-    settings.setValue("rename/matchCase", renameMatchCase);
-    settings.setValue("rename/ignoreExtension", renameIgnoreExtension);
-    settings.setValue("rename/applyWithoutMatch", renameApplyWithoutMatch);
-    settings.setValue("rename/case", renameCase);
-    settings.setValue("rename/extensionCase", renameExtensionCase);
+    for (const char *key : {"mode", "script", "matchCase", "ignoreExtension", "applyWithoutMatch", "case", "extensionCase"})
+        settings.remove(QStringLiteral("rename/") + key);
+    BatchRename last = renameRules;
+    last.find.clear();
+    last.replace.clear();
+    settings.setValue("rename/rules", last.toMap());
+    QVariantMap presets;
+    for (auto it = renamePresets.begin(); it != renamePresets.end(); ++it)
+        presets.insert(it.key(), it.value().toMap());
+    settings.setValue("rename/presets", presets);
+    QVariantList recent;
+    for (const BatchRename &rules : renameRecent)
+        recent << rules.toMap();
+    settings.setValue("rename/recent", recent);
     settings.setValue("filters/showHidden", filter.showHidden);
     settings.setValue("filters/hideListed", filter.hideListed);
     settings.setValue("filters/hideNames", filter.hideNames);
@@ -250,4 +266,12 @@ FindOptions TabOptions::findOptions() const {
     f.keepHighlights = findKeepHighlights;
     f.enterOpens = findEnterOpens;
     return f;
+}
+
+void TabOptions::rememberRename(const BatchRename &rules) {
+    const QVariantMap key = rules.toMap();
+    renameRecent.removeIf([&](const BatchRename &r) { return r.toMap() == key; });
+    renameRecent.prepend(rules);
+    while (renameRecent.size() > 10)
+        renameRecent.removeLast();
 }

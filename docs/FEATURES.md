@@ -267,11 +267,12 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | REN-03 | **Advanced Rename dialog** with live **preview list** | L | L | Done v0.3.0 | Rename Several (Shift+F2): every new name previewed as the choices change, problems in red with the reason. Numbering is REN-06, presets REN-09 |
 | REN-04 | Modes: standard wildcard (`*`→`*`), **regex** find/replace, find & replace text, **script** (JS rename function) | L | L | Done v0.3.0 | Finding text, wildcards (whole names; each `*`/`?` in Replace takes the next piece), regular expression (`\1` groups), and a JavaScript expression or function body given name, stem, extension, isFolder and number, sandboxed and stopped after 2 s |
 | REN-05 | Case actions: upper, lower, first word, all words; extension upper/lower | L | S | Done v0.3.0 | In Rename Several (Shift+F2): lower, UPPER, first word, every word; extensions lower or upper |
-| REN-06 | **Numbering** from N by step; auto-number on clash; macros (multi-step recorded rename) | L | M | Idea |  |
+| REN-06 | **Numbering** from N by step; auto-number on clash; macros (multi-step recorded rename) | L | M | Done (unreleased) | `[#]` in Replace with counts from a start by a step over the items Find matches, `[###]` pads it; with Find empty, Replace is the whole name. "Add (2), (3)… to names that are taken". Macros split out as REN-11 |
 | REN-07 | **Metadata-based names** using `{field}` codes (EXIF date, ID3 artist, dimensions…) | L | L | Idea |  |
 | REN-08 | Recurse into sub-folders; rename folders as well; rename "matching" files together (same stem) | L | M | Idea |  |
-| REN-09 | Presets (save/load/history); Undo rename; paste names from clipboard (one per line) | L | M | Idea |  |
+| REN-09 | Presets (save/load/history); Undo rename; paste names from clipboard (one per line) | L | M | Done (unreleased) | Presets menu in Rename Several: saved presets, the last ten choices, save and delete. Edit → Undo Rename (Ctrl+Z) for F2 and Rename Several, 20 deep per window. "List of names" mode, one per line, with Paste Names and Copy Current Names |
 | REN-10 | Ignore extension, case-sensitive match, apply even if no match | L | S | Done v0.3.0 | In Rename Several: match case, leave extensions out, change capitalisation where Find doesn't match |
+| REN-11 | Macros: several rename steps recorded and run in one go | L | M | Idea | Split from REN-06 |
 
 ## 12. Other file commands (FCMD)
 
@@ -508,6 +509,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 - **v0.1.0** (pre-release, 2026-11-21): LST-01/02/03/04/06/07/19/20 (in part)/21/26 (in part), TAB-01/02/04/05/07/08/09/10/11/12/13/15/18/19, NAV-01/02
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
+- **Unreleased:** REN-06, REN-09
 
 ---
 

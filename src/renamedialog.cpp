@@ -1,15 +1,20 @@
 #include "renamedialog.h"
 
+#include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFontDatabase>
 #include <QFormLayout>
 #include <QHeaderView>
+#include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QSpinBox>
 #include <QTimer>
 #include <QTreeWidget>
 #include <QVBoxLayout>
@@ -23,26 +28,52 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
       m_mode(new QComboBox(this)),
       m_find(new QLineEdit(this)),
       m_replace(new QLineEdit(this)),
+      m_numbering(new QWidget(this)),
+      m_numberFrom(new QSpinBox(this)),
+      m_numberStep(new QSpinBox(this)),
+      m_script(new QPlainTextEdit(this)),
+      m_scriptHelp(new QLabel(this)),
+      m_list(new QPlainTextEdit(this)),
+      m_listHelp(new QWidget(this)),
       m_matchCase(new QCheckBox(tr("Match case"), this)),
       m_ignoreExtension(new QCheckBox(tr("Leave extensions out of it"), this)),
       m_case(new QComboBox(this)),
       m_extensionCase(new QComboBox(this)),
       m_applyWithoutMatch(new QCheckBox(tr("Change capitalisation even where Find doesn't match"), this)),
-      m_script(new QPlainTextEdit(this)),
-      m_scriptHelp(new QLabel(this)),
-      m_scriptPause(new QTimer(this)),
+      m_numberClashes(new QCheckBox(tr("Add (2), (3)… to names that are taken"), this)),
+      m_typingPause(new QTimer(this)),
       m_preview(new QTreeWidget(this)),
       m_summary(new QLabel(this)),
+      m_presetsButton(new QPushButton(tr("Presets"), this)),
+      m_presetsMenu(new QMenu(this)),
       m_buttons(new QDialogButtonBox(QDialogButtonBox::Cancel, this)) {
     setWindowTitle(tr("Rename Several"));
-    m_find->setText(rules.find);
-    m_replace->setText(rules.replace);
+
     using M = BatchRename::Mode;
-    for (M mode : {M::Text, M::Wildcards, M::RegularExpression, M::Script})
+    for (M mode : {M::Text, M::Wildcards, M::RegularExpression, M::Script, M::List})
         m_mode->addItem(modeTitle(mode), int(mode));
-    m_mode->setCurrentIndex(m_mode->findData(int(rules.mode)));
-    m_script->setPlainText(rules.script);
-    m_script->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    using C = BatchRename::Case;
+    for (C how : {C::Keep, C::Lower, C::Upper, C::FirstWord, C::EveryWord})
+        m_case->addItem(caseTitle(how), int(how));
+    using E = BatchRename::ExtensionCase;
+    for (E how : {E::Keep, E::Lower, E::Upper})
+        m_extensionCase->addItem(extensionCaseTitle(how), int(how));
+
+    // "[#] in Replace with counts from 1 by 1".
+    m_numberFrom->setRange(-999999, 999999);
+    m_numberStep->setRange(-9999, 9999);
+    auto *numbering = new QHBoxLayout(m_numbering);
+    numbering->setContentsMargins(0, 0, 0, 0);
+    numbering->addWidget(new QLabel(tr("[#] in Replace with counts from"), m_numbering));
+    numbering->addWidget(m_numberFrom);
+    numbering->addWidget(new QLabel(tr("by"), m_numbering));
+    numbering->addWidget(m_numberStep);
+    numbering->addStretch();
+    m_numbering->setToolTip(tr("Each item Find matches takes the next number. [###] gives the number three "
+                               "digits, as 001."));
+
+    const QFont fixed = QFontDatabase::systemFont(QFontDatabase::FixedFont);
+    m_script->setFont(fixed);
     m_script->setPlaceholderText(QStringLiteral("stem.replace(/_/g, \" \")"));
     m_script->setTabChangesFocus(true);
     m_script->setFixedHeight(m_script->fontMetrics().lineSpacing() * 5 + 12);
@@ -51,32 +82,50 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
                              "in the list, from 1), and gives back the new name, or the new stem when "
                              "extensions are left out. Use return when it runs to more than one line."));
     m_scriptHelp->setForegroundRole(QPalette::PlaceholderText);
-    // Each change to a script runs it on every name, so wait for a pause.
-    m_scriptPause->setSingleShot(true);
-    m_scriptPause->setInterval(250);
-    connect(m_scriptPause, &QTimer::timeout, this, &RenameDialog::updatePreview);
-    connect(m_script, &QPlainTextEdit::textChanged, m_scriptPause, qOverload<>(&QTimer::start));
-    m_matchCase->setChecked(rules.matchCase);
-    m_ignoreExtension->setChecked(rules.ignoreExtension);
-    m_applyWithoutMatch->setChecked(rules.applyWithoutMatch);
-    using C = BatchRename::Case;
-    for (C how : {C::Keep, C::Lower, C::Upper, C::FirstWord, C::EveryWord})
-        m_case->addItem(caseTitle(how), int(how));
-    m_case->setCurrentIndex(m_case->findData(int(rules.nameCase)));
-    using E = BatchRename::ExtensionCase;
-    for (E how : {E::Keep, E::Lower, E::Upper})
-        m_extensionCase->addItem(extensionCaseTitle(how), int(how));
-    m_extensionCase->setCurrentIndex(m_extensionCase->findData(int(rules.extensionCase)));
+
+    QStringList names;
+    for (const auto &item : items)
+        names << item.first;
+    m_list->setPlainText(names.join('\n'));
+    m_list->setTabChangesFocus(true);
+    m_list->setLineWrapMode(QPlainTextEdit::NoWrap);
+    m_list->setFixedHeight(m_list->fontMetrics().lineSpacing() * 7 + 12);
+    auto *listHelp = new QHBoxLayout(m_listHelp);
+    listHelp->setContentsMargins(0, 0, 0, 0);
+    auto *listText = new QLabel(tr("Each line is the new name for the item in the same place in the list; an "
+                                   "empty line leaves its name as it is."),
+                                m_listHelp);
+    listText->setWordWrap(true);
+    listText->setForegroundRole(QPalette::PlaceholderText);
+    auto *paste = new QPushButton(tr("Paste Names"), m_listHelp);
+    auto *copy = new QPushButton(tr("Copy Current Names"), m_listHelp);
+    paste->setToolTip(tr("Replaces the list with the names on the clipboard, one per line"));
+    copy->setToolTip(tr("Copies the names as they are now, to edit somewhere else and paste back"));
+    connect(paste, &QPushButton::clicked, this, &RenameDialog::pasteNames);
+    connect(copy, &QPushButton::clicked, this, [names] { QApplication::clipboard()->setText(names.join('\n')); });
+    listHelp->addWidget(listText, 1);
+    listHelp->addWidget(paste);
+    listHelp->addWidget(copy);
+
+    // Each change to a script or list works out every name, so wait for a
+    // pause in the typing.
+    m_typingPause->setSingleShot(true);
+    m_typingPause->setInterval(250);
+    connect(m_typingPause, &QTimer::timeout, this, &RenameDialog::updatePreview);
+    for (QPlainTextEdit *field : {m_script, m_list})
+        connect(field, &QPlainTextEdit::textChanged, m_typingPause, qOverload<>(&QTimer::start));
 
     m_preview->setColumnCount(2);
     m_preview->setHeaderLabels({tr("Name"), tr("New Name")});
     m_preview->setRootIsDecorated(false);
     m_preview->setSelectionMode(QAbstractItemView::NoSelection);
     m_preview->setFocusPolicy(Qt::NoFocus);
-    m_preview->setMinimumSize(560, 240);
+    m_preview->setMinimumSize(600, 240);
     m_preview->header()->setSectionResizeMode(QHeaderView::Stretch);
     m_summary->setWordWrap(true);
 
+    m_presetsButton->setMenu(m_presetsMenu);
+    connect(m_presetsMenu, &QMenu::aboutToShow, this, &RenameDialog::fillPresetsMenu);
     QPushButton *rename = m_buttons->addButton(tr("Rename"), QDialogButtonBox::AcceptRole);
     rename->setDefault(true);
     connect(m_buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
@@ -86,8 +135,11 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
     form->addRow(tr("Rename by:"), m_mode);
     form->addRow(tr("Find:"), m_find);
     form->addRow(tr("Replace with:"), m_replace);
+    form->addRow(QString(), m_numbering);
     form->addRow(tr("Script:"), m_script);
     form->addRow(QString(), m_scriptHelp);
+    form->addRow(tr("New names:"), m_list);
+    form->addRow(QString(), m_listHelp);
     auto *checks = new QHBoxLayout;
     checks->addWidget(m_matchCase);
     checks->addWidget(m_ignoreExtension);
@@ -96,60 +148,138 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
     form->addRow(tr("Capitalisation:"), m_case);
     form->addRow(tr("Extensions:"), m_extensionCase);
     form->addRow(QString(), m_applyWithoutMatch);
+    form->addRow(QString(), m_numberClashes);
 
+    auto *bottom = new QHBoxLayout;
+    bottom->addWidget(m_presetsButton);
+    bottom->addStretch();
+    bottom->addWidget(m_buttons);
     auto *layout = new QVBoxLayout(this);
     layout->addLayout(form);
     layout->addWidget(m_preview, 1);
     layout->addWidget(m_summary);
-    layout->addWidget(m_buttons);
+    layout->addLayout(bottom);
     // Omarchy gives new windows a large size unless they fix their own.
     layout->setSizeConstraint(QLayout::SetFixedSize);
 
+    loadRules(rules);
     for (QLineEdit *field : {m_find, m_replace})
         connect(field, &QLineEdit::textChanged, this, &RenameDialog::updatePreview);
-    for (QCheckBox *box : {m_matchCase, m_ignoreExtension, m_applyWithoutMatch})
+    for (QCheckBox *box : {m_matchCase, m_ignoreExtension, m_applyWithoutMatch, m_numberClashes})
         connect(box, &QCheckBox::toggled, this, &RenameDialog::updatePreview);
-    for (QComboBox *box : {m_case, m_extensionCase})
+    for (QComboBox *box : {m_mode, m_case, m_extensionCase})
         connect(box, &QComboBox::currentIndexChanged, this, &RenameDialog::updatePreview);
-    connect(m_mode, &QComboBox::currentIndexChanged, this, [this] {
-        updateMode();
-        updatePreview();
-    });
-    updateMode();
-    updatePreview();
-    if (rules.mode == BatchRename::Mode::Script)
+    for (QSpinBox *box : {m_numberFrom, m_numberStep})
+        connect(box, &QSpinBox::valueChanged, this, &RenameDialog::updatePreview);
+    if (rules.mode == M::Script)
         m_script->setFocus();
+    else if (rules.mode == M::List)
+        m_list->setFocus();
     else
         m_find->setFocus();
+}
+
+void RenameDialog::loadRules(const BatchRename &r) {
+    m_loading = true;
+    m_mode->setCurrentIndex(m_mode->findData(int(r.mode)));
+    m_find->setText(r.find);
+    m_replace->setText(r.replace);
+    m_numberFrom->setValue(r.numberFrom);
+    m_numberStep->setValue(r.numberStep);
+    m_script->setPlainText(r.script);
+    m_matchCase->setChecked(r.matchCase);
+    m_ignoreExtension->setChecked(r.ignoreExtension);
+    m_applyWithoutMatch->setChecked(r.applyWithoutMatch);
+    m_numberClashes->setChecked(r.numberClashes);
+    m_case->setCurrentIndex(m_case->findData(int(r.nameCase)));
+    m_extensionCase->setCurrentIndex(m_extensionCase->findData(int(r.extensionCase)));
+    m_loading = false;
+    updatePreview();
 }
 
 BatchRename RenameDialog::rules() const {
     BatchRename r;
     r.mode = BatchRename::Mode(m_mode->currentData().toInt());
     r.script = m_script->toPlainText();
+    r.names = m_list->toPlainText().split('\n');
     r.find = m_find->text();
     r.replace = m_replace->text();
+    r.numberFrom = m_numberFrom->value();
+    r.numberStep = m_numberStep->value();
     r.matchCase = m_matchCase->isChecked();
     r.ignoreExtension = m_ignoreExtension->isChecked();
     r.applyWithoutMatch = m_applyWithoutMatch->isChecked();
+    r.numberClashes = m_numberClashes->isChecked();
     r.nameCase = BatchRename::Case(m_case->currentData().toInt());
     r.extensionCase = BatchRename::ExtensionCase(m_extensionCase->currentData().toInt());
     return r;
 }
 
+void RenameDialog::savePreset(const QString &name) {
+    BatchRename r = rules();
+    r.names.clear();
+    m_presets.insert(name, r);
+}
+
+void RenameDialog::deletePreset(const QString &name) {
+    m_presets.remove(name);
+}
+
+void RenameDialog::pasteNames() {
+    QString text = QApplication::clipboard()->text();
+    if (text.isEmpty())
+        return;
+    text.remove('\r');
+    if (text.endsWith('\n'))
+        text.chop(1);
+    m_list->setPlainText(text);
+    updatePreview();
+}
+
+void RenameDialog::fillPresetsMenu() {
+    m_presetsMenu->clear();
+    for (auto it = m_presets.cbegin(); it != m_presets.cend(); ++it) {
+        const BatchRename preset = it.value();
+        QAction *load = m_presetsMenu->addAction(it.key(), this, [this, preset] { loadRules(preset); });
+        load->setToolTip(describe(preset));
+    }
+    if (m_presets.isEmpty())
+        m_presetsMenu->addAction(tr("No presets yet"))->setEnabled(false);
+    QMenu *recent = m_presetsMenu->addMenu(tr("Recent"));
+    for (const BatchRename &rules : std::as_const(m_recent))
+        recent->addAction(describe(rules), this, [this, rules] { loadRules(rules); });
+    recent->setEnabled(!m_recent.isEmpty());
+    m_presetsMenu->addSeparator();
+    m_presetsMenu->addAction(tr("Save as Preset…"), this, [this] {
+        bool ok = false;
+        const QString name = QInputDialog::getText(this, tr("Save as Preset"), tr("Name for these choices:"),
+                                                   QLineEdit::Normal, QString(), &ok)
+                                 .trimmed();
+        if (ok && !name.isEmpty())
+            savePreset(name);
+    });
+    QMenu *remove = m_presetsMenu->addMenu(tr("Delete Preset"));
+    for (const QString &name : m_presets.keys())
+        remove->addAction(name, this, [this, name] { deletePreset(name); });
+    remove->setEnabled(!m_presets.isEmpty());
+}
+
 void RenameDialog::updateMode() {
     using M = BatchRename::Mode;
     const M mode = M(m_mode->currentData().toInt());
-    const bool script = mode == M::Script;
-    for (QWidget *field : {static_cast<QWidget *>(m_find), static_cast<QWidget *>(m_replace)})
-        m_form->setRowVisible(field, !script);
+    const bool findReplace = mode == M::Text || mode == M::Wildcards || mode == M::RegularExpression;
+    for (QWidget *field : {static_cast<QWidget *>(m_find), static_cast<QWidget *>(m_replace), m_numbering})
+        m_form->setRowVisible(field, findReplace);
     for (QWidget *field : {static_cast<QWidget *>(m_script), static_cast<QWidget *>(m_scriptHelp)})
-        m_form->setRowVisible(field, script);
-    m_matchCase->setEnabled(!script);
+        m_form->setRowVisible(field, mode == M::Script);
+    for (QWidget *field : {static_cast<QWidget *>(m_list), m_listHelp})
+        m_form->setRowVisible(field, mode == M::List);
+    m_matchCase->setEnabled(findReplace);
     switch (mode) {
     case M::Text:
-        m_find->setPlaceholderText(tr("Text in the names"));
-        m_replace->setPlaceholderText(tr("Nothing, to remove it"));
+        m_find->setPlaceholderText(tr("Text in the names, or nothing to replace whole names"));
+        m_replace->setPlaceholderText(m_find->text().isEmpty() ? tr("A new name for each item, such as Holiday [##]")
+                                                               : tr("Nothing, to remove it"));
         m_ignoreExtension->setToolTip(tr("Find, replace and the name's capitalisation leave each file's extension alone"));
         break;
     case M::Wildcards:
@@ -165,16 +295,23 @@ void RenameDialog::updateMode() {
     case M::Script:
         m_ignoreExtension->setToolTip(tr("The script gives back the stem, and each file keeps its extension"));
         break;
+    case M::List:
+        m_ignoreExtension->setToolTip(tr("Each line is the new stem, and each file keeps its extension"));
+        break;
     }
 }
 
 void RenameDialog::updatePreview() {
-    m_scriptPause->stop();
+    if (m_loading)
+        return;
+    m_typingPause->stop();
+    updateMode();
     const BatchRename r = rules();
     m_plan = r.plan(m_items, m_others, &m_error);
     // Only matters when there's something to find and a case to change.
-    m_applyWithoutMatch->setEnabled(r.mode != BatchRename::Mode::Script && !r.find.isEmpty() &&
-                                    r.nameCase != BatchRename::Case::Keep);
+    const bool findReplace = r.mode == BatchRename::Mode::Text || r.mode == BatchRename::Mode::Wildcards ||
+                             r.mode == BatchRename::Mode::RegularExpression;
+    m_applyWithoutMatch->setEnabled(findReplace && !r.find.isEmpty() && r.nameCase != BatchRename::Case::Keep);
     m_preview->clear();
     const QColor dim = palette().color(QPalette::PlaceholderText);
     // Red reads on light and dark themes alike.
@@ -227,6 +364,34 @@ QString RenameDialog::summary() const {
     return tr("%1 of %n items will be renamed.", "", int(m_plan.size())).arg(changing);
 }
 
+QString RenameDialog::describe(const BatchRename &r) {
+    using M = BatchRename::Mode;
+    QString detail;
+    switch (r.mode) {
+    case M::Text:
+    case M::Wildcards:
+    case M::RegularExpression:
+        if (!r.find.isEmpty() || !r.replace.isEmpty())
+            detail = QStringLiteral("%1 → %2").arg(r.find, r.replace);
+        break;
+    case M::Script:
+        detail = r.script.section('\n', 0, 0).trimmed();
+        break;
+    case M::List:
+        break;
+    }
+    if (detail.size() > 50)
+        detail = detail.left(49) + QChar(0x2026);
+    QStringList parts{modeTitle(r.mode)};
+    if (!detail.isEmpty())
+        parts.last() += ": " + detail;
+    if (r.nameCase != BatchRename::Case::Keep)
+        parts << caseTitle(r.nameCase);
+    if (r.extensionCase != BatchRename::ExtensionCase::Keep)
+        parts << tr("extensions %1").arg(extensionCaseTitle(r.extensionCase));
+    return parts.join(QStringLiteral(", "));
+}
+
 QString RenameDialog::modeTitle(BatchRename::Mode mode) {
     switch (mode) {
     case BatchRename::Mode::Text:
@@ -237,6 +402,8 @@ QString RenameDialog::modeTitle(BatchRename::Mode mode) {
         return tr("Regular expression");
     case BatchRename::Mode::Script:
         return tr("Script");
+    case BatchRename::Mode::List:
+        return tr("List of names");
     }
     return {};
 }

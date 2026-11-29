@@ -426,6 +426,7 @@ void FileDisplay::connectTab(FolderTab *tab) {
     });
     connect(tab, &FolderTab::statusChanged, this, [this, tab] { emit tabStatusChanged(tab); });
     connect(tab, &FolderTab::previewChanged, this, [this, tab] { emit tabPreviewChanged(tab); });
+    connect(tab, &FolderTab::renamed, this, &FileDisplay::tabRenamed);
     // The window's View menu shows the tab's mode, so it hears of changes too.
     connect(tab, &FolderTab::formatChanged, this, [this, tab] { emit tabStatusChanged(tab); });
     connect(tab, &FolderTab::decorationChanged, this, [this, tab] {

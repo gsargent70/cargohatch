@@ -83,6 +83,13 @@ public:
     };
     // Most recently closed first.
     const QList<ClosedTab> &closedTabs() const { return m_closedTabs; }
+    // Renames that Undo Rename can put back, oldest first (REN-09).
+    struct RenameRecord {
+        QString folder;
+        QList<QPair<QString, QString>> moves; // old name, new name
+    };
+    const QList<RenameRecord> &renameHistory() const { return m_renameHistory; }
+    static constexpr int kMaxRenameHistory = 20;
     static constexpr int kMaxClosedTabs = 25;
     // Opening more items than this at once asks first.
     static constexpr int kOpenWithoutAsking = 10;
@@ -164,8 +171,11 @@ public slots:
     void openSelection(FolderTab *tab);
     // FCMD-01.
     void createFolder();
-    // REN-05, REN-10: find and replace in, and recapitalise, the selected names.
+    // REN-03..REN-10: Rename Several, for the selected names.
     void renameSeveral();
+    // REN-09: puts back the names the last rename in this window changed,
+    // whether by F2 or Rename Several. Each undo goes one rename further back.
+    void undoRename();
     // IDEA-10: a terminal in `folder`, or in the active tab's folder.
     void openTerminal(const QString &folder = {});
     // LST-08: the folder tree, one for the window or one for each side.
@@ -289,6 +299,11 @@ private:
     bool m_closing = false;
     QByteArray m_splitterState;
     QList<ClosedTab> m_closedTabs;
+    // Oldest first.
+    QList<RenameRecord> m_renameHistory;
+    bool m_undoingRename = false;
+    QAction *m_undoRename = nullptr;
+    void updateUndoRename();
     QList<QPointer<FolderTab>> m_recentTabs;
     QList<QPointer<FolderTab>> m_switcherTabs;
     TabSwitcher *m_switcher;

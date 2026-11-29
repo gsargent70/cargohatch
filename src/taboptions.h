@@ -12,6 +12,9 @@
 #include "quickfilter.h"
 #include "treeoptions.h"
 #include "renamedelegate.h"
+#include "batchrename.h"
+
+#include <QMap>
 
 class QSettings;
 
@@ -73,14 +76,14 @@ struct TabOptions {
     bool selectNextAfterDelete = true;
     // REN-01: "stem", "whole", "extension", "start" or "end".
     QString renameSelect = QStringLiteral("stem");
-    // Rename Several's choices, kept for next time; Find and Replace aren't.
-    int renameMode = 0; // BatchRename::Mode
-    QString renameScript;
-    bool renameMatchCase = false;
-    bool renameIgnoreExtension = true;
-    bool renameApplyWithoutMatch = false;
-    int renameCase = 0;          // BatchRename::Case
-    int renameExtensionCase = 0; // BatchRename::ExtensionCase
+    // Rename Several's choices, kept for next time (Find and Replace
+    // aren't); its presets by name (REN-09); and the choices of the last few
+    // renames, newest first.
+    BatchRename renameRules;
+    QMap<QString, BatchRename> renamePresets;
+    QList<BatchRename> renameRecent;
+    // Puts `rules` at the top of renameRecent, once, keeping the last ten.
+    void rememberRename(const BatchRename &rules);
     RenameDelegate::Selection renameSelection() const;
     static QString renameSelectId(RenameDelegate::Selection selection);
 

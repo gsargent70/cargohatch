@@ -259,6 +259,9 @@ signals:
     void openSelectionRequested();
     // The cursor or the selection moved, so previewPath() may have changed.
     void previewChanged();
+    // Items in `folder` were renamed, each from its old name to its new one
+    // (REN-09, for Undo Rename).
+    void renamed(const QString &folder, const QList<QPair<QString, QString>> &moves);
     // A right click, or the menu key, at `position` on the screen; on the
     // selected items, or on the folder itself (CUST-15).
     void contextMenuRequested(const QPoint &position, bool onItems);

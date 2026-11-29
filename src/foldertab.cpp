@@ -1100,6 +1100,7 @@ bool FolderTab::renameItem(const QString &oldName, const QString &rawNewName) {
     }
     if (newName == oldName)
         return true;
+    emit renamed(m_path, {qMakePair(oldName, newName)});
     m_model->renameEntry(m_model->rowOf(oldName), newName);
     focusName(newName);
     const int row = m_model->rowOf(newName);
@@ -1131,7 +1132,10 @@ QSet<QString> FolderTab::itemNames() const {
 bool FolderTab::renameItems(const QList<BatchRename::Item> &items) {
     rememberSelection();
     QStringList renamed;
-    const QStringList errors = BatchRename::perform(m_path, items, &renamed);
+    QList<QPair<QString, QString>> moves;
+    const QStringList errors = BatchRename::perform(m_path, items, &renamed, &moves);
+    if (!moves.isEmpty())
+        emit this->renamed(m_path, moves);
     // The list is read again, which also picks up names that traded places.
     selectNew(renamed);
     if (errors.isEmpty()) {

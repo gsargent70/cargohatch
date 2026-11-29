@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Rename Several numbers names: `[#]` in Replace with counts from a number
+  you choose, by a step you choose, and `[###]` pads it to three digits.
+  With Find left empty, Replace with is the whole name, so `Holiday [##]`
+  numbers a whole selection. It can also add (2), (3)… to names that are
+  taken, rather than stopping.
+- Rename Several can take its new names from a list, one per line, pasted
+  from the clipboard or edited in place.
+- Rename Several keeps presets, and its Presets menu brings back the last
+  ten sets of choices.
+- Edit → Undo Rename (Ctrl+Z) puts back the names the last rename changed,
+  by F2 or Rename Several, as far back as twenty renames.
+
 ## 0.3.0 (2026-11-28)
 
 A viewer pane, and renaming many items at once. CargoHatch now also needs

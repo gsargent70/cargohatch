@@ -117,6 +117,7 @@ public:
             return;
         switch (r.mode) {
         case Mode::Text:
+        case Mode::List:
             break;
         case Mode::Wildcards:
             m_expression = wildcardExpression(r.find, r.matchCase);
@@ -169,7 +170,10 @@ public:
             if (!r.find.isEmpty()) {
                 const Qt::CaseSensitivity cs = r.matchCase ? Qt::CaseSensitive : Qt::CaseInsensitive;
                 found = text.contains(r.find, cs);
-                text.replace(r.find, r.replace, cs);
+                if (found)
+                    text.replace(r.find, numbered(), cs);
+            } else if (!r.replace.isEmpty()) {
+                text = numbered();
             }
             break;
         case Mode::Wildcards:
@@ -179,7 +183,7 @@ public:
                 if (found) {
                     QString out;
                     int next = 1;
-                    for (QChar c : r.replace)
+                    for (QChar c : numbered())
                         out += c == '*' || c == '?' ? m.captured(next++) : QString(c);
                     text = out;
                 }
@@ -188,7 +192,8 @@ public:
         case Mode::RegularExpression:
             if (!r.find.isEmpty()) {
                 found = m_expression.match(text).hasMatch();
-                text.replace(m_expression, r.replace);
+                if (found)
+                    text.replace(m_expression, numbered());
             }
             break;
         case Mode::Script:
@@ -209,6 +214,15 @@ public:
                     text = result.toString();
             }
             break;
+        case Mode::List: {
+            QString line = r.names.value(number - 1).trimmed();
+            found = !line.isEmpty();
+            if (split && line.size() > extension.size() && line.endsWith(extension, Qt::CaseInsensitive))
+                line.chop(extension.size());
+            if (found)
+                text = line;
+            break;
+        }
         }
         *matched = found;
         if (!found && !r.applyWithoutMatch)
@@ -237,7 +251,28 @@ public:
     QString error;
 
 private:
+    // Replace with its [#] codes filled in by the next number. Each call
+    // takes a number, so it's only called for names Find matched.
+    QString numbered() {
+        static const QRegularExpression code(QStringLiteral("\\[(#+)\\]"));
+        if (!r.replace.contains(code))
+            return r.replace;
+        const qint64 value = m_next;
+        m_next += r.numberStep;
+        QString out = r.replace;
+        QRegularExpressionMatch m;
+        int from = 0;
+        while ((m = code.match(out, from)).hasMatch()) {
+            const QString digits = QString::number(qAbs(value)).rightJustified(m.capturedLength(1), '0');
+            const QString number = value < 0 ? "-" + digits : digits;
+            out.replace(m.capturedStart(), m.capturedLength(), number);
+            from = int(m.capturedStart() + number.size());
+        }
+        return out;
+    }
+
     const BatchRename &r;
+    qint64 m_next = r.numberFrom;
     QRegularExpression m_expression;
     // Declared after the engine, so it stops watching before the engine goes.
     std::unique_ptr<QJSEngine> m_engine;
@@ -273,6 +308,33 @@ QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &it
         ++count[item.newName];
         out << item;
     }
+    if (numberClashes) {
+        // Names stay with the items earlier in the list, and those after
+        // them count up, past anything else in the folder.
+        QSet<QString> used = others;
+        for (const Item &item : out)
+            if (!item.changes())
+                used.insert(item.newName);
+        for (Item &item : out) {
+            if (!item.changes() || !item.problem.isEmpty())
+                continue;
+            if (used.contains(item.newName)) {
+                const int dot = item.isDir ? -1 : RenameDelegate::extensionStart(item.newName);
+                const QString stem = dot >= 0 ? item.newName.left(dot) : item.newName;
+                const QString extension = dot >= 0 ? item.newName.mid(dot) : QString();
+                QString candidate;
+                for (int n = 2;; ++n) {
+                    candidate = QString("%1 (%2)%3").arg(stem).arg(n).arg(extension);
+                    if (!used.contains(candidate))
+                        break;
+                }
+                --count[item.newName];
+                item.newName = candidate;
+                ++count[candidate];
+            }
+            used.insert(item.newName);
+        }
+    }
     for (Item &item : out) {
         if (!item.changes() || !item.problem.isEmpty())
             continue;
@@ -296,7 +358,40 @@ QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &it
     return out;
 }
 
-QStringList BatchRename::perform(const QString &folder, const QList<Item> &items, QStringList *renamed) {
+QVariantMap BatchRename::toMap() const {
+    return {{"mode", int(mode)},
+            {"find", find},
+            {"replace", replace},
+            {"script", script},
+            {"matchCase", matchCase},
+            {"ignoreExtension", ignoreExtension},
+            {"applyWithoutMatch", applyWithoutMatch},
+            {"case", int(nameCase)},
+            {"extensionCase", int(extensionCase)},
+            {"numberFrom", numberFrom},
+            {"numberStep", numberStep},
+            {"numberClashes", numberClashes}};
+}
+
+BatchRename BatchRename::fromMap(const QVariantMap &map) {
+    BatchRename r;
+    r.mode = Mode(qBound(0, map.value("mode").toInt(), int(Mode::List)));
+    r.find = map.value("find").toString();
+    r.replace = map.value("replace").toString();
+    r.script = map.value("script").toString();
+    r.matchCase = map.value("matchCase", r.matchCase).toBool();
+    r.ignoreExtension = map.value("ignoreExtension", r.ignoreExtension).toBool();
+    r.applyWithoutMatch = map.value("applyWithoutMatch", r.applyWithoutMatch).toBool();
+    r.nameCase = Case(qBound(0, map.value("case").toInt(), int(Case::EveryWord)));
+    r.extensionCase = ExtensionCase(qBound(0, map.value("extensionCase").toInt(), int(ExtensionCase::Upper)));
+    r.numberFrom = map.value("numberFrom", r.numberFrom).toInt();
+    r.numberStep = map.value("numberStep", r.numberStep).toInt();
+    r.numberClashes = map.value("numberClashes", r.numberClashes).toBool();
+    return r;
+}
+
+QStringList BatchRename::perform(const QString &folder, const QList<Item> &items, QStringList *renamed,
+                                 QList<QPair<QString, QString>> *moves) {
     QList<Item> changing;
     QSet<QString> leaving;
     for (const Item &item : items)
@@ -334,6 +429,8 @@ QStringList BatchRename::perform(const QString &folder, const QList<Item> &items
         if (error.isEmpty()) {
             if (renamed)
                 *renamed << item.newName;
+            if (moves)
+                *moves << qMakePair(item.oldName, item.newName);
             continue;
         }
         errors << error;

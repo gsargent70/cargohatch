@@ -93,6 +93,7 @@ signals:
     void tabStatusChanged(FolderTab *tab);
     // The tab's cursor or selection moved (for the viewer pane).
     void tabPreviewChanged(FolderTab *tab);
+    void tabRenamed(const QString &folder, const QList<QPair<QString, QString>> &moves);
     void tabCountChanged();
     void moveTabRequested(int index);
     // Sent just before a closed tab is deleted, so it can be reopened later.
