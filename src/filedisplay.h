@@ -51,6 +51,8 @@ public:
     FolderTab *restoreTab(const ListerState::Tab &state, int index);
     // What restoreTab() needs to bring `tab` back.
     static ListerState::Tab tabState(const FolderTab *tab);
+    // Whether new windows can be opened, for Split Tabs to the Right.
+    void setCanOpenWindows(bool can) { m_canOpenWindows = can; }
     // For tab labels (TAB-06): the name of the drive `path` is on, if it's
     // a drive other than the system's or home's; and the folder's icon.
     static QString driveName(const QString &path);
@@ -100,6 +102,9 @@ signals:
     void tabRenamed(const QString &folder, const QList<QPair<QString, QString>> &moves);
     void tabCountChanged();
     void moveTabRequested(int index);
+    // Split Tabs to the Right (TAB-14): the tab at `index` and those after
+    // it go to the other side, or to a new window.
+    void splitTabsRequested(int index, bool newWindow);
     // Sent just before a closed tab is deleted, so it can be reopened later.
     void tabClosed(FolderTab *tab, int index);
     void lastTabCloseRequested();
@@ -119,6 +124,7 @@ protected:
 
 private:
     void newTabFromCurrent();
+    bool m_canOpenWindows = false;
     // A new tab in the default format with the current sort options.
     FolderTab *makeTab(const QString &path) const;
     void applySortOptions(FolderTab *tab) const;

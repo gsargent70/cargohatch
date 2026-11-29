@@ -734,6 +734,14 @@ void FileDisplay::showTabMenu(const QPoint &pos) {
         QAction *move = menu.addAction(tr("Move Tab to Other Side"));
         move->setEnabled(m_canMoveTabs && tabCount() > 1);
         connect(move, &QAction::triggered, this, [this, index] { emit moveTabRequested(index); });
+        // The first tab would take every tab with it, leaving none here.
+        QMenu *split = menu.addMenu(tr("Split Tabs to the Right"));
+        split->setEnabled(index > 0);
+        connect(split->addAction(tr("To the Other Side")), &QAction::triggered, this,
+                [this, index] { emit splitTabsRequested(index, false); });
+        QAction *window = split->addAction(tr("To a New Window"));
+        window->setEnabled(m_canOpenWindows);
+        connect(window, &QAction::triggered, this, [this, index] { emit splitTabsRequested(index, true); });
         menu.addSeparator();
         FolderTab *target = tab(index);
         connect(menu.addAction(tr("Rename Tab…")), &QAction::triggered, this, [this, target] { renameTab(target); });

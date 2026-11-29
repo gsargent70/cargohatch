@@ -100,7 +100,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | TAB-11 | Rename tab (custom label) | L | S | Done v0.1.0 |  |
 | TAB-12 | Reopen closed tab (undo close) | L | S | Done v0.1.0 |  |
 | TAB-13 | **Tab groups**: save and load named sets of tabs (per side, with formats, active tab, locks, links, colours) | L | M | Done v0.1.0 |  |
-| TAB-14 | Split tabs to the right into dual display or a new Lister | L | M | Idea |  |
+| TAB-14 | Split tabs to the right into dual display or a new Lister | L | M | Done (unreleased) | Tabs → Split Tabs to the Right → To the Other Side / To a New Window, also on the tab's right-click menu. The chosen tab and those after it move; not on the first tab. Other side: turns dual on (adding no tab of its own), appends after its tabs. New window: saved and reopened like Duplicate Window, keeps the window's tree/viewer choices. History, views, names, colours, locks kept; links dropped |
 | TAB-15 | Find an existing tab for a folder instead of opening a duplicate | L | S | Done v0.1.0 |  |
 | TAB-16 | Per-tab format lock; process file changes in background tabs | L | M | Idea |  |
 | TAB-17 | Drag over a tab to activate it after a delay | L | S | Idea |  |
@@ -514,7 +514,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 - **v0.1.0** (pre-release, 2026-11-21): LST-01/02/03/04/06/07/19/20 (in part)/21/26 (in part), TAB-01/02/04/05/07/08/09/10/11/12/13/15/18/19, NAV-01/02
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
-- **Unreleased:** REN-06, REN-09, CFG-17, TAB-03, TAB-06
+- **Unreleased:** REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14
 
 ---
 

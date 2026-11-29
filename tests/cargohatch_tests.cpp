@@ -577,6 +577,84 @@ private slots:
         QVERIFY(!w.display(0)->isRoleLocked() && !w.display(1)->isRoleLocked());
     }
 
+    void listerSplitsTabsToTheOtherSide()
+    {
+        QTemporaryDir dir;
+        for (const char *n : {"a", "b", "c", "d"})
+            QDir(dir.path()).mkdir(n);
+        MainWindow w(dir.path() + "/a");
+        FileDisplay *left = w.display(0);
+        for (const char *n : {"b", "c", "d"})
+            left->addTab(dir.path() + '/' + n);
+        left->tab(2)->setLabel("Third");
+        left->tab(2)->setLock(FolderTab::Lock::Locked);
+        left->tab(3)->openPath(dir.path());
+        QVERIFY(left->tab(3)->history().canGoBack());
+
+        w.splitTabs(0, 0, false); // the first tab would leave none behind
+        QCOMPARE(left->tabCount(), 4);
+        QVERIFY(!w.isDual());
+
+        w.splitTabs(0, 2, false);
+        QVERIFY(w.isDual());
+        QCOMPARE(left->tabCount(), 2);
+        FileDisplay *right = w.display(1);
+        // Only the split tabs: turning on the dual display added none.
+        QCOMPARE(right->tabCount(), 2);
+        QCOMPARE(right->tab(0)->displayName(), QString("Third"));
+        QVERIFY(right->tab(0)->isLocked());
+        QVERIFY(right->tab(1)->history().canGoBack());
+        QCOMPARE(right->currentIndex(), 0);
+        QCOMPARE(w.activeSide(), 1);
+        QCOMPARE(left->tab(1)->currentPath(), canonical(dir.path() + "/b"));
+
+        // Already dual: added after the other side's own tabs, and links
+        // that would no longer face each other are dropped.
+        w.toggleLink(1, 1); // right's d with left's current tab
+        QVERIFY(right->tab(1)->linkedTab());
+        w.splitTabs(1, 1, false);
+        QCOMPARE(right->tabCount(), 1);
+        QCOMPARE(left->tabCount(), 3);
+        QCOMPARE(left->currentIndex(), 2);
+        QVERIFY(!left->tab(2)->linkedTab());
+        for (int i = 0; i < left->tabCount(); ++i)
+            QVERIFY(!left->tab(i)->linkedTab());
+    }
+
+    void listerSplitsTabsToANewWindow()
+    {
+        QTemporaryDir dir;
+        for (const char *n : {"a", "b", "c"})
+            QDir(dir.path()).mkdir(n);
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        ListerManager manager(&settings);
+        MainWindow *first = manager.openDefault(dir.path() + "/a");
+        FileDisplay *display = first->display(0);
+        display->addTab(dir.path() + "/b");
+        display->addTab(dir.path() + "/c");
+        display->tab(1)->setColorName("blue");
+        display->tab(2)->openPath(dir.path());
+        display->setCurrentIndex(2);
+
+        first->splitTabs(0, 1, true);
+        QCOMPARE(manager.windows().size(), 2);
+        QCOMPARE(display->tabCount(), 1);
+        QCOMPARE(display->currentTab()->currentPath(), canonical(dir.path() + "/a"));
+        MainWindow *second = manager.windows().at(1);
+        QVERIFY(second != first);
+        QVERIFY(!second->isDual());
+        FileDisplay *moved = second->display(0);
+        QCOMPARE(moved->tabCount(), 2);
+        QCOMPARE(moved->tab(0)->currentPath(), canonical(dir.path() + "/b"));
+        QCOMPARE(moved->tab(0)->colorName(), QString("blue"));
+        QCOMPARE(moved->tab(1)->currentPath(), canonical(dir.path()));
+        QVERIFY(moved->tab(1)->history().canGoBack());
+        // The tab that was current is current there.
+        QCOMPARE(moved->currentIndex(), 1);
+        // Moved, not closed: nothing to reopen.
+        QVERIFY(first->closedTabs().isEmpty());
+    }
+
     void listerMovesTabsBetweenSides()
     {
         QTemporaryDir dir;

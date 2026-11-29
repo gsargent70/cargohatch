@@ -153,6 +153,9 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         });
         connect(display, &FileDisplay::moveTabRequested, this,
                 [this, side](int index) { moveTabToOtherSide(side, index); });
+        connect(display, &FileDisplay::splitTabsRequested, this,
+                [this, side](int index, bool newWindow) { splitTabs(side, index, newWindow); });
+        display->setCanOpenWindows(m_manager);
     }
 
     // Whichever side the user clicks or moves the keyboard focus into becomes
@@ -794,6 +797,9 @@ void MainWindow::createActions() {
     m_linkTab = action(m_tabsMenu, {}, [this] { toggleLink(m_active, m_displays[m_active]->currentIndex()); });
     m_moveTab = action(m_tabsMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M)},
                        [this] { moveTabToOtherSide(m_active, m_displays[m_active]->currentIndex()); });
+    m_splitMenu = m_tabsMenu->addMenu(QString());
+    m_splitToSide = action(m_splitMenu, {}, [this] { splitTabs(m_active, m_displays[m_active]->currentIndex(), false); });
+    m_splitToWindow = action(m_splitMenu, {}, [this] { splitTabs(m_active, m_displays[m_active]->currentIndex(), true); });
     m_tabsMenu->addSeparator();
     m_groupsMenu = m_tabsMenu->addMenu(QString());
     m_saveGroup = action(m_groupsMenu, {}, [this] { saveTabGroupAs(); });
@@ -1323,6 +1329,51 @@ void MainWindow::moveTabToOtherSide(int fromSide, int index) {
     tab->setFocus();
 }
 
+void MainWindow::splitTabs(int side, int index, bool newWindow) {
+    if (side < 0 || side > 1 || index < 1 || index >= m_displays[side]->tabCount())
+        return;
+    if (newWindow && !m_manager)
+        return;
+    FileDisplay *from = m_displays[side];
+    // A link pairs tabs on opposite sides. The moving tabs' partners are on
+    // the other side, which they're joining or leaving, so no pair would
+    // still face each other.
+    for (int i = index; i < from->tabCount(); ++i)
+        from->tab(i)->setLinkedTab(nullptr);
+
+    if (newWindow) {
+        // Saved and opened again, as Duplicate Window does, with the
+        // window's other choices (tree, viewer, size) kept.
+        ListerState s = state();
+        s.dual = false;
+        s.active = 0;
+        s.sides[0] = {};
+        s.sides[1] = {};
+        for (int i = index; i < from->tabCount(); ++i)
+            s.sides[0].tabs << FileDisplay::tabState(from->tab(i));
+        s.sides[0].current = qBound(0, from->currentIndex() - index, int(s.sides[0].tabs.size()) - 1);
+        while (from->tabCount() > index)
+            from->takeTab(index)->deleteLater();
+        m_manager->openWindow(s);
+        return;
+    }
+
+    FileDisplay *to = m_displays[1 - side];
+    const int first = to->tabCount();
+    while (from->tabCount() > index)
+        to->insertTab(from->takeTab(index));
+    to->setCurrentIndex(first);
+    // Tabs go in first, so turning the dual display on doesn't add one of
+    // its own.
+    if (!m_dual) {
+        activateSide(side);
+        setDual(true);
+    }
+    activateSide(1 - side);
+    if (FolderTab *tab = to->currentTab())
+        tab->setFocus();
+}
+
 FolderTab *MainWindow::activeTab() const {
     return m_displays[m_active]->currentTab();
 }
@@ -1401,6 +1452,8 @@ void MainWindow::updateChrome() {
     m_reopenTab->setEnabled(!m_closedTabs.isEmpty());
     m_closedMenu->setEnabled(!m_closedTabs.isEmpty());
     m_moveTab->setEnabled(m_dual && display->tabCount() > 1);
+    m_splitMenu->setEnabled(display->currentIndex() > 0);
+    m_splitToWindow->setEnabled(m_manager);
     m_back->setEnabled(tab->history().canGoBack());
     m_forward->setEnabled(tab->history().canGoForward());
     m_up->setEnabled(tab->currentPath() != "/");
@@ -1674,6 +1727,9 @@ void MainWindow::retranslate() {
     m_tabHome->setText(tr("Go to the Tab's Home Folder"));
     m_makeHome->setText(tr("Make This Folder the Tab's Home"));
     m_moveTab->setText(tr("Move Tab to Other Side"));
+    m_splitMenu->setTitle(tr("Split Tabs to the Right"));
+    m_splitToSide->setText(tr("To the Other Side"));
+    m_splitToWindow->setText(tr("To a New Window"));
     m_groupsMenu->setTitle(tr("Tab Groups"));
     m_saveGroup->setText(tr("Save Tabs as Group…"));
     m_openGroupMenu->setTitle(tr("Open Group"));

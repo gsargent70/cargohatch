@@ -11,6 +11,9 @@
   the drive's name on tabs for folders on a USB stick, another drive or a
   network share. Long names can be shortened in the middle, at the end, or
   by fading out.
+- Tabs → Split Tabs to the Right moves a tab and every tab after it to the
+  other side, or to a new window, keeping their history, views and locks.
+  It's on each tab's right-click menu too.
 - Names on tabs down the left or right line up at the left, rather than
   each being centred.
 - A user guide, which goes through every feature a task at a time: in

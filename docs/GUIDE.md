@@ -111,6 +111,14 @@ sort.
   fit.
 - **Tabs → Move Tab to Other Side** (Ctrl+Shift+M), or drag a tab across.
   Dragging also reorders tabs.
+- **Tabs → Split Tabs to the Right** moves the current tab and every tab
+  after it in one go. **To the Other Side** turns on the dual display if
+  it's off and puts them there, after any tabs that side already has. **To
+  a New Window** opens a window with them instead. The tabs before stay
+  where they are, so it isn't available on the first tab. Tabs keep their
+  history, views, names, colours and locks. Links between the sides are
+  dropped, since the linked tabs would no longer face each other. The same
+  choices are on a tab's right-click menu, for that tab.
 - **View → Tab Position** puts the tabs at the **Top**, **Bottom**, **Left**
   or **Right** of each side. Down the left or right, names read level and
   line up at the left, like a list.

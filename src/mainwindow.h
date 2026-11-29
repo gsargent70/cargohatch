@@ -107,6 +107,10 @@ public slots:
     // Locks the active side as the source or destination; Role::None unlocks.
     void lockActiveSide(FileDisplay::Role role);
     void moveTabToOtherSide(int fromSide, int index);
+    // TAB-14: the tab at `index` on `side` and every tab after it move to
+    // the other side, turning on the dual display, or to a new window.
+    // The tabs before it stay, so the first tab can't be split from.
+    void splitTabs(int side, int index, bool newWindow);
     // Changes the tab options of every window.
     void setTabOptions(const TabOptions &options);
     // Applies them to this window only; the manager calls this.
@@ -384,6 +388,8 @@ private:
     QActionGroup *m_modeGroup;
     QAction *m_cycleMode, *m_saveFormat, *m_resetFormat;
     QAction *m_newTab, *m_duplicateTab, *m_moveTab, *m_closeTab, *m_reopenTab, *m_quit;
+    QMenu *m_splitMenu;
+    QAction *m_splitToSide, *m_splitToWindow;
     QAction *m_tabsTop, *m_tabsBottom, *m_tabsLeft, *m_tabsRight;
     QAction *m_optNewTabButton, *m_optNextToCurrent, *m_optCloseButtons, *m_optDoubleClickCloses;
     QAction *m_optCloseWithLastTab, *m_optSwitcher, *m_tabSizes;
