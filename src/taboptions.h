@@ -74,6 +74,8 @@ struct TabOptions {
     // REN-01: "stem", "whole", "extension", "start" or "end".
     QString renameSelect = QStringLiteral("stem");
     // Rename Several's choices, kept for next time; Find and Replace aren't.
+    int renameMode = 0; // BatchRename::Mode
+    QString renameScript;
     bool renameMatchCase = false;
     bool renameIgnoreExtension = true;
     bool renameApplyWithoutMatch = false;

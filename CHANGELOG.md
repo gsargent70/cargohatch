@@ -11,9 +11,13 @@
   move on, and its arrows step through the list.
 - Rename Several (Shift+F2, File menu or right-click) finds and replaces in
   the selected names and changes their capitalisation, with a preview of
-  every new name. It can match case, leave extensions out, and change the
-  capitalisation even where Find doesn't match. It never renames over
-  another item, and stops names that would clash or become hidden.
+  every new name. Find can be plain text, wildcards (`*.jpeg` to `*.jpg`)
+  or a regular expression (`\1` for its first group), or a short
+  JavaScript script can work out each name from its stem, extension and
+  place in the list. It can match case, leave extensions out, and change
+  the capitalisation even where Find doesn't match. It never renames over
+  another item, and stops names that would clash, become hidden or be too
+  long. CargoHatch now needs `qt6-declarative`, for the scripts.
 - Settings → Viewer Pane can keep the last item in view when nothing is
   selected, and wrap long lines of text.
 

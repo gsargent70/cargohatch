@@ -77,8 +77,10 @@ still change between versions.
   names or paths as text in several formats.
 - Delete moves to the trash; Shift+Delete deletes for good after asking.
 - F2 renames in place; press it again to select the whole name or the
-  extension. Shift+F2 renames several at once, with find and replace and
-  changes of capitalisation, previewed before anything changes.
+  extension. Shift+F2 renames several at once: find and replace by text,
+  wildcards or a regular expression, or work out the names with a short
+  script, and change their capitalisation, previewed before anything
+  changes.
 - Create a folder, a path of folders, or many at once (`Disc {01..12}`).
 - Enter opens every selected item: files in their applications, folders in
   new tabs. Shift+F4 opens a terminal here.
@@ -102,7 +104,7 @@ still change between versions.
 ## Install
 
 CargoHatch builds into an Arch package. You need `qt6-base`, `qt6-wayland`,
-`qt6-multimedia`, `gcc` and `make`. `poppler` is optional, for previews of
+`qt6-multimedia`, `qt6-declarative`, `gcc` and `make`. `poppler` is optional, for previews of
 PDFs.
 
 ```sh

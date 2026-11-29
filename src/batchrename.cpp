@@ -5,7 +5,15 @@
 
 #include <QCoreApplication>
 #include <QHash>
+#include <QJSEngine>
+#include <QRegularExpression>
 #include <QUuid>
+
+#include <atomic>
+#include <condition_variable>
+#include <memory>
+#include <mutex>
+#include <thread>
 
 namespace {
 
@@ -48,53 +56,236 @@ QString BatchRename::changeCase(const QString &text, Case how) {
     return text;
 }
 
-QString BatchRename::apply(const QString &name, bool isDir, bool *matched) const {
-    // Folders have no extension: "Photos.2026" is all name.
-    const int dot = isDir ? -1 : RenameDelegate::extensionStart(name);
-    const bool split = ignoreExtension && dot >= 0;
-    QString stem = split ? name.left(dot) : name;
-    const QString extension = split ? name.mid(dot) : QString();
-    const Qt::CaseSensitivity cs = matchCase ? Qt::CaseSensitive : Qt::CaseInsensitive;
-    const bool found = find.isEmpty() || stem.contains(find, cs);
-    if (matched)
-        *matched = found;
-    if (!found && !applyWithoutMatch)
-        return name;
-    if (found && !find.isEmpty())
-        stem.replace(find, replace, cs);
-    QString result = changeCase(stem, nameCase) + extension;
-    if (!isDir && extensionCase != ExtensionCase::Keep) {
-        const int newDot = RenameDelegate::extensionStart(result);
-        if (newDot >= 0) {
-            const QString ext = result.mid(newDot);
-            result = result.left(newDot) + (extensionCase == ExtensionCase::Upper ? ext.toUpper() : ext.toLower());
+namespace {
+
+// Each * and ? in `pattern` captures what it matches, across the whole name.
+QRegularExpression wildcardExpression(const QString &pattern, bool matchCase) {
+    QString rx = "^";
+    for (QChar c : pattern) {
+        if (c == '*')
+            rx += "(.*)";
+        else if (c == '?')
+            rx += "(.)";
+        else
+            rx += QRegularExpression::escape(QString(c));
+    }
+    rx += "$";
+    QRegularExpression::PatternOptions options = QRegularExpression::DotMatchesEverythingOption;
+    if (!matchCase)
+        options |= QRegularExpression::CaseInsensitiveOption;
+    return QRegularExpression(rx, options);
+}
+
+// Stops the script once its time is up, from a thread of its own, since the
+// script holds the thread it runs on.
+class Watchdog {
+public:
+    Watchdog(QJSEngine *engine, int ms)
+        : m_thread([this, engine, ms] {
+              std::unique_lock lock(m_mutex);
+              if (!m_done.wait_for(lock, std::chrono::milliseconds(ms), [this] { return m_finished; })) {
+                  m_fired = true;
+                  engine->setInterrupted(true);
+              }
+          }) {}
+    ~Watchdog() {
+        {
+            std::lock_guard lock(m_mutex);
+            m_finished = true;
+        }
+        m_done.notify_all();
+        m_thread.join();
+    }
+    bool fired() const { return m_fired; }
+
+private:
+    std::mutex m_mutex;
+    std::condition_variable m_done;
+    bool m_finished = false;
+    std::atomic<bool> m_fired = false;
+    std::thread m_thread;
+};
+
+} // namespace
+
+// The rules made ready once for a whole list: the expression compiled, or
+// the script turned into a function.
+class BatchRename::Compiled {
+public:
+    explicit Compiled(const BatchRename &rules) : r(rules) {
+        if (r.find.isEmpty() && r.mode != Mode::Script)
+            return;
+        switch (r.mode) {
+        case Mode::Text:
+            break;
+        case Mode::Wildcards:
+            m_expression = wildcardExpression(r.find, r.matchCase);
+            break;
+        case Mode::RegularExpression:
+            m_expression = QRegularExpression(r.find, r.matchCase ? QRegularExpression::NoPatternOption
+                                                                  : QRegularExpression::CaseInsensitiveOption);
+            if (!m_expression.isValid())
+                error = tr("The regular expression has a mistake: %1.").arg(m_expression.errorString());
+            break;
+        case Mode::Script:
+            if (r.script.trimmed().isEmpty())
+                break;
+            m_engine = std::make_unique<QJSEngine>();
+            m_watchdog = std::make_unique<Watchdog>(m_engine.get(), r.scriptTimeLimitMs);
+            // An expression on its own, or failing that the body of a
+            // function. The user's first line stays line 1.
+            const QString head = "(function (name, stem, extension, isFolder, number) { ";
+            m_function = m_engine->evaluate(head + "return (" + r.script + "\n); })");
+            if (m_function.isError())
+                m_function = m_engine->evaluate(head + r.script + "\n})");
+            if (m_watchdog->fired()) {
+                error = tr("The script took too long, and was stopped.");
+            } else if (m_function.isError()) {
+                const int line = m_function.property("lineNumber").toInt();
+                error = line > 0 ? tr("The script has a mistake on line %1: %2").arg(line).arg(m_function.toString())
+                                 : tr("The script has a mistake: %1").arg(m_function.toString());
+            } else if (!m_function.isCallable()) {
+                error = tr("The script has a mistake in it.");
+            }
+            break;
         }
     }
+
+    QString rename(const QString &name, bool isDir, int number, bool *matched, QString *problem) {
+        // Folders have no extension: "Photos.2026" is all name.
+        const int dot = isDir ? -1 : RenameDelegate::extensionStart(name);
+        const QString stem = dot >= 0 ? name.left(dot) : name;
+        const QString extension = dot >= 0 ? name.mid(dot) : QString();
+        // Wildcard patterns are for the whole name, extension and all.
+        const bool split = r.ignoreExtension && dot >= 0 && r.mode != Mode::Wildcards;
+        QString text = split ? stem : name;
+        bool found = true;
+        if (!error.isEmpty()) {
+            *matched = false;
+            return name;
+        }
+        switch (r.mode) {
+        case Mode::Text:
+            if (!r.find.isEmpty()) {
+                const Qt::CaseSensitivity cs = r.matchCase ? Qt::CaseSensitive : Qt::CaseInsensitive;
+                found = text.contains(r.find, cs);
+                text.replace(r.find, r.replace, cs);
+            }
+            break;
+        case Mode::Wildcards:
+            if (!r.find.isEmpty()) {
+                const QRegularExpressionMatch m = m_expression.match(text);
+                found = m.hasMatch();
+                if (found) {
+                    QString out;
+                    int next = 1;
+                    for (QChar c : r.replace)
+                        out += c == '*' || c == '?' ? m.captured(next++) : QString(c);
+                    text = out;
+                }
+            }
+            break;
+        case Mode::RegularExpression:
+            if (!r.find.isEmpty()) {
+                found = m_expression.match(text).hasMatch();
+                text.replace(m_expression, r.replace);
+            }
+            break;
+        case Mode::Script:
+            if (m_function.isCallable()) {
+                const QJSValue result =
+                    m_function.call({QJSValue(name), QJSValue(stem), QJSValue(extension), QJSValue(isDir), QJSValue(number)});
+                if (m_watchdog->fired()) {
+                    *problem = tr("The script took too long, and was stopped.");
+                    *matched = false;
+                    return name;
+                }
+                if (result.isError()) {
+                    *problem = tr("The script failed: %1").arg(result.toString());
+                    *matched = false;
+                    return name;
+                }
+                if (!result.isUndefined() && !result.isNull())
+                    text = result.toString();
+            }
+            break;
+        }
+        *matched = found;
+        if (!found && !r.applyWithoutMatch)
+            return name;
+
+        QString result;
+        if (split) {
+            result = changeCase(text, r.nameCase) + extension;
+        } else if (r.mode == Mode::Wildcards && r.ignoreExtension && !isDir) {
+            const int newDot = RenameDelegate::extensionStart(text);
+            result = newDot >= 0 ? changeCase(text.left(newDot), r.nameCase) + text.mid(newDot)
+                                 : changeCase(text, r.nameCase);
+        } else {
+            result = changeCase(text, r.nameCase);
+        }
+        if (!isDir && r.extensionCase != ExtensionCase::Keep) {
+            const int newDot = RenameDelegate::extensionStart(result);
+            if (newDot >= 0) {
+                const QString ext = result.mid(newDot);
+                result = result.left(newDot) + (r.extensionCase == ExtensionCase::Upper ? ext.toUpper() : ext.toLower());
+            }
+        }
+        return result;
+    }
+
+    QString error;
+
+private:
+    const BatchRename &r;
+    QRegularExpression m_expression;
+    // Declared after the engine, so it stops watching before the engine goes.
+    std::unique_ptr<QJSEngine> m_engine;
+    std::unique_ptr<Watchdog> m_watchdog;
+    QJSValue m_function;
+};
+
+QString BatchRename::apply(const QString &name, bool isDir, bool *matched, int number) const {
+    Compiled compiled(*this);
+    bool found = false;
+    QString problem;
+    const QString result = compiled.rename(name, isDir, number, &found, &problem);
+    if (matched)
+        *matched = found;
     return result;
 }
 
-QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &items, const QSet<QString> &others) const {
+QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &items, const QSet<QString> &others,
+                                           QString *error) const {
+    Compiled compiled(*this);
+    if (error)
+        *error = compiled.error;
     QList<Item> out;
     QHash<QString, int> count;
+    int number = 0;
     for (const auto &[name, isDir] : items) {
         Item item;
         item.oldName = name;
         item.isDir = isDir;
-        item.newName = apply(name, isDir, &item.matched).trimmed();
+        item.newName = compiled.rename(name, isDir, ++number, &item.matched, &item.problem).trimmed();
         if (item.newName == name.trimmed())
             item.newName = name;
         ++count[item.newName];
         out << item;
     }
     for (Item &item : out) {
-        if (!item.changes())
+        if (!item.changes() || !item.problem.isEmpty())
             continue;
         if (item.newName.isEmpty())
             item.problem = tr("A name can't be empty.");
         else if (item.newName.contains('/'))
             item.problem = tr("A name can't contain /.");
+        else if (item.newName.contains(QChar(0)))
+            item.problem = tr("A name can't contain a null character.");
         else if (item.newName == "." || item.newName == "..")
             item.problem = tr("%1 can't be used as a name.").arg(item.newName);
+        else if (item.newName.toUtf8().size() > 255)
+            item.problem = tr("The new name for %1 would be longer than 255 bytes.").arg(item.oldName);
         else if (item.newName.startsWith('.') && !item.oldName.startsWith('.'))
             item.problem = tr("%1 would be hidden, as it would start with a dot.").arg(item.newName);
         else if (count.value(item.newName) > 1)

@@ -5124,6 +5124,120 @@ private slots:
         QVERIFY(r.plan({{"a", false}}, {}).first().problem.contains("empty"));
     }
 
+    void renameSeveralUsesWildcards()
+    {
+        BatchRename w;
+        w.mode = BatchRename::Mode::Wildcards;
+        w.find = "*.jpeg";
+        w.replace = "*.jpg";
+        bool matched = false;
+        // Patterns cover the whole name, even with extensions left out.
+        QVERIFY(w.ignoreExtension);
+        QCOMPARE(w.apply("cat.JPEG", false, &matched), QString("cat.jpg"));
+        QVERIFY(matched);
+        QCOMPARE(w.apply("cat.png", false, &matched), QString("cat.png"));
+        QVERIFY(!matched);
+        // Each * or ? in Replace takes the next piece Find matched.
+        w.find = "IMG_*_?*.png";
+        w.replace = "*-?*.png";
+        QCOMPARE(w.apply("IMG_2026_0001.png", false), QString("2026-0001.png"));
+        // Other characters are only themselves, and the match is for the whole name.
+        w.find = "a+b (*)";
+        w.replace = "*";
+        QCOMPARE(w.apply("a+b (draft)", false), QString("draft"));
+        QCOMPARE(w.apply("xa+b (draft)", false), QString("xa+b (draft)"));
+        w.matchCase = true;
+        QCOMPARE(w.apply("A+B (draft)", false), QString("A+B (draft)"));
+        // The capitalisation still leaves the new extension alone.
+        w.matchCase = false;
+        w.find = "*.jpeg";
+        w.replace = "* copy.jpeg";
+        w.nameCase = BatchRename::Case::Upper;
+        QCOMPARE(w.apply("cat.jpeg", false), QString("CAT COPY.jpeg"));
+    }
+
+    void renameSeveralUsesRegularExpressions()
+    {
+        BatchRename r;
+        r.mode = BatchRename::Mode::RegularExpression;
+        r.find = "(\\d+)";
+        r.replace = "#\\1";
+        QCOMPARE(r.apply("track 7 of 12.mp3", false), QString("track #7 of #12.mp3"));
+        // The extension is left out, so its digit is safe.
+        r.find = "\\d";
+        r.replace = "";
+        QCOMPARE(r.apply("song3.mp3", false), QString("song.mp3"));
+        r.ignoreExtension = false;
+        QCOMPARE(r.apply("song3.mp3", false), QString("song.mp"));
+        r.ignoreExtension = true;
+        r.find = "^";
+        r.replace = "New ";
+        QCOMPARE(r.apply("song.mp3", false), QString("New song.mp3"));
+        r.find = "song";
+        r.replace = "tune";
+        QCOMPARE(r.apply("SONG.mp3", false), QString("tune.mp3"));
+        r.matchCase = true;
+        QCOMPARE(r.apply("SONG.mp3", false), QString("SONG.mp3"));
+        // A mistake stops everything, and says why.
+        r.find = "(";
+        QString error;
+        const QList<BatchRename::Item> plan = r.plan({{"a(b.txt", false}}, {}, &error);
+        QVERIFY(error.contains("regular expression"));
+        QVERIFY(!plan.first().changes());
+    }
+
+    void renameSeveralRunsScripts()
+    {
+        BatchRename s;
+        s.mode = BatchRename::Mode::Script;
+        // An expression on its own gives the new stem.
+        s.script = "stem.replace(/_/g, \" \")";
+        QCOMPARE(s.apply("my_holiday_photo.jpg", false), QString("my holiday photo.jpg"));
+        // Or a function body, with return; nothing given back changes nothing.
+        s.script = "if (isFolder)\n  return;\nreturn String(number).padStart(2, '0') + ' ' + name";
+        s.ignoreExtension = false;
+        const QList<QPair<QString, bool>> items = {{"b.txt", false}, {"Folder", true}, {"a.txt", false}};
+        QString error;
+        QList<BatchRename::Item> plan = s.plan(items, {}, &error);
+        QVERIFY(error.isEmpty());
+        QCOMPARE(plan.at(0).newName, QString("01 b.txt"));
+        QVERIFY(!plan.at(1).changes());
+        QCOMPARE(plan.at(2).newName, QString("03 a.txt"));
+        // The extension and name each get their own capitalisation afterwards.
+        s.script = "extension + name";
+        s.nameCase = BatchRename::Case::Upper;
+        QCOMPARE(s.apply("a.txt", false), QString(".TXTA.TXT"));
+        s.nameCase = BatchRename::Case::Keep;
+
+        // A mistake in writing it stops everything; one when it runs stops that item.
+        s.script = "stem.(";
+        plan = s.plan(items, {}, &error);
+        QVERIFY(error.contains("line 1"));
+        QVERIFY(!plan.first().changes());
+        s.script = "isFolder ? nothing() : name";
+        plan = s.plan(items, {}, &error);
+        QVERIFY(error.isEmpty());
+        QVERIFY(plan.at(1).problem.contains("nothing"));
+        QVERIFY(!plan.at(1).changes());
+        QCOMPARE(plan.at(0).newName, QString("b.txt"));
+        // It can't reach files, and one that runs on forever is stopped.
+        s.script = "typeof require + typeof Qt + typeof XMLHttpRequest";
+        QCOMPARE(s.apply("a", false), QString("undefinedundefinedundefined"));
+        s.script = "while (true) {}";
+        s.scriptTimeLimitMs = 200;
+        QElapsedTimer clock;
+        clock.start();
+        plan = s.plan(items, {}, &error);
+        QVERIFY(clock.elapsed() < 2000);
+        for (const BatchRename::Item &item : plan)
+            QVERIFY(item.problem.contains("too long"));
+        // Names longer than the file system takes, or with a null in them.
+        s.script = "'x'.repeat(300)";
+        QVERIFY(s.plan({{"a", false}}, {}).first().problem.contains("255"));
+        s.script = "'a\\u0000b'";
+        QVERIFY(s.plan({{"a", false}}, {}).first().problem.contains("null"));
+    }
+
     void renameSeveralRenamesOnDisk()
     {
         QTemporaryDir dir;
@@ -5173,6 +5287,21 @@ private slots:
         QCOMPARE(dialog.previewList()->topLevelItem(2)->text(1), QString("(unchanged)"));
         QCOMPARE(dialog.summary(), QString("2 of 3 items will be renamed."));
         QCOMPARE(dialog.rules().find, QString("img_"));
+
+        // A script takes the place of Find and Replace.
+        dialog.modeBox()->setCurrentIndex(dialog.modeBox()->findData(int(BatchRename::Mode::Script)));
+        QVERIFY(dialog.findField()->isHidden());
+        QVERIFY(!dialog.scriptField()->isHidden());
+        dialog.scriptField()->setPlainText("stem.toLowerCase(");
+        dialog.refresh();
+        QVERIFY(!dialog.canRename());
+        QVERIFY(dialog.summary().contains("mistake"));
+        dialog.scriptField()->setPlainText("isFolder ? undefined : stem.toLowerCase()");
+        // The preview waits for a pause in the typing.
+        QTRY_COMPARE(dialog.previewList()->topLevelItem(0)->text(1), QString("img_1.jpg"));
+        QVERIFY(dialog.canRename());
+        QCOMPARE(dialog.rules().mode, BatchRename::Mode::Script);
+        QCOMPARE(dialog.rules().script, QString("isFolder ? undefined : stem.toLowerCase()"));
     }
 
     void renameSeveralFromTheWindow()

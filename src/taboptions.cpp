@@ -41,6 +41,8 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.deleteReadOnlyWithoutAsking = settings.value("delete/readOnlyWithoutAsking", o.deleteReadOnlyWithoutAsking).toBool();
     o.selectNextAfterDelete = settings.value("delete/selectNext", o.selectNextAfterDelete).toBool();
     o.renameSelect = settings.value("rename/select", o.renameSelect).toString();
+    o.renameMode = qBound(0, settings.value("rename/mode", o.renameMode).toInt(), 3);
+    o.renameScript = settings.value("rename/script", o.renameScript).toString();
     o.renameMatchCase = settings.value("rename/matchCase", o.renameMatchCase).toBool();
     o.renameIgnoreExtension = settings.value("rename/ignoreExtension", o.renameIgnoreExtension).toBool();
     o.renameApplyWithoutMatch = settings.value("rename/applyWithoutMatch", o.renameApplyWithoutMatch).toBool();
@@ -134,6 +136,8 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("delete/readOnlyWithoutAsking", deleteReadOnlyWithoutAsking);
     settings.setValue("delete/selectNext", selectNextAfterDelete);
     settings.setValue("rename/select", renameSelect);
+    settings.setValue("rename/mode", renameMode);
+    settings.setValue("rename/script", renameScript);
     settings.setValue("rename/matchCase", renameMatchCase);
     settings.setValue("rename/ignoreExtension", renameIgnoreExtension);
     settings.setValue("rename/applyWithoutMatch", renameApplyWithoutMatch);

@@ -2374,6 +2374,8 @@ void MainWindow::renameSeveral() {
     for (const auto &item : items)
         others.remove(item.first);
     BatchRename rules;
+    rules.mode = BatchRename::Mode(m_options.renameMode);
+    rules.script = m_options.renameScript;
     rules.matchCase = m_options.renameMatchCase;
     rules.ignoreExtension = m_options.renameIgnoreExtension;
     rules.applyWithoutMatch = m_options.renameApplyWithoutMatch;
@@ -2384,6 +2386,8 @@ void MainWindow::renameSeveral() {
         return;
     const BatchRename chosen = dialog.rules();
     TabOptions options = m_options;
+    options.renameMode = int(chosen.mode);
+    options.renameScript = chosen.script;
     options.renameMatchCase = chosen.matchCase;
     options.renameIgnoreExtension = chosen.ignoreExtension;
     options.renameApplyWithoutMatch = chosen.applyWithoutMatch;

@@ -5,11 +5,21 @@
 #include <QString>
 #include <QStringList>
 
-// Renaming several items at once (REN-03 in part): find and replace in the
-// names, change their capitalisation (REN-05), with the options of REN-10.
-// Working out the new names is separate from renaming on disk, so the dialog
-// can show what will happen before anything does.
+// Renaming several items at once (REN-03): find and replace in the names by
+// text, wildcards, a regular expression or a script (REN-04), change their
+// capitalisation (REN-05), with the options of REN-10. Working out the new
+// names is separate from renaming on disk, so the dialog can show what will
+// happen before anything does.
 struct BatchRename {
+    // How Find and Replace are read:
+    // - Text: Find is plain text, replaced wherever it occurs.
+    // - Wildcards: Find is a pattern for the whole name, where * matches any
+    //   run of characters and ? one character. Each * or ? in Replace takes
+    //   what the next one in Find matched: "*.jpeg" to "*.jpg".
+    // - RegularExpression: Find is a regular expression, replaced wherever
+    //   it matches; \1 in Replace is what its first group matched.
+    // - Script: `script` works out each new name in JavaScript.
+    enum class Mode { Text, Wildcards, RegularExpression, Script };
     enum class Case { Keep, Lower, Upper, FirstWord, EveryWord };
     enum class ExtensionCase { Keep, Lower, Upper };
 
@@ -24,7 +34,8 @@ struct BatchRename {
         bool changes() const { return newName != oldName; }
     };
 
-    // Replaced wherever it occurs; empty leaves the names to the case rules.
+    Mode mode = Mode::Text;
+    // Empty leaves the names to the case rules.
     QString find;
     QString replace;
     bool matchCase = false;
@@ -35,14 +46,25 @@ struct BatchRename {
     bool applyWithoutMatch = false;
     Case nameCase = Case::Keep;
     ExtensionCase extensionCase = ExtensionCase::Keep;
+    // An expression, or the body of a function, given `name`, `stem`,
+    // `extension`, `isFolder` and `number` (the item's place in the list,
+    // from 1). It gives back the new name, or the new stem when extensions
+    // are left out; nothing leaves the name as it is. It runs with no access
+    // to files or anything else, and is stopped if it takes too long.
+    QString script;
+    int scriptTimeLimitMs = 2000;
 
-    // The new name for `name`, and whether Find matched it.
-    QString apply(const QString &name, bool isDir, bool *matched = nullptr) const;
+    // The new name for `name`, the `number`th item, and whether Find matched
+    // it. Rules that can't be used (see plan()) leave it as it is.
+    QString apply(const QString &name, bool isDir, bool *matched = nullptr, int number = 1) const;
     // The new names for `items` (old names and whether each is a folder),
-    // with the problems that stop them: an empty or impossible name, two
-    // items ending up with one name, or a name taken by another item in the
-    // folder (`others`, the names not being renamed).
-    QList<Item> plan(const QList<QPair<QString, bool>> &items, const QSet<QString> &others) const;
+    // with the problems that stop them: an empty, impossible or too long
+    // name, two items ending up with one name, a name taken by another item
+    // in the folder (`others`, the names not being renamed), or a script
+    // that failed. If the rules can't be used at all (a regular expression
+    // or script with a mistake in it), nothing changes and `error` says why.
+    QList<Item> plan(const QList<QPair<QString, bool>> &items, const QSet<QString> &others,
+                     QString *error = nullptr) const;
 
     // Renames the items in `folder` that change, never over anything. Names
     // that trade places, or differ only in case, go by way of a temporary
@@ -51,4 +73,7 @@ struct BatchRename {
     static QStringList perform(const QString &folder, const QList<Item> &items, QStringList *renamed = nullptr);
 
     static QString changeCase(const QString &text, Case how);
+
+private:
+    class Compiled;
 };

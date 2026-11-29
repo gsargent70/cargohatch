@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Install the build tools, Qt, poppler and a font
         run: |
-          pacman -Syu --noconfirm --needed base-devel git qt6-base qt6-wayland qt6-multimedia qt6-multimedia-ffmpeg poppler ttf-dejavu
+          pacman -Syu --noconfirm --needed base-devel git qt6-base qt6-wayland qt6-multimedia qt6-multimedia-ffmpeg qt6-declarative poppler ttf-dejavu
           # Root can write read-only files, which the delete tests rely on not happening.
           useradd -m tester
       - uses: actions/checkout@v4
