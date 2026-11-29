@@ -165,6 +165,25 @@ tab goes to that tab), **Double-Click Closes Tab**, **Closing Last Tab
 Closes Window**, and **Ctrl+Tab Opens Switcher** (otherwise Ctrl+Tab goes
 to the next tab).
 
+**Settings → Tabs → Tab Sizes…** sets how wide tabs are. The tabs in the
+window change as you choose, so you can see the effect before pressing OK.
+Cancel puts them back as they were.
+
+- For tabs along the top or bottom:
+  - **Make every tab the same size**: tabs are **As wide as the widest**,
+    or all one **Width**.
+  - **No wider than** and **No narrower than** set limits on how wide a tab
+    can be. Longer names are shortened in the middle. A set width ignores
+    these limits.
+  - **Shrink tabs to fit before scrolling**: when there isn't room for
+    every tab, they get narrower first, down to the narrowest size allowed.
+    The bar only scrolls after that. Turn this off and the bar scrolls as
+    soon as the tabs don't fit.
+- For tabs down the side, every tab is as wide as the widest name, up to
+  240 pixels, or all one **Width**.
+
+**Restore Defaults** sets every choice back to how tabs start out.
+
 ## Windows and layouts
 
 - **File → New Window** (Ctrl+N), and **Window → Duplicate Window** for one

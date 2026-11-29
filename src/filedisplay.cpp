@@ -141,6 +141,7 @@ void FileDisplay::setOptions(const TabOptions &options) {
     const bool moved = options.position != m_options.position;
     m_options = options;
     m_newTabButton->setVisible(options.newTabButton);
+    m_tabBar->setSizing(options.sizing);
     if (moved)
         rebuildLayout();
     for (int i = 0; i < tabCount(); ++i) {

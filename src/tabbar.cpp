@@ -2,6 +2,7 @@
 
 #include <QPainter>
 #include <QProxyStyle>
+#include <QSettings>
 #include <QStyleOptionTab>
 
 namespace {
@@ -46,6 +47,64 @@ public:
 
 } // namespace
 
+int TabSizing::width(int wanted, int widest) const {
+    if (sameSize && fixed)
+        return fixedWidth;
+    int w = sameSize ? qMax(wanted, widest) : wanted;
+    if (maxOn)
+        w = qMin(w, maxWidth);
+    if (minOn)
+        w = qMax(w, minWidth);
+    return w;
+}
+
+int TabSizing::shrunk(int width) const {
+    if (!shrinkToFit)
+        return width;
+    return qMin(width, minOn && !(sameSize && fixed) ? minWidth : kShrinkFloor);
+}
+
+int TabSizing::verticalTabWidth(int wanted) const {
+    return verticalFixed ? verticalWidth : qMin(wanted, kMaxVerticalWidth);
+}
+
+bool TabSizing::operator==(const TabSizing &o) const {
+    return sameSize == o.sameSize && fixed == o.fixed && fixedWidth == o.fixedWidth && maxOn == o.maxOn &&
+           maxWidth == o.maxWidth && minOn == o.minOn && minWidth == o.minWidth && shrinkToFit == o.shrinkToFit &&
+           verticalFixed == o.verticalFixed && verticalWidth == o.verticalWidth;
+}
+
+TabSizing TabSizing::load(QSettings &settings) {
+    TabSizing s;
+    auto size = [&settings](const char *key, int fallback) {
+        return qBound(kSmallest, settings.value(key, fallback).toInt(), kLargest);
+    };
+    s.sameSize = settings.value("tabs/sameSize", s.sameSize).toBool();
+    s.fixed = settings.value("tabs/fixedSize", s.fixed).toBool();
+    s.fixedWidth = size("tabs/fixedWidth", s.fixedWidth);
+    s.maxOn = settings.value("tabs/maxWidthOn", s.maxOn).toBool();
+    s.maxWidth = size("tabs/maxWidth", s.maxWidth);
+    s.minOn = settings.value("tabs/minWidthOn", s.minOn).toBool();
+    s.minWidth = size("tabs/minWidth", s.minWidth);
+    s.shrinkToFit = settings.value("tabs/shrinkToFit", s.shrinkToFit).toBool();
+    s.verticalFixed = settings.value("tabs/verticalFixed", s.verticalFixed).toBool();
+    s.verticalWidth = size("tabs/verticalWidth", s.verticalWidth);
+    return s;
+}
+
+void TabSizing::save(QSettings &settings) const {
+    settings.setValue("tabs/sameSize", sameSize);
+    settings.setValue("tabs/fixedSize", fixed);
+    settings.setValue("tabs/fixedWidth", fixedWidth);
+    settings.setValue("tabs/maxWidthOn", maxOn);
+    settings.setValue("tabs/maxWidth", maxWidth);
+    settings.setValue("tabs/minWidthOn", minOn);
+    settings.setValue("tabs/minWidth", minWidth);
+    settings.setValue("tabs/shrinkToFit", shrinkToFit);
+    settings.setValue("tabs/verticalFixed", verticalFixed);
+    settings.setValue("tabs/verticalWidth", verticalWidth);
+}
+
 FolderTabBar::FolderTabBar(QWidget *parent) : QTabBar(parent) {
     auto *style = new HorizontalLabelStyle;
     style->setParent(this);
@@ -54,6 +113,16 @@ FolderTabBar::FolderTabBar(QWidget *parent) : QTabBar(parent) {
 
 bool FolderTabBar::isVertical() const {
     return verticalShape(shape());
+}
+
+void FolderTabBar::setSizing(const TabSizing &sizing) {
+    if (sizing == m_sizing)
+        return;
+    m_sizing = sizing;
+    // Setting the elide mode is the one public call that makes QTabBar lay
+    // its tabs out again.
+    setElideMode(elideMode());
+    updateGeometry();
 }
 
 void FolderTabBar::setTabColor(int index, const QColor &color) {
@@ -112,16 +181,26 @@ QSize FolderTabBar::minimumSizeHint() const {
     return size;
 }
 
-QSize FolderTabBar::tabSizeHint(int index) const {
+QSize FolderTabBar::naturalSize(int index) const {
     QSize size = QTabBar::tabSizeHint(index);
-    if (isVertical()) {
-        // Qt sizes a vertical tab for turned text: its length along the bar
-        // is the text width. With the text level, that is the tab's width.
+    // Qt sizes a vertical tab for turned text: its length along the bar is
+    // the text width. With the text level, that is the tab's width.
+    if (isVertical())
         size.transpose();
-        size.setWidth(qMin(size.width(), kMaxVerticalWidth));
-    } else {
-        size.setWidth(qMin(size.width(), kMaxWidth));
+    return size;
+}
+
+QSize FolderTabBar::tabSizeHint(int index) const {
+    QSize size = naturalSize(index);
+    if (isVertical()) {
+        size.setWidth(m_sizing.verticalTabWidth(size.width()));
+        return size;
     }
+    int widest = 0;
+    if (m_sizing.sameSize && !m_sizing.fixed)
+        for (int i = 0; i < count(); ++i)
+            widest = qMax(widest, naturalSize(i).width());
+    size.setWidth(m_sizing.width(size.width(), widest));
     return size;
 }
 
@@ -129,5 +208,5 @@ QSize FolderTabBar::minimumTabSizeHint(int index) const {
     const QSize full = tabSizeHint(index);
     if (isVertical())
         return full;
-    return QSize(qMin(full.width(), kMinWidth), full.height());
+    return QSize(m_sizing.shrunk(full.width()), full.height());
 }

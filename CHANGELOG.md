@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Settings → Tabs → Tab Sizes… sets how wide tabs are: every tab the same
+  size (as wide as the widest, or a width you choose), the widest and
+  narrowest a tab can be, whether tabs shrink to fit before the bar
+  scrolls, and the width of tabs down the side. The window shows each
+  choice as you make it.
 - A user guide, which goes through every feature a task at a time: in
   `docs/GUIDE.md`, and in CargoHatch under Help → User Guide (Shift+F1),
   with its sections down the side and a field to find words in it.

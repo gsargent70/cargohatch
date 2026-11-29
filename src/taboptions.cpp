@@ -16,6 +16,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     for (int i = 0; i < 4; ++i)
         if (position == kPositions[i])
             o.position = Position(i);
+    o.sizing = TabSizing::load(settings);
     o.newTabButton = settings.value("tabs/newTabButton", o.newTabButton).toBool();
     o.openNextToCurrent = settings.value("tabs/openNextToCurrent", o.openNextToCurrent).toBool();
     o.closeButtons = settings.value("tabs/closeButtons", o.closeButtons).toBool();
@@ -119,6 +120,7 @@ TabOptions TabOptions::load(QSettings &settings) {
 
 void TabOptions::save(QSettings &settings) const {
     settings.setValue("tabs/position", kPositions[int(position)]);
+    sizing.save(settings);
     settings.setValue("tabs/newTabButton", newTabButton);
     settings.setValue("tabs/openNextToCurrent", openNextToCurrent);
     settings.setValue("tabs/closeButtons", closeButtons);

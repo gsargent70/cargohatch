@@ -22,9 +22,9 @@ still change between versions.
 - Show one folder or two, side by side or stacked. One side is the source and
   the other the destination, so F5 copies and F6 moves from one to the other.
   Lock a side in its role if you prefer it fixed.
-- Tabs on each side, on any edge of the window. Drag them to reorder, move
-  them to the other side, reopen closed ones with their history, or switch
-  with Ctrl+Tab, most recently used first.
+- Tabs on each side, on any edge of the window, sized how you like. Drag
+  them to reorder, move them to the other side, reopen closed ones with
+  their history, or switch with Ctrl+Tab, most recently used first.
 - Colour tabs with your theme's colours (or every tab in a folder and below),
   rename them, give each a home folder, and link a tab to one on the other side.
 - Lock a tab to its folder, so other folders open in a new tab and the tab

@@ -13,6 +13,7 @@
 #include "treeoptions.h"
 #include "renamedelegate.h"
 #include "batchrename.h"
+#include "tabbar.h"
 
 #include <QMap>
 
@@ -32,6 +33,7 @@ struct TabOptions {
     };
 
     Position position = Position::Top;
+    TabSizing sizing;
     bool newTabButton = true;
     // New tabs open beside the current one rather than at the end.
     bool openNextToCurrent = false;

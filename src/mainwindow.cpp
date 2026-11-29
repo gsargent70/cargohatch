@@ -38,6 +38,7 @@
 #include "listermanager.h"
 #include "nameformat.h"
 #include "savedsets.h"
+#include "tabsizedialog.h"
 #include "tabswitcher.h"
 #include "terminal.h"
 #include "renamedialog.h"
@@ -935,6 +936,8 @@ void MainWindow::createActions() {
     m_optCloseWithLastTab = option(m_tabSettingsMenu, &TabOptions::closeWindowWithLastTab);
     m_tabSettingsMenu->addSeparator();
     m_optSwitcher = option(m_tabSettingsMenu, &TabOptions::ctrlTabSwitcher);
+    m_tabSettingsMenu->addSeparator();
+    m_tabSizes = action(m_tabSettingsMenu, {}, [this] { editTabSizes(); });
     m_viewerSettingsMenu = m_settingsMenu->addMenu(QString());
     choice(m_viewerSettingsMenu, &TabOptions::viewerKeepLast, QT_TR_NOOP("Keep the Last Item When Nothing Is Selected"));
     choice(m_viewerSettingsMenu, &TabOptions::viewerWrap, QT_TR_NOOP("Wrap Long Lines of Text"));
@@ -1700,6 +1703,7 @@ void MainWindow::retranslate() {
     m_optDoubleClickCloses->setText(tr("Double-Click Closes Tab"));
     m_optCloseWithLastTab->setText(tr("Closing Last Tab Closes Window"));
     m_optSwitcher->setText(tr("Ctrl+Tab Opens Switcher"));
+    m_tabSizes->setText(tr("Tab Sizes…"));
     m_viewerSettingsMenu->setTitle(tr("Viewer Pane"));
     m_windowSettingsMenu->setTitle(tr("Windows"));
     m_rememberOnClose->setText(tr("Remember Window on Close"));
@@ -2517,6 +2521,24 @@ void MainWindow::focusTree() {
     for (int t : {m_active, 2})
         if (!m_trees[t]->isHidden())
             m_trees[t]->setFocus();
+}
+
+void MainWindow::editTabSizes() {
+    TabSizeDialog dialog(m_options.sizing, this);
+    const TabOptions before = m_options;
+    // Only this window previews; OK sends the choice to every window.
+    connect(&dialog, &TabSizeDialog::changed, this, [this, before](const TabSizing &sizing) {
+        TabOptions preview = before;
+        preview.sizing = sizing;
+        applyTabOptions(preview);
+    });
+    const bool ok = dialog.exec() == QDialog::Accepted;
+    applyTabOptions(before);
+    if (!ok)
+        return;
+    TabOptions options = before;
+    options.sizing = dialog.sizing();
+    setTabOptions(options);
 }
 
 void MainWindow::editTreeOptions() {

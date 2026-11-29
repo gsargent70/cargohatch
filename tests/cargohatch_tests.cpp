@@ -52,6 +52,7 @@
 #include <QComboBox>
 #include <QMimeData>
 #include <QPlainTextEdit>
+#include <QRadioButton>
 #include <QSpinBox>
 #include <QStatusBar>
 #include <sys/stat.h>
@@ -71,6 +72,7 @@
 #include "savedsets.h"
 #include "mainwindow.h"
 #include "tabbar.h"
+#include "tabsizedialog.h"
 #include "taboptions.h"
 #include "guidewindow.h"
 #include <QScrollBar>
@@ -790,6 +792,153 @@ private slots:
         display.setOptions(o);
         QCOMPARE(display.tabBar()->shape(), QTabBar::RoundedSouth);
         QTRY_VERIFY(display.tabBar()->mapTo(&display, QPoint()).y() > display.currentTab()->mapTo(&display, QPoint()).y());
+    }
+
+    void tabSizingFollowsItsRules()
+    {
+        TabSizing s; // as tabs were sized before there was a choice
+        QCOMPARE(s.width(100, 300), 100);
+        QCOMPARE(s.width(400, 400), 220);
+        QCOMPARE(s.shrunk(200), TabSizing::kShrinkFloor);
+        QCOMPARE(s.shrunk(90), 90);
+        QCOMPARE(s.verticalTabWidth(500), TabSizing::kMaxVerticalWidth);
+
+        s.sameSize = true;
+        QCOMPARE(s.width(100, 180), 180);
+        s.maxOn = false;
+        QCOMPARE(s.width(100, 400), 400);
+        s.fixed = true;
+        s.fixedWidth = 120;
+        s.minOn = true;
+        s.minWidth = 200;
+        QCOMPARE(s.width(300, 400), 120); // a set width ignores the limits
+        QCOMPARE(s.shrunk(120), 120);
+
+        s = TabSizing();
+        s.minOn = true;
+        s.minWidth = 90;
+        QCOMPARE(s.width(40, 0), 90);
+        QCOMPARE(s.shrunk(220), 90);
+        s.shrinkToFit = false;
+        QCOMPARE(s.shrunk(220), 220);
+
+        s.verticalFixed = true;
+        s.verticalWidth = 150;
+        QCOMPARE(s.verticalTabWidth(20), 150);
+
+        QTemporaryDir dir;
+        {
+            QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+            TabOptions o;
+            o.sizing = s;
+            o.save(settings);
+        }
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        QVERIFY(TabOptions::load(settings).sizing == s);
+        settings.setValue("tabs/maxWidth", 5); // out of range: kept sensible
+        QCOMPARE(TabOptions::load(settings).sizing.maxWidth, TabSizing::kSmallest);
+    }
+
+    void displaySizesTabs()
+    {
+        QTemporaryDir dir;
+        QDir(dir.path()).mkdir("a");
+        QDir(dir.path()).mkdir("a folder with a name long enough to be cut short");
+        FileDisplay display;
+        display.addTab(dir.path() + "/a");
+        display.addTab(dir.path() + "/a folder with a name long enough to be cut short");
+        display.resize(900, 400);
+        display.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&display));
+        FolderTabBar *bar = display.tabBar();
+        auto width = [bar](int i) { return bar->tabRect(i).width(); };
+        QTRY_VERIFY(width(0) < width(1));
+        QCOMPARE(width(1), 220);
+
+        TabOptions o;
+        o.sizing.sameSize = true;
+        display.setOptions(o);
+        QTRY_COMPARE(width(0), 220);
+        QCOMPARE(width(1), 220);
+
+        o.sizing.fixed = true;
+        o.sizing.fixedWidth = 160;
+        display.setOptions(o);
+        QTRY_COMPARE(width(0), 160);
+        QCOMPARE(width(1), 160);
+
+        o.sizing = TabSizing();
+        o.sizing.minOn = true;
+        o.sizing.minWidth = 180;
+        display.setOptions(o);
+        QTRY_COMPARE(width(0), 180);
+
+        // Short of room, tabs shrink before the bar scrolls; or, told not
+        // to, they keep their size.
+        for (int i = 0; i < 6; ++i)
+            display.addTab(dir.path() + "/a folder with a name long enough to be cut short");
+        o.sizing = TabSizing();
+        display.setOptions(o);
+        QTRY_VERIFY(width(1) < 220);
+        QVERIFY(width(1) >= TabSizing::kShrinkFloor);
+        o.sizing.shrinkToFit = false;
+        display.setOptions(o);
+        QTRY_COMPARE(width(1), 220);
+
+        o.sizing = TabSizing();
+        o.position = TabOptions::Position::Left;
+        o.sizing.verticalFixed = true;
+        o.sizing.verticalWidth = 150;
+        display.setOptions(o);
+        QTRY_COMPARE(width(0), 150);
+        QCOMPARE(width(1), 150);
+    }
+
+    void tabSizesShowAsTheyChange()
+    {
+        QTemporaryDir dir;
+        QDir(dir.path()).mkdir("a");
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        MainWindow w(dir.path() + "/a", &settings);
+        w.resize(900, 500);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTabBar *bar = w.display(0)->tabBar();
+        const int before = bar->tabRect(0).width();
+        QVERIFY(before != 200);
+
+        // Cancel puts the tabs back.
+        bool previewed = false;
+        QTimer::singleShot(200, &w, [&] {
+            auto *d = qobject_cast<TabSizeDialog *>(QApplication::activeModalWidget());
+            QVERIFY(d);
+            QVERIFY(!d->fixedButton()->isEnabled());
+            d->sameSizeBox()->setChecked(true);
+            d->fixedButton()->setChecked(true);
+            QVERIFY(!d->maxBox()->isEnabled());
+            d->fixedWidthBox()->setValue(200);
+            QTRY_COMPARE(bar->tabRect(0).width(), 200);
+            previewed = true;
+            d->reject();
+        });
+        w.editTabSizes();
+        QVERIFY(previewed);
+        QTRY_COMPARE(bar->tabRect(0).width(), before);
+        QVERIFY(w.tabOptions().sizing == TabSizing());
+
+        // OK keeps them.
+        QTimer::singleShot(200, &w, [&] {
+            auto *d = qobject_cast<TabSizeDialog *>(QApplication::activeModalWidget());
+            QVERIFY(d);
+            d->sameSizeBox()->setChecked(true);
+            d->fixedButton()->setChecked(true);
+            d->fixedWidthBox()->setValue(200);
+            d->accept();
+        });
+        w.editTabSizes();
+        QTRY_COMPARE(bar->tabRect(0).width(), 200);
+        QCOMPARE(w.tabOptions().sizing.fixedWidth, 200);
+        QVERIFY(TabOptions::load(settings).sizing.fixed);
     }
 
     void displayDoubleClicks()

@@ -15,6 +15,7 @@ HEADERS += \
     src/favoritesbar.h \
     src/favorites.h \
     src/treeoptions.h \
+    src/tabsizedialog.h \
     src/foldertreemodel.h \
     src/foldertree.h \
     src/pathcompleter.h \
@@ -68,6 +69,7 @@ SOURCES += \
     src/favoritesbar.cpp \
     src/favorites.cpp \
     src/treeoptions.cpp \
+    src/tabsizedialog.cpp \
     src/foldertreemodel.cpp \
     src/foldertree.cpp \
     src/pathcompleter.cpp \

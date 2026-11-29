@@ -216,6 +216,8 @@ public slots:
     QMenu *contextMenu(bool onItems);
     // FILT-03.
     void editGlobalFilters();
+    // TAB-03, shown in this window as the choices change.
+    void editTabSizes();
     // Asks for a pattern and selects by it (SEL-02).
     void selectMatching();
     // Used by "Browse…" when asking for a folder; the desktop portal if unset.
@@ -384,7 +386,7 @@ private:
     QAction *m_newTab, *m_duplicateTab, *m_moveTab, *m_closeTab, *m_reopenTab, *m_quit;
     QAction *m_tabsTop, *m_tabsBottom, *m_tabsLeft, *m_tabsRight;
     QAction *m_optNewTabButton, *m_optNextToCurrent, *m_optCloseButtons, *m_optDoubleClickCloses;
-    QAction *m_optCloseWithLastTab, *m_optSwitcher;
+    QAction *m_optCloseWithLastTab, *m_optSwitcher, *m_tabSizes;
     QActionGroup *m_tabPositionGroup;
     QAction *m_dualAction, *m_sideBySide, *m_stacked, *m_toggleLayout;
     QAction *m_lockSource, *m_lockDestination, *m_unlock;
