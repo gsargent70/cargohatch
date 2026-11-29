@@ -38,6 +38,7 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 | IDEA-19 | Open several files of one type in one application window (all the pictures in one viewer), where the application takes several files | Came up with FCMD-21, which opens each file on its own |
 | IDEA-29 | An AppImage for other distributions, built by the release workflow beside the Arch package | Bundles Qt, so programs CargoHatch starts (open with, terminals) must get the system's environment back, not the AppImage's; follows the desktop's Qt theme less well |
 | IDEA-30 | A Flatpak | Its sandbox works against a file manager: it needs the whole file system, and opening files in other programs or a terminal needs to reach past the sandbox |
+| IDEA-31 | A user guide that goes through every feature and how to use it, readable on GitHub and from Help → User Guide in the program | Only the README overview and the Keyboard Shortcuts window exist; a test could check the guide mentions every menu command, so it keeps up |
 
 ---
 
