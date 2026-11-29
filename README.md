@@ -104,9 +104,27 @@ still change between versions.
 
 ## Install
 
-CargoHatch builds into an Arch package. You need `qt6-base`, `qt6-wayland`,
-`qt6-multimedia`, `qt6-declarative`, `gcc` and `make`. `poppler` is optional, for previews of
-PDFs.
+CargoHatch comes as an Arch package. It needs `qt6-base`, `qt6-wayland`,
+`qt6-multimedia` and `qt6-declarative`, which pacman installs with it.
+`poppler` is optional, for previews of PDFs.
+
+### From a release
+
+Download the `.pkg.tar.zst` file from the
+[latest release](https://github.com/gsargent70/cargohatch/releases/latest),
+then install it:
+
+```sh
+sudo pacman -U ~/Downloads/cargohatch-*-x86_64.pkg.tar.zst
+```
+
+Download the file first: given the web address, pacman also looks for a
+signature file, which the releases don't have, and stops. The packages are
+for x86_64; on other machines, build it from the source.
+
+### From the source
+
+You also need `gcc` and `make`.
 
 ```sh
 git clone https://github.com/gsargent70/cargohatch.git
@@ -114,8 +132,10 @@ cd cargohatch
 bin/install          # builds the package and installs it with makepkg -fsi
 ```
 
-It then shows up in your app launcher. You can also run `cargohatch` with a
-folder or file to open, or `cargohatch --layout <name>` to open a saved layout.
+Either way, it then shows up in your app launcher. To update, install a newer
+release the same way, or `git pull` and run `bin/install` again. You can also
+run `cargohatch` with a folder or file to open, or `cargohatch --layout <name>`
+to open a saved layout.
 
 ## Build and test
 
