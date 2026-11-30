@@ -27,7 +27,7 @@ HEADERS += \
     src/renamedialog.h \
     src/viewerpane.h \
     src/folderaliases.h \
-    src/aliasdialog.h \
+    src/aliasdialog.h src/folderpairs.h src/folderpairsdialog.h \
     src/aboutdialog.h \
     src/shortcutsdialog.h \
     src/guidewindow.h \
@@ -84,7 +84,7 @@ SOURCES += \
     src/renamedialog.cpp \
     src/viewerpane.cpp \
     src/folderaliases.cpp \
-    src/aliasdialog.cpp \
+    src/aliasdialog.cpp src/folderpairs.cpp src/folderpairsdialog.cpp \
     src/aboutdialog.cpp \
     src/shortcutsdialog.cpp \
     src/guidewindow.cpp \

@@ -35,6 +35,7 @@
 #include "favoritesbar.h"
 #include "favoritesdialog.h"
 #include "folderaliases.h"
+#include "folderpairs.h"
 #include "foldertree.h"
 #include "foldertreemodel.h"
 #include "treeoptions.h"
@@ -905,6 +906,175 @@ private slots:
         w.turnOnDual();
         QCOMPARE(w.display(other)->tabCount(), 2);
         QCOMPARE(pathOf(other), root + "/set");
+    }
+
+    void navigationLockMapsPaths()
+    {
+        QString a = "/work/site", b = "/backup/site";
+        QCOMPARE(MainWindow::lockedPath(&a, &b, "/work/site/css"), QString("/backup/site/css"));
+        QCOMPARE(MainWindow::lockedPath(&a, &b, "/work/site"), QString("/backup/site"));
+        // Above where it started, both go up, and down again from there.
+        QCOMPARE(MainWindow::lockedPath(&a, &b, "/work/other/x"), QString("/backup/other/x"));
+        QCOMPARE(a, QString("/work"));
+        QCOMPARE(b, QString("/backup"));
+        QCOMPARE(MainWindow::lockedPath(&a, &b, "/"), QString("/"));
+        QString c = "/a/b/c", d = "/z";
+        QCOMPARE(MainWindow::lockedPath(&c, &d, "/a"), QString("/"));
+        QCOMPARE(MainWindow::lockedPath(&c, &d, "/a/q"), QString("/q"));
+    }
+
+    void navigationLockMovesBothSides()
+    {
+        QTemporaryDir dir;
+        for (auto name : {"one/src/lib", "one/docs", "one/only", "two/src/lib", "two/docs", "two/src/locked"})
+            QDir(dir.path()).mkpath(name);
+        const QString root = canonical(dir.path());
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        MainWindow w(ListerState::startingIn(ListerState(), root + "/one"), &settings, nullptr);
+        auto pathOf = [&w](int side) { return w.display(side)->currentTab()->currentPath(); };
+
+        // Turning it on turns on the dual display.
+        w.setNavigationLock(true);
+        QVERIFY(w.isDual());
+        QVERIFY(w.isNavigationLocked());
+        w.setNavigationLock(false);
+        w.display(1)->currentTab()->openPath(root + "/two");
+        QCOMPARE(pathOf(0), root + "/one");
+        w.setNavigationLock(true);
+        FolderTab *left = w.display(0)->currentTab();
+        FolderTab *right = w.display(1)->currentTab();
+
+        left->openPath(root + "/one/src/lib");
+        QCOMPARE(pathOf(1), root + "/two/src/lib");
+        left->goUp();
+        QCOMPARE(pathOf(1), root + "/two/src");
+        // Either side leads.
+        right->openPath(root + "/two/docs");
+        QCOMPARE(pathOf(0), root + "/one/docs");
+        QVERIFY(!w.isOutOfStep());
+
+        // A folder only one side has leaves the other where it is, and says so.
+        left->openPath(root + "/one/only");
+        QCOMPARE(pathOf(1), root + "/two/docs");
+        QVERIFY(w.isOutOfStep());
+        QVERIFY(left->errorId());
+        QVERIFY(left->statusText().contains("only"));
+        // Coming back puts them in step again.
+        left->openPath(root + "/one/src");
+        QCOMPARE(pathOf(1), root + "/two/src");
+        QVERIFY(!w.isOutOfStep());
+        QVERIFY(w.display(0)->statusLine()->text().endsWith("Navigation Lock"));
+
+        // Back follows too.
+        left->goBack();
+        QCOMPARE(pathOf(0), root + "/one/only");
+        QCOMPARE(pathOf(1), root + "/two/src");
+
+        // It's kept with the window, and goes when the dual display does.
+        QVERIFY(w.state().navLock);
+        w.setDual(false);
+        QVERIFY(!w.isNavigationLocked());
+        QVERIFY(!w.state().navLock);
+    }
+
+    void folderPairsMatch()
+    {
+        using FolderPairs::Pair;
+        Pair plain;
+        plain.folder = "/work/site";
+        plain.partner = "/backup/site";
+        QVERIFY(FolderPairs::error(plain).isEmpty());
+        QCOMPARE(FolderPairs::partnerOf({plain}, "/work/site"), QString("/backup/site"));
+        QCOMPARE(FolderPairs::partnerOf({plain}, "/work/site/css/"), QString("/backup/site/css"));
+        // Both ways.
+        QCOMPARE(FolderPairs::partnerOf({plain}, "/backup/site/js"), QString("/work/site/js"));
+        QVERIFY(FolderPairs::partnerOf({plain}, "/work/sites").isEmpty());
+        QVERIFY(FolderPairs::partnerOf({plain}, "/work").isEmpty());
+
+        Pair pattern;
+        pattern.pattern = true;
+        pattern.folder = "/home/(\\w+)/src/(.*)";
+        pattern.partner = "/mnt/mirror/\\1/\\2";
+        QVERIFY(FolderPairs::error(pattern).isEmpty());
+        int which = -1;
+        QCOMPARE(FolderPairs::partnerOf({plain, pattern}, "/home/kim/src/app/ui", &which),
+                 QString("/mnt/mirror/kim/app/ui"));
+        QCOMPARE(which, 1);
+        // Patterns work one way.
+        QVERIFY(FolderPairs::partnerOf({pattern}, "/mnt/mirror/kim/app").isEmpty());
+
+        Pair bad = plain;
+        bad.partner = "/work/site/inside";
+        QVERIFY(!FolderPairs::error(bad).isEmpty());
+        bad = plain;
+        bad.partner = "relative";
+        QVERIFY(!FolderPairs::error(bad).isEmpty());
+        bad = pattern;
+        bad.folder = "(unclosed";
+        QVERIFY(!FolderPairs::error(bad).isEmpty());
+
+        // Kept in the settings.
+        QTemporaryDir dir;
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        pattern.automatic = true;
+        pattern.locks = true;
+        FolderPairs::save(settings, {plain, pattern});
+        QCOMPARE(FolderPairs::load(settings), (QList<Pair>{plain, pattern}));
+    }
+
+    void pairedFoldersOpenTogether()
+    {
+        QTemporaryDir dir;
+        for (auto name : {"work/site/css", "backup/site/css", "elsewhere"})
+            QDir(dir.path()).mkpath(name);
+        const QString root = canonical(dir.path());
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        MainWindow w(ListerState::startingIn(ListerState(), root + "/elsewhere"), &settings, nullptr);
+        auto pathOf = [&w](int side) { return w.display(side)->currentTab()->currentPath(); };
+        FolderTab *tab = w.activeTab();
+
+        FolderPairs::Pair pair;
+        pair.folder = root + "/work/site";
+        pair.partner = root + "/backup/site";
+        TabOptions options = w.tabOptions();
+        options.folderPairs = {pair};
+        w.setTabOptions(options);
+
+        // Asked for, from the Go menu.
+        tab->openPath(root + "/work/site/css");
+        QVERIFY(!w.isDual());
+        QVERIFY(w.showPairedFolder());
+        QVERIFY(w.isDual());
+        QCOMPARE(w.activeSide(), 0);
+        QCOMPARE(pathOf(1), root + "/backup/site/css");
+        tab->openPath(root + "/elsewhere");
+        QVERIFY(!w.showPairedFolder());
+        w.setDual(false);
+
+        // By itself, turning on the dual display and the lock.
+        options.folderPairs[0].automatic = true;
+        options.folderPairs[0].locks = true;
+        w.setTabOptions(options);
+        tab->openPath(root + "/work/site");
+        QVERIFY(w.isDual());
+        QCOMPARE(pathOf(1), root + "/backup/site");
+        QVERIFY(w.isNavigationLocked());
+        tab->openPath(root + "/work/site/css");
+        QCOMPARE(pathOf(1), root + "/backup/site/css");
+
+        // Moving about inside the pair doesn't open it again.
+        w.setNavigationLock(false);
+        w.display(1)->currentTab()->openPath(root + "/elsewhere");
+        tab->goUp();
+        QCOMPARE(pathOf(1), root + "/elsewhere");
+
+        // Without the dual display, a pair that mustn't turn it on waits.
+        w.setDual(false);
+        options.folderPairs[0].turnsOnDual = false;
+        w.setTabOptions(options);
+        tab->openPath(root + "/elsewhere");
+        tab->openPath(root + "/work/site");
+        QVERIFY(!w.isDual());
     }
 
     void listerSwitchesLayout()

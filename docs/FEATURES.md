@@ -70,8 +70,8 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | LST-21 | Undo close Lister; "Last closed Listers" list | L | S | Done v0.1.0 |  |
 | LST-22 | Admin mode: temporarily elevate a Lister with a timeout | A (polkit/pkexec helper) | L | Idea |  |
 | LST-23 | Read-only mode for a display | L | S | Done (unreleased) | Tabs → Lock Tab → Read Only: nothing in the tab can be renamed, deleted, cut, created or moved out, and nothing pasted, dropped or copied in; opening, copying and dragging out still work. Shown in the status bar and kept with the tab |
-| LST-24 | **Navigation Lock**: both sides navigate in step, mirroring relative paths; warns when out of sync | L | L | Idea |  |
-| LST-25 | **Paired folders**: folder A automatically pairs with folder B (regex match/replace); auto-dual, auto-NavLock, default sync target | L | L | Idea |  |
+| LST-24 | **Navigation Lock**: both sides navigate in step, mirroring relative paths; warns when out of sync | L | L | Done (unreleased) | Go → Navigation Lock (Ctrl+Shift+K): either side leads; the other follows to the matching place under the folder it was in when the lock went on, and both go up together above that. A missing folder or a locked tab leaves it where it is, with a message and "out of step" in the status bar. Kept with the window |
+| LST-25 | **Paired folders**: folder A automatically pairs with folder B (regex match/replace); auto-dual, auto-NavLock, default sync target | L | L | Done (unreleased) | Go → Paired Folders: Show the Paired Folder on Other Side (Ctrl+Shift+P), Pair This Folder with Other Side's…, Edit Paired Folders…. Plain pairs work both ways and cover the folders inside; pattern pairs (regular expression, \1 to \9) work one way. A pair can show its partner by itself on coming in from outside, turning on the dual display and the Navigation Lock. Default sync target waits for FIND-09 |
 | LST-26 | Tab key cycles UI elements or swaps source/dest; Ctrl+Tab opens a tab switcher | L | M | Done v0.1.0 | Ctrl+Tab switcher only. Tab key moving focus split out as LST-33 |
 | LST-27 | Focus command: move focus to left/right, tree, path field, file display, panes | L | S | Done (unreleased) | Go → Move the Keyboard To: Left or Right Files (Top or Bottom when stacked), Folder Tree, Location Bar, Viewer Pane. Next and Previous Part of the Window (Ctrl+F6, Ctrl+Shift+F6) go round the parts showing |
 | LST-28 | Transition animations (navigate into/up/back/forward) | L | M | Idea |  |
@@ -519,7 +519,7 @@ A design choice. Each step builds on the ones before.
 
 1. **Keyboard and small window choices** (all small; done): LST-27 and LST-33 together (commands to put the keyboard in the left or right files, the tree, the location bar or the viewer pane; and whether Tab moves between sides or through every part of the window), LST-16 (window title: folder, full path or layout name), LST-12 (status bar on or off, one for each side in a dual display), LST-23 (a read-only side, which refuses to change files), LST-29 (light or dark regardless of the system theme, for use outside Omarchy), LST-31 (layout folders, and hiding layouts from the menu).
 2. **LST-05 turning on the dual display** (done): choose what the new side shows (the same folder, a set folder, or a tab group) and whether it becomes the source.
-3. **LST-24 Navigation Lock, then LST-25 paired folders:** both sides move in step through matching folders, for comparing two copies of a tree; then folders that pair up by themselves (a project and its backup), which turn on the dual display and the lock.
+3. **LST-24 Navigation Lock, then LST-25 paired folders (done):** both sides move in step through matching folders, for comparing two copies of a tree; then folders that pair up by themselves (a project and its backup), which turn on the dual display and the lock.
 4. **LST-13 jobs bar:** running copies, moves and deletes in a bar at the bottom of the window rather than separate progress windows. It comes into its own with COPY-07 (copy queues), so the two go together.
 5. **LST-18 styles:** named arrangements of the panels (tree, viewer, status bar, dual or not), picked from a menu. Its format-lock part waits for folder formats (FMT-01), and its toolbar part for toolbars (CUST).
 6. **LST-11 utility panel:** a panel at the bottom for Find, Sync, Duplicates and the logs. It's a home for those features, so it's built along with the first of them (FIND-01 find, FIND-07 duplicates, FIND-09 sync), not before.
@@ -547,7 +547,7 @@ A design choice. Each step builds on the ones before.
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
 - **v0.4.0** (2026-11-29): REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14, TAB-16, TAB-17
-- **Unreleased:** TAB-20, TAB-21, NAV-15, NAV-19, VWR-14, VWR-16, VWR-15, VWR-12, LST-27, LST-33, LST-16, LST-12, LST-29, LST-31, LST-23, LST-05
+- **Unreleased:** TAB-20, TAB-21, NAV-15, NAV-19, VWR-14, VWR-16, VWR-15, VWR-12, LST-27, LST-33, LST-16, LST-12, LST-29, LST-31, LST-23, LST-05, LST-24, LST-25
 
 ---
 

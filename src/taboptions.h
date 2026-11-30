@@ -7,6 +7,7 @@
 #include "favorites.h"
 #include "findbar.h"
 #include "folderaliases.h"
+#include "folderpairs.h"
 #include "globalfilter.h"
 #include "pathcompleter.h"
 #include "quickfilter.h"
@@ -160,6 +161,8 @@ struct TabOptions {
     bool favoritesAutoSort = false;
     // The user's own folder aliases (NAV-07).
     QList<FolderAliases::Alias> aliases;
+    // LST-25.
+    QList<FolderPairs::Pair> folderPairs;
     // NAV-03; see PathCompleter::Options.
     bool completePaths = true;
     bool completeLocalOnly = false;

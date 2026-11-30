@@ -32,6 +32,8 @@
 #include "shortcutsdialog.h"
 #include "guidewindow.h"
 #include "aliasdialog.h"
+#include "folderaliases.h"
+#include "folderpairsdialog.h"
 #include "createfolder.h"
 #include "favoritesdialog.h"
 #include "fileclipboard.h"
@@ -126,6 +128,13 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
     for (int side = 0; side < 2; ++side) {
         FileDisplay *display = m_displays[side];
         connect(display, &FileDisplay::currentTabChanged, this, [this, side](FolderTab *tab) {
+            // Another tab on either side starts the lock afresh from where
+            // the two current tabs are.
+            m_lastPath[side] = tab ? tab->currentPath() : QString();
+            if (m_navLock)
+                for (int s = 0; s < 2; ++s)
+                    if (const FolderTab *current = m_displays[s]->currentTab())
+                        m_lockBase[s] = current->currentPath();
             if (side == m_active)
                 noteActiveTab();
             // A linked tab brings its partner forward on the other side.
@@ -153,6 +162,8 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         });
         connect(display, &FileDisplay::lastTabCloseRequested, this, [this, side] { closeLastTab(side); });
         connect(display, &FileDisplay::openSelectionRequested, this, &MainWindow::openSelection);
+        connect(display, &FileDisplay::tabPathChanged, this,
+                [this, side](FolderTab *tab) { sidePathChanged(side, tab); });
         connect(display, &FileDisplay::tabPathChanged, this, &MainWindow::updateChrome);
         connect(display, &FileDisplay::tabStatusChanged, this, &MainWindow::updateChrome);
         connect(display, &FileDisplay::tabRenamed, this,
@@ -197,6 +208,7 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
     applyState(state);
     updateRoles();
     noteActiveTab();
+    m_ready = true;
 }
 
 void MainWindow::applyState(const ListerState &state) {
@@ -230,6 +242,8 @@ void MainWindow::applyState(const ListerState &state) {
     m_viewerBelow = state.viewer.below;
     m_viewer->setLocked(state.viewer.locked);
     m_layoutName = state.layoutName;
+    if (state.navLock && m_dual)
+        setNavigationLock(true);
     placeViewer();
     setViewerShown(state.viewer.shown);
 }
@@ -247,6 +261,7 @@ ListerState MainWindow::state() const {
     s.viewer.size = m_viewerShown ? (m_viewerBelow ? m_viewer->height() : m_viewer->width()) : m_viewerSize;
     s.viewer.locked = m_viewer->isLocked();
     s.layoutName = m_layoutName;
+    s.navLock = m_navLock;
     for (int t = 0; t < 3; ++t) {
         s.trees[t].width = m_trees[t]->isVisible() ? m_trees[t]->width() : m_trees[t]->sizeHint().width();
         if (m_options.tree.remember)
@@ -836,6 +851,14 @@ void MainWindow::createActions() {
     m_swapFolders = action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::Key_U)}, [this] { swapFolders(); });
     m_folderToOtherSide =
         action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O)}, [this] { showFolderOnOtherSide(); });
+    m_navLockAction = action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_K)},
+                             [this] { setNavigationLock(!m_navLock); });
+    m_navLockAction->setCheckable(true);
+    m_pairsMenu = m_goMenu->addMenu(QString());
+    m_goPaired = action(m_pairsMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_P)}, [this] { showPairedFolder(); });
+    m_pairWithOther = action(m_pairsMenu, {}, [this] { pairWithOtherSide(); });
+    m_pairsMenu->addSeparator();
+    m_editPairs = action(m_pairsMenu, {}, [this] { editFolderPairs(); });
     m_goMenu->addSeparator();
     // LST-27: putting the keyboard in a given part of the window.
     m_focusMenu = m_goMenu->addMenu(QString());
@@ -1509,6 +1532,7 @@ void MainWindow::setDual(bool dual) {
         // hidden, for when the dual display comes back.
         m_splitterState = m_splitter->saveState();
         showSide(other, false);
+        m_navLock = false;
         m_lockedSide = -1;
         m_lockedRole = FileDisplay::Role::None;
     }
@@ -1794,10 +1818,18 @@ void MainWindow::updateChrome() {
     if (!tab || !source)
         return;
     setWindowTitle(windowTitleFor(source));
-    m_status->setText(tab->statusText());
+    // LST-24: the lock is noted after the folder's own status.
+    auto withLock = [this](const FolderTab *shown) {
+        QString text = shown->statusText();
+        if (m_navLock && !shown->errorId())
+            text += QStringLiteral("  ·  ") +
+                    (m_lockOutOfStep ? tr("Navigation Lock, out of step") : tr("Navigation Lock"));
+        return text;
+    };
+    m_status->setText(withLock(tab));
     for (FileDisplay *display : m_displays)
         if (FolderTab *shown = display->currentTab())
-            display->setStatusLine(shown->statusText());
+            display->setStatusLine(withLock(shown));
     if (tab->errorId() != m_shownError) {
         m_shownError = tab->errorId();
         m_errorTimer->stop();
@@ -1838,6 +1870,9 @@ void MainWindow::updateChrome() {
     m_switchTabBack->setEnabled(allTabs > 1);
     m_tabList->setEnabled(display->tabCount() > 1);
     m_otherSide->setEnabled(m_dual);
+    m_navLockAction->setChecked(m_navLock);
+    m_goPaired->setEnabled(!FolderPairs::partnerOf(m_options.folderPairs, tab->currentPath()).isEmpty());
+    m_pairWithOther->setEnabled(m_dual);
     const bool selected = tab->selectedCount() > 0;
     const bool items = tab->itemCount() > 0;
     for (QAction *a : {m_cut, m_copy, m_duplicate, m_trash, m_deleteForever})
@@ -2102,6 +2137,11 @@ void MainWindow::retranslate() {
     m_swapFolders->setText(tr("Swap Folders with Other Side"));
     m_folderToOtherSide->setText(tr("Show This Folder on Other Side"));
     m_focusMenu->setTitle(tr("Move the Keyboard To"));
+    m_navLockAction->setText(tr("Navigation Lock"));
+    m_pairsMenu->setTitle(tr("Paired Folders"));
+    m_goPaired->setText(tr("Show the Paired Folder on Other Side"));
+    m_pairWithOther->setText(tr("Pair This Folder with Other Side's…"));
+    m_editPairs->setText(tr("Edit Paired Folders…"));
     m_focusLeft->setText(m_layout == Layout::Stacked ? tr("Top Files") : tr("Left Files"));
     m_focusRight->setText(m_layout == Layout::Stacked ? tr("Bottom Files") : tr("Right Files"));
     m_focusTree->setText(tr("Folder Tree"));
@@ -3082,6 +3122,159 @@ void MainWindow::updateStatusBars() {
     const bool message = !statusBar()->currentMessage().isEmpty();
     m_status->setVisible(!sides && (!off || error));
     statusBar()->setVisible(!(sides || off) || message || (off && error));
+}
+
+void MainWindow::setNavigationLock(bool on) {
+    if (on && !m_dual)
+        turnOnDual();
+    m_navLock = on && m_dual;
+    m_lockOutOfStep = false;
+    if (m_navLock)
+        for (int s = 0; s < 2; ++s)
+            if (const FolderTab *tab = m_displays[s]->currentTab())
+                m_lockBase[s] = tab->currentPath();
+    updateChrome();
+}
+
+QString MainWindow::lockedPath(QString *movedBase, QString *otherBase, const QString &to) {
+    auto parent = [](const QString &path) {
+        const int slash = path.lastIndexOf('/');
+        return slash <= 0 ? QStringLiteral("/") : path.left(slash);
+    };
+    auto contains = [](const QString &folder, const QString &path) {
+        return path == folder || folder == QLatin1String("/") || path.startsWith(folder + '/');
+    };
+    // Going above the folder the lock started from takes both sides up.
+    while (!contains(*movedBase, to)) {
+        *movedBase = parent(*movedBase);
+        *otherBase = parent(*otherBase);
+    }
+    const QString rest = to.mid(*movedBase == QLatin1String("/") ? 1 : movedBase->size() + 1);
+    if (rest.isEmpty())
+        return *otherBase;
+    return *otherBase == QLatin1String("/") ? '/' + rest : *otherBase + '/' + rest;
+}
+
+void MainWindow::sidePathChanged(int side, FolderTab *tab) {
+    if (tab != m_displays[side]->currentTab())
+        return;
+    const QString previous = m_lastPath[side];
+    m_lastPath[side] = tab->currentPath();
+    if (m_lockFollowing || !m_ready || previous == tab->currentPath())
+        return;
+    if (m_navLock && m_dual) {
+        followLock(side);
+        return;
+    }
+    // LST-25: coming into a pair from outside it shows the partner, if
+    // the pair says to.
+    const QList<FolderPairs::Pair> &pairs = m_options.folderPairs;
+    int which = -1;
+    const QString partner = FolderPairs::partnerOf(pairs, tab->currentPath(), &which);
+    if (partner.isEmpty() || !pairs.at(which).automatic)
+        return;
+    int before = -1;
+    if (!previous.isEmpty() && !FolderPairs::partnerOf(pairs, previous, &before).isEmpty() && before == which)
+        return;
+    const FolderPairs::Pair pair = pairs.at(which);
+    if (!m_dual && !pair.turnsOnDual)
+        return;
+    if (showOnOtherSide(side, partner) && pair.locks)
+        setNavigationLock(true);
+}
+
+void MainWindow::followLock(int side) {
+    FolderTab *moved = m_displays[side]->currentTab();
+    FolderTab *other = m_displays[1 - side]->currentTab();
+    if (!moved || !other)
+        return;
+    const QString target = lockedPath(&m_lockBase[side], &m_lockBase[1 - side], moved->currentPath());
+    if (target == other->currentPath()) {
+        m_lockOutOfStep = false;
+        return;
+    }
+    QString problem;
+    if (!QFileInfo(target).isDir())
+        problem = tr("The other side has no folder “%1”, so it stayed where it was.")
+                      .arg(QDir(m_lockBase[1 - side]).relativeFilePath(target));
+    else if (other->lock() == FolderTab::Lock::Locked || other->lock() == FolderTab::Lock::Reuse)
+        problem = tr("The other side's tab is locked to its folder, so it stayed where it was.");
+    if (problem.isEmpty()) {
+        m_lockFollowing = true;
+        const bool followed = other->openPath(target);
+        m_lockFollowing = false;
+        m_lastPath[1 - side] = other->currentPath();
+        m_lockOutOfStep = !followed;
+        return;
+    }
+    m_lockOutOfStep = true;
+    moved->showError(problem);
+}
+
+bool MainWindow::showOnOtherSide(int side, const QString &folder) {
+    FolderTab *here = m_displays[side]->currentTab();
+    if (!QFileInfo(folder).isDir()) {
+        if (here)
+            here->showError(tr("The paired folder, “%1”, isn't there.").arg(FolderAliases::shorten(folder)));
+        return false;
+    }
+    m_lockFollowing = true;
+    if (!m_dual) {
+        // The side being worked in stays active.
+        activateSide(side);
+        setDual(true);
+    }
+    FileDisplay *display = m_displays[1 - side];
+    FolderTab *tab = display->currentTab();
+    if (!tab) {
+        display->addTab(folder);
+    } else if (tab->currentPath() != folder) {
+        if (tab->lock() == FolderTab::Lock::Locked || tab->lock() == FolderTab::Lock::Reuse)
+            display->addTab(folder);
+        else
+            tab->openPath(folder);
+    }
+    m_lockFollowing = false;
+    if (FolderTab *shown = display->currentTab())
+        m_lastPath[1 - side] = shown->currentPath();
+    updateChrome();
+    return true;
+}
+
+bool MainWindow::showPairedFolder() {
+    FolderTab *tab = activeTab();
+    const QString partner = FolderPairs::partnerOf(m_options.folderPairs, tab->currentPath());
+    if (partner.isEmpty()) {
+        tab->showError(tr("This folder isn't paired with another."));
+        return false;
+    }
+    return showOnOtherSide(m_active, partner);
+}
+
+void MainWindow::pairWithOtherSide() {
+    const FolderTab *here = activeTab();
+    const FolderTab *there = m_dual ? m_displays[1 - m_active]->currentTab() : nullptr;
+    if (!here || !there)
+        return;
+    FolderPairs::Pair pair;
+    pair.folder = FolderAliases::shorten(here->currentPath());
+    pair.partner = FolderAliases::shorten(there->currentPath());
+    pair.automatic = true;
+    FolderPairEditDialog dialog(tr("Add Paired Folders"), pair, folderPicker(), this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    TabOptions options = m_options;
+    options.folderPairs << dialog.pair();
+    setTabOptions(options);
+}
+
+void MainWindow::editFolderPairs() {
+    FolderPairsDialog dialog(m_options.folderPairs, folderPicker(), this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    TabOptions options = m_options;
+    options.folderPairs = dialog.pairs();
+    setTabOptions(options);
 }
 
 void MainWindow::turnOnDual() {

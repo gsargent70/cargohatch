@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Go → Navigation Lock (Ctrl+Shift+K) moves both sides in step: going
+  into a folder on one side goes into the matching folder on the other,
+  and the status bar says when the other side has no such folder.
+- Go → Paired Folders pairs a folder with another, such as a project and
+  its backup, so the other side can show the partner (Ctrl+Shift+P). A pair
+  can open its partner by itself, turn on the dual display and the
+  Navigation Lock, and match many folders at once with a pattern.
 - Settings → Windows → Turning On Dual Display chooses what the other side
   shows when the dual display is turned on: its tabs from before, the same
   folder, a set folder or a tab group; and whether it becomes the source.

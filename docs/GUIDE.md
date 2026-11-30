@@ -141,6 +141,56 @@ destination, so F5 in one window copies to the folder in the other. **View
 as the destination copies and moves from the source window: its menus say
 **Copy from Source Window**.
 
+### Moving in step: the Navigation Lock
+
+**Go → Navigation Lock** (Ctrl+Shift+K) makes both sides move together,
+for going through two copies of the same folders, such as a project and its
+backup. Go into `src` on one side and the other side goes into its own
+`src`; go up, back or anywhere else and it follows the same way. Either
+side can lead. Turning the lock on turns on the dual display if it's off,
+and turning the dual display off turns the lock off.
+
+The two sides don't need to be in folders of the same name. The lock
+remembers where each side was when it went on, and the other side always
+goes to the matching place under its own folder. If you go above where the
+lock started, both sides go up together.
+
+When the other side has no matching folder, it stays where it is and the
+status bar says so. The status bar then shows **Navigation Lock, out of
+step** instead of **Navigation Lock**. Going back to a folder both sides
+have puts them in step again. A tab locked to its folder (see [Locking
+tabs](#locking-tabs)) doesn't follow either. Switching to another tab on
+either side starts the lock again from the two folders showing.
+
+### Paired folders
+
+Some folders belong together, such as a website and the copy on its
+server's mount, or a project and its backup. Pairing them lets the other
+side show one whenever you're in the other:
+
+- **Go → Paired Folders → Show the Paired Folder on Other Side**
+  (Ctrl+Shift+P) shows the partner of the folder you're in on the other
+  side, turning on the dual display if need be.
+- **Go → Paired Folders → Pair This Folder with Other Side's…** pairs the
+  folders the two sides are showing now.
+- **Go → Paired Folders → Edit Paired Folders…** lists every pair, to add,
+  change or delete them.
+
+The folders inside a pair are paired too: `~/site/css` pairs with
+`/mnt/backup/site/css`, and so on, both ways. A pair can also work by
+itself: tick **Going into either one shows the other on the other side**
+and the partner opens as soon as you go into either folder from outside the
+pair. Moving about inside the pair afterwards leaves the other side alone.
+Under that, **Turning on the dual display if need be** decides whether it
+may turn the dual display on, and **And turning on the Navigation Lock**
+locks the two sides together once they're showing.
+
+For many folders that pair up the same way, tick **Match the first as a
+pattern**. The first folder is then a regular expression for the whole path,
+and in the second, `\1` to `\9` stand for what its brackets matched. For
+example, `/home/me/src/(.*)` pairs with `/mnt/mirror/\1`. Pattern pairs
+work one way, from the folders that match.
+
 ## Tabs
 
 Each side has its own tabs, each with its own folder, history, view and

@@ -128,6 +128,7 @@ TabOptions TabOptions::load(QSettings &settings) {
             o.aliases << alias;
     }
     settings.endArray();
+    o.folderPairs = FolderPairs::load(settings);
     o.createThen = settings.value("createFolder/then", o.createThen).toString();
     o.createSeveral = settings.value("createFolder/several", o.createSeveral).toBool();
     o.createNames = settings.value("createFolder/names").toStringList();
@@ -250,6 +251,7 @@ void TabOptions::save(QSettings &settings) const {
         settings.setValue("path", aliases.at(i).path);
     }
     settings.endArray();
+    FolderPairs::save(settings, folderPairs);
     settings.setValue("createFolder/then", createThen);
     settings.setValue("createFolder/several", createSeveral);
     settings.setValue("createFolder/names", createNames);

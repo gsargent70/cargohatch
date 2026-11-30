@@ -208,6 +208,24 @@ public slots:
     // LST-05: View → Dual Display turning it on: the other side shows what
     // the options say, and may become the source.
     void turnOnDual();
+    // LST-24: while on, both sides move in step: going into a folder on
+    // one side goes into the folder of the same name on the other, and so
+    // on. Turning it on turns on the dual display.
+    bool isNavigationLocked() const { return m_navLock; }
+    void setNavigationLock(bool on);
+    // Whether the lock couldn't follow the last move, because the other
+    // side has no matching folder.
+    bool isOutOfStep() const { return m_lockOutOfStep; }
+    // Where the other side goes when the side whose folders are worked out
+    // from `movedBase` goes to `to`. The bases are the folders the two sides
+    // were in when the lock went on; going above one moves both up.
+    static QString lockedPath(QString *movedBase, QString *otherBase, const QString &to);
+    // LST-25: shows the folder paired with the active one on the other side,
+    // turning on the dual display; false, saying why, if there is none.
+    bool showPairedFolder();
+    // Asks to pair the active folder with the other side's.
+    void pairWithOtherSide();
+    void editFolderPairs();
     // Puts the keyboard in the tree, showing it if need be.
     void focusTree();
     // Ctrl+F6 (or Tab, when it moves through the window) visits the parts
@@ -457,4 +475,21 @@ private:
     QAction *m_titleFolder, *m_titlePath;
     QMenu *m_tabKeyMenu;
     QAction *m_tabKeySwaps, *m_tabKeyMoves;
+    // LST-24 and LST-25.
+    bool m_navLock = false;
+    bool m_lockOutOfStep = false;
+    // Set while the window itself moves a side, which the lock and the
+    // pairs then leave alone.
+    bool m_lockFollowing = false;
+    // Set once the window is set up, so restoring it doesn't open pairs.
+    bool m_ready = false;
+    QString m_lockBase[2];
+    // The folder each side's current tab was last in.
+    QString m_lastPath[2];
+    void sidePathChanged(int side, FolderTab *tab);
+    void followLock(int side);
+    // Shows `folder` on the side that isn't `side`.
+    bool showOnOtherSide(int side, const QString &folder);
+    QAction *m_navLockAction, *m_goPaired, *m_pairWithOther, *m_editPairs;
+    QMenu *m_pairsMenu;
 };

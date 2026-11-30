@@ -72,6 +72,8 @@ struct ListerState {
 
     // The layout the window was opened from or saved in (LST-16), or empty.
     QString layoutName;
+    // LST-24.
+    bool navLock = false;
 
     bool isEmpty() const { return sides[0].tabs.isEmpty() && sides[1].tabs.isEmpty(); }
     int tabCount() const { return int(sides[0].tabs.size() + sides[1].tabs.size()); }
