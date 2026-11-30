@@ -182,6 +182,8 @@ struct TabOptions {
     bool viewerWrap = false;
     // Audio and video play as soon as they're shown (VWR-16).
     bool viewerAutoPlay = false;
+    // VWR-05: Space in a file list opens QuickShow rather than selecting.
+    bool quickShowOnSpace = true;
     // Folders (paths or wildcards, with what's inside them) whose files the
     // viewer pane only gives the details of, and whether network drives are
     // treated so too (VWR-12).

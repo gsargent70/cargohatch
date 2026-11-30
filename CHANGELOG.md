@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- QuickShow: Space in a file list shows the item under the cursor big, in a
+  popup. Tap Space to keep it open, or hold it to look only while held; the
+  arrow keys go through the folder. Settings → Viewer Pane → Space Opens
+  QuickShow gives Space back to selecting.
 - Go → Navigation Lock (Ctrl+Shift+K) moves both sides in step: going
   into a folder on one side goes into the matching folder on the other,
   and the status bar says when the other side has no such folder.

@@ -46,6 +46,8 @@ public:
     // Puts the keyboard in what's shown, so the arrow keys scroll it.
     void takeFocus();
     void setLocked(bool locked);
+    // Whether the lock button shows; QuickShow has no use for it.
+    void setLockable(bool lockable);
     bool isLocked() const { return m_locked; }
 
     void setWrapText(bool wrap);

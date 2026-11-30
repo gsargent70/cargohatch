@@ -593,6 +593,25 @@ and `~` for your home folder, so `~/Private` or `/mnt/backup*`. **Add
 Current Folder** adds the folder you're in. **Network drives** treats every
 share from another computer the same way.
 
+### QuickShow
+
+Press **Space** in a file list for a quick look at what's under the
+cursor, big, in a popup over most of the screen. It shows everything the
+viewer pane does, and the pane doesn't need to be open.
+
+- **Tap Space** and it stays open. Space again, Escape or Enter closes it.
+- **Hold Space** and it shows only while you hold it, closing when you let
+  go.
+- **The arrow keys** move to the item before or after, so you can go
+  through a folder of pictures without closing it. **+** and **−** zoom,
+  and Page Up, Page Down, Home and End scroll text.
+- Clicking outside it closes it.
+
+**View → QuickShow** opens it from the menu. Space usually selects the item
+under the cursor; with QuickShow it doesn't, but Ctrl+Space still does. If
+you'd rather Space selected, turn off **Settings → Viewer Pane → Space
+Opens QuickShow**.
+
 ## Selecting and finding
 
 ### Selecting

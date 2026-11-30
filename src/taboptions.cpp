@@ -118,6 +118,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.viewerKeepLast = settings.value("viewer/keepLast", o.viewerKeepLast).toBool();
     o.viewerWrap = settings.value("viewer/wrap", o.viewerWrap).toBool();
     o.viewerAutoPlay = settings.value("viewer/autoPlay", o.viewerAutoPlay).toBool();
+    o.quickShowOnSpace = settings.value("viewer/quickShow", o.quickShowOnSpace).toBool();
     o.viewerExclusions = settings.value("viewer/exclusions", o.viewerExclusions).toStringList();
     o.viewerSkipNetwork = settings.value("viewer/skipNetwork", o.viewerSkipNetwork).toBool();
     const int aliases = settings.beginReadArray("aliases");
@@ -241,6 +242,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("viewer/keepLast", viewerKeepLast);
     settings.setValue("viewer/wrap", viewerWrap);
     settings.setValue("viewer/autoPlay", viewerAutoPlay);
+    settings.setValue("viewer/quickShow", quickShowOnSpace);
     settings.setValue("viewer/exclusions", viewerExclusions);
     settings.setValue("viewer/skipNetwork", viewerSkipNetwork);
     settings.remove("aliases");

@@ -36,6 +36,7 @@
 #include "favoritesdialog.h"
 #include "folderaliases.h"
 #include "folderpairs.h"
+#include "quickshow.h"
 #include "foldertree.h"
 #include "foldertreemodel.h"
 #include "treeoptions.h"
@@ -6169,6 +6170,67 @@ private slots:
         tab->selectNames({"b.txt"});
         QTest::qWait(150);
         QCOMPARE(pane->preview().path, a);
+    }
+
+    void quickShowOpensOnSpace()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "first file");
+        write(dir.path() + "/b.txt", "second file");
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->selectNames({"a.txt"});
+        QAbstractItemView *view = tab->fileView();
+        QuickShow *quick = w.quickShowPopup();
+        const QString root = canonical(dir.path());
+
+        // A tap keeps it open, without touching the selection.
+        QTest::keyPress(view, Qt::Key_Space);
+        QVERIFY(quick->isVisible());
+        QTRY_COMPARE(quick->pane()->contentText(), QString("first file"));
+        QTest::keyRelease(quick, Qt::Key_Space);
+        QVERIFY(quick->isVisible());
+        QCOMPARE(tab->selectedPaths(), QStringList({root + "/a.txt"}));
+        // It's the size of most of the screen, not of the viewer pane.
+        QVERIFY(quick->width() > w.viewerPane()->width());
+
+        // The arrows go through the folder.
+        QTest::keyClick(quick, Qt::Key_Right);
+        QTRY_COMPARE(quick->pane()->contentText(), QString("second file"));
+        QCOMPARE(tab->selectedPaths(), QStringList({root + "/b.txt"}));
+        QTest::keyClick(quick, Qt::Key_Up);
+        QTRY_COMPARE(quick->pane()->contentText(), QString("first file"));
+        QTest::keyClick(quick, Qt::Key_Space);
+        QVERIFY(!quick->isVisible());
+
+        // Held, it goes when Space is let go.
+        QTest::keyPress(view, Qt::Key_Space);
+        QVERIFY(quick->isVisible());
+        QTest::qWait(QuickShow::kHoldMs + 100);
+        QTest::keyRelease(quick, Qt::Key_Space);
+        QVERIFY(!quick->isVisible());
+
+        // From the menu; Escape closes it too.
+        QVERIFY(w.quickShow());
+        QTest::keyRelease(quick, Qt::Key_Space);
+        QVERIFY(quick->isVisible());
+        QTest::keyClick(quick, Qt::Key_Escape);
+        QVERIFY(!quick->isVisible());
+
+        // Turned off, Space is left to the list.
+        TabOptions options = w.tabOptions();
+        options.quickShowOnSpace = false;
+        w.setTabOptions(options);
+        QTest::keyClick(view, Qt::Key_Space);
+        QVERIFY(!quick->isVisible());
+
+        // Nothing under the cursor, nothing to show.
+        tab->selectNone();
+        view->setCurrentIndex({});
+        QVERIFY(!w.quickShow());
     }
 
     void viewerPaneKeepsUpWithItsFile()

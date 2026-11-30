@@ -25,7 +25,7 @@ HEADERS += \
     src/preview.h \
     src/batchrename.h \
     src/renamedialog.h \
-    src/viewerpane.h \
+    src/viewerpane.h src/quickshow.h \
     src/folderaliases.h \
     src/aliasdialog.h src/folderpairs.h src/folderpairsdialog.h \
     src/aboutdialog.h \
@@ -82,7 +82,7 @@ SOURCES += \
     src/preview.cpp \
     src/batchrename.cpp \
     src/renamedialog.cpp \
-    src/viewerpane.cpp \
+    src/viewerpane.cpp src/quickshow.cpp \
     src/folderaliases.cpp \
     src/aliasdialog.cpp src/folderpairs.cpp src/folderpairsdialog.cpp \
     src/aboutdialog.cpp \

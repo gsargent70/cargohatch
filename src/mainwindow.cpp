@@ -34,6 +34,7 @@
 #include "aliasdialog.h"
 #include "folderaliases.h"
 #include "folderpairsdialog.h"
+#include "quickshow.h"
 #include "createfolder.h"
 #include "favoritesdialog.h"
 #include "fileclipboard.h"
@@ -91,6 +92,10 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
     m_viewSplit->setStretchFactor(1, 0);
     m_viewer->hide();
     connect(m_viewer, &ViewerPane::previousRequested, this, [this] { activeTab()->stepSelection(-1); });
+    m_quickShow = new QuickShow(this);
+    m_quickShow->hide();
+    connect(m_quickShow, &QuickShow::previousRequested, this, [this] { activeTab()->stepSelection(-1); });
+    connect(m_quickShow, &QuickShow::nextRequested, this, [this] { activeTab()->stepSelection(1); });
     connect(m_viewer, &ViewerPane::nextRequested, this, [this] { activeTab()->stepSelection(1); });
     connect(m_viewer, &ViewerPane::lockChanged, this, [this](bool locked) {
         if (!locked)
@@ -176,6 +181,8 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
                     updateUndoRename();
                 });
         connect(display, &FileDisplay::tabPreviewChanged, this, [this](FolderTab *tab) {
+            if (tab == activeTab() && m_quickShow->isVisible() && !tab->previewPath().isEmpty())
+                m_quickShow->pane()->showPath(tab->previewPath(), true);
             if (tab == activeTab())
                 updatePreview();
         });
@@ -766,6 +773,8 @@ void MainWindow::createActions() {
     m_viewerSwitch = action(m_viewerLayoutMenu, {}, [this] { setViewerBelow(!m_viewerBelow); });
     m_viewerLayoutMenu->addSeparator();
     m_viewerLock = action(m_viewerLayoutMenu, {}, [this](bool on) { m_viewer->setLocked(on); });
+    // Space itself is caught in eventFilter, from the file lists only.
+    m_quickShowAction = action(m_viewMenu, {}, [this] { quickShow(); });
     // When the file shown goes, the pane follows the selection again, once
     // the list has caught up (VWR-14).
     connect(m_viewer, &ViewerPane::fileRemoved, this, [this] {
@@ -1111,6 +1120,7 @@ void MainWindow::createActions() {
     choice(m_viewerSettingsMenu, &TabOptions::viewerKeepLast, QT_TR_NOOP("Keep the Last Item When Nothing Is Selected"));
     choice(m_viewerSettingsMenu, &TabOptions::viewerWrap, QT_TR_NOOP("Wrap Long Lines of Text"));
     choice(m_viewerSettingsMenu, &TabOptions::viewerAutoPlay, QT_TR_NOOP("Play Audio and Video When Shown"));
+    choice(m_viewerSettingsMenu, &TabOptions::quickShowOnSpace, QT_TR_NOOP("Space Opens QuickShow"));
     m_viewerSettingsMenu->addSeparator();
     m_viewerExclusions = action(m_viewerSettingsMenu, {}, [this] { editViewerExclusions(); });
     m_windowSettingsMenu = m_settingsMenu->addMenu(QString());
@@ -1270,6 +1280,10 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     m_viewer->setWrapText(options.viewerWrap);
     m_viewer->setAutoPlay(options.viewerAutoPlay);
     m_viewer->setExclusions(options.viewerExclusions, options.viewerSkipNetwork);
+    m_quickShow->pane()->setWrapText(options.viewerWrap);
+    m_quickShow->pane()->setAutoPlay(options.viewerAutoPlay);
+    m_quickShow->pane()->setExclusions(options.viewerExclusions, options.viewerSkipNetwork);
+    updateQuickShowText();
     if (Theme *theme = Theme::app())
         theme->setAppearance(Theme::appearanceFromId(options.appearance));
     placeTrees();
@@ -1999,6 +2013,13 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
         // Read from the typed text, so it is ? on any keyboard layout.
         showShortcuts();
         return true;
+    } else if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Space &&
+               (static_cast<QKeyEvent *>(event)->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier &&
+               m_options.quickShowOnSpace && qobject_cast<QAbstractItemView *>(widget) &&
+               !qobject_cast<FolderTreeView *>(widget) && sideOf(widget) >= 0) {
+        // VWR-05. A held Space repeats; only the first press opens it.
+        if (static_cast<QKeyEvent *>(event)->isAutoRepeat() || quickShow(true))
+            return true;
     } else if (event->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent *>(event);
         const bool tab = key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab;
@@ -2102,6 +2123,7 @@ void MainWindow::retranslate() {
     m_showTree->setText(tr("Folder Tree"));
     m_tabBarMenu->setTitle(tr("Tab Position"));
     m_showViewer->setText(tr("Viewer Pane"));
+    updateQuickShowText();
     m_viewerLayoutMenu->setTitle(tr("Viewer Pane Layout"));
     m_viewerBeside->setText(tr("Beside the Files"));
     m_viewerBelowAction->setText(tr("Below the Files"));
@@ -3101,6 +3123,21 @@ void MainWindow::updatePreview() {
     if (path.isEmpty() && m_options.viewerKeepLast)
         return;
     m_viewer->showPath(path);
+}
+
+bool MainWindow::quickShow(bool byKey) {
+    FolderTab *tab = activeTab();
+    const QString path = tab ? tab->previewPath() : QString();
+    if (path.isEmpty())
+        return false;
+    m_quickShow->open(path, this, byKey);
+    return true;
+}
+
+void MainWindow::updateQuickShowText() {
+    // The key shows in the menu only when it does this.
+    m_quickShowAction->setText(m_options.quickShowOnSpace ? tr("QuickShow") + QStringLiteral("\tSpace")
+                                                          : tr("QuickShow"));
 }
 
 void MainWindow::focusTree() {

@@ -17,6 +17,7 @@ class FolderPicker;
 class FolderTab;
 class FolderTree;
 class ViewerPane;
+class QuickShow;
 class ListerManager;
 class ShortcutsDialog;
 class GuideWindow;
@@ -242,6 +243,10 @@ public slots:
     bool isViewerBelow() const { return m_viewerBelow; }
     void setViewerBelow(bool below);
     ViewerPane *viewerPane() const { return m_viewer; }
+    // VWR-05: shows the item under the active tab's cursor big, in a popup;
+    // false if there's nothing to show. `byKey` when Space opened it.
+    bool quickShow(bool byKey = false);
+    QuickShow *quickShowPopup() const { return m_quickShow; }
     // FAV-01: asks for a name and branch, then adds `path` (or the current
     // folder); `onBar` adds it to the bar without asking.
     void addFavorite(const QString &path = {}, bool onBar = false);
@@ -341,6 +346,9 @@ private:
     void updatePreview();
     QAction *m_showViewer, *m_viewerBeside, *m_viewerBelowAction, *m_viewerSwitch, *m_viewerLock;
     QMenu *m_viewerLayoutMenu, *m_viewerSettingsMenu;
+    QuickShow *m_quickShow;
+    QAction *m_quickShowAction;
+    void updateQuickShowText();
     // The window's tree beside everything else.
     QSplitter *m_outer;
     // The two sides, and each side's tree beside its display.

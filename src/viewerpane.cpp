@@ -848,6 +848,10 @@ void ViewerPane::hideEvent(QHideEvent *event) {
 
 #include "viewerpane.moc"
 
+void ViewerPane::setLockable(bool lockable) {
+    m_lock->setVisible(lockable);
+}
+
 void ViewerPane::takeFocus() {
     QWidget *page = m_pages->currentWidget();
     if (page == m_text || page == m_imageScroll)
