@@ -1001,6 +1001,7 @@ void MainWindow::createActions() {
     m_viewerSettingsMenu = m_settingsMenu->addMenu(QString());
     choice(m_viewerSettingsMenu, &TabOptions::viewerKeepLast, QT_TR_NOOP("Keep the Last Item When Nothing Is Selected"));
     choice(m_viewerSettingsMenu, &TabOptions::viewerWrap, QT_TR_NOOP("Wrap Long Lines of Text"));
+    choice(m_viewerSettingsMenu, &TabOptions::viewerAutoPlay, QT_TR_NOOP("Play Audio and Video When Shown"));
     m_windowSettingsMenu = m_settingsMenu->addMenu(QString());
     m_rememberOnClose = action(m_windowSettingsMenu, {}, [this](bool on) {
         if (m_manager)
@@ -1057,6 +1058,7 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     m_favoritesBar->setFavorites(options.favorites.bar);
     m_favoritesBar->setVisible(options.favoritesBar);
     m_viewer->setWrapText(options.viewerWrap);
+    m_viewer->setAutoPlay(options.viewerAutoPlay);
     placeTrees();
     updateOptionActions();
     updateChrome();

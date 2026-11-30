@@ -104,6 +104,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.completeOnArrows = settings.value("completion/onArrows", o.completeOnArrows).toBool();
     o.viewerKeepLast = settings.value("viewer/keepLast", o.viewerKeepLast).toBool();
     o.viewerWrap = settings.value("viewer/wrap", o.viewerWrap).toBool();
+    o.viewerAutoPlay = settings.value("viewer/autoPlay", o.viewerAutoPlay).toBool();
     const int aliases = settings.beginReadArray("aliases");
     for (int i = 0; i < aliases; ++i) {
         settings.setArrayIndex(i);
@@ -214,6 +215,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("completion/onArrows", completeOnArrows);
     settings.setValue("viewer/keepLast", viewerKeepLast);
     settings.setValue("viewer/wrap", viewerWrap);
+    settings.setValue("viewer/autoPlay", viewerAutoPlay);
     settings.remove("aliases");
     settings.beginWriteArray("aliases", int(aliases.size()));
     for (int i = 0; i < aliases.size(); ++i) {

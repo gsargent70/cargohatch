@@ -5756,6 +5756,31 @@ private slots:
         QTRY_COMPARE(w.viewerPane()->contentText(), QString("b"));
     }
 
+    void viewerPaneShowsAVideosFirstPicture()
+    {
+        const QString clip = QFINDTESTDATA("data/clip.webm");
+        QVERIFY(!clip.isEmpty());
+        QTemporaryDir dir;
+        QVERIFY(QFile::copy(clip, dir.path() + "/clip.webm"));
+        ViewerPane pane;
+        pane.resize(400, 300);
+        pane.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&pane));
+        pane.showPath(dir.path() + "/clip.webm");
+        QTRY_COMPARE(pane.kind(), Preview::Kind::Media);
+        // A picture, then paused there until Play.
+        QTRY_VERIFY_WITH_TIMEOUT(pane.hasVideoFrame(), 10000);
+        QTRY_VERIFY(!pane.isPlaying());
+        QTest::qWait(300);
+        QVERIFY(!pane.isPlaying());
+
+        // Or straight away, when asked to.
+        pane.setAutoPlay(true);
+        pane.showPath(dir.path() + "/clip.webm", true);
+        QTRY_VERIFY_WITH_TIMEOUT(pane.isPlaying(), 10000);
+        pane.stop();
+    }
+
     void viewerPaneSitsBesideOrBelow()
     {
         QTemporaryDir dir;

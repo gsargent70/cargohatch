@@ -56,6 +56,14 @@ public:
 
     // Stops any playing audio or video.
     void stop();
+    // Audio and video start playing when shown, rather than waiting for
+    // Play (VWR-16).
+    void setAutoPlay(bool on) { m_autoPlay = on; }
+    bool autoPlay() const { return m_autoPlay; }
+    // For tests: whether media is playing, and whether a video's picture
+    // has been shown.
+    bool isPlaying() const;
+    bool hasVideoFrame() const;
 
     // What's shown, for tests: the message, the text, the details line.
     QString messageText() const;
@@ -101,6 +109,10 @@ private:
     bool m_hex = false;
     bool m_wrap = false;
     bool m_actualSize = false;
+    bool m_autoPlay = false;
+    // A video is played silently until its first picture shows, then
+    // paused there (VWR-16).
+    bool m_priming = false;
     int m_shownPerRow = 0;
     quint64 m_generation = 0;
 

@@ -443,6 +443,7 @@ side:
 - **A hex dump** of anything else, from the first 64 KB.
 - **The first page of a PDF**, if poppler is installed.
 - **Audio and video**, with a play button and a slider to move through it.
+  A video shows its first picture until you play it.
 - **For a folder**, how many items are in it.
 
 Below the preview are the item's type, size and date, and a picture's
@@ -460,7 +461,8 @@ version, keeping your place in text. If the file is deleted or moved away,
 the pane says so, unlocks if it was locked, and follows the selection again.
 
 **Settings → Viewer Pane** has **Keep the Last Item When Nothing Is
-Selected**, and **Wrap Long Lines of Text**.
+Selected**, **Wrap Long Lines of Text**, and **Play Audio and Video When
+Shown**, which starts them playing without pressing Play.
 
 ## Selecting and finding
 

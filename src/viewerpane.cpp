@@ -28,6 +28,8 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QVideoFrame>
+#include <QVideoSink>
 #include <QVideoWidget>
 #include <QtConcurrent>
 
@@ -171,6 +173,13 @@ ViewerPane::ViewerPane(QWidget *parent)
     connect(m_play, &QToolButton::clicked, this, [this] {
         if (!m_player)
             return;
+        if (m_priming) {
+            // Play pressed before the first picture: just keep playing.
+            m_priming = false;
+            m_audio->setMuted(false);
+            updateButtons();
+            return;
+        }
         if (m_player->playbackState() == QMediaPlayer::PlayingState)
             m_player->pause();
         else
@@ -438,6 +447,15 @@ void ViewerPane::showMedia() {
         });
         connect(m_position, &QSlider::sliderMoved, m_player, [this](int ms) { m_player->setPosition(ms); });
         connect(m_player, &QMediaPlayer::playbackStateChanged, this, &ViewerPane::updateButtons);
+        connect(m_video->videoSink(), &QVideoSink::videoFrameChanged, this, [this](const QVideoFrame &frame) {
+            if (!m_priming || !frame.isValid())
+                return;
+            m_priming = false;
+            m_player->pause();
+            m_player->setPosition(0);
+            m_audio->setMuted(false);
+            updateButtons();
+        });
         connect(m_player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString &message) {
             if (m_preview.kind == Preview::Kind::Media)
                 showMessage(tr("This file can't be played: %1").arg(message), "dialog-warning");
@@ -450,9 +468,29 @@ void ViewerPane::showMedia() {
     m_time->clear();
     m_pages->setCurrentWidget(m_mediaPage);
     m_player->setSource(QUrl::fromLocalFile(m_preview.path));
+    m_priming = false;
+    m_audio->setMuted(false);
+    if (m_autoPlay) {
+        m_player->play();
+    } else if (m_preview.video) {
+        // Show the first picture rather than a blank square: play it
+        // without sound until a picture arrives.
+        m_priming = true;
+        m_audio->setMuted(true);
+        m_player->play();
+    }
+}
+
+bool ViewerPane::isPlaying() const {
+    return m_player && !m_priming && m_player->playbackState() == QMediaPlayer::PlayingState;
+}
+
+bool ViewerPane::hasVideoFrame() const {
+    return m_video && m_video->videoSink()->videoFrame().isValid();
 }
 
 void ViewerPane::stop() {
+    m_priming = false;
     if (m_player) {
         m_player->stop();
         m_player->setSource(QUrl());
@@ -514,8 +552,7 @@ void ViewerPane::updateButtons() {
     m_hexButton->setVisible(kind == Kind::Text);
     m_hexButton->setText(m_hex ? tr("Text") : tr("Hex"));
     m_play->setVisible(kind == Kind::Media && m_pages->currentWidget() == m_mediaPage);
-    const bool playing = m_player && m_player->playbackState() == QMediaPlayer::PlayingState;
-    m_play->setText(playing ? tr("Pause") : tr("Play"));
+    m_play->setText(isPlaying() ? tr("Pause") : tr("Play"));
 }
 
 void ViewerPane::updateDetails() {

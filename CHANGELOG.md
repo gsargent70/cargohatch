@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A video in the viewer pane shows its first picture before it's played,
+  and Settings → Viewer Pane → Play Audio and Video When Shown starts them
+  without pressing Play.
 - The viewer pane shows a file again when it changes, keeping your place in
   text, and says so when it's deleted or moved, then follows the selection
   again.
