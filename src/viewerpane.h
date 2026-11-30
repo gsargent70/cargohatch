@@ -53,6 +53,16 @@ public:
     // Images at their own size, scrolled, rather than fitted to the pane.
     void setActualSize(bool actual);
     bool isActualSize() const { return m_actualSize; }
+    // VWR-15: zooms by `factor` about `at` (in the image's own widget), or
+    // the middle of the pane; turns by quarter turns, clockwise for
+    // positive; mirrors left to right, or top to bottom. Only how it's
+    // shown changes, never the file, and a new file starts upright.
+    void zoomBy(double factor, QPoint at = QPoint(-1, -1));
+    double zoom() const;
+    void rotate(int quarters);
+    void flip(bool horizontal);
+    int quarterTurns() const;
+    QSize shownImageSize() const;
 
     // Stops any playing audio or video.
     void stop();
@@ -110,6 +120,8 @@ private:
     bool m_wrap = false;
     bool m_actualSize = false;
     bool m_autoPlay = false;
+    // The file the image's zoom and orientation belong to.
+    QString m_orientedPath;
     // A video is played silently until its first picture shows, then
     // paused there (VWR-16).
     bool m_priming = false;

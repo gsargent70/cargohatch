@@ -437,7 +437,13 @@ turns the hiding of dotfiles and `.hidden` names on and off.
 side:
 
 - **Images**, including animated ones, fitted to the pane. Its Fit button
-  switches between fitting and actual size.
+  switches between fitting and actual size, and so does clicking the
+  picture. The mouse wheel zooms in and out about the point under the
+  mouse, and dragging moves a zoomed picture about. Right-click it for
+  **Zoom In**, **Zoom Out**, **Fit to Pane**, **Actual Size**, **Rotate
+  Left**, **Rotate Right**, **Flip Horizontally** and **Flip Vertically**.
+  These only change how it's shown, never the file, and the next picture
+  starts upright and fitted again.
 - **Text**, from the first 512 KB of a file. Its Hex button switches to a
   hex dump and back.
 - **A hex dump** of anything else, from the first 64 KB.

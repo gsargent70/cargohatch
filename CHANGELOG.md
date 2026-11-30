@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Pictures in the viewer pane zoom with the mouse wheel and move about by
+  dragging, and its right-click menu rotates and flips them, for viewing
+  only.
 - A video in the viewer pane shows its first picture before it's played,
   and Settings → Viewer Pane → Play Audio and Video When Shown starts them
   without pressing Play.

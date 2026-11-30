@@ -16,6 +16,7 @@
 #include <QLabel>
 #include <QLocale>
 #include <QMediaPlayer>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QMovie>
 #include <QPainter>
@@ -32,6 +33,8 @@
 #include <QVideoSink>
 #include <QVideoWidget>
 #include <QtConcurrent>
+
+#include <cmath>
 
 namespace {
 
@@ -57,8 +60,10 @@ QString duration(qint64 ms) {
 
 } // namespace
 
-// Draws an image fitted to the pane (never enlarged), or at its own size
-// inside a scroll area. Clicking switches between the two.
+// Draws an image fitted to the pane (never enlarged), or at a scale of its
+// own inside a scroll area (VWR-15), turned and mirrored as asked. Clicking
+// switches between fitting and actual size; the wheel zooms; dragging moves
+// a zoomed image about.
 class ImageCanvas : public QWidget {
     Q_OBJECT
 
@@ -67,20 +72,49 @@ public:
 
     void setImage(const QImage &image) {
         m_image = image;
-        if (!m_fit)
-            resize(m_image.size());
-        update();
+        transform();
+    }
+    // Back to upright and unmirrored, for a new file.
+    void resetOrientation() {
+        m_turns = 0;
+        m_view = QTransform();
     }
     void setFit(bool fit) {
         m_fit = fit;
         if (!fit)
-            resize(m_image.size());
-        update();
+            m_scale = 1.0;
+        resizeToScale();
     }
+    bool isFit() const { return m_fit; }
+    void setScale(double scale) {
+        m_fit = false;
+        m_scale = scale;
+        resizeToScale();
+    }
+    // The scale the image is drawn at, fitted or not.
+    double scale() const {
+        if (!m_fit || m_shown.isNull())
+            return m_scale;
+        return double(imageRect().width()) / m_shown.width();
+    }
+    // Each turn or mirror applies to the picture as it's seen now.
+    void turn(int quarters) {
+        m_turns = ((m_turns + quarters) % 4 + 4) % 4;
+        m_view = m_view * QTransform().rotate(90 * quarters);
+        transform();
+    }
+    void flip(bool horizontal) {
+        m_view = m_view * QTransform().scale(horizontal ? -1 : 1, horizontal ? 1 : -1);
+        transform();
+    }
+    int turns() const { return m_turns; }
+    QSize shownSize() const { return m_shown.size(); }
     QRect imageRect() const {
-        if (!m_fit || m_image.isNull())
-            return QRect(QPoint(0, 0), m_image.size());
-        QSize size = m_image.size();
+        if (!m_fit || m_shown.isNull()) {
+            const QSize size = m_shown.size() * m_scale;
+            return QRect(QPoint(qMax(0, (width() - size.width()) / 2), qMax(0, (height() - size.height()) / 2)), size);
+        }
+        QSize size = m_shown.size();
         if (size.width() > width() || size.height() > height())
             size.scale(this->size(), Qt::KeepAspectRatio);
         return QRect(QPoint((width() - size.width()) / 2, (height() - size.height()) / 2), size);
@@ -88,15 +122,19 @@ public:
 
 signals:
     void clicked();
+    // The wheel turned over `at`, by `steps` notches (up is positive).
+    void wheeled(double steps, const QPoint &at);
+    void dragged(const QPoint &by);
+    void menuRequested(const QPoint &at);
 
 protected:
     void paintEvent(QPaintEvent *) override {
-        if (m_image.isNull())
+        if (m_shown.isNull())
             return;
         QPainter painter(this);
         const QRect r = imageRect();
         // A checkerboard behind see-through images, so their edges show.
-        if (m_image.hasAlphaChannel()) {
+        if (m_shown.hasAlphaChannel()) {
             const QColor light = palette().color(QPalette::Base);
             const QColor dark = palette().color(QPalette::AlternateBase).darker(110);
             painter.save();
@@ -107,17 +145,62 @@ protected:
                     painter.fillRect(x, y, step, step, (((x - r.left()) / step + (y - r.top()) / step) % 2) ? dark : light);
             painter.restore();
         }
-        painter.setRenderHint(QPainter::SmoothPixmapTransform);
-        painter.drawImage(r, m_image);
+        // Enlarged pixels stay sharp, so detail can be seen.
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, scale() < 1.0);
+        painter.drawImage(r, m_shown);
+    }
+    void mousePressEvent(QMouseEvent *event) override {
+        if (event->button() == Qt::LeftButton) {
+            m_pressed = event->globalPosition().toPoint();
+            m_last = m_pressed;
+            m_moved = false;
+        }
+    }
+    void mouseMoveEvent(QMouseEvent *event) override {
+        if (!(event->buttons() & Qt::LeftButton))
+            return;
+        const QPoint now = event->globalPosition().toPoint();
+        if ((now - m_pressed).manhattanLength() > 4)
+            m_moved = true;
+        if (m_moved) {
+            emit dragged(now - m_last);
+            m_last = now;
+        }
     }
     void mouseReleaseEvent(QMouseEvent *event) override {
-        if (event->button() == Qt::LeftButton)
+        if (event->button() == Qt::LeftButton && !m_moved)
             emit clicked();
+    }
+    void wheelEvent(QWheelEvent *event) override {
+        if (m_shown.isNull())
+            return QWidget::wheelEvent(event);
+        emit wheeled(event->angleDelta().y() / 120.0, event->position().toPoint());
+        event->accept();
+    }
+    void contextMenuEvent(QContextMenuEvent *event) override {
+        emit menuRequested(event->globalPos());
     }
 
 private:
+    void transform() {
+        m_shown = m_view.isIdentity() ? m_image : m_image.transformed(m_view);
+        resizeToScale();
+        update();
+    }
+    void resizeToScale() {
+        if (!m_fit)
+            resize(m_shown.size() * m_scale);
+        update();
+    }
+
     QImage m_image;
+    QImage m_shown;
     bool m_fit = true;
+    double m_scale = 1.0;
+    int m_turns = 0;
+    QTransform m_view;
+    QPoint m_pressed, m_last;
+    bool m_moved = false;
 };
 
 ViewerPane::ViewerPane(QWidget *parent)
@@ -203,6 +286,28 @@ ViewerPane::ViewerPane(QWidget *parent)
     m_imageScroll->setFrameShape(QFrame::NoFrame);
     m_imageScroll->setAlignment(Qt::AlignCenter);
     connect(m_canvas, &ImageCanvas::clicked, this, [this] { m_fit->toggle(); });
+    connect(m_canvas, &ImageCanvas::wheeled, this, [this](double steps, const QPoint &at) {
+        zoomBy(std::pow(1.25, steps), at);
+    });
+    connect(m_canvas, &ImageCanvas::dragged, this, [this](const QPoint &by) {
+        m_imageScroll->horizontalScrollBar()->setValue(m_imageScroll->horizontalScrollBar()->value() - by.x());
+        m_imageScroll->verticalScrollBar()->setValue(m_imageScroll->verticalScrollBar()->value() - by.y());
+    });
+    connect(m_canvas, &ImageCanvas::menuRequested, this, [this](const QPoint &at) {
+        QMenu menu(this);
+        connect(menu.addAction(tr("Zoom In")), &QAction::triggered, this, [this] { zoomBy(1.25); });
+        connect(menu.addAction(tr("Zoom Out")), &QAction::triggered, this, [this] { zoomBy(1 / 1.25); });
+        QAction *fit = menu.addAction(tr("Fit to Pane"));
+        fit->setEnabled(!m_canvas->isFit());
+        connect(fit, &QAction::triggered, this, [this] { setActualSize(false); });
+        connect(menu.addAction(tr("Actual Size")), &QAction::triggered, this, [this] { setActualSize(true); });
+        menu.addSeparator();
+        connect(menu.addAction(tr("Rotate Left")), &QAction::triggered, this, [this] { rotate(-1); });
+        connect(menu.addAction(tr("Rotate Right")), &QAction::triggered, this, [this] { rotate(1); });
+        connect(menu.addAction(tr("Flip Horizontally")), &QAction::triggered, this, [this] { flip(true); });
+        connect(menu.addAction(tr("Flip Vertically")), &QAction::triggered, this, [this] { flip(false); });
+        menu.exec(at);
+    });
     m_text->setReadOnly(true);
     m_text->setFrameShape(QFrame::NoFrame);
     m_text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
@@ -298,9 +403,13 @@ void ViewerPane::present(const Preview &preview) {
     }
     case Kind::Image:
     case Kind::Pdf:
+        if (preview.path != m_orientedPath)
+            m_canvas->resetOrientation();
         showImage(preview.image);
         break;
     case Kind::Animation:
+        if (preview.path != m_orientedPath)
+            m_canvas->resetOrientation();
         m_movieData = new QBuffer(this);
         m_movieData->setData(preview.data);
         m_movieData->open(QIODevice::ReadOnly);
@@ -387,9 +496,17 @@ void ViewerPane::showMessage(const QString &text, const QString &iconName) {
 }
 
 void ViewerPane::showImage(const QImage &image) {
+    // A new file starts fitted or at actual size, as chosen, not zoomed in
+    // where the last one was.
+    const bool same = m_preview.path == m_orientedPath;
+    m_orientedPath = m_preview.path;
     m_canvas->setImage(image);
-    m_canvas->setFit(!m_actualSize);
-    m_imageScroll->setWidgetResizable(!m_actualSize);
+    if (!same || m_canvas->isFit() == m_actualSize) {
+        m_imageScroll->setWidgetResizable(!m_actualSize);
+        m_canvas->setFit(!m_actualSize);
+    }
+    const QSignalBlocker block(m_fit);
+    m_fit->setChecked(!m_canvas->isFit());
     m_pages->setCurrentWidget(m_imageScroll);
 }
 
@@ -539,16 +656,70 @@ void ViewerPane::setActualSize(bool actual) {
     m_actualSize = actual;
     const QSignalBlocker block(m_fit);
     m_fit->setChecked(actual);
-    m_canvas->setFit(!actual);
     m_imageScroll->setWidgetResizable(!actual);
+    m_canvas->setFit(!actual);
     updateButtons();
+    updateDetails();
+}
+
+void ViewerPane::zoomBy(double factor, QPoint at) {
+    if (m_pages->currentWidget() != m_imageScroll || m_canvas->shownSize().isEmpty())
+        return;
+    const double before = m_canvas->scale();
+    // From fitting the pane down to a few pixels across, up to 16 times.
+    const QSize shown = m_canvas->shownSize();
+    const double least = qMin(1.0, 32.0 / qMax(shown.width(), shown.height()));
+    const double after = qBound(least, before * factor, 16.0);
+    if (qFuzzyCompare(after, before))
+        return;
+    // Keep the point under the mouse (or the middle) where it is.
+    QScrollBar *h = m_imageScroll->horizontalScrollBar();
+    QScrollBar *v = m_imageScroll->verticalScrollBar();
+    const QRect r = m_canvas->imageRect();
+    if (at.x() < 0)
+        at = m_canvas->mapFrom(m_imageScroll->viewport(), m_imageScroll->viewport()->rect().center());
+    const QPointF inImage = QPointF(at - r.topLeft()) / before;
+    const QPoint inView = m_canvas->mapTo(m_imageScroll->viewport(), at);
+    // Zooming one picture leaves the choice for the next alone; the button
+    // just offers to fit this one again.
+    {
+        const QSignalBlocker block(m_fit);
+        m_fit->setChecked(true);
+    }
+    m_imageScroll->setWidgetResizable(false);
+    m_canvas->setScale(after);
+    const QRect now = m_canvas->imageRect();
+    h->setValue(int(now.left() + inImage.x() * after - inView.x()));
+    v->setValue(int(now.top() + inImage.y() * after - inView.y()));
+    updateButtons();
+    updateDetails();
+}
+
+double ViewerPane::zoom() const {
+    return m_canvas->scale();
+}
+
+void ViewerPane::rotate(int quarters) {
+    m_canvas->turn(quarters);
+}
+
+void ViewerPane::flip(bool horizontal) {
+    m_canvas->flip(horizontal);
+}
+
+int ViewerPane::quarterTurns() const {
+    return m_canvas->turns();
+}
+
+QSize ViewerPane::shownImageSize() const {
+    return m_canvas->shownSize();
 }
 
 void ViewerPane::updateButtons() {
     using Kind = Preview::Kind;
     const Kind kind = m_preview.kind;
     m_fit->setVisible(kind == Kind::Image || kind == Kind::Pdf || kind == Kind::Animation);
-    m_fit->setText(m_actualSize ? tr("Fit") : tr("Actual Size"));
+    m_fit->setText(m_canvas->isFit() ? tr("Actual Size") : tr("Fit"));
     m_hexButton->setVisible(kind == Kind::Text);
     m_hexButton->setText(m_hex ? tr("Text") : tr("Hex"));
     m_play->setVisible(kind == Kind::Media && m_pages->currentWidget() == m_mediaPage);
@@ -562,6 +733,10 @@ void ViewerPane::updateDetails() {
         parts << p.mimeComment;
     if (p.imageSize.isValid())
         parts << tr("%1 × %2").arg(p.imageSize.width()).arg(p.imageSize.height());
+    // How big it's shown, against the picture's own size, when not fitted.
+    if ((p.kind == Preview::Kind::Image || p.kind == Preview::Kind::Pdf || p.kind == Preview::Kind::Animation) &&
+        !m_canvas->isFit() && !p.image.isNull() && p.imageSize.isValid() && p.imageSize.width() > 0)
+        parts << tr("%1%").arg(qRound(m_canvas->scale() * 100.0 * p.image.width() / p.imageSize.width()));
     if (p.kind == Preview::Kind::Media && m_player && m_player->duration() > 0)
         parts << duration(m_player->duration());
     const QLocale locale;

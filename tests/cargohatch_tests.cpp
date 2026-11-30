@@ -6,6 +6,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QSplitter>
@@ -5779,6 +5780,95 @@ private slots:
         pane.showPath(dir.path() + "/clip.webm", true);
         QTRY_VERIFY_WITH_TIMEOUT(pane.isPlaying(), 10000);
         pane.stop();
+    }
+
+    void viewerPaneTurnsAndMirrorsAsSeen()
+    {
+        // Left half red, right half blue, top row marked green.
+        QTemporaryDir dir;
+        QImage picture(40, 20, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        for (int y = 0; y < 20; ++y)
+            for (int x = 20; x < 40; ++x)
+                picture.setPixel(x, y, qRgb(0, 0, 255));
+        QVERIFY(picture.save(dir.path() + "/p.png"));
+        ViewerPane pane;
+        pane.resize(400, 300);
+        pane.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&pane));
+        pane.showPath(dir.path() + "/p.png");
+        QTRY_COMPARE(pane.kind(), Preview::Kind::Image);
+        pane.setActualSize(true);
+        auto colourAt = [&](double fx, double fy) {
+            QWidget *canvas = pane.findChild<QScrollArea *>()->widget();
+            const QImage shot = canvas->grab().toImage();
+            const QSize size = pane.shownImageSize();
+            return QColor(shot.pixel(int(fx * size.width()), int(fy * size.height())));
+        };
+        // Turned right, the red half is on top; mirrored left to right as
+        // seen, it stays on top.
+        pane.rotate(1);
+        QCOMPARE(colourAt(0.5, 0.25), QColor(Qt::red));
+        pane.flip(true);
+        QCOMPARE(colourAt(0.5, 0.25), QColor(Qt::red));
+        // Mirrored top to bottom as seen, it goes to the bottom.
+        pane.flip(false);
+        QCOMPARE(colourAt(0.5, 0.75), QColor(Qt::red));
+    }
+
+    void viewerPaneZoomsAndTurnsPictures()
+    {
+        QTemporaryDir dir;
+        QImage picture(200, 100, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        QVERIFY(picture.save(dir.path() + "/wide.png"));
+        QVERIFY(picture.save(dir.path() + "/other.png"));
+        ViewerPane pane;
+        pane.resize(500, 400);
+        pane.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&pane));
+        pane.showPath(dir.path() + "/wide.png");
+        QTRY_COMPARE(pane.kind(), Preview::Kind::Image);
+        QCOMPARE(pane.zoom(), 1.0); // small pictures aren't enlarged to fit
+        QVERIFY(!pane.detailsText().contains('%'));
+
+        pane.zoomBy(2.0);
+        QCOMPARE(pane.zoom(), 2.0);
+        QVERIFY2(pane.detailsText().contains("200%"), qPrintable(pane.detailsText()));
+        pane.zoomBy(100.0);
+        QCOMPARE(pane.zoom(), 16.0); // as far as it goes
+
+        // The wheel zooms too, a notch at a time.
+        pane.setActualSize(false);
+        QWidget *canvas = pane.findChild<QScrollArea *>()->widget();
+        const QPointF at = canvas->rect().center();
+        QWheelEvent wheel(at, canvas->mapToGlobal(at), {}, QPoint(0, 120), Qt::NoButton, {}, Qt::NoScrollPhase, false);
+        QApplication::sendEvent(canvas, &wheel);
+        QCOMPARE(pane.zoom(), 1.25);
+
+        pane.rotate(1);
+        QCOMPARE(pane.shownImageSize(), QSize(100, 200));
+        QCOMPARE(pane.quarterTurns(), 1);
+        pane.flip(true);
+        QCOMPARE(pane.shownImageSize(), QSize(100, 200));
+        pane.flip(true);
+        pane.rotate(-1);
+        QCOMPARE(pane.shownImageSize(), QSize(200, 100));
+        pane.rotate(1);
+        pane.rotate(-1);
+        QCOMPARE(pane.shownImageSize(), QSize(200, 100));
+
+        // Written to, it stays as it was turned; a new file starts upright
+        // and fitted.
+        pane.rotate(1);
+        QVERIFY(picture.save(dir.path() + "/wide.png"));
+        QTest::qWait(700);
+        QCOMPARE(pane.quarterTurns(), 1);
+        pane.showPath(dir.path() + "/other.png");
+        QTRY_COMPARE(pane.preview().path, dir.path() + "/other.png");
+        QCOMPARE(pane.quarterTurns(), 0);
+        QCOMPARE(pane.zoom(), 1.0);
+        QVERIFY(!pane.isActualSize());
     }
 
     void viewerPaneSitsBesideOrBelow()
