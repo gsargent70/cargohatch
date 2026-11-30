@@ -377,7 +377,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | ID | Feature | Fit | Size | Status | Notes |
 |---|---|---|---|---|---|
 | VWR-01 | **Viewer pane** preview of images, text, documents, audio, video, hex | L | L | Done v0.3.0 | Images (animated too, big ones scaled as read), text (UTF-8 or Latin-1, the first 512 KB), a hex dump of anything else (the first 64 KB), the first page of PDFs with poppler's pdftoppm, audio and video with Qt Multimedia, and folder item counts. Read on worker threads. Office documents are VWR-10 |
-| VWR-02 | **Standalone image viewer**: zoom modes, fit, fullscreen, next/prev in folder, slideshow (fade, random, speed), rotate, flip, crop, save-as, gamma, checkerboard for alpha, histogram/info overlay, magnifier | L | L | Idea |  |
+| VWR-02 | **Standalone image viewer**: fit, zoom, full screen, next/previous in the folder, checkerboard behind transparency | L | L | Idea | Slideshow, edits and inspection tools split out as VWR-17/18/19 |
 | VWR-03 | Lister-linked viewer (follows the selection, both ways); reuse the existing viewer | L | M | Idea |  |
 | VWR-04 | **Marked pictures**: mark images in the viewer to build a list, then send it to a collection | L | M | Idea |  |
 | VWR-05 | **QuickShow**: press Space for an instant popup preview, dismiss on key release, frameless | L | M | Idea |  |
@@ -392,6 +392,9 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | VWR-14 | The viewer pane refreshes when the file it shows changes on disk, and moves on when it's deleted | L | S | Idea | Came up building VWR-01 |
 | VWR-15 | Zoom with the wheel, and rotate or flip images, in the viewer pane | L | S | Idea | Came up building VWR-01 |
 | VWR-16 | Video shows its first frame before it's played, and the pane can play media by itself | L | S | Idea | Came up building VWR-01 |
+| VWR-17 | Image viewer **slideshow**: timed next picture, fade, random order, speed | L | M | Idea | Split from VWR-02 |
+| VWR-18 | Image viewer **edits**: rotate and flip, crop, save as another file or format | L | M | Idea | Split from VWR-02 |
+| VWR-19 | Image viewer **inspection**: gamma, histogram and information overlay, magnifier | L | M | Idea | Split from VWR-02 |
 
 ## 19. Customization: toolbars, menus, hotkeys and commands (CUST)
 
@@ -509,6 +512,20 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 5. **Scripting and automation:** SCR-01/02/05/06/07/08.
 6. **Remote:** NET-01/02/03/08/11.
 7. **The rest:** labels and metadata (FCMD-05/06), collections, themes, backup.
+
+### The viewer (VWR), in order
+
+A design choice. Each step builds on the ones before.
+
+1. **Viewer pane polish** (all small): VWR-14 (refresh when the file changes, move on when it's deleted), VWR-16 (video's first frame, play by itself), VWR-15 (zoom, rotate and flip in the pane), VWR-12 (no previews in chosen folders, such as network shares).
+2. **VWR-05 QuickShow:** Space for an instant full-size preview. Reuses the pane's previews in a frameless popup, and settles keys and focus before a separate window.
+3. **VWR-08 image formats:** declare qt6-imageformats (WebP, TIFF, TGA and more; installed here but not required by the package), camera RAW through the embedded JPEG LibRaw already pulls out, then external converters. Every later viewer gains from it, so it comes before the standalone viewer.
+4. **VWR-02 standalone image viewer:** fit, zoom, full screen, next and previous in the folder, checkerboard behind transparency, reusing VWR-15's zoom and rotate. Then VWR-17 (slideshow), VWR-18 (rotate, crop, save as) and VWR-19 (gamma, histogram, magnifier).
+5. **Viewer and window together:** VWR-03 (the viewer follows the selection and the selection follows the viewer), VWR-06 (mouse: edge clicks, wheel actions).
+6. **Media:** VWR-09, audio tags in the pane from Qt Multimedia (no new dependency), and video thumbnails with ffmpegthumbnailer. The thumbnail half belongs with VIEW-10 (the thumbnail cache), so VIEW-10 comes with it.
+7. **VWR-10 Office documents:** converted to PDF by LibreOffice when it's installed, then shown by the PDF preview already there.
+8. **VWR-07 text viewer:** a window with find, go to line, hex mode and encoding detection. Large, and the pane already covers reading.
+9. **Last:** VWR-11 (text thumbnails, with VIEW-10), VWR-04 (marked pictures; its "send to a collection" waits for collections), VWR-13 (map lookup of GPS, which needs EXIF reading and an online service).
 
 ## Done by release
 
