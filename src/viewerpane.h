@@ -69,6 +69,13 @@ public:
     // Audio and video start playing when shown, rather than waiting for
     // Play (VWR-16).
     void setAutoPlay(bool on) { m_autoPlay = on; }
+    // Folders whose files show only their details (VWR-12): patterns as
+    // TabOptions::matchesFolder takes them, and whether network drives
+    // count too.
+    void setExclusions(const QStringList &patterns, bool network);
+    // Whether `path` is somewhere previews are turned off; it may look at
+    // the drive, so it's called off the main thread.
+    static bool isExcluded(const QString &path, const QStringList &expanded, bool network);
     bool autoPlay() const { return m_autoPlay; }
     // For tests: whether media is playing, and whether a video's picture
     // has been shown.
@@ -120,6 +127,8 @@ private:
     bool m_wrap = false;
     bool m_actualSize = false;
     bool m_autoPlay = false;
+    QStringList m_exclusions; // expanded
+    bool m_skipNetwork = false;
     // The file the image's zoom and orientation belong to.
     QString m_orientedPath;
     // A video is played silently until its first picture shows, then

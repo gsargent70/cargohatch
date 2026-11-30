@@ -105,6 +105,8 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.viewerKeepLast = settings.value("viewer/keepLast", o.viewerKeepLast).toBool();
     o.viewerWrap = settings.value("viewer/wrap", o.viewerWrap).toBool();
     o.viewerAutoPlay = settings.value("viewer/autoPlay", o.viewerAutoPlay).toBool();
+    o.viewerExclusions = settings.value("viewer/exclusions", o.viewerExclusions).toStringList();
+    o.viewerSkipNetwork = settings.value("viewer/skipNetwork", o.viewerSkipNetwork).toBool();
     const int aliases = settings.beginReadArray("aliases");
     for (int i = 0; i < aliases; ++i) {
         settings.setArrayIndex(i);
@@ -216,6 +218,8 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("viewer/keepLast", viewerKeepLast);
     settings.setValue("viewer/wrap", viewerWrap);
     settings.setValue("viewer/autoPlay", viewerAutoPlay);
+    settings.setValue("viewer/exclusions", viewerExclusions);
+    settings.setValue("viewer/skipNetwork", viewerSkipNetwork);
     settings.remove("aliases");
     settings.beginWriteArray("aliases", int(aliases.size()));
     for (int i = 0; i < aliases.size(); ++i) {
@@ -240,17 +244,32 @@ void TabOptions::save(QSettings &settings) const {
 }
 
 bool TabOptions::ColorRule::matches(const QString &path) const {
-    // * may cross folder boundaries, so "~/Work/*" covers everything below.
-    const auto options = QRegularExpression::NonPathWildcardConversion;
-    QString base = pattern.startsWith('~') ? FolderAliases::expand(pattern) : pattern;
+    return matchesFolder(pattern, path);
+}
+
+QString TabOptions::expandPattern(const QString &pattern) {
+    QString base = pattern.trimmed();
+    base = base.startsWith('~') ? FolderAliases::expand(base) : base;
     if (base.endsWith('/') && base.size() > 1)
         base.chop(1);
+    return base;
+}
+
+bool TabOptions::isUnder(const QString &base, const QString &path) {
+    if (base.isEmpty())
+        return false;
+    // * may cross folder boundaries, so "~/Work/*" covers everything below.
+    const auto options = QRegularExpression::NonPathWildcardConversion;
     for (const QString &candidate : {base, base == "/" ? QString("/*") : base + "/*"}) {
         const QRegularExpression re(QRegularExpression::wildcardToRegularExpression(candidate, options));
         if (re.match(path).hasMatch())
             return true;
     }
     return false;
+}
+
+bool TabOptions::matchesFolder(const QString &pattern, const QString &path) {
+    return isUnder(expandPattern(pattern), path);
 }
 
 QString TabOptions::colorFor(const QString &path) const {

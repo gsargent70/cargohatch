@@ -387,7 +387,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | VWR-09 | Audio tags and waveform thumbnails; movie thumbnails/preview | L (ffmpeg) | M | Idea |  |
 | VWR-10 | Document preview (Office/PDF via a plugin) | A (poppler; LibreOffice optional) | L | Idea | The first page of a PDF shows in the viewer pane (VWR-01); Office documents still to do |
 | VWR-11 | Text-file thumbnails | L | S | Idea |  |
-| VWR-12 | Viewer pane exclusions by folder | L | S | Idea |  |
+| VWR-12 | Viewer pane exclusions by folder | L | S | Done (unreleased) | Settings → Viewer Pane → Folders Without Previews…: patterns as for tab colours (path or wildcards, folders inside included, ~ for home), Add Current Folder, and network drives (nfs, cifs/smb, sshfs, rclone, gvfs, davfs and the like). Excluded items load details only (type by name, no folder count), checked off the main thread |
 | VWR-13 | Map lookup of GPS coordinates (online services) | L | S | Idea |  |
 | VWR-14 | The viewer pane refreshes when the file it shows changes on disk, and moves on when it's deleted | L | S | Done (unreleased) | Came up building VWR-01. Watches the file and its folder (so a save that renames a new file over the old still counts); reads it again when its size or time changes, keeping the text's scroll position; when it's gone, says so, unlocks, and follows the selection again once something is selected |
 | VWR-15 | Zoom with the wheel, and rotate or flip images, in the viewer pane | L | S | Done (unreleased) | Came up building VWR-01. Wheel zooms ×1.25 a notch about the mouse (up to 16×, down to about 32 pixels across); drag pans; click still toggles fit and actual size; right-click menu: zoom in/out, fit, actual size, rotate left/right, flip horizontally/vertically (each as seen). Zoom % in the details line. View only; a new file starts upright and fitted, a file reread after a change keeps its view |
@@ -533,7 +533,7 @@ A design choice. Each step builds on the ones before.
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
 - **v0.4.0** (2026-11-29): REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14, TAB-16, TAB-17
-- **Unreleased:** TAB-20, TAB-21, NAV-15, NAV-19, VWR-14, VWR-16, VWR-15
+- **Unreleased:** TAB-20, TAB-21, NAV-15, NAV-19, VWR-14, VWR-16, VWR-15, VWR-12
 
 ---
 

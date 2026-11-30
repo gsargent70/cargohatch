@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Settings → Viewer Pane → Folders Without Previews lists folders, and
+  optionally every network drive, where the viewer pane shows only a file's
+  details without opening it.
 - Pictures in the viewer pane zoom with the mouse wheel and move about by
   dragging, and its right-click menu rotates and flips them, for viewing
   only.

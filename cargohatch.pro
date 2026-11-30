@@ -18,6 +18,7 @@ HEADERS += \
     src/tabsizedialog.h \
     src/mountwatcher.h \
     src/drives.h \
+    src/viewerexclusions.h \
     src/foldertreemodel.h \
     src/foldertree.h \
     src/pathcompleter.h \
@@ -74,6 +75,7 @@ SOURCES += \
     src/tabsizedialog.cpp \
     src/mountwatcher.cpp \
     src/drives.cpp \
+    src/viewerexclusions.cpp \
     src/foldertreemodel.cpp \
     src/foldertree.cpp \
     src/pathcompleter.cpp \

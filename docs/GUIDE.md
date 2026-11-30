@@ -470,6 +470,15 @@ the pane says so, unlocks if it was locked, and follows the selection again.
 Selected**, **Wrap Long Lines of Text**, and **Play Audio and Video When
 Shown**, which starts them playing without pressing Play.
 
+**Settings → Viewer Pane → Folders Without Previews…** lists folders where
+the pane shows only a file's name, type, size and date, without opening it:
+for private folders you'd rather not see on screen, or slow ones where
+reading every file you pass would hold things up. One folder to a line,
+with the folders inside it included; `*` and `?` stand for any characters
+and `~` for your home folder, so `~/Private` or `/mnt/backup*`. **Add
+Current Folder** adds the folder you're in. **Network drives** treats every
+share from another computer the same way.
+
 ## Selecting and finding
 
 ### Selecting

@@ -31,6 +31,13 @@ struct TabOptions {
         QString color;
         bool matches(const QString &path) const;
     };
+    // Whether `path` is the folder `pattern` names (a path, perhaps with *
+    // and ? wildcards, which may start with ~) or inside it. The pattern is
+    // expanded here, so call it on the main thread, or expand it first with
+    // expandPattern() and call isUnder() anywhere.
+    static bool matchesFolder(const QString &pattern, const QString &path);
+    static QString expandPattern(const QString &pattern);
+    static bool isUnder(const QString &expandedPattern, const QString &path);
 
     Position position = Position::Top;
     TabSizing sizing;
@@ -152,6 +159,11 @@ struct TabOptions {
     bool viewerWrap = false;
     // Audio and video play as soon as they're shown (VWR-16).
     bool viewerAutoPlay = false;
+    // Folders (paths or wildcards, with what's inside them) whose files the
+    // viewer pane only gives the details of, and whether network drives are
+    // treated so too (VWR-12).
+    QStringList viewerExclusions;
+    bool viewerSkipNetwork = false;
     // CLIP-03.
     bool copyNamesOneLine = false;
     QStringList nameFormats;

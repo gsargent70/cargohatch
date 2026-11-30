@@ -136,6 +136,10 @@ Preview Preview::load(const QString &path, const Limits &limits) {
         p.mimeName = mime.name();
         p.mimeComment = mime.comment();
         p.iconName = mime.iconName();
+        if (limits.detailsOnly) {
+            p.kind = Kind::Info;
+            return p;
+        }
         readFolder(path, limits, &p);
         return p;
     }
@@ -145,12 +149,18 @@ Preview Preview::load(const QString &path, const Limits &limits) {
         return p;
     }
     p.size = info.size();
-    const QMimeType mime = db.mimeTypeForFile(info);
+    // Going by the name alone doesn't open the file.
+    const QMimeType mime = db.mimeTypeForFile(info, limits.detailsOnly ? QMimeDatabase::MatchExtension
+                                                                       : QMimeDatabase::MatchDefault);
     p.mimeName = mime.name();
     p.mimeComment = mime.comment();
     p.iconName = mime.iconName();
     if (!info.isFile()) {
         // Devices, pipes and sockets: reading them could wait for ever.
+        p.kind = Kind::Info;
+        return p;
+    }
+    if (limits.detailsOnly) {
         p.kind = Kind::Info;
         return p;
     }

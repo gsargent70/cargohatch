@@ -43,6 +43,7 @@
 #include "nameformat.h"
 #include "savedsets.h"
 #include "tabsizedialog.h"
+#include "viewerexclusions.h"
 #include "mountwatcher.h"
 #include "drives.h"
 #include "tabswitcher.h"
@@ -1002,6 +1003,8 @@ void MainWindow::createActions() {
     choice(m_viewerSettingsMenu, &TabOptions::viewerKeepLast, QT_TR_NOOP("Keep the Last Item When Nothing Is Selected"));
     choice(m_viewerSettingsMenu, &TabOptions::viewerWrap, QT_TR_NOOP("Wrap Long Lines of Text"));
     choice(m_viewerSettingsMenu, &TabOptions::viewerAutoPlay, QT_TR_NOOP("Play Audio and Video When Shown"));
+    m_viewerSettingsMenu->addSeparator();
+    m_viewerExclusions = action(m_viewerSettingsMenu, {}, [this] { editViewerExclusions(); });
     m_windowSettingsMenu = m_settingsMenu->addMenu(QString());
     m_rememberOnClose = action(m_windowSettingsMenu, {}, [this](bool on) {
         if (m_manager)
@@ -1059,6 +1062,7 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     m_favoritesBar->setVisible(options.favoritesBar);
     m_viewer->setWrapText(options.viewerWrap);
     m_viewer->setAutoPlay(options.viewerAutoPlay);
+    m_viewer->setExclusions(options.viewerExclusions, options.viewerSkipNetwork);
     placeTrees();
     updateOptionActions();
     updateChrome();
@@ -1964,6 +1968,7 @@ void MainWindow::retranslate() {
     m_shortenActions.at(1)->setText(tr("At the End"));
     m_shortenActions.at(2)->setText(tr("By Fading Out"));
     m_viewerSettingsMenu->setTitle(tr("Viewer Pane"));
+    m_viewerExclusions->setText(tr("Folders Without Previews…"));
     m_windowSettingsMenu->setTitle(tr("Windows"));
     m_rememberOnClose->setText(tr("Remember Window on Close"));
     m_pairWindows->setText(tr("Pair Windows as Source and Destination"));
@@ -2780,6 +2785,17 @@ void MainWindow::focusTree() {
     for (int t : {m_active, 2})
         if (!m_trees[t]->isHidden())
             m_trees[t]->setFocus();
+}
+
+void MainWindow::editViewerExclusions() {
+    ViewerExclusionsDialog dialog(m_options.viewerExclusions, m_options.viewerSkipNetwork,
+                                  activeTab() ? activeTab()->currentPath() : QString(), this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    TabOptions options = m_options;
+    options.viewerExclusions = dialog.patterns();
+    options.viewerSkipNetwork = dialog.network();
+    setTabOptions(options);
 }
 
 void MainWindow::editTabSizes() {

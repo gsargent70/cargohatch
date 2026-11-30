@@ -227,6 +227,8 @@ public slots:
     void editGlobalFilters();
     // TAB-03, shown in this window as the choices change.
     void editTabSizes();
+    // VWR-12.
+    void editViewerExclusions();
     // Asks for a pattern and selects by it (SEL-02).
     void selectMatching();
     // Used by "Browse…" when asking for a folder; the desktop portal if unset.
@@ -416,7 +418,7 @@ private:
     QAction *m_tabsTop, *m_tabsBottom, *m_tabsLeft, *m_tabsRight;
     QAction *m_optNewTabButton, *m_optNextToCurrent, *m_optCloseButtons, *m_optDoubleClickCloses;
     QAction *m_optCloseWithLastTab, *m_optSwitcher, *m_tabSizes, *m_optCloseOnEject;
-    QAction *m_optTabIcons, *m_optTabNumbers, *m_optTabDrives;
+    QAction *m_optTabIcons, *m_optTabNumbers, *m_optTabDrives, *m_viewerExclusions;
     QMenu *m_shortenMenu, *m_dragSwitchMenu;
     QAction *m_optBackgroundTabs;
     QList<QAction *> m_shortenActions;

@@ -2,6 +2,7 @@
 
 #include "filemodel.h"
 #include "icons.h"
+#include "taboptions.h"
 
 #include <QAudioOutput>
 #include <QBuffer>
@@ -23,6 +24,7 @@
 #include <QPlainTextEdit>
 #include <QScrollArea>
 #include <QSlider>
+#include <QStorageInfo>
 #include <QStackedWidget>
 #include <QTextDocument>
 #include <QThreadPool>
@@ -373,7 +375,45 @@ void ViewerPane::startLoad() {
         present(watcher->result());
     });
     const QString path = m_path;
-    watcher->setFuture(QtConcurrent::run(m_pool, [path] { return Preview::load(path); }));
+    const QStringList exclusions = m_exclusions;
+    const bool network = m_skipNetwork;
+    watcher->setFuture(QtConcurrent::run(m_pool, [path, exclusions, network] {
+        if (!isExcluded(path, exclusions, network))
+            return Preview::load(path);
+        Preview::Limits limits;
+        limits.detailsOnly = true;
+        Preview p = Preview::load(path, limits);
+        if (p.kind == Preview::Kind::Info && p.note.isEmpty())
+            p.note = tr("Previews are turned off here.");
+        return p;
+    }));
+}
+
+void ViewerPane::setExclusions(const QStringList &patterns, bool network) {
+    QStringList expanded;
+    for (const QString &pattern : patterns)
+        if (const QString e = TabOptions::expandPattern(pattern); !e.isEmpty())
+            expanded << e;
+    if (expanded == m_exclusions && network == m_skipNetwork)
+        return;
+    m_exclusions = expanded;
+    m_skipNetwork = network;
+    // What's shown now may be somewhere that just changed.
+    if (!m_path.isEmpty())
+        showPath(m_path, true);
+}
+
+bool ViewerPane::isExcluded(const QString &path, const QStringList &expanded, bool network) {
+    for (const QString &base : expanded)
+        if (TabOptions::isUnder(base, path))
+            return true;
+    if (network) {
+        static const QStringList remote{"nfs", "nfs4", "cifs", "smb3", "smbfs", "fuse.sshfs", "fuse.rclone",
+                                        "fuse.gvfsd-fuse", "9p", "davfs", "fuse.davfs2", "ceph", "glusterfs"};
+        if (remote.contains(QString::fromLatin1(QStorageInfo(path).fileSystemType())))
+            return true;
+    }
+    return false;
 }
 
 void ViewerPane::present(const Preview &preview) {

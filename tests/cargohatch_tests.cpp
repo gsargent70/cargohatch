@@ -77,6 +77,7 @@
 #include "tabsizedialog.h"
 #include "mountwatcher.h"
 #include "drives.h"
+#include "viewerexclusions.h"
 #include "taboptions.h"
 #include "guidewindow.h"
 #include <QScrollBar>
@@ -5869,6 +5870,68 @@ private slots:
         QCOMPARE(pane.quarterTurns(), 0);
         QCOMPARE(pane.zoom(), 1.0);
         QVERIFY(!pane.isActualSize());
+    }
+
+    void viewerPaneLeavesSomeFoldersAlone()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QDir(d).mkpath("private/deeper");
+        write(d + "/private/deeper/secret.txt", "hidden words");
+        write(d + "/open.txt", "open words");
+        QImage picture(8, 8, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        QVERIFY(picture.save(d + "/private/pic.png"));
+
+        // Details only: nothing read from the file or folder.
+        Preview::Limits details;
+        details.detailsOnly = true;
+        Preview p = Preview::load(d + "/private/pic.png", details);
+        QCOMPARE(p.kind, Preview::Kind::Info);
+        QVERIFY(p.image.isNull());
+        QCOMPARE(p.mimeName, QString("image/png"));
+        QCOMPARE(p.size, QFileInfo(d + "/private/pic.png").size());
+        QCOMPARE(Preview::load(d + "/private", details).items, -1);
+
+        QVERIFY(ViewerPane::isExcluded(d + "/private/deeper/secret.txt", {d + "/private"}, false));
+        QVERIFY(ViewerPane::isExcluded(d + "/private", {d + "/private"}, false));
+        QVERIFY(!ViewerPane::isExcluded(d + "/privateer.txt", {d + "/private"}, false));
+        QVERIFY(ViewerPane::isExcluded(d + "/private/pic.png", {"*/priv*"}, false));
+        QVERIFY(!ViewerPane::isExcluded(d + "/open.txt", {}, true)); // not a network drive
+
+        ViewerPane pane;
+        pane.show();
+        pane.setExclusions({d + "/private"}, false);
+        pane.showPath(d + "/private/deeper/secret.txt");
+        QTRY_COMPARE(pane.kind(), Preview::Kind::Info);
+        QVERIFY2(pane.messageText().contains("turned off"), qPrintable(pane.messageText()));
+        QVERIFY(!pane.messageText().contains("hidden words"));
+        QVERIFY(pane.detailsText().contains(FileModel::sizeText(12)));
+        pane.showPath(d + "/open.txt");
+        QTRY_COMPARE(pane.contentText(), QString("open words"));
+        // Lifting it shows what's there.
+        pane.showPath(d + "/private/deeper/secret.txt");
+        QTRY_COMPARE(pane.kind(), Preview::Kind::Info);
+        pane.setExclusions({}, false);
+        QTRY_COMPARE(pane.contentText(), QString("hidden words"));
+
+        // The dialog: one folder a line, tidied; the current folder added
+        // with ~ for home.
+        ViewerExclusionsDialog dialog({"/mnt/backup*"}, true, QDir::homePath() + "/Private");
+        QVERIFY(dialog.network());
+        dialog.patternField()->setPlainText(dialog.patternField()->toPlainText() + "\n\n  /srv/x \n/srv/x");
+        dialog.addCurrentFolder();
+        dialog.addCurrentFolder();
+        QCOMPARE(dialog.patterns(), QStringList({"/mnt/backup*", "/srv/x", "~/Private"}));
+
+        TabOptions o;
+        o.viewerExclusions = dialog.patterns();
+        o.viewerSkipNetwork = true;
+        QSettings settings(d + "/c.conf", QSettings::IniFormat);
+        o.save(settings);
+        const TabOptions back = TabOptions::load(settings);
+        QCOMPARE(back.viewerExclusions, o.viewerExclusions);
+        QVERIFY(back.viewerSkipNetwork);
     }
 
     void viewerPaneSitsBesideOrBelow()

@@ -32,6 +32,9 @@ struct Preview {
         int imageSide = 4096;
         int folderItems = 10000;
         int pdfSide = 1600;
+        // Only the name, type, size and date, read without opening the
+        // file or folder, where previews are turned off (VWR-12).
+        bool detailsOnly = false;
     };
 
     QString path;
