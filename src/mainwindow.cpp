@@ -778,7 +778,12 @@ void MainWindow::createActions() {
     }
     m_viewMenu->addSeparator();
     m_dualAction = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_D)},
-                          [this] { setDual(!m_dual); });
+                          [this] {
+                              if (m_dual)
+                                  setDual(false);
+                              else
+                                  turnOnDual();
+                          });
     m_dualAction->setCheckable(true);
     m_dualLayoutMenu = m_viewMenu->addMenu(QString());
     m_layoutGroup = new QActionGroup(this);
@@ -1099,6 +1104,59 @@ void MainWindow::createActions() {
     for (QAction *a : {m_rememberOnClose, m_pairWindows})
         a->setVisible(m_manager);
     m_windowSettingsMenu->addSeparator();
+    // LST-05.
+    m_dualOpensMenu = m_windowSettingsMenu->addMenu(QString());
+    auto *dualOpens = new QActionGroup(this);
+    auto opensChoice = [this, dualOpens](const char *id) {
+        QAction *a = m_dualOpensMenu->addAction(QString());
+        a->setCheckable(true);
+        a->setData(QString::fromLatin1(id));
+        dualOpens->addAction(a);
+        return a;
+    };
+    m_dualKeep = opensChoice("keep");
+    m_dualSame = opensChoice("same");
+    m_dualFolderAction = opensChoice("folder");
+    for (QAction *a : {m_dualKeep, m_dualSame})
+        connect(a, &QAction::triggered, this, [this, a] {
+            TabOptions options = m_options;
+            options.dualOpens = a->data().toString();
+            setTabOptions(options);
+        });
+    connect(m_dualFolderAction, &QAction::triggered, this, [this] {
+        FolderTab *tab = activeTab();
+        const QString start = m_options.dualFolder.isEmpty() ? tab->currentPath()
+                                                             : FolderAliases::expand(m_options.dualFolder, QDir::homePath());
+        ChooseFolderDialog dialog(tr("Folder for the New Side"), start, tab->currentPath(), folderPicker(), this);
+        dialog.setCompletionOptions(m_options.completionOptions());
+        TabOptions options = m_options;
+        if (dialog.exec() == QDialog::Accepted && !dialog.folder().isEmpty()) {
+            options.dualOpens = QStringLiteral("folder");
+            options.dualFolder = dialog.folder();
+        }
+        // Cancelled, the choice stays as it was.
+        setTabOptions(options);
+    });
+    m_dualGroupMenu = m_dualOpensMenu->addMenu(QString());
+    connect(m_dualGroupMenu, &QMenu::aboutToShow, this, [this] {
+        m_dualGroupMenu->clear();
+        const QStringList names = m_settings ? SavedSets::tabGroupNames(*m_settings) : QStringList();
+        for (const QString &name : names) {
+            QAction *a = m_dualGroupMenu->addAction(QString(name).replace('&', "&&"));
+            a->setCheckable(true);
+            a->setChecked(m_options.dualOpens == QLatin1String("group") && m_options.dualGroup == name);
+            connect(a, &QAction::triggered, this, [this, name] {
+                TabOptions options = m_options;
+                options.dualOpens = QStringLiteral("group");
+                options.dualGroup = name;
+                setTabOptions(options);
+            });
+        }
+        if (names.isEmpty())
+            m_dualGroupMenu->addAction(tr("No tab groups saved"))->setEnabled(false);
+    });
+    m_dualOpensMenu->addSeparator();
+    choice(m_dualOpensMenu, &TabOptions::dualNewSource, QT_TR_NOOP("Make the New Side the Source"));
     // LST-29.
     m_appearanceMenu = m_windowSettingsMenu->addMenu(QString());
     auto *appearances = new QActionGroup(this);
@@ -1321,6 +1379,13 @@ void MainWindow::updateOptionActions() {
     (m_options.windowTitle == QLatin1String("path") ? m_titlePath : m_titleFolder)->setChecked(true);
     for (QAction *a : m_statusBarMenu->actions())
         a->setChecked(a->data().toString() == m_options.statusBar);
+    for (QAction *a : {m_dualKeep, m_dualSame, m_dualFolderAction})
+        a->setChecked(a->data().toString() == m_options.dualOpens);
+    m_dualGroupMenu->menuAction()->setCheckable(true);
+    m_dualGroupMenu->menuAction()->setChecked(m_options.dualOpens == QLatin1String("group"));
+    m_dualFolderAction->setText(m_options.dualFolder.isEmpty()
+                                    ? tr("Show a Set Folder…")
+                                    : tr("Show a Set Folder (%1)…").arg(m_options.dualFolder));
     for (QAction *a : m_appearanceMenu->actions())
         a->setChecked(a->data().toString() == Theme::appearanceId(Theme::appearanceFromId(m_options.appearance)));
     m_otherSide->setText(m_options.tabMovesThroughWindow ? tr("Other Side")
@@ -2144,6 +2209,13 @@ void MainWindow::retranslate() {
     m_statusBarMenu->actions().at(0)->setText(tr("One for the Window"));
     m_statusBarMenu->actions().at(1)->setText(tr("One for Each Side"));
     m_statusBarMenu->actions().at(2)->setText(tr("Off"));
+    m_dualOpensMenu->setTitle(tr("Turning On Dual Display"));
+    m_dualKeep->setText(tr("Keep the Other Side's Tabs"));
+    m_dualSame->setText(tr("Show the Same Folder"));
+    m_dualFolderAction->setText(m_options.dualFolder.isEmpty()
+                                    ? tr("Show a Set Folder…")
+                                    : tr("Show a Set Folder (%1)…").arg(m_options.dualFolder));
+    m_dualGroupMenu->setTitle(tr("Show a Tab Group"));
     m_appearanceMenu->setTitle(tr("Appearance"));
     m_appearanceMenu->actions().at(0)->setText(tr("Follow the Desktop Theme"));
     m_appearanceMenu->actions().at(1)->setText(tr("Always Dark"));
@@ -3010,6 +3082,71 @@ void MainWindow::updateStatusBars() {
     const bool message = !statusBar()->currentMessage().isEmpty();
     m_status->setVisible(!sides && (!off || error));
     statusBar()->setVisible(!(sides || off) || message || (off && error));
+}
+
+void MainWindow::turnOnDual() {
+    if (m_dual)
+        return;
+    const int side = 1 - m_active;
+    FileDisplay *display = m_displays[side];
+    const FolderTab *here = activeTab();
+    const QString herePath = here ? here->currentPath() : QDir::homePath();
+    // Shows `folder` in the side's current tab, or a new one beside it if
+    // that tab is locked to its folder.
+    auto show = [display](const QString &folder) {
+        FolderTab *tab = display->currentTab();
+        if (!tab || tab->lock() == FolderTab::Lock::Locked || tab->lock() == FolderTab::Lock::Reuse)
+            display->addTab(folder);
+        else
+            tab->openPath(folder);
+    };
+    QString problem;
+    const QString &opens = m_options.dualOpens;
+    if (opens == QLatin1String("same") && display->tabCount() > 0) {
+        show(herePath);
+    } else if (opens == QLatin1String("folder")) {
+        const QString folder = FolderAliases::expand(m_options.dualFolder, QDir::homePath());
+        if (!m_options.dualFolder.isEmpty() && QFileInfo(folder).isDir()) {
+            if (display->tabCount() == 0)
+                display->addTab(folder);
+            else
+                show(folder);
+        } else {
+            problem = tr("The folder set for the new side, “%1”, isn't there.").arg(m_options.dualFolder);
+        }
+    } else if (opens == QLatin1String("group")) {
+        const ListerState group = m_settings && !m_options.dualGroup.isEmpty() &&
+                                          SavedSets::hasTabGroup(*m_settings, m_options.dualGroup)
+                                      ? SavedSets::loadTabGroup(*m_settings, m_options.dualGroup)
+                                      : ListerState();
+        // The group's tabs from the side it was using, or its other side's.
+        const ListerState::Side &from = group.sides[group.active].tabs.isEmpty() ? group.sides[1 - group.active]
+                                                                                 : group.sides[group.active];
+        if (!from.tabs.isEmpty()) {
+            // Locked tabs stay, as when a group is opened from the Tabs menu.
+            for (int i = display->tabCount() - 1; i >= 0; --i)
+                if (!display->tab(i)->isLocked()) {
+                    FolderTab *tab = display->tab(i);
+                    tab->setLinkedTab(nullptr);
+                    display->takeTab(i);
+                    tab->deleteLater();
+                }
+            const int first = display->tabCount();
+            for (const ListerState::Tab &tab : from.tabs)
+                display->restoreTab(tab, display->tabCount());
+            display->setCurrentIndex(first + qBound(0, from.current, int(from.tabs.size()) - 1));
+        } else {
+            problem = tr("There's no tab group called “%1” for the new side.").arg(m_options.dualGroup);
+        }
+    }
+    setDual(true);
+    if (m_options.dualNewSource) {
+        activateSide(side);
+        if (FolderTab *tab = m_displays[side]->currentTab())
+            tab->setFocus();
+    }
+    if (!problem.isEmpty())
+        activeTab()->showError(problem);
 }
 
 void MainWindow::setLayoutName(const QString &name) {

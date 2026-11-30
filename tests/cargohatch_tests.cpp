@@ -845,6 +845,68 @@ private slots:
         QTRY_VERIFY(w.statusBar()->isVisible());
     }
 
+    void listerTurnsOnDualAsChosen()
+    {
+        QTemporaryDir dir;
+        for (auto name : {"a", "b", "set"})
+            QDir(dir.path()).mkpath(name);
+        const QString root = canonical(dir.path());
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        MainWindow w(ListerState::startingIn(ListerState(), root + "/a"), &settings, nullptr);
+        auto pathOf = [&w](int side) { return w.display(side)->currentTab()->currentPath(); };
+
+        // Usually the other side keeps the tabs it had.
+        w.turnOnDual();
+        QCOMPARE(pathOf(1), root + "/a");
+        w.display(1)->currentTab()->openPath(root + "/b");
+        w.setDual(false);
+        w.turnOnDual();
+        QCOMPARE(pathOf(1), root + "/b");
+        QCOMPARE(w.activeSide(), 0);
+
+        // The same folder, and the new side as the source.
+        TabOptions options = w.tabOptions();
+        options.dualOpens = "same";
+        options.dualNewSource = true;
+        w.setTabOptions(options);
+        w.setDual(false);
+        w.turnOnDual();
+        QCOMPARE(pathOf(1), root + "/a");
+        QCOMPARE(w.activeSide(), 1);
+        QCOMPARE(w.sourceSide(), 1);
+        QCOMPARE(w.display(1)->tabCount(), 1);
+
+        // A set folder, with ~ allowed; one that's gone says so.
+        options.dualNewSource = false;
+        options.dualOpens = "folder";
+        options.dualFolder = root + "/set";
+        w.setTabOptions(options);
+        w.setDual(false);
+        w.turnOnDual();
+        QCOMPARE(pathOf(0), root + "/set");
+        options.dualFolder = root + "/gone";
+        w.setTabOptions(options);
+        w.setDual(false);
+        w.activeTab()->clearError();
+        w.turnOnDual();
+        QVERIFY(w.isDual());
+        QVERIFY(w.activeTab()->errorId());
+
+        // A tab group's tabs replace the side's.
+        ListerState group;
+        group.sides[0].tabs << ListerState::Tab::at(root + "/b") << ListerState::Tab::at(root + "/set");
+        group.sides[0].current = 1;
+        SavedSets::saveTabGroup(settings, "Pair", group);
+        options.dualOpens = "group";
+        options.dualGroup = "Pair";
+        w.setTabOptions(options);
+        w.setDual(false);
+        const int other = 1 - w.activeSide();
+        w.turnOnDual();
+        QCOMPARE(w.display(other)->tabCount(), 2);
+        QCOMPARE(pathOf(other), root + "/set");
+    }
+
     void listerSwitchesLayout()
     {
         QTemporaryDir dir;

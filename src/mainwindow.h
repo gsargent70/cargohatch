@@ -205,6 +205,9 @@ public slots:
     void updateStatusBars();
     // The window's title, for the folder in `source`, as the options say.
     QString windowTitleFor(const FolderTab *source) const;
+    // LST-05: View → Dual Display turning it on: the other side shows what
+    // the options say, and may become the source.
+    void turnOnDual();
     // Puts the keyboard in the tree, showing it if need be.
     void focusTree();
     // Ctrl+F6 (or Tab, when it moves through the window) visits the parts
@@ -449,7 +452,8 @@ private:
     QActionGroup *m_layoutGroup, *m_lockGroup;
     QMenu *m_focusMenu;
     QAction *m_focusLeft, *m_focusRight, *m_focusLocation, *m_focusViewer, *m_focusNext, *m_focusPrevious;
-    QMenu *m_titleMenu, *m_statusBarMenu, *m_appearanceMenu;
+    QMenu *m_titleMenu, *m_statusBarMenu, *m_appearanceMenu, *m_dualOpensMenu, *m_dualGroupMenu;
+    QAction *m_dualKeep, *m_dualSame, *m_dualFolderAction;
     QAction *m_titleFolder, *m_titlePath;
     QMenu *m_tabKeyMenu;
     QAction *m_tabKeySwaps, *m_tabKeyMoves;

@@ -101,6 +101,22 @@ keyboard in the window.) The active side is the **source** and the other is the
 (F6) take the source's selected items to the destination's folder. Each
 side shows which it is.
 
+**Settings → Windows → Turning On Dual Display** decides what the other
+side shows when you turn it on from the View menu:
+
+- **Keep the Other Side's Tabs**: the usual way. The side comes back with
+  the tabs it had last time, or with this folder the first time.
+- **Show the Same Folder**: its tab goes to the folder you're in.
+- **Show a Set Folder…**: asks for a folder, such as Downloads, and the
+  side always opens there. The menu shows the folder once it's set.
+- **Show a Tab Group**: the side gets the tabs of a saved tab group (see
+  Tab groups), in place of its own, apart from locked ones. It says No tab
+  groups saved until there are some.
+
+With **Make the New Side the Source** on, the side that appears becomes the
+active one and the source, ready to copy from; otherwise you stay where you
+were, and the new side is the destination.
+
 Normally the roles follow you, so whichever side you click in is the
 source. **View → Source and Destination** can fix them instead:
 

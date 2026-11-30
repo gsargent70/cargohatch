@@ -37,6 +37,12 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.windowTitle = settings.value("window/title", o.windowTitle).toString() == "path" ? "path" : "folder";
     o.titleShowsLayout = settings.value("window/titleShowsLayout", o.titleShowsLayout).toBool();
     o.appearance = settings.value("window/appearance", o.appearance).toString();
+    o.dualOpens = settings.value("dual/opens", o.dualOpens).toString();
+    if (o.dualOpens != "same" && o.dualOpens != "folder" && o.dualOpens != "group")
+        o.dualOpens = QStringLiteral("keep");
+    o.dualFolder = settings.value("dual/folder").toString();
+    o.dualGroup = settings.value("dual/group").toString();
+    o.dualNewSource = settings.value("dual/newSource", o.dualNewSource).toBool();
     o.statusBar = settings.value("window/statusBar", o.statusBar).toString();
     if (o.statusBar != "sides" && o.statusBar != "off")
         o.statusBar = QStringLiteral("window");
@@ -161,6 +167,10 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("window/titleShowsLayout", titleShowsLayout);
     settings.setValue("window/statusBar", statusBar);
     settings.setValue("window/appearance", appearance);
+    settings.setValue("dual/opens", dualOpens);
+    settings.setValue("dual/folder", dualFolder);
+    settings.setValue("dual/group", dualGroup);
+    settings.setValue("dual/newSource", dualNewSource);
     settings.setValue("tabs/findExistingTab", findExistingTab);
     if (!defaultFormat.isEmpty())
         settings.setValue("format/default", defaultFormat);

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Settings → Windows → Turning On Dual Display chooses what the other side
+  shows when the dual display is turned on: its tabs from before, the same
+  folder, a set folder or a tab group; and whether it becomes the source.
 - Tabs → Lock Tab → Read Only keeps a tab from changing any files: nothing
   in it can be renamed, deleted or moved out, and nothing put in it.
 - Settings → Windows → Appearance keeps CargoHatch always dark or always

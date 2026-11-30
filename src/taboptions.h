@@ -76,6 +76,14 @@ struct TabOptions {
     // LST-12: one status bar for the window ("window"), a line under each
     // side ("sides"), or none ("off"), when a message still shows.
     QString statusBar = QStringLiteral("window");
+    // LST-05: what the other side shows when the dual display is turned
+    // on: its own tabs from before ("keep"), the same folder ("same"),
+    // `dualFolder` ("folder") or the tab group `dualGroup` ("group"); and
+    // whether it becomes the source.
+    QString dualOpens = QStringLiteral("keep");
+    QString dualFolder;
+    QString dualGroup;
+    bool dualNewSource = false;
     // LST-29: Theme::appearanceId().
     QString appearance = QStringLiteral("follow");
     // Opening a folder in a new tab switches to a tab already showing it

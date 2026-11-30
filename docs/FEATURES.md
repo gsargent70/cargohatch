@@ -51,7 +51,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | LST-02 | Single or **dual file display** (side-by-side or stacked); toggle, flip orientation, remember setting | L | M | Done v0.1.0 |  |
 | LST-03 | **Source/destination** concept: one display is source, the other destination; "lock" states (Source, Dest, LockOff) | L | M | Done v0.1.0 |  |
 | LST-04 | Option: single-display Listers also have source/dest modes (copy between windows) | L | M | Done v0.1.0 |  |
-| LST-05 | When switching to dual: set new panel as source; open a specific folder or tab group in it | L | M | Idea |  |
+| LST-05 | When switching to dual: set new panel as source; open a specific folder or tab group in it | L | M | Done (unreleased) | Settings → Windows → Turning On Dual Display: Keep the Other Side's Tabs (as before), Show the Same Folder, Show a Set Folder… (~ and aliases allowed; says so if it's gone), or Show a Tab Group (its tabs replace the side's unlocked ones); Make the New Side the Source. Applies to View → Dual Display, not to windows coming back |
 | LST-06 | Swap the two sides; copy path to the other side; open the item in the other side (`OPENINDUAL/LEFT/RIGHT/DEST`) | L | M | Done v0.1.0 |  |
 | LST-07 | Adjustable split size between displays (`DUALSIZE`) | L | S | Done v0.1.0 |  |
 | LST-08 | **Folder tree** panel: on/off/toggle; left/right; one tree per side, or one shared tree | L | L | Done v0.2.0 | F9. Content, looks and following are TREE-01/03/04 |
@@ -518,7 +518,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 A design choice. Each step builds on the ones before.
 
 1. **Keyboard and small window choices** (all small; done): LST-27 and LST-33 together (commands to put the keyboard in the left or right files, the tree, the location bar or the viewer pane; and whether Tab moves between sides or through every part of the window), LST-16 (window title: folder, full path or layout name), LST-12 (status bar on or off, one for each side in a dual display), LST-23 (a read-only side, which refuses to change files), LST-29 (light or dark regardless of the system theme, for use outside Omarchy), LST-31 (layout folders, and hiding layouts from the menu).
-2. **LST-05 turning on the dual display:** choose what the new side shows (the same folder, a set folder, or a tab group) and whether it becomes the source.
+2. **LST-05 turning on the dual display** (done): choose what the new side shows (the same folder, a set folder, or a tab group) and whether it becomes the source.
 3. **LST-24 Navigation Lock, then LST-25 paired folders:** both sides move in step through matching folders, for comparing two copies of a tree; then folders that pair up by themselves (a project and its backup), which turn on the dual display and the lock.
 4. **LST-13 jobs bar:** running copies, moves and deletes in a bar at the bottom of the window rather than separate progress windows. It comes into its own with COPY-07 (copy queues), so the two go together.
 5. **LST-18 styles:** named arrangements of the panels (tree, viewer, status bar, dual or not), picked from a menu. Its format-lock part waits for folder formats (FMT-01), and its toolbar part for toolbars (CUST).
@@ -547,7 +547,7 @@ A design choice. Each step builds on the ones before.
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
 - **v0.4.0** (2026-11-29): REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14, TAB-16, TAB-17
-- **Unreleased:** TAB-20, TAB-21, NAV-15, NAV-19, VWR-14, VWR-16, VWR-15, VWR-12, LST-27, LST-33, LST-16, LST-12, LST-29, LST-31, LST-23
+- **Unreleased:** TAB-20, TAB-21, NAV-15, NAV-19, VWR-14, VWR-16, VWR-15, VWR-12, LST-27, LST-33, LST-16, LST-12, LST-29, LST-31, LST-23, LST-05
 
 ---
 
