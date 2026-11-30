@@ -513,6 +513,20 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 6. **Remote:** NET-01/02/03/08/11.
 7. **The rest:** labels and metadata (FCMD-05/06), collections, themes, backup.
 
+### The Lister window (LST), in order
+
+A design choice. Each step builds on the ones before.
+
+1. **Keyboard and small window choices** (all small): LST-27 and LST-33 together (commands to put the keyboard in the left or right files, the tree, the location bar or the viewer pane; and whether Tab moves between sides or through every part of the window), LST-16 (window title: folder, full path or layout name), LST-12 (status bar on or off, one for each side in a dual display), LST-23 (a read-only side, which refuses to change files), LST-29 (light or dark regardless of the system theme, for use outside Omarchy), LST-31 (layout folders, and hiding layouts from the menu).
+2. **LST-05 turning on the dual display:** choose what the new side shows (the same folder, a set folder, or a tab group) and whether it becomes the source.
+3. **LST-24 Navigation Lock, then LST-25 paired folders:** both sides move in step through matching folders, for comparing two copies of a tree; then folders that pair up by themselves (a project and its backup), which turn on the dual display and the lock.
+4. **LST-13 jobs bar:** running copies, moves and deletes in a bar at the bottom of the window rather than separate progress windows. It comes into its own with COPY-07 (copy queues), so the two go together.
+5. **LST-18 styles:** named arrangements of the panels (tree, viewer, status bar, dual or not), picked from a menu. Its format-lock part waits for folder formats (FMT-01), and its toolbar part for toolbars (CUST).
+6. **LST-11 utility panel:** a panel at the bottom for Find, Sync, Duplicates and the logs. It's a home for those features, so it's built along with the first of them (FIND-01 find, FIND-07 duplicates, FIND-09 sync), not before.
+7. **LST-10 metadata pane:** editing tags and properties of the selection. It needs a metadata library (for pictures, music and documents), shared with REN-07 (names from metadata) and the metadata columns, so it goes with them.
+8. **LST-22 admin mode:** working in system folders through a polkit helper, with a time limit. Large and security-sensitive, so last.
+9. **Little use under Wayland and Omarchy, so worth dropping** (the user decides): LST-14 (minimise, tile and cascade from inside the app: Wayland leaves that to the compositor, and Hyprland tiles anyway), LST-15 and LST-32 (placing windows at set positions: Wayland doesn't allow it), LST-17 (toolbars in the title bar: Omarchy's windows have no title bars), LST-28 (animated navigation) and LST-30 (spacing schemes), which Omarchy's own apps don't have either.
+
 ### The viewer (VWR), in order
 
 A design choice. Each step builds on the ones before.
