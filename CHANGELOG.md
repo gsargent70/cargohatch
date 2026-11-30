@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The viewer pane shows a file again when it changes, keeping your place in
+  text, and says so when it's deleted or moved, then follows the selection
+  again.
 - Eject a USB stick or other drive from CargoHatch: Eject Drive on its
   right-click menu in the folder tree, or Go → Eject This Drive. It unmounts
   the drive and powers it off, and if something still has it open, says

@@ -7,6 +7,8 @@
 #include <QBuffer>
 #include <QEvent>
 #include <QFileInfo>
+#include <QFileSystemWatcher>
+#include <QScrollBar>
 #include <QFontDatabase>
 #include <QFutureWatcher>
 #include <QHBoxLayout>
@@ -118,6 +120,8 @@ private:
 
 ViewerPane::ViewerPane(QWidget *parent)
     : QWidget(parent),
+      m_watcher(new QFileSystemWatcher(this)),
+      m_changed(new QTimer(this)),
       m_pool(loadPool()),
       m_delay(new QTimer(this)),
       m_title(new QLabel(this)),
@@ -138,6 +142,12 @@ ViewerPane::ViewerPane(QWidget *parent)
     m_delay->setSingleShot(true);
     m_delay->setInterval(40);
     connect(m_delay, &QTimer::timeout, this, &ViewerPane::startLoad);
+    // Saving often comes as a burst of changes; look once they settle.
+    m_changed->setSingleShot(true);
+    m_changed->setInterval(300);
+    connect(m_changed, &QTimer::timeout, this, &ViewerPane::checkFile);
+    connect(m_watcher, &QFileSystemWatcher::fileChanged, m_changed, qOverload<>(&QTimer::start));
+    connect(m_watcher, &QFileSystemWatcher::directoryChanged, m_changed, qOverload<>(&QTimer::start));
 
     m_title->setTextFormat(Qt::PlainText);
     m_title->setMinimumWidth(40);
@@ -228,6 +238,7 @@ void ViewerPane::showPath(const QString &path, bool force) {
 void ViewerPane::startLoad() {
     const quint64 generation = ++m_generation;
     stop();
+    m_changed->stop();
     if (m_path.isEmpty()) {
         m_loading = false;
         present(Preview());
@@ -300,9 +311,46 @@ void ViewerPane::present(const Preview &preview) {
         showMessage(preview.note.isEmpty() ? preview.name : preview.name + "\n\n" + preview.note, preview.iconName);
         break;
     }
+    m_keepScroll = -1;
     updateButtons();
     updateDetails();
+    watch();
     emit loaded();
+}
+
+void ViewerPane::watch() {
+    if (!m_watcher->files().isEmpty())
+        m_watcher->removePaths(m_watcher->files());
+    if (!m_watcher->directories().isEmpty())
+        m_watcher->removePaths(m_watcher->directories());
+    using Kind = Preview::Kind;
+    if (m_preview.kind == Kind::None || m_preview.kind == Kind::Error || m_preview.kind == Kind::Folder)
+        return;
+    const QFileInfo info(m_preview.path);
+    m_watcher->addPath(info.absoluteFilePath());
+    m_watcher->addPath(info.absolutePath());
+}
+
+void ViewerPane::checkFile() {
+    if (m_preview.path.isEmpty() || m_loading)
+        return;
+    const QFileInfo info(m_preview.path);
+    if (!info.exists()) {
+        const QString gone = m_preview.path;
+        present(Preview());
+        showMessage(tr("%1 has been deleted or moved.").arg(QFileInfo(gone).fileName()));
+        m_path.clear();
+        emit fileRemoved(gone);
+        return;
+    }
+    // The folder changes for other files too; only this one matters.
+    if (info.size() == m_preview.size && info.lastModified() == m_preview.modified) {
+        watch(); // saved as a new file with the same contents and time
+        return;
+    }
+    if (m_pages->currentWidget() == m_text)
+        m_keepScroll = m_text->verticalScrollBar()->value();
+    startLoad();
 }
 
 void ViewerPane::showMessage(const QString &text, const QString &iconName) {
@@ -342,6 +390,9 @@ void ViewerPane::showText() {
     QString text = hex ? Preview::hexDump(m_preview.data, m_preview.size, m_shownPerRow) : m_preview.text;
     m_text->setLineWrapMode(m_wrap && !hex ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
     m_text->setPlainText(text);
+    if (m_keepScroll >= 0)
+        m_text->verticalScrollBar()->setValue(m_keepScroll);
+    m_keepScroll = -1;
     m_pages->setCurrentWidget(m_text);
 }
 

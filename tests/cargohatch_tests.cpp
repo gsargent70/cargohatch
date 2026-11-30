@@ -5693,6 +5693,69 @@ private slots:
         QCOMPARE(pane->preview().path, a);
     }
 
+    void viewerPaneKeepsUpWithItsFile()
+    {
+        QTemporaryDir dir;
+        const QString file = dir.path() + "/log.txt";
+        write(file, "first\n");
+        ViewerPane pane;
+        pane.show();
+        QSignalSpy loaded(&pane, &ViewerPane::loaded);
+        pane.showPath(file);
+        QTRY_COMPARE(pane.contentText(), QString("first\n"));
+
+        // Written to: shown again.
+        {
+            QFile f(file);
+            QVERIFY(f.open(QIODevice::Append));
+            f.write("second\n");
+        }
+        QTRY_COMPARE(pane.contentText(), QString("first\nsecond\n"));
+        // Saved the way many editors do: a new file renamed over the old.
+        write(dir.path() + "/log.txt.new", "third\n");
+        QVERIFY(QFile::remove(file));
+        QVERIFY(QFile::rename(dir.path() + "/log.txt.new", file));
+        QTRY_COMPARE(pane.contentText(), QString("third\n"));
+
+        // Another file in the folder changing doesn't read it again.
+        const int loads = int(loaded.count());
+        write(dir.path() + "/other.txt", "x");
+        QTest::qWait(600);
+        QCOMPARE(int(loaded.count()), loads);
+
+        // Deleted: the pane says so and tells the window.
+        QSignalSpy removed(&pane, &ViewerPane::fileRemoved);
+        QVERIFY(QFile::remove(file));
+        QTRY_COMPARE(removed.count(), 1);
+        QCOMPARE(removed.at(0).at(0).toString(), file);
+        QVERIFY(pane.messageText().contains("log.txt"));
+    }
+
+    void viewerPaneMovesOnWhenItsFileGoes()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "a");
+        write(dir.path() + "/b.txt", "b");
+        MainWindow w(dir.path());
+        w.resize(900, 500);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        w.setViewerShown(true);
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->selectNames({"a.txt"});
+        QTRY_COMPARE(w.viewerPane()->contentText(), QString("a"));
+        w.viewerPane()->setLocked(true);
+        QVERIFY(QFile::remove(dir.path() + "/a.txt"));
+        QTRY_VERIFY(!w.viewerPane()->isLocked());
+        // Nothing is selected now, so it says what happened...
+        QTest::qWait(800);
+        QVERIFY(w.viewerPane()->messageText().contains("a.txt"));
+        // ...and follows the selection again.
+        tab->selectNames({"b.txt"});
+        QTRY_COMPARE(w.viewerPane()->contentText(), QString("b"));
+    }
+
     void viewerPaneSitsBesideOrBelow()
     {
         QTemporaryDir dir;

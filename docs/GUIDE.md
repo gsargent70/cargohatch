@@ -454,6 +454,11 @@ Files**, and **Switch Layout** swaps between them. Drag its edge to size it.
 **Lock Viewer Pane**, or the padlock in the pane's title, keeps the current
 item in view while you move on, for comparing it with others.
 
+The pane keeps up with the file it shows. If the file changes, say a log
+that's being written to or a picture you've just saved, it shows the new
+version, keeping your place in text. If the file is deleted or moved away,
+the pane says so, unlocks if it was locked, and follows the selection again.
+
 **Settings → Viewer Pane** has **Keep the Last Item When Nothing Is
 Selected**, and **Wrap Long Lines of Text**.
 

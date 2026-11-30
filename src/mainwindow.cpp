@@ -695,6 +695,16 @@ void MainWindow::createActions() {
     m_viewerSwitch = action(m_viewerLayoutMenu, {}, [this] { setViewerBelow(!m_viewerBelow); });
     m_viewerLayoutMenu->addSeparator();
     m_viewerLock = action(m_viewerLayoutMenu, {}, [this](bool on) { m_viewer->setLocked(on); });
+    // When the file shown goes, the pane follows the selection again, once
+    // the list has caught up (VWR-14).
+    connect(m_viewer, &ViewerPane::fileRemoved, this, [this] {
+        m_viewer->setLocked(false);
+        QTimer::singleShot(600, this, [this] {
+            // With nothing selected now, the pane keeps saying what happened.
+            if (FolderTab *tab = activeTab(); tab && !tab->previewPath().isEmpty())
+                updatePreview();
+        });
+    });
     m_viewerLock->setCheckable(true);
     m_viewMenu->addSeparator();
     m_dualAction = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_D)},

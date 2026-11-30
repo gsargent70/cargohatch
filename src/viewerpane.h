@@ -6,6 +6,7 @@
 #include <QWidget>
 
 class QAudioOutput;
+class QFileSystemWatcher;
 class QBuffer;
 class QLabel;
 class QMediaPlayer;
@@ -67,6 +68,8 @@ signals:
     void lockChanged(bool locked);
     // A preview has been shown (or a load failed).
     void loaded();
+    // The file shown was deleted or moved away (VWR-14).
+    void fileRemoved(const QString &path);
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -86,6 +89,10 @@ private:
     void updateDetails();
     void retranslate();
     void clearMovie();
+    // VWR-14: watches the file shown, and its folder, which sees it replaced
+    // by a program that saves to a new file and renames it over the old.
+    void watch();
+    void checkFile();
 
     QString m_path;
     Preview m_preview;
@@ -97,6 +104,10 @@ private:
     int m_shownPerRow = 0;
     quint64 m_generation = 0;
 
+    QFileSystemWatcher *m_watcher;
+    QTimer *m_changed;
+    // Where the text was scrolled to, kept when the file is read again.
+    int m_keepScroll = -1;
     QThreadPool *m_pool;
     QTimer *m_delay;
     QLabel *m_title;
