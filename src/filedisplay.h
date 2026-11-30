@@ -92,6 +92,10 @@ public:
     Role role() const { return m_role; }
     bool isRoleLocked() const { return m_locked; }
     void setRole(Role role, bool locked);
+    // LST-12: a status line of the side's own under its files.
+    void setStatusLineShown(bool shown);
+    void setStatusLine(const QString &text);
+    QLabel *statusLine() const { return m_statusLine; }
 
     // Whether "Move to Other Side" is offered; only in a dual display.
     void setCanMoveTabs(bool canMove);
@@ -165,6 +169,7 @@ private:
     QWidget *m_header;
     QWidget *m_strip;
     QLabel *m_roleLabel;
+    QLabel *m_statusLine;
     QToolButton *m_newTabButton;
     QToolButton *m_listButton;
     QMenu *m_listMenu;

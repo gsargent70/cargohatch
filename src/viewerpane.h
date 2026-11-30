@@ -43,6 +43,8 @@ public:
     bool isLoading() const { return m_loading; }
 
     // A locked pane keeps its file while the selection moves.
+    // Puts the keyboard in what's shown, so the arrow keys scroll it.
+    void takeFocus();
     void setLocked(bool locked);
     bool isLocked() const { return m_locked; }
 

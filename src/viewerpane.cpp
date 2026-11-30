@@ -243,6 +243,8 @@ ViewerPane::ViewerPane(QWidget *parent)
     m_title->setFont(bold);
     m_title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
 
+    // For the keyboard to be put here when nothing in it can take it (LST-27).
+    setFocusPolicy(Qt::ClickFocus);
     for (QToolButton *button : {m_previous, m_next, m_fit, m_hexButton, m_play, m_lock}) {
         button->setAutoRaise(true);
         button->setFocusPolicy(Qt::NoFocus);
@@ -845,3 +847,11 @@ void ViewerPane::hideEvent(QHideEvent *event) {
 }
 
 #include "viewerpane.moc"
+
+void ViewerPane::takeFocus() {
+    QWidget *page = m_pages->currentWidget();
+    if (page == m_text || page == m_imageScroll)
+        page->setFocus(Qt::OtherFocusReason);
+    else
+        setFocus(Qt::OtherFocusReason);
+}

@@ -400,6 +400,21 @@ void FolderTab::setLock(Lock lock, const QString &lockedPath) {
     emit decorationChanged();
 }
 
+void FolderTab::setReadOnly(bool readOnly) {
+    if (readOnly == m_readOnly)
+        return;
+    m_readOnly = readOnly;
+    emit decorationChanged();
+    emit statusChanged();
+}
+
+bool FolderTab::refuseIfReadOnly() {
+    if (!m_readOnly)
+        return false;
+    setError(tr("This tab is read-only. Turn that off under Tabs → Lock Tab to change files here."));
+    return true;
+}
+
 void FolderTab::returnToLockedFolder() {
     if (!m_lockedPath.isEmpty() && m_lockedPath != m_path)
         navigate(m_lockedPath, true);
@@ -455,6 +470,8 @@ QString FolderTab::statusText() const {
         text += QStringLiteral("  ·  ") + tr("%n filtered out", "", m_filteredOut);
     if (m_hidden)
         text += QStringLiteral("  ·  ") + tr("%n hidden", "", m_hidden);
+    if (m_readOnly)
+        text += QStringLiteral("  ·  ") + tr("Read only");
     return text;
 }
 
@@ -1038,6 +1055,8 @@ void FolderTab::focusName(const QString &name) {
 }
 
 void FolderTab::startRename() {
+    if (refuseIfReadOnly())
+        return;
     QModelIndex index = fileView()->currentIndex();
     if (!index.isValid()) {
         const QModelIndexList rows = m_details->selectionModel()->selectedRows(0);
@@ -1179,13 +1198,15 @@ void FolderTab::startDrag() {
     if (paths.isEmpty())
         return;
     const QModelIndex first = m_proxy->mapFromSource(m_model->index(m_model->rowOf(QFileInfo(paths.first()).fileName()), 0));
-    FileDrag::start(fileView(), paths, first.data(Qt::DecorationRole).value<QIcon>());
+    FileDrag::start(fileView(), paths, first.data(Qt::DecorationRole).value<QIcon>(), m_readOnly);
 }
 
 void FolderTab::acceptDrops(QAbstractItemView *view) {
     new FileDropTarget(view->viewport(), [this, view](const QPoint &pos) -> FileDropTarget::Place {
         // On a folder, into it; in Details, only on its name, so there is
         // somewhere left that means the folder being shown.
+        if (m_readOnly)
+            return {};
         const QModelIndex index = view->indexAt(pos);
         if (isFolderAt(index) && (view != m_details || index.column() == int(Column::Name)))
             return {pathAt(index), view->visualRect(index)};

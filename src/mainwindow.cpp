@@ -25,6 +25,9 @@
 #include <QWindow>
 #include <QTreeView>
 
+#include <algorithm>
+#include <QLineEdit>
+
 #include "aboutdialog.h"
 #include "shortcutsdialog.h"
 #include "guidewindow.h"
@@ -48,6 +51,7 @@
 #include "drives.h"
 #include "tabswitcher.h"
 #include "terminal.h"
+#include "theme.h"
 #include "renamedialog.h"
 #include "viewerpane.h"
 
@@ -99,6 +103,8 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
     // Not Qt's own menu of tool bars.
     setContextMenuPolicy(Qt::NoContextMenu);
     statusBar()->addWidget(m_status, 1);
+    // A message shows even when the bar is off or split between the sides.
+    connect(statusBar(), &QStatusBar::messageChanged, this, [this] { updateStatusBars(); });
     m_errorTimer->setSingleShot(true);
     m_errorTimer->setInterval(8000);
     connect(m_errorTimer, &QTimer::timeout, this, [this] {
@@ -223,6 +229,7 @@ void MainWindow::applyState(const ListerState &state) {
     m_viewerSize = state.viewer.size;
     m_viewerBelow = state.viewer.below;
     m_viewer->setLocked(state.viewer.locked);
+    m_layoutName = state.layoutName;
     placeViewer();
     setViewerShown(state.viewer.shown);
 }
@@ -239,6 +246,7 @@ ListerState MainWindow::state() const {
     s.viewer.below = m_viewerBelow;
     s.viewer.size = m_viewerShown ? (m_viewerBelow ? m_viewer->height() : m_viewer->width()) : m_viewerSize;
     s.viewer.locked = m_viewer->isLocked();
+    s.layoutName = m_layoutName;
     for (int t = 0; t < 3; ++t) {
         s.trees[t].width = m_trees[t]->isVisible() ? m_trees[t]->width() : m_trees[t]->sizeHint().width();
         if (m_options.tree.remember)
@@ -367,7 +375,8 @@ void MainWindow::saveLayoutAs() {
     if (!m_settings || !m_manager)
         return;
     const QString name =
-        askName(tr("Save Layout"), tr("Name for this set of windows:"), SavedSets::layoutNames(*m_settings));
+        askName(tr("Save Layout"), tr("Name for this set of windows (a / puts it in a folder, as in Work/Photos):"),
+                SavedSets::layoutNames(*m_settings));
     if (!name.isEmpty())
         m_manager->saveLayout(name);
 }
@@ -463,23 +472,69 @@ void MainWindow::fillTabGroupMenus() {
         menu->setEnabled(!names.isEmpty());
 }
 
+namespace {
+
+// The menu for `folders` inside `root`, made if need be (LST-31).
+QMenu *folderMenu(QMenu *root, const QStringList &folders) {
+    QMenu *menu = root;
+    for (const QString &folder : folders) {
+        QMenu *found = nullptr;
+        for (QAction *a : menu->actions())
+            if (a->menu() && a->data().toString() == folder)
+                found = a->menu();
+        if (!found) {
+            found = new QMenu(QString(folder).replace('&', "&&"), menu);
+            found->menuAction()->setData(folder);
+            // Folders come before the layouts beside them.
+            QAction *before = nullptr;
+            for (QAction *a : menu->actions())
+                if (!a->menu()) {
+                    before = a;
+                    break;
+                }
+            menu->insertMenu(before, found);
+        }
+        menu = found;
+    }
+    return menu;
+}
+
+void clearMenu(QMenu *menu) {
+    menu->clear();
+    qDeleteAll(menu->findChildren<QMenu *>(Qt::FindDirectChildrenOnly));
+}
+
+} // namespace
+
 void MainWindow::fillLayoutMenus() {
-    m_openLayoutMenu->clear();
-    m_deleteLayoutMenu->clear();
+    for (QMenu *menu : {m_openLayoutMenu, m_deleteLayoutMenu, m_hideLayoutMenu})
+        clearMenu(menu);
     const QStringList names = m_settings ? SavedSets::layoutNames(*m_settings) : QStringList();
+    int shown = 0;
     for (const QString &name : names) {
-        const QString text = QString(name).replace('&', "&&");
-        connect(m_openLayoutMenu->addAction(text), &QAction::triggered, this, [this, name] {
-            if (m_manager)
-                m_manager->openLayout(name);
-        });
-        connect(m_deleteLayoutMenu->addAction(text), &QAction::triggered, this, [this, name] {
+        const QStringList folders = SavedSets::layoutFolders(name);
+        const QString text = SavedSets::layoutTitle(name).replace('&', "&&");
+        const bool hidden = SavedSets::isLayoutHidden(*m_settings, name);
+        if (!hidden) {
+            ++shown;
+            connect(folderMenu(m_openLayoutMenu, folders)->addAction(text), &QAction::triggered, this, [this, name] {
+                if (m_manager)
+                    m_manager->openLayout(name);
+            });
+        }
+        QAction *show = folderMenu(m_hideLayoutMenu, folders)->addAction(text);
+        show->setCheckable(true);
+        show->setChecked(!hidden);
+        connect(show, &QAction::triggered, this,
+                [this, name](bool on) { SavedSets::setLayoutHidden(*m_settings, name, !on); });
+        connect(folderMenu(m_deleteLayoutMenu, folders)->addAction(text), &QAction::triggered, this, [this, name] {
             if (QMessageBox::question(this, tr("Delete Layout"), tr("Delete the layout “%1”?").arg(name)) ==
                 QMessageBox::Yes)
                 SavedSets::removeLayout(*m_settings, name);
         });
     }
-    m_openLayoutMenu->setEnabled(!names.isEmpty());
+    m_openLayoutMenu->setEnabled(shown > 0);
+    m_hideLayoutMenu->setEnabled(!names.isEmpty());
     m_deleteLayoutMenu->setEnabled(!names.isEmpty());
 }
 
@@ -707,6 +762,20 @@ void MainWindow::createActions() {
         });
     });
     m_viewerLock->setCheckable(true);
+    // LST-12.
+    m_statusBarMenu = m_viewMenu->addMenu(QString());
+    auto *statusBars = new QActionGroup(this);
+    for (const char *id : {"window", "sides", "off"}) {
+        QAction *a = m_statusBarMenu->addAction(QString());
+        a->setCheckable(true);
+        a->setData(QString::fromLatin1(id));
+        statusBars->addAction(a);
+        connect(a, &QAction::triggered, this, [this, a] {
+            TabOptions options = m_options;
+            options.statusBar = a->data().toString();
+            setTabOptions(options);
+        });
+    }
     m_viewMenu->addSeparator();
     m_dualAction = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_D)},
                           [this] { setDual(!m_dual); });
@@ -763,7 +832,17 @@ void MainWindow::createActions() {
     m_folderToOtherSide =
         action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O)}, [this] { showFolderOnOtherSide(); });
     m_goMenu->addSeparator();
-    m_focusTree = action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_E)}, [this] { focusTree(); });
+    // LST-27: putting the keyboard in a given part of the window.
+    m_focusMenu = m_goMenu->addMenu(QString());
+    m_focusLeft = action(m_focusMenu, {}, [this] { focusPart(Part::LeftFiles); });
+    m_focusRight = action(m_focusMenu, {}, [this] { focusPart(Part::RightFiles); });
+    m_focusTree = action(m_focusMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_E)}, [this] { focusTree(); });
+    m_focusLocation = action(m_focusMenu, {}, [this] { focusPart(Part::Location); });
+    m_focusViewer = action(m_focusMenu, {}, [this] { focusPart(Part::Viewer); });
+    m_focusMenu->addSeparator();
+    m_focusNext = action(m_focusMenu, {QKeySequence(Qt::CTRL | Qt::Key_F6)}, [this] { cycleFocus(1); });
+    m_focusPrevious =
+        action(m_focusMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F6)}, [this] { cycleFocus(-1); });
     m_goMenu->addSeparator();
     m_ejectDrive = action(m_goMenu, {}, [this] { ejectDrive(activeTab()->currentPath()); });
 
@@ -866,6 +945,7 @@ void MainWindow::createActions() {
     m_saveLayout = action(m_layoutsMenu, {}, [this] { saveLayoutAs(); });
     m_layoutsMenu->addSeparator();
     m_openLayoutMenu = m_layoutsMenu->addMenu(QString());
+    m_hideLayoutMenu = m_layoutsMenu->addMenu(QString());
     m_deleteLayoutMenu = m_layoutsMenu->addMenu(QString());
     connect(m_layoutsMenu, &QMenu::aboutToShow, this, &MainWindow::fillLayoutMenus);
     m_layoutsMenu->menuAction()->setVisible(m_manager && m_settings);
@@ -1016,7 +1096,53 @@ void MainWindow::createActions() {
             m_manager->setPairsWindows(on);
     });
     m_pairWindows->setCheckable(true);
-    m_windowSettingsMenu->menuAction()->setVisible(m_manager);
+    for (QAction *a : {m_rememberOnClose, m_pairWindows})
+        a->setVisible(m_manager);
+    m_windowSettingsMenu->addSeparator();
+    // LST-29.
+    m_appearanceMenu = m_windowSettingsMenu->addMenu(QString());
+    auto *appearances = new QActionGroup(this);
+    for (Theme::Appearance appearance : {Theme::Appearance::Follow, Theme::Appearance::Dark, Theme::Appearance::Light}) {
+        QAction *a = m_appearanceMenu->addAction(QString());
+        a->setCheckable(true);
+        a->setData(Theme::appearanceId(appearance));
+        appearances->addAction(a);
+        connect(a, &QAction::triggered, this, [this, a] {
+            TabOptions options = m_options;
+            options.appearance = a->data().toString();
+            setTabOptions(options);
+        });
+    }
+    // LST-16: what the title shows.
+    m_titleMenu = m_windowSettingsMenu->addMenu(QString());
+    auto *titles = new QActionGroup(this);
+    m_titleFolder = m_titleMenu->addAction(QString());
+    m_titlePath = m_titleMenu->addAction(QString());
+    for (QAction *a : {m_titleFolder, m_titlePath}) {
+        a->setCheckable(true);
+        titles->addAction(a);
+        connect(a, &QAction::triggered, this, [this, a] {
+            TabOptions options = m_options;
+            options.windowTitle = a == m_titlePath ? QStringLiteral("path") : QStringLiteral("folder");
+            setTabOptions(options);
+        });
+    }
+    m_titleMenu->addSeparator();
+    choice(m_titleMenu, &TabOptions::titleShowsLayout, QT_TR_NOOP("Show the Layout's Name"));
+    // LST-33: what plain Tab does.
+    m_tabKeyMenu = m_windowSettingsMenu->addMenu(QString());
+    auto *tabKeys = new QActionGroup(this);
+    m_tabKeySwaps = m_tabKeyMenu->addAction(QString());
+    m_tabKeyMoves = m_tabKeyMenu->addAction(QString());
+    for (QAction *a : {m_tabKeySwaps, m_tabKeyMoves}) {
+        a->setCheckable(true);
+        tabKeys->addAction(a);
+        connect(a, &QAction::triggered, this, [this, a] {
+            TabOptions options = m_options;
+            options.tabMovesThroughWindow = a == m_tabKeyMoves;
+            setTabOptions(options);
+        });
+    }
     m_settingsMenu->addSeparator();
     m_treeOptions = action(m_settingsMenu, {}, [this] { editTreeOptions(); });
     m_globalFilters = action(m_settingsMenu, {}, [this] { editGlobalFilters(); });
@@ -1063,6 +1189,8 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     m_viewer->setWrapText(options.viewerWrap);
     m_viewer->setAutoPlay(options.viewerAutoPlay);
     m_viewer->setExclusions(options.viewerExclusions, options.viewerSkipNetwork);
+    if (Theme *theme = Theme::app())
+        theme->setAppearance(Theme::appearanceFromId(options.appearance));
     placeTrees();
     updateOptionActions();
     updateChrome();
@@ -1189,6 +1317,14 @@ void MainWindow::updateOptionActions() {
     m_optBackgroundTabs->setChecked(m_options.updateBackgroundTabs);
     for (QAction *a : m_dragSwitchMenu->actions())
         a->setChecked(a->data().toInt() == m_options.tabDragSwitchMs);
+    (m_options.tabMovesThroughWindow ? m_tabKeyMoves : m_tabKeySwaps)->setChecked(true);
+    (m_options.windowTitle == QLatin1String("path") ? m_titlePath : m_titleFolder)->setChecked(true);
+    for (QAction *a : m_statusBarMenu->actions())
+        a->setChecked(a->data().toString() == m_options.statusBar);
+    for (QAction *a : m_appearanceMenu->actions())
+        a->setChecked(a->data().toString() == Theme::appearanceId(Theme::appearanceFromId(m_options.appearance)));
+    m_otherSide->setText(m_options.tabMovesThroughWindow ? tr("Other Side")
+                                                         : tr("Other Side") + QStringLiteral("\tTab"));
 }
 
 void MainWindow::closeLastTab(int side) {
@@ -1325,6 +1461,8 @@ void MainWindow::setLayout(Layout layout) {
         m_splitter->setSizes({extent / 2, extent / 2});
     }
     placeTrees();
+    m_focusLeft->setText(m_layout == Layout::Stacked ? tr("Top Files") : tr("Left Files"));
+    m_focusRight->setText(m_layout == Layout::Stacked ? tr("Bottom Files") : tr("Right Files"));
     updateChrome();
 }
 
@@ -1590,8 +1728,11 @@ void MainWindow::updateChrome() {
     FolderTab *source = m_displays[m_source]->currentTab();
     if (!tab || !source)
         return;
-    setWindowTitle(QStringLiteral("%1 — CargoHatch").arg(source->title()));
+    setWindowTitle(windowTitleFor(source));
     m_status->setText(tab->statusText());
+    for (FileDisplay *display : m_displays)
+        if (FolderTab *shown = display->currentTab())
+            display->setStatusLine(shown->statusText());
     if (tab->errorId() != m_shownError) {
         m_shownError = tab->errorId();
         m_errorTimer->stop();
@@ -1601,6 +1742,7 @@ void MainWindow::updateChrome() {
             m_errorTimer->start();
         }
     }
+    updateStatusBars();
     syncTrees();
     m_showTree->setChecked(m_treeShown);
     m_showViewer->setChecked(m_viewerShown);
@@ -1757,12 +1899,28 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
         // Read from the typed text, so it is ? on any keyboard layout.
         showShortcuts();
         return true;
-    } else if (event->type() == QEvent::KeyPress && m_dual && !qobject_cast<FolderTreeView *>(widget)) {
-        // Tab in a file list jumps to the other side's list, the usual
-        // dual-pane habit, instead of walking through every button.
+    } else if (event->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent *>(event);
-        if ((key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab) && key->modifiers() == Qt::NoModifier &&
-            qobject_cast<QAbstractItemView *>(widget)) {
+        const bool tab = key->key() == Qt::Key_Tab || key->key() == Qt::Key_Backtab;
+        const Qt::KeyboardModifiers modifiers = key->modifiers() & ~Qt::KeypadModifier;
+        const bool plain = modifiers == Qt::NoModifier || (key->key() == Qt::Key_Backtab && modifiers == Qt::ShiftModifier);
+        if (tab && plain && m_options.tabMovesThroughWindow) {
+            // LST-33: Tab goes through the trees, file lists and viewer
+            // pane, from any of them, rather than every button.
+            const QList<QWidget *> parts = focusParts();
+            const bool inPart = std::any_of(parts.cbegin(), parts.cend(), [widget](QWidget *part) {
+                return part == widget || part->isAncestorOf(widget);
+            });
+            // The viewer's text keeps Tab out of it only when read-only,
+            // which it is; a field being typed in keeps its own Tab.
+            if (inPart && !qobject_cast<QLineEdit *>(widget)) {
+                cycleFocus(key->key() == Qt::Key_Backtab ? -1 : 1);
+                return true;
+            }
+        } else if (tab && key->modifiers() == Qt::NoModifier && m_dual && !qobject_cast<FolderTreeView *>(widget) &&
+                   qobject_cast<QAbstractItemView *>(widget)) {
+            // Tab in a file list jumps to the other side's list, the usual
+            // dual-pane habit, instead of walking through every button.
             const int side = sideOf(widget);
             if (side >= 0) {
                 m_displays[1 - side]->currentTab()->setFocus(Qt::TabFocusReason);
@@ -1873,10 +2031,19 @@ void MainWindow::retranslate() {
     m_up->setText(tr("Up"));
     m_root->setText(tr("Root"));
     m_editPath->setText(tr("Edit Path"));
-    m_otherSide->setText(tr("Other Side") + QStringLiteral("\tTab"));
+    // Tab may go through the window instead (LST-33).
+    m_otherSide->setText(m_options.tabMovesThroughWindow ? tr("Other Side")
+                                                         : tr("Other Side") + QStringLiteral("\tTab"));
     m_swapFolders->setText(tr("Swap Folders with Other Side"));
     m_folderToOtherSide->setText(tr("Show This Folder on Other Side"));
+    m_focusMenu->setTitle(tr("Move the Keyboard To"));
+    m_focusLeft->setText(m_layout == Layout::Stacked ? tr("Top Files") : tr("Left Files"));
+    m_focusRight->setText(m_layout == Layout::Stacked ? tr("Bottom Files") : tr("Right Files"));
     m_focusTree->setText(tr("Folder Tree"));
+    m_focusLocation->setText(tr("Location Bar"));
+    m_focusViewer->setText(tr("Viewer Pane"));
+    m_focusNext->setText(tr("Next Part of the Window"));
+    m_focusPrevious->setText(tr("Previous Part of the Window"));
     m_ejectDrive->setText(tr("Eject This Drive"));
 
     m_tabsMenu->setTitle(tr("&Tabs"));
@@ -1917,6 +2084,7 @@ void MainWindow::retranslate() {
     m_layoutsMenu->setTitle(tr("Layouts"));
     m_saveLayout->setText(tr("Save Windows as Layout…"));
     m_openLayoutMenu->setTitle(tr("Open Layout"));
+    m_hideLayoutMenu->setTitle(tr("Show in Open Layout"));
     m_deleteLayoutMenu->setTitle(tr("Delete Layout"));
     m_saveDefault->setText(tr("Save as Default Window"));
 
@@ -1972,6 +2140,20 @@ void MainWindow::retranslate() {
     m_windowSettingsMenu->setTitle(tr("Windows"));
     m_rememberOnClose->setText(tr("Remember Window on Close"));
     m_pairWindows->setText(tr("Pair Windows as Source and Destination"));
+    m_statusBarMenu->setTitle(tr("Status Bar"));
+    m_statusBarMenu->actions().at(0)->setText(tr("One for the Window"));
+    m_statusBarMenu->actions().at(1)->setText(tr("One for Each Side"));
+    m_statusBarMenu->actions().at(2)->setText(tr("Off"));
+    m_appearanceMenu->setTitle(tr("Appearance"));
+    m_appearanceMenu->actions().at(0)->setText(tr("Follow the Desktop Theme"));
+    m_appearanceMenu->actions().at(1)->setText(tr("Always Dark"));
+    m_appearanceMenu->actions().at(2)->setText(tr("Always Light"));
+    m_titleMenu->setTitle(tr("Window Title"));
+    m_titleFolder->setText(tr("Folder Name"));
+    m_titlePath->setText(tr("Full Path"));
+    m_tabKeyMenu->setTitle(tr("Tab Key"));
+    m_tabKeySwaps->setText(tr("Switches Between the Sides"));
+    m_tabKeyMoves->setText(tr("Moves Through the Window"));
     m_treeOptions->setText(tr("Folder Tree Options…"));
     m_globalFilters->setText(tr("Global Filters…"));
 
@@ -2026,8 +2208,15 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
             activeTab()->showError(tr("There's no other side to copy to. Turn on Dual Display, or use Copy To…"));
             return nullptr;
         }
+        // A read-only tab takes nothing in (LST-23).
+        if (destination->isReadOnly()) {
+            activeTab()->showError(tr("The other side is read-only."));
+            return nullptr;
+        }
         target = destination->currentPath();
     }
+    if (move && source->refuseIfReadOnly())
+        return nullptr;
     const auto kind = move ? FileOperation::Kind::Move : FileOperation::Kind::Copy;
     return startOperation(new FileOperation(kind, paths, target), source);
 }
@@ -2049,6 +2238,8 @@ void MainWindow::copySelectionTo(bool move, FolderTab *from) {
 
 OperationRunner *MainWindow::duplicateSelection() {
     FolderTab *tab = activeTab();
+    if (tab->refuseIfReadOnly())
+        return nullptr;
     const QStringList paths = tab->selectedPaths();
     if (paths.isEmpty()) {
         tab->showError(tr("Select the items to duplicate first."));
@@ -2086,6 +2277,8 @@ bool MainWindow::confirmRemoval(const QStringList &paths, bool permanently) {
 
 OperationRunner *MainWindow::deleteSelection(bool reverse) {
     FolderTab *tab = activeTab();
+    if (tab->refuseIfReadOnly())
+        return nullptr;
     const QStringList paths = tab->selectedPaths();
     if (paths.isEmpty())
         return nullptr;
@@ -2112,6 +2305,9 @@ void MainWindow::showBriefly(const QString &message) {
 }
 
 void MainWindow::copyToClipboard(bool cut) {
+    // Cut files are moved by the paste.
+    if (cut && activeTab()->refuseIfReadOnly())
+        return;
     const QStringList paths = activeTab()->selectedPaths();
     if (paths.isEmpty())
         return;
@@ -2148,6 +2344,8 @@ void MainWindow::selectCreated(OperationRunner *runner, FolderTab *tab) {
 
 OperationRunner *MainWindow::pasteFiles(const QString &folder) {
     FolderTab *tab = activeTab();
+    if (folder.isEmpty() && tab->refuseIfReadOnly())
+        return nullptr;
     const FileClipboard::Files files = FileClipboard::instance()->files();
     if (files.paths.isEmpty()) {
         showBriefly(files.remote ? tr("Only files on this computer can be pasted for now.")
@@ -2211,6 +2409,13 @@ OperationRunner *MainWindow::performDrop(const FileDrag::Drop &drop) {
     FolderTab *from = tabOf(drop.source);
     FolderTab *to = tabOf(drop.area);
     FolderTab *source = from ? from : to ? to : activeTab();
+    // Files dragged from a read-only tab are only copied or linked
+    // (LST-23).
+    if (from && from->isReadOnly() &&
+        (drop.action == FileDrag::Action::Move || drop.action == FileDrag::Action::Trash)) {
+        from->refuseIfReadOnly();
+        return nullptr;
+    }
     if (drop.action == FileDrag::Action::Trash) {
         if (!confirmRemoval(drop.paths, false))
             return nullptr;
@@ -2229,6 +2434,8 @@ OperationRunner *MainWindow::performDrop(const FileDrag::Drop &drop) {
 
 OperationRunner *MainWindow::pasteLinks(FileOperation::LinkType type) {
     FolderTab *tab = activeTab();
+    if (tab->refuseIfReadOnly())
+        return nullptr;
     const FileClipboard::Files files = FileClipboard::instance()->files();
     if (files.paths.isEmpty()) {
         showBriefly(tr("There are no files on the clipboard."));
@@ -2321,6 +2528,8 @@ void MainWindow::openTerminal(const QString &folder) {
 
 void MainWindow::createFolder() {
     FolderTab *tab = activeTab();
+    if (tab->refuseIfReadOnly())
+        return;
     CreateFolderDialog::Setup setup;
     setup.base = tab->currentPath();
     setup.several = m_options.createSeveral;
@@ -2650,6 +2859,8 @@ void MainWindow::setTreeShown(bool shown) {
 
 void MainWindow::renameSeveral() {
     FolderTab *tab = activeTab();
+    if (tab->refuseIfReadOnly())
+        return;
     const QList<QPair<QString, bool>> items = tab->selectedItems();
     if (items.isEmpty())
         return;
@@ -2785,6 +2996,111 @@ void MainWindow::focusTree() {
     for (int t : {m_active, 2})
         if (!m_trees[t]->isHidden())
             m_trees[t]->setFocus();
+}
+
+void MainWindow::updateStatusBars() {
+    const bool sides = m_options.statusBar == QLatin1String("sides");
+    const bool off = m_options.statusBar == QLatin1String("off");
+    for (FileDisplay *display : m_displays)
+        display->setStatusLineShown(sides);
+    // An error is the status text, so it needs the window's bar when the
+    // bar is off.
+    const FolderTab *tab = activeTab();
+    const bool error = tab && tab->errorId() && tab->errorId() == m_shownError;
+    const bool message = !statusBar()->currentMessage().isEmpty();
+    m_status->setVisible(!sides && (!off || error));
+    statusBar()->setVisible(!(sides || off) || message || (off && error));
+}
+
+void MainWindow::setLayoutName(const QString &name) {
+    m_layoutName = name;
+    updateChrome();
+}
+
+QString MainWindow::windowTitleFor(const FolderTab *source) const {
+    QString folder = source->title();
+    if (m_options.windowTitle == QLatin1String("path")) {
+        // The home folder is written ~, as the shell does.
+        folder = QDir::toNativeSeparators(source->currentPath());
+        const QString home = QDir::homePath();
+        if (folder == home || folder.startsWith(home + '/'))
+            folder = '~' + folder.mid(home.size());
+    }
+    QStringList parts;
+    if (m_options.titleShowsLayout && !m_layoutName.isEmpty())
+        parts << m_layoutName;
+    parts << folder << QStringLiteral("CargoHatch");
+    return parts.join(QStringLiteral(" — "));
+}
+
+bool MainWindow::focusPart(Part part) {
+    switch (part) {
+    case Part::LeftFiles:
+    case Part::RightFiles: {
+        // Right is the second side: below it, when the sides are stacked.
+        const int side = part == Part::LeftFiles ? 0 : 1;
+        if (side == 1 && !m_dual)
+            setDual(true);
+        FolderTab *tab = m_displays[side]->currentTab();
+        if (!tab)
+            return false;
+        activateSide(side);
+        tab->setFocus(Qt::OtherFocusReason);
+        return true;
+    }
+    case Part::Tree:
+        focusTree();
+        return true;
+    case Part::Location:
+        if (FolderTab *tab = activeTab()) {
+            tab->editPath();
+            return true;
+        }
+        return false;
+    case Part::Viewer:
+        setViewerShown(true);
+        m_viewer->takeFocus();
+        return true;
+    }
+    return false;
+}
+
+QList<QWidget *> MainWindow::focusParts() const {
+    QList<QWidget *> parts;
+    auto add = [&parts](QWidget *widget) {
+        if (widget && widget->isVisibleTo(widget->window()))
+            parts << widget;
+    };
+    add(m_trees[2]);
+    for (int side = 0; side < (m_dual ? 2 : 1); ++side) {
+        const int s = m_dual ? side : m_active;
+        add(m_trees[s]);
+        if (FolderTab *tab = m_displays[s]->currentTab())
+            add(tab);
+    }
+    if (m_viewerShown)
+        add(m_viewer);
+    return parts;
+}
+
+void MainWindow::cycleFocus(int step) {
+    const QList<QWidget *> parts = focusParts();
+    if (parts.isEmpty())
+        return;
+    const QWidget *focus = QApplication::focusWidget();
+    int at = -1;
+    for (int i = 0; i < parts.size(); ++i)
+        if (focus && (parts.at(i) == focus || parts.at(i)->isAncestorOf(focus)))
+            at = i;
+    const int next = at < 0 ? 0 : (at + step + int(parts.size())) % int(parts.size());
+    QWidget *part = parts.at(next);
+    const int side = sideOf(part);
+    if (side >= 0)
+        activateSide(side);
+    if (part == m_viewer)
+        m_viewer->takeFocus();
+    else
+        part->setFocus(step < 0 ? Qt::BacktabFocusReason : Qt::TabFocusReason);
 }
 
 void MainWindow::editViewerExclusions() {

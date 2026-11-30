@@ -16,6 +16,7 @@
 #include <QMenuBar>
 #include <QToolButton>
 #include <QTemporaryDir>
+#include <QStyleHints>
 #include <QTreeView>
 #include <QtTest>
 
@@ -106,6 +107,9 @@ private slots:
     {
         QTemporaryDir dir;
         Theme theme(dir.path());
+        // Light or dark as the desktop is, without Omarchy.
+        QCOMPARE(theme.isDark(), QGuiApplication::styleHints()->colorScheme() != Qt::ColorScheme::Light);
+        theme.setAppearance(Theme::Appearance::Dark);
         QCOMPARE(theme.accent(), QColor("#FFD60A"));
         QVERIFY(theme.isDark());
     }
@@ -124,6 +128,39 @@ private slots:
         QCOMPARE(palette.color(QPalette::Highlight), QColor("#445566"));
         QCOMPARE(palette.color(QPalette::Window), QColor("#ffffff"));
         QCOMPARE(theme.color("foreground"), QColor("#e6e6e6"));
+    }
+
+    void themeCanStayDarkOrLight()
+    {
+        QTemporaryDir dir;
+        QDir(dir.path()).mkpath("theme");
+        write(dir.path() + "/theme/colors.toml",
+              "mode = \"light\"\naccent = \"#112233\"\nbackground = \"#ffffff\"\n");
+        Theme theme(dir.path());
+        QSignalSpy changed(&theme, &Theme::changed);
+        QVERIFY(!theme.isDark());
+
+        // A light theme gives way to built-in dark colours, keeping its
+        // accent.
+        theme.setAppearance(Theme::Appearance::Dark);
+        QCOMPARE(changed.count(), 1);
+        QVERIFY(theme.isDark());
+        QCOMPARE(theme.color("background"), Theme::fallbackColors().value("background"));
+        QCOMPARE(theme.accent(), QColor("#112233"));
+
+        // Light already: the theme's own colours.
+        theme.setAppearance(Theme::Appearance::Light);
+        QVERIFY(!theme.isDark());
+        QCOMPARE(theme.palette().color(QPalette::Window), QColor("#ffffff"));
+
+        // Without Omarchy, the built-in light colours.
+        QTemporaryDir empty;
+        Theme plain(empty.path());
+        plain.setAppearance(Theme::Appearance::Light);
+        QVERIFY(!plain.isDark());
+        QCOMPARE(plain.color("background"), Theme::lightColors().value("background"));
+        QCOMPARE(Theme::appearanceFromId(Theme::appearanceId(Theme::Appearance::Light)), Theme::Appearance::Light);
+        QCOMPARE(Theme::appearanceFromId("nonsense"), Theme::Appearance::Follow);
     }
 
     void themeFollowsChanges()
@@ -707,6 +744,105 @@ private slots:
         QTRY_VERIFY(w.display(0)->currentTab()->fileView()->hasFocus());
         QCOMPARE(w.activeSide(), 0);
         QCOMPARE(w.sourceSide(), 0);
+    }
+
+    void listerMovesKeyboardToParts()
+    {
+        QTemporaryDir dir;
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+
+        // Asking for the right files turns on the dual display.
+        QVERIFY(w.focusPart(MainWindow::Part::RightFiles));
+        QVERIFY(w.isDual());
+        QTRY_VERIFY(w.display(1)->currentTab()->fileView()->hasFocus());
+        QCOMPARE(w.activeSide(), 1);
+        QVERIFY(w.focusPart(MainWindow::Part::LeftFiles));
+        QTRY_VERIFY(w.display(0)->currentTab()->fileView()->hasFocus());
+
+        // The viewer pane shows if it wasn't.
+        QVERIFY(w.focusPart(MainWindow::Part::Viewer));
+        QVERIFY(w.isViewerShown());
+        QTRY_VERIFY(w.viewerPane()->isAncestorOf(QApplication::focusWidget()) ||
+                    w.viewerPane()->hasFocus());
+
+        // Ctrl+F6 goes round: tree, left, right, viewer, from the viewer to
+        // the tree.
+        w.setTreeShown(true);
+        const QList<QWidget *> parts = w.focusParts();
+        QVERIFY(parts.size() >= 4);
+        QCOMPARE(parts.last(), w.viewerPane());
+        w.cycleFocus(1);
+        QTRY_VERIFY(parts.first()->isAncestorOf(QApplication::focusWidget()) || parts.first()->hasFocus());
+        w.cycleFocus(-1);
+        QTRY_VERIFY(w.viewerPane()->isAncestorOf(QApplication::focusWidget()) || w.viewerPane()->hasFocus());
+
+        // The location bar is edited in place.
+        QVERIFY(w.focusPart(MainWindow::Part::Location));
+        QTRY_VERIFY(qobject_cast<QLineEdit *>(QApplication::focusWidget()));
+    }
+
+    void listerTabKeyMovesThroughWindow()
+    {
+        QTemporaryDir dir;
+        MainWindow w(dir.path());
+        w.setDual(true);
+        w.setTreeShown(true);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        TabOptions options = w.tabOptions();
+        options.tabMovesThroughWindow = true;
+        w.setTabOptions(options);
+
+        // From the left files, Tab goes to the right side's tree rather than
+        // straight to its files, and Shift+Tab comes back.
+        QAbstractItemView *left = w.display(0)->currentTab()->fileView();
+        left->setFocus();
+        QTRY_VERIFY(left->hasFocus());
+        const QList<QWidget *> parts = w.focusParts();
+        const int at = int(parts.indexOf(w.display(0)->currentTab()));
+        QVERIFY(at >= 0);
+        QTest::keyClick(left, Qt::Key_Tab);
+        QWidget *next = parts.at(at + 1);
+        QTRY_VERIFY(next->isAncestorOf(QApplication::focusWidget()) || next->hasFocus());
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Backtab, Qt::ShiftModifier);
+        QTRY_VERIFY(left->hasFocus());
+    }
+
+    void listerStatusBarChoices()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "a");
+        MainWindow w(dir.path());
+        w.setDual(true);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        QTRY_VERIFY(w.activeTab()->itemCount() == 1);
+        QVERIFY(w.statusBar()->isVisible());
+        QVERIFY(!w.display(0)->statusLine()->isVisible());
+
+        // A line for each side, each with its own count.
+        TabOptions options = w.tabOptions();
+        options.statusBar = "sides";
+        w.setTabOptions(options);
+        QVERIFY(!w.statusBar()->isVisible());
+        QVERIFY(w.display(0)->statusLine()->isVisible());
+        QVERIFY(w.display(1)->statusLine()->isVisible());
+        QTRY_VERIFY(w.display(1)->statusLine()->text().contains("1 item"));
+        // A message still shows, in the window's bar, while it lasts.
+        w.statusBar()->showMessage("Hello");
+        QVERIFY(w.statusBar()->isVisible());
+        w.statusBar()->clearMessage();
+        QVERIFY(!w.statusBar()->isVisible());
+
+        // Off: nothing, until there's an error.
+        options.statusBar = "off";
+        w.setTabOptions(options);
+        QVERIFY(!w.statusBar()->isVisible());
+        QVERIFY(!w.display(0)->statusLine()->isVisible());
+        w.activeTab()->showError("Something went wrong");
+        QTRY_VERIFY(w.statusBar()->isVisible());
     }
 
     void listerSwitchesLayout()
@@ -2283,6 +2419,70 @@ private slots:
         QVERIFY(!manager.openLayout("missing"));
     }
 
+    void layoutsGoInFoldersAndHide()
+    {
+        QCOMPARE(SavedSets::layoutFolders("Work/ Photos /Edit"), (QStringList{"Work", "Photos"}));
+        QCOMPARE(SavedSets::layoutTitle("Work/ Photos /Edit"), QString("Edit"));
+        QCOMPARE(SavedSets::layoutFolders("Plain"), QStringList());
+        QCOMPARE(SavedSets::layoutTitle("Plain"), QString("Plain"));
+
+        QTemporaryDir dir;
+        const QString root = canonical(dir.path());
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        ListerManager manager(&settings);
+        MainWindow *w = manager.openDefault(root);
+        manager.saveLayout("Work/Photos");
+        manager.saveLayout("Home");
+        // The window is that layout now, and says so.
+        QCOMPARE(w->layoutName(), QString("Home"));
+        QVERIFY(w->windowTitle().startsWith("Home — "));
+
+        SavedSets::setLayoutHidden(settings, "Home", true);
+        QVERIFY(SavedSets::isLayoutHidden(settings, "Home"));
+        // Saving over it keeps it hidden.
+        manager.saveLayout("Home");
+        QVERIFY(SavedSets::isLayoutHidden(settings, "Home"));
+
+        // Open Layout has the folder, and leaves the hidden one out.
+        QMenu *open = nullptr;
+        for (QMenu *menu : w->findChildren<QMenu *>())
+            if (menu->title() == "Open Layout")
+                open = menu;
+        QVERIFY(open);
+        emit qobject_cast<QMenu *>(open->parent())->aboutToShow();
+        QStringList texts;
+        for (QAction *a : open->actions())
+            texts << a->text();
+        QCOMPARE(texts.join(","), QString("Work"));
+        QMenu *work = open->actions().first()->menu();
+        QVERIFY(work);
+        QCOMPARE(work->actions().size(), 1);
+        QCOMPARE(work->actions().first()->text(), QString("Photos"));
+        // Still opened by name.
+        QVERIFY(manager.openLayout("Home"));
+        QCOMPARE(manager.windows().first()->layoutName(), QString("Home"));
+    }
+
+    void windowTitleShowsFolderOrPath()
+    {
+        QTemporaryDir dir;
+        QDir(dir.path()).mkpath("inner");
+        const QString inner = canonical(dir.path()) + "/inner";
+        MainWindow w(inner);
+        QCOMPARE(w.windowTitle(), QString("inner — CargoHatch"));
+        TabOptions options = w.tabOptions();
+        options.windowTitle = "path";
+        w.setTabOptions(options);
+        QCOMPARE(w.windowTitle(), inner + " — CargoHatch");
+        w.setLayoutName("Mine");
+        QCOMPARE(w.windowTitle(), "Mine — " + inner + " — CargoHatch");
+        options.titleShowsLayout = false;
+        w.setTabOptions(options);
+        QCOMPARE(w.windowTitle(), inner + " — CargoHatch");
+        // Kept with the window.
+        QCOMPARE(w.state().layoutName, QString("Mine"));
+    }
+
     // --- File model, view modes, columns and sorting (VIEW-01/02, SORT-01..03)
 
     void viewFormatRoundTrips()
@@ -2929,6 +3129,50 @@ private slots:
             qputenv("XDG_DATA_HOME", oldData);
         QVERIFY(!QFileInfo::exists(dir.path() + "/work/old.txt"));
         QTRY_COMPARE(tab->itemCount(), 0);
+    }
+
+    void readOnlyTabChangesNothing()
+    {
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/work");
+        QDir().mkpath(dir.path() + "/other");
+        write(dir.path() + "/work/keep.txt", "k");
+        write(dir.path() + "/other/new.txt", "n");
+        MainWindow w(dir.path() + "/work");
+        w.setDual(true);
+        FolderTab *tab = w.activeTab();
+        QTRY_VERIFY(tab->itemCount() == 1);
+        tab->setReadOnly(true);
+        QVERIFY(tab->statusText().contains("Read only"));
+        tab->selectAll();
+
+        // Deleting, duplicating, moving out and renaming are refused.
+        QVERIFY(!w.deleteSelection(false));
+        QVERIFY(!w.deleteSelection(true));
+        QVERIFY(!w.duplicateSelection());
+        QVERIFY(!w.copySelection(true, dir.path() + "/other"));
+        QVERIFY(tab->errorId());
+        tab->clearError();
+        tab->startRename();
+        QVERIFY(tab->errorId());
+        QVERIFY(!tab->fileView()->findChild<QLineEdit *>());
+        QVERIFY(QFileInfo::exists(dir.path() + "/work/keep.txt"));
+
+        // Nothing goes in from the other side either.
+        FolderTab *other = w.display(1)->currentTab();
+        other->openPath(dir.path() + "/other");
+        QTRY_VERIFY(other->itemCount() == 1);
+        w.activateSide(1);
+        other->selectAll();
+        QVERIFY(!w.copySelection(false));
+        QVERIFY(!QFileInfo::exists(dir.path() + "/work/new.txt"));
+
+        // It stays read-only when the window comes back.
+        const ListerState::Tab state = FileDisplay::tabState(tab);
+        QVERIFY(state.readOnly);
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        w.state().save(settings, "lister");
+        QVERIFY(ListerState::load(settings, "lister").sides[0].tabs.first().readOnly);
     }
 
     // --- Selection (SEL-01, SEL-02) --------------------------------------
@@ -6632,7 +6876,7 @@ private slots:
         FolderTab *tab = w.activeTab();
         // Every kind of lock the tab's own menu has.
         QCOMPARE(entries(w, {"Tabs", "Lock Tab"}),
-                 QStringList({"Unlocked", "Locked", "Locked, Changes Allowed", "Locked, Reusing One Tab"}));
+                 QStringList({"Unlocked", "Locked", "Locked, Changes Allowed", "Locked, Reusing One Tab", "Read Only"}));
         menuEntry(w, {"Tabs", "Lock Tab", "Locked, Changes Allowed"})->trigger();
         QCOMPARE(tab->lock(), FolderTab::Lock::AllowChanges);
         QVERIFY(entries(w, {"Tabs", "Lock Tab"}).contains("Return to Locked Folder"));

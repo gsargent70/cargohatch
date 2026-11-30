@@ -103,10 +103,14 @@ FileDisplay::FileDisplay(QWidget *parent)
       m_header(new QWidget(this)),
       m_strip(new QWidget(this)),
       m_roleLabel(new QLabel(m_header)),
+      m_statusLine(new QLabel(this)),
       m_newTabButton(barButton(m_header)),
       m_listButton(barButton(m_header)),
       m_listMenu(new QMenu(this)) {
     m_tabBar = new FolderTabBar(m_header);
+    m_statusLine->setContentsMargins(6, 2, 6, 2);
+    m_statusLine->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    m_statusLine->hide();
     auto *edge = new EdgeHandle(this);
     m_edge = edge;
     edge->setToolTip(tr("Drag to set how wide the tabs are; double-click to fit them to their names"));
@@ -141,7 +145,10 @@ FileDisplay::FileDisplay(QWidget *parent)
     // Files can be dropped on a tab, or held over it to show its folder.
     auto *drops = m_tabDrops = new FileDropTarget(m_tabBar, [this](const QPoint &pos) -> FileDropTarget::Place {
         const int index = m_tabBar->tabAt(pos);
-        return index < 0 ? FileDropTarget::Place{} : FileDropTarget::Place{tab(index)->currentPath(), m_tabBar->tabRect(index)};
+        // Not on a read-only tab (LST-23).
+        return index < 0 || tab(index)->isReadOnly()
+                   ? FileDropTarget::Place{}
+                   : FileDropTarget::Place{tab(index)->currentPath(), m_tabBar->tabRect(index)};
     });
     drops->setHover([this](const QPoint &pos) {
         if (const int index = m_tabBar->tabAt(pos); index >= 0)
@@ -310,6 +317,7 @@ void FileDisplay::rebuildLayout() {
         break;
     }
     }
+    outer->addWidget(m_statusLine);
     m_edge->setVisible(vertical);
     m_roleLabel->setAlignment(vertical ? Qt::AlignLeft | Qt::AlignVCenter : Qt::AlignRight | Qt::AlignVCenter);
 }
@@ -358,6 +366,7 @@ FolderTab *FileDisplay::restoreTab(const ListerState::Tab &state, int index) {
         tab->setHomePath(state.home);
     if (state.lock != 0)
         tab->setLock(FolderTab::Lock(state.lock), state.lockedPath);
+    tab->setReadOnly(state.readOnly);
     insertTab(tab, qBound(0, index, tabCount()));
     return tab;
 }
@@ -373,6 +382,7 @@ ListerState::Tab FileDisplay::tabState(const FolderTab *tab) {
     state.color = tab->colorName();
     state.format = tab->format().toString();
     state.tree = tab->treeBranches();
+    state.readOnly = tab->isReadOnly();
     return state;
 }
 
@@ -768,6 +778,12 @@ void FileDisplay::fillLockMenu(QMenu *menu, FolderTab *target) {
         back->setEnabled(target->currentPath() != target->lockedPath());
         connect(back, &QAction::triggered, target, &FolderTab::returnToLockedFolder);
     }
+    // LST-23: locking the files, rather than the folder.
+    menu->addSeparator();
+    QAction *readOnly = menu->addAction(tr("Read Only"));
+    readOnly->setCheckable(true);
+    readOnly->setChecked(target->isReadOnly());
+    connect(readOnly, &QAction::triggered, target, &FolderTab::setReadOnly);
 }
 
 // Colours (TAB-10), named after the theme's hues so they follow it.
@@ -899,6 +915,10 @@ void FileDisplay::renameTab(FolderTab *tab) {
 }
 
 QColor FileDisplay::hue(const QString &name) const {
+    // The program's theme knows whether it is showing built-in colours
+    // (LST-29).
+    if (const Theme *theme = Theme::app())
+        return theme->color(name);
     if (m_hues.isEmpty()) {
         // Read once and again whenever the theme (and so the palette)
         // changes.
@@ -931,4 +951,12 @@ void FileDisplay::retranslate() {
     for (QToolButton *button : m_tabBar->findChildren<QToolButton *>())
         if (button->property("closeButton").toBool())
             button->setToolTip(tr("Close Tab"));
+}
+
+void FileDisplay::setStatusLineShown(bool shown) {
+    m_statusLine->setVisible(shown);
+}
+
+void FileDisplay::setStatusLine(const QString &text) {
+    m_statusLine->setText(text);
 }

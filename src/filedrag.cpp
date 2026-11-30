@@ -144,7 +144,7 @@ Qt::DropActions offered(Qt::KeyboardModifiers held) {
     return Qt::CopyAction | Qt::MoveAction | Qt::LinkAction;
 }
 
-void start(QWidget *source, const QStringList &paths, const QIcon &icon) {
+void start(QWidget *source, const QStringList &paths, const QIcon &icon, bool readOnly) {
     if (paths.isEmpty() || dragging)
         return;
     // Only addresses: a terminal given text could run it.
@@ -162,7 +162,9 @@ void start(QWidget *source, const QStringList &paths, const QIcon &icon) {
     dragging = true;
     // Whoever takes the files moves them; what came of it doesn't matter
     // here.
-    const Qt::DropActions actions = offered(QGuiApplication::queryKeyboardModifiers());
+    Qt::DropActions actions = offered(QGuiApplication::queryKeyboardModifiers());
+    if (readOnly)
+        actions = actions & ~Qt::MoveAction ? actions & ~Qt::MoveAction : Qt::CopyAction;
     drag->exec(actions, actions & Qt::CopyAction ? Qt::CopyAction : Qt::IgnoreAction);
     dragging = false;
     const auto todo = std::exchange(waiting, {});

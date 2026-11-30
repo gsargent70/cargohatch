@@ -130,6 +130,13 @@ public:
     // Locking remembers the current folder as the one to go back to.
     void setLock(Lock lock, const QString &lockedPath = {});
     bool isLocked() const { return m_lock != Lock::None; }
+    // LST-23: a read-only tab changes nothing in the folders it shows: no
+    // renaming, deleting, creating, moving out or putting files in. The
+    // same folder in another tab is not affected.
+    bool isReadOnly() const { return m_readOnly; }
+    void setReadOnly(bool readOnly);
+    // Shows why, and returns true, if the tab is read-only.
+    bool refuseIfReadOnly();
     QString lockedPath() const { return m_lockedPath; }
     // Goes back to the folder the tab was locked on.
     void returnToLockedFolder();
@@ -330,6 +337,7 @@ private:
     History m_history;
     QString m_path;
     QString m_ghost;
+    bool m_readOnly = false;
     QString m_error;
     quint64 m_errorId = 0;
     bool m_errorLasts = false;

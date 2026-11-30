@@ -36,6 +36,8 @@ struct ListerState {
         // The tab's own expanded branches of the folder tree, when tabs
         // remember them (TREE-04).
         QStringList tree;
+        // LST-23.
+        bool readOnly = false;
     };
     struct Side {
         QList<Tab> tabs;
@@ -67,6 +69,9 @@ struct ListerState {
         bool locked = false;
     };
     Viewer viewer;
+
+    // The layout the window was opened from or saved in (LST-16), or empty.
+    QString layoutName;
 
     bool isEmpty() const { return sides[0].tabs.isEmpty() && sides[1].tabs.isEmpty(); }
     int tabCount() const { return int(sides[0].tabs.size() + sides[1].tabs.size()); }

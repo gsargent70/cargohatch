@@ -9,6 +9,8 @@
 #include <QStyleOption>
 
 #include <QDir>
+#include <QGuiApplication>
+#include <QStyleHints>
 #include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
@@ -21,6 +23,11 @@ Theme::Theme(const QString &directory, QObject *parent)
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] { m_debounce.start(); });
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this] { m_debounce.start(); });
     connect(&m_debounce, &QTimer::timeout, this, &Theme::reload);
+    // Without Omarchy, light or dark follows the desktop as it changes.
+    connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
+        if (!m_fromOmarchy)
+            emit changed();
+    });
     reload();
 }
 
@@ -42,6 +49,75 @@ QHash<QString, QColor> Theme::fallbackColors() {
         {"blue", QColor("#6c8ee6")},
         {"magenta", QColor("#c47fd5")},
     };
+}
+
+QHash<QString, QColor> Theme::lightColors() {
+    return {
+        {"accent", QColor("#9a7400")},
+        {"selection", QColor("#cdd6e8")},
+        {"muted", QColor("#6a6a72")},
+        {"background", QColor("#f4f4f6")},
+        {"dark_background", QColor("#ffffff")},
+        {"lighter_background", QColor("#e6e6ea")},
+        {"foreground", QColor("#1c1c20")},
+        {"dark_foreground", QColor("#6a6a72")},
+        {"red", QColor("#c0392b")},
+        {"orange", QColor("#c8641e")},
+        {"yellow", QColor("#a68400")},
+        {"green", QColor("#2e7d46")},
+        {"cyan", QColor("#1d7f8e")},
+        {"blue", QColor("#2f5fc8")},
+        {"magenta", QColor("#9440ae")},
+    };
+}
+
+Theme::Appearance Theme::appearanceFromId(const QString &id) {
+    if (id == QLatin1String("dark"))
+        return Appearance::Dark;
+    if (id == QLatin1String("light"))
+        return Appearance::Light;
+    return Appearance::Follow;
+}
+
+QString Theme::appearanceId(Appearance appearance) {
+    switch (appearance) {
+    case Appearance::Dark:
+        return QStringLiteral("dark");
+    case Appearance::Light:
+        return QStringLiteral("light");
+    case Appearance::Follow:
+        break;
+    }
+    return QStringLiteral("follow");
+}
+
+void Theme::setAppearance(Appearance appearance) {
+    if (appearance == m_appearance)
+        return;
+    m_appearance = appearance;
+    emit changed();
+}
+
+bool Theme::themeIsDark() const {
+    if (!m_fromOmarchy) {
+        // Without Omarchy, the desktop's own choice, dark when it has none.
+        return QGuiApplication::styleHints()->colorScheme() != Qt::ColorScheme::Light;
+    }
+    if (m_mode == "light")
+        return false;
+    if (m_mode == "dark")
+        return true;
+    const auto background = m_colors.value("background");
+    return !background.isValid() || background.lightnessF() < 0.5;
+}
+
+bool Theme::usesBuiltIn(bool *dark) const {
+    const bool themeDark = themeIsDark();
+    const bool wantDark = m_appearance == Appearance::Follow ? themeDark : m_appearance == Appearance::Dark;
+    *dark = wantDark;
+    // Outside Omarchy the colours are built in anyway; within it, only when
+    // the theme is the other kind.
+    return !m_fromOmarchy || wantDark != themeDark;
 }
 
 QString Theme::defaultDirectory() {
@@ -68,17 +144,25 @@ QHash<QString, QColor> Theme::readColors(const QString &path) {
 }
 
 QColor Theme::color(const QString &name) const {
+    bool dark = true;
+    if (usesBuiltIn(&dark)) {
+        // Omarchy's accent stays, even on colours of the other kind.
+        if (name == QLatin1String("accent") && m_fromOmarchy && m_colors.contains(name)) {
+            const QColor accent = m_colors.value(name);
+            // On a light background a pale accent is darkened to show.
+            return !dark && accent.lightnessF() > 0.6 ? accent.darker(160) : accent;
+        }
+        return (dark ? fallbackColors() : lightColors()).value(name, QColor("#808080"));
+    }
     // A theme that leaves out a color still gets a readable one.
     const auto value = m_colors.value(name);
     return value.isValid() ? value : fallbackColors().value(name, QColor("#808080"));
 }
 
 bool Theme::isDark() const {
-    if (m_mode == "light")
-        return false;
-    if (m_mode == "dark")
-        return true;
-    return color("background").lightnessF() < 0.5;
+    bool dark = true;
+    usesBuiltIn(&dark);
+    return dark;
 }
 
 QPalette Theme::palette() const {
@@ -144,12 +228,12 @@ void Theme::reload() {
                                                  QRegularExpression::MultilineOption);
         mode = modeLine.match(QString::fromUtf8(toml.readAll())).captured(1);
     }
-    if (colors.isEmpty())
-        colors = fallbackColors();
+    const bool fromOmarchy = !colors.isEmpty();
 
-    if (colors != m_colors || mode != m_mode) {
+    if (colors != m_colors || mode != m_mode || fromOmarchy != m_fromOmarchy) {
         m_colors = colors;
         m_mode = mode;
+        m_fromOmarchy = fromOmarchy;
         emit changed();
     }
 }

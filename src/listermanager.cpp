@@ -73,7 +73,12 @@ void ListerManager::saveLayout(const QString &name) {
     QList<ListerState> states;
     for (MainWindow *window : windows())
         states << window->state();
+    for (ListerState &state : states)
+        state.layoutName = name;
     SavedSets::saveLayout(*m_settings, name, states);
+    // The windows are that layout now.
+    for (MainWindow *window : windows())
+        window->setLayoutName(name);
 }
 
 bool ListerManager::openLayout(const QString &name) {
@@ -83,8 +88,10 @@ bool ListerManager::openLayout(const QString &name) {
     if (states.isEmpty())
         return false;
     const QList<MainWindow *> old = windows();
-    for (const ListerState &state : states)
+    for (ListerState state : states) {
+        state.layoutName = name;
         openWindow(state);
+    }
     for (MainWindow *window : old)
         window->close();
     return true;

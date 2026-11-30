@@ -43,7 +43,11 @@ int main(int argc, char *argv[]) {
         QApplication::installTranslator(&translator);
     });
 
+    // ~/.config/cargohatch/cargohatch.conf
+    QSettings settings(QSettings::IniFormat, QSettings::UserScope, "cargohatch", "cargohatch");
     Theme theme;
+    Theme::setApp(&theme);
+    theme.setAppearance(Theme::appearanceFromId(TabOptions::load(settings).appearance));
     QApplication::setPalette(theme.palette());
     QObject::connect(&theme, &Theme::changed, &app, [&] { QApplication::setPalette(theme.palette()); });
 
@@ -58,8 +62,6 @@ int main(int argc, char *argv[]) {
     parser.process(app);
 
     const QStringList args = parser.positionalArguments();
-    // ~/.config/cargohatch/cargohatch.conf
-    QSettings settings(QSettings::IniFormat, QSettings::UserScope, "cargohatch", "cargohatch");
     FolderAliases::setUser(TabOptions::load(settings).aliases);
     ListerManager listers(&settings);
     // The remembered window comes back as it was; a folder given on the

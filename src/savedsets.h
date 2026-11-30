@@ -23,5 +23,13 @@ bool hasLayout(QSettings &settings, const QString &name);
 void saveLayout(QSettings &settings, const QString &name, const QList<ListerState> &windows);
 QList<ListerState> loadLayout(QSettings &settings, const QString &name);
 void removeLayout(QSettings &settings, const QString &name);
+// LST-31: a hidden layout is left out of the Open Layout menu, but can
+// still be opened by name, as with --layout.
+bool isLayoutHidden(QSettings &settings, const QString &name);
+void setLayoutHidden(QSettings &settings, const QString &name, bool hidden);
+// The folders a layout is in, from the "/" in its name ("Work/Photos" is
+// Photos in Work), and its own name.
+QStringList layoutFolders(const QString &name);
+QString layoutTitle(const QString &name);
 
 } // namespace SavedSets

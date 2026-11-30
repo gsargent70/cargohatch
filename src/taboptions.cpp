@@ -33,6 +33,13 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.closeWindowWithLastTab = settings.value("tabs/closeWindowWithLastTab", o.closeWindowWithLastTab).toBool();
     o.closeTabsOnEject = settings.value("tabs/closeOnEject", o.closeTabsOnEject).toBool();
     o.ctrlTabSwitcher = settings.value("tabs/ctrlTabSwitcher", o.ctrlTabSwitcher).toBool();
+    o.tabMovesThroughWindow = settings.value("window/tabMovesThroughWindow", o.tabMovesThroughWindow).toBool();
+    o.windowTitle = settings.value("window/title", o.windowTitle).toString() == "path" ? "path" : "folder";
+    o.titleShowsLayout = settings.value("window/titleShowsLayout", o.titleShowsLayout).toBool();
+    o.appearance = settings.value("window/appearance", o.appearance).toString();
+    o.statusBar = settings.value("window/statusBar", o.statusBar).toString();
+    if (o.statusBar != "sides" && o.statusBar != "off")
+        o.statusBar = QStringLiteral("window");
     o.findExistingTab = settings.value("tabs/findExistingTab", o.findExistingTab).toBool();
     o.defaultFormat = settings.value("format/default").toString();
     o.naturalSort = settings.value("sorting/natural", o.naturalSort).toBool();
@@ -149,6 +156,11 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("tabs/closeWindowWithLastTab", closeWindowWithLastTab);
     settings.setValue("tabs/closeOnEject", closeTabsOnEject);
     settings.setValue("tabs/ctrlTabSwitcher", ctrlTabSwitcher);
+    settings.setValue("window/tabMovesThroughWindow", tabMovesThroughWindow);
+    settings.setValue("window/title", windowTitle);
+    settings.setValue("window/titleShowsLayout", titleShowsLayout);
+    settings.setValue("window/statusBar", statusBar);
+    settings.setValue("window/appearance", appearance);
     settings.setValue("tabs/findExistingTab", findExistingTab);
     if (!defaultFormat.isEmpty())
         settings.setValue("format/default", defaultFormat);

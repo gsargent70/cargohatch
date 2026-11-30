@@ -61,10 +61,14 @@ bool hasLayout(QSettings &settings, const QString &name) {
 
 void saveLayout(QSettings &settings, const QString &name, const QList<ListerState> &windows) {
     const QString group = key("layouts", name);
+    // Saving over a layout keeps it hidden if it was.
+    const bool hidden = isLayoutHidden(settings, name);
     settings.remove(group);
     settings.setValue(group + "/windows", int(windows.size()));
+    if (hidden)
+        settings.setValue(group + "/hidden", true);
     for (int i = 0; i < windows.size(); ++i)
-        windows.at(i).save(settings, QString("%1/window%2").arg(group).arg(i));
+        windows.at(i).save(settings, QString("%1/window%2").arg(group, QString::number(i)));
     settings.sync();
 }
 
@@ -73,7 +77,7 @@ QList<ListerState> loadLayout(QSettings &settings, const QString &name) {
     QList<ListerState> windows;
     const int count = settings.value(group + "/windows", 0).toInt();
     for (int i = 0; i < count; ++i) {
-        const ListerState state = ListerState::load(settings, QString("%1/window%2").arg(group).arg(i));
+        const ListerState state = ListerState::load(settings, QString("%1/window%2").arg(group, QString::number(i)));
         if (!state.isEmpty())
             windows << state;
     }
@@ -83,6 +87,38 @@ QList<ListerState> loadLayout(QSettings &settings, const QString &name) {
 void removeLayout(QSettings &settings, const QString &name) {
     settings.remove(key("layouts", name));
     settings.sync();
+}
+
+bool isLayoutHidden(QSettings &settings, const QString &name) {
+    return settings.value(key("layouts", name) + "/hidden", false).toBool();
+}
+
+void setLayoutHidden(QSettings &settings, const QString &name, bool hidden) {
+    if (!hasLayout(settings, name))
+        return;
+    if (hidden)
+        settings.setValue(key("layouts", name) + "/hidden", true);
+    else
+        settings.remove(key("layouts", name) + "/hidden");
+    settings.sync();
+}
+
+QStringList layoutFolders(const QString &name) {
+    QStringList parts = name.split('/', Qt::SkipEmptyParts);
+    for (QString &part : parts)
+        part = part.trimmed();
+    parts.removeAll(QString());
+    if (!parts.isEmpty())
+        parts.removeLast();
+    return parts;
+}
+
+QString layoutTitle(const QString &name) {
+    QStringList parts = name.split('/', Qt::SkipEmptyParts);
+    for (QString &part : parts)
+        part = part.trimmed();
+    parts.removeAll(QString());
+    return parts.isEmpty() ? name : parts.last();
 }
 
 } // namespace SavedSets

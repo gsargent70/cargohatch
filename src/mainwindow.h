@@ -35,6 +35,8 @@ class MainWindow : public QMainWindow, private FavoriteMenus::Receiver, public F
 
 public:
     enum class Layout { SideBySide, Stacked };
+    // LST-27: the parts of the window the keyboard can be put in.
+    enum class Part { LeftFiles, RightFiles, Tree, Location, Viewer };
 
     // A window set up from `state`. `settings` holds the options; `manager`,
     // when there is one, knows about the other windows.
@@ -194,8 +196,24 @@ public slots:
     // The window's tree, or a side's (0 or 1).
     FolderTree *windowTree() const { return m_trees[2]; }
     FolderTree *sideTree(int side) const { return m_trees[side]; }
+    // LST-16: the layout the window came from or was saved in, shown in
+    // its title.
+    QString layoutName() const { return m_layoutName; }
+    void setLayoutName(const QString &name);
+    // LST-12: shows the window's status bar or the sides' lines, as the
+    // options say.
+    void updateStatusBars();
+    // The window's title, for the folder in `source`, as the options say.
+    QString windowTitleFor(const FolderTab *source) const;
     // Puts the keyboard in the tree, showing it if need be.
     void focusTree();
+    // Ctrl+F6 (or Tab, when it moves through the window) visits the parts
+    // in the order of focusParts().
+    bool focusPart(Part part);
+    // The trees, file lists and viewer pane showing now, in order.
+    QList<QWidget *> focusParts() const;
+    // Moves the keyboard to the next part showing, or the one before.
+    void cycleFocus(int step);
     void editTreeOptions();
     // LST-09: the viewer pane, beside the files or below them.
     bool isViewerShown() const { return m_viewerShown; }
@@ -293,6 +311,7 @@ private:
     QSplitter *m_viewSplit;
     ViewerPane *m_viewer;
     bool m_viewerShown = false;
+    QString m_layoutName;
     bool m_viewerBelow = false;
     // Its width or height when last shown; 0 for the default.
     int m_viewerSize = 0;
@@ -406,7 +425,7 @@ private:
     QAction *m_openInNewTab, *m_tabHome, *m_renameTab, *m_optFindExisting;
     QMenu *m_groupsMenu, *m_openGroupMenu, *m_addGroupMenu, *m_deleteGroupMenu;
     QAction *m_saveGroup;
-    QMenu *m_layoutsMenu, *m_openLayoutMenu, *m_deleteLayoutMenu;
+    QMenu *m_layoutsMenu, *m_openLayoutMenu, *m_hideLayoutMenu, *m_deleteLayoutMenu;
     QAction *m_saveLayout;
     QMenu *m_modeMenu, *m_columnsMenu, *m_sortMenu;
     QList<QAction *> m_modeActions;
@@ -428,4 +447,10 @@ private:
     QAction *m_back, *m_forward, *m_up, *m_root, *m_editPath;
     QAction *m_nextTab, *m_previousTab, *m_switchTab, *m_switchTabBack, *m_tabList, *m_otherSide;
     QActionGroup *m_layoutGroup, *m_lockGroup;
+    QMenu *m_focusMenu;
+    QAction *m_focusLeft, *m_focusRight, *m_focusLocation, *m_focusViewer, *m_focusNext, *m_focusPrevious;
+    QMenu *m_titleMenu, *m_statusBarMenu, *m_appearanceMenu;
+    QAction *m_titleFolder, *m_titlePath;
+    QMenu *m_tabKeyMenu;
+    QAction *m_tabKeySwaps, *m_tabKeyMoves;
 };

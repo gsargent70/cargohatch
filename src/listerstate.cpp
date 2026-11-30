@@ -52,6 +52,10 @@ void ListerState::save(QSettings &settings, const QString &group, bool tabsOnly)
         settings.setValue("viewer/below", viewer.below);
         settings.setValue("viewer/size", viewer.size);
         settings.setValue("viewer/locked", viewer.locked);
+        if (layoutName.isEmpty())
+            settings.remove("layoutName");
+        else
+            settings.setValue("layoutName", layoutName);
     }
     settings.setValue("active", active);
     for (int s = 0; s < 2; ++s) {
@@ -77,6 +81,7 @@ void ListerState::save(QSettings &settings, const QString &group, bool tabsOnly)
             optional("link", tab.link, tab.link >= 0);
             optional("tree", tab.tree, !tab.tree.isEmpty());
             optional("format", tab.format, !tab.format.isEmpty());
+            optional("readOnly", tab.readOnly, tab.readOnly);
         }
         settings.endArray();
     }
@@ -100,6 +105,7 @@ ListerState ListerState::load(QSettings &settings, const QString &group) {
     state.viewer.below = settings.value("viewer/below", false).toBool();
     state.viewer.size = qMax(0, settings.value("viewer/size", 0).toInt());
     state.viewer.locked = settings.value("viewer/locked", false).toBool();
+    state.layoutName = settings.value("layoutName").toString();
     state.active = qBound(0, settings.value("active", 0).toInt(), 1);
     for (int s = 0; s < 2; ++s) {
         const QString prefix = QString("side%1").arg(s);
@@ -125,6 +131,7 @@ ListerState ListerState::load(QSettings &settings, const QString &group) {
             tab.link = settings.value("link", -1).toInt();
             tab.format = settings.value("format").toString();
             tab.tree = settings.value("tree").toStringList();
+            tab.readOnly = settings.value("readOnly", false).toBool();
             state.sides[s].tabs << tab;
         }
         settings.endArray();

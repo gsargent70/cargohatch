@@ -66,6 +66,18 @@ struct TabOptions {
     bool closeTabsOnEject = true;
     // Ctrl+Tab shows the tab switcher; otherwise it steps to the next tab.
     bool ctrlTabSwitcher = true;
+    // LST-33: plain Tab in the window goes through its parts (trees, file
+    // lists, viewer pane) rather than only between the two file lists.
+    bool tabMovesThroughWindow = false;
+    // LST-16: the window's title shows the folder's name ("folder") or its
+    // whole path ("path"), after the layout's name if it came from one.
+    QString windowTitle = QStringLiteral("folder");
+    bool titleShowsLayout = true;
+    // LST-12: one status bar for the window ("window"), a line under each
+    // side ("sides"), or none ("off"), when a message still shows.
+    QString statusBar = QStringLiteral("window");
+    // LST-29: Theme::appearanceId().
+    QString appearance = QStringLiteral("follow");
     // Opening a folder in a new tab switches to a tab already showing it
     // on that side instead (TAB-15).
     bool findExistingTab = false;

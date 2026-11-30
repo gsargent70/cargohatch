@@ -71,7 +71,9 @@ public:
 // once the drag has begun, so a copy has to be the only thing offered.
 Qt::DropActions offered(Qt::KeyboardModifiers held);
 // Lets the user drag `paths` away from `source`, until they are dropped.
-void start(QWidget *source, const QStringList &paths, const QIcon &icon);
+// From a read-only tab (LST-23) the files can be copied or linked, but not
+// moved.
+void start(QWidget *source, const QStringList &paths, const QIcon &icon, bool readOnly = false);
 // The picture that follows the pointer.
 QPixmap pixmap(const QIcon &icon, const QString &text, const QWidget *widget);
 // Runs `what` once no drag is going on: whoever is dragging waits until the

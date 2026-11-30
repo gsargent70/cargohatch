@@ -47,6 +47,40 @@ From the top, a CargoHatch window has:
   and anything that went wrong. An error clears on the next key or click,
   or by itself after eight seconds.
 
+**View → Status Bar** chooses **One for the Window**, the usual bar along
+the bottom; **One for Each Side**, a line under each side's files with that
+side's own count; or **Off**. Messages and errors still show along the
+bottom while they last, whichever you choose.
+
+**Settings → Windows → Window Title** shows the **Folder Name** or the
+**Full Path** of the source side's folder in the title. A window opened from
+a layout, or saved in one, starts its title with the layout's name while
+**Show the Layout's Name** is on.
+
+**Settings → Windows → Appearance** decides between light and dark. **Follow
+the Desktop Theme** uses the Omarchy theme, or, without Omarchy, the
+desktop's own light or dark setting. **Always Dark** and **Always Light**
+keep to one: when the Omarchy theme is the other kind, CargoHatch uses
+colours of its own, with the theme's accent.
+
+### The keyboard in the window
+
+**Go → Move the Keyboard To** puts the keyboard in one part of the window:
+the **Left Files** or **Right Files** (**Top Files** and **Bottom Files**
+when the sides are stacked; asking for the second side turns on the dual
+display), the **Folder Tree** (Ctrl+Shift+E), the **Location Bar**, ready
+to type a path, or the **Viewer Pane**, where the arrow keys scroll what it
+shows. The tree and the viewer pane are shown if they weren't.
+
+**Next Part of the Window** (Ctrl+F6) and **Previous Part of the Window**
+(Ctrl+Shift+F6) go round the parts showing: the trees, the files of each
+side, then the viewer pane.
+
+**Settings → Windows → Tab Key** decides what Tab does. **Switches Between
+the Sides**, the usual way, makes Tab in a file list go to the other side's.
+**Moves Through the Window** makes Tab and Shift+Tab go round the same parts
+as Ctrl+F6, from any of them.
+
 Each tab has a right-click menu, and so does the file list: on items it
 offers what you can do with them, and on empty space it offers to create a
 folder, paste, copy the folder's path, open a terminal, select, change the
@@ -61,7 +95,8 @@ size them, or use **Even Split** (Alt+=), **Widen This Side** (Alt+]) and
 **Narrow This Side** (Alt+[).
 
 The side you're working in is the active one; **Go → Other Side** (Tab)
-moves to the other. The active side is the **source** and the other is the
+moves to the other. (Tab can go round the whole window instead: see The
+keyboard in the window.) The active side is the **source** and the other is the
 **destination**: **Edit → Copy to Other Side** (F5) and **Move to Other Side**
 (F6) take the source's selected items to the destination's folder. Each
 side shows which it is.
@@ -147,6 +182,14 @@ it by mistake. A locked tab shows a padlock.
   folder it was locked on.
 - **Locked, Reusing One Tab**: like Locked, but the other folders all open
   in one tab beside it, rather than a new tab each time.
+
+**Read Only**, at the bottom of the same menu, locks the files rather than
+the folder. Nothing in a read-only tab can be renamed, deleted, cut,
+created or moved out, and nothing can be pasted, dropped or copied into it;
+files can still be opened, and copied or dragged elsewhere. The status bar
+says **Read only**, and the choice is kept with the tab. It's a guard for
+browsing a backup or someone else's files: the same folder in another tab,
+or in another program, can still be changed.
 
 ### Home folders and linked tabs
 
@@ -246,6 +289,11 @@ as Layout** saves them under a name, **Open Layout** opens them again, and
 **Delete Layout** forgets one. A layout can also be opened from the command
 line, as `cargohatch --layout Work`.
 
+A `/` in a layout's name puts it in a folder: `Work/Photos` is listed as
+Photos in a Work menu. **Show in Open Layout** has a tick for each layout;
+untick one to leave it out of Open Layout. A hidden layout still opens from
+the command line, which suits one started from a key binding or a launcher.
+
 ## Getting around
 
 ### Opening things
@@ -332,7 +380,7 @@ also lists every alias, to go straight there.
 **View → Folder Tree** (F9) shows a tree of folders beside the files, with
 your home folder, the whole file system, drives and network mounts, your
 favourites and the trash. It follows the folder you're in, and clicking a
-folder in it opens that folder. **Go → Folder Tree** (Ctrl+Shift+E) moves the
+folder in it opens that folder. **Go → Move the Keyboard To → Folder Tree** (Ctrl+Shift+E) moves the
 keyboard into it. Moving with the arrow keys opens each folder after a
 moment's pause, or straight away with Enter; Ctrl+Enter opens it in a new
 tab and Shift+Enter on the other side. Esc or Tab goes back to the files. Folders in the tree have a right-click menu too, which can
@@ -756,12 +804,14 @@ They're described with the features they belong to above:
 - **Viewer Pane**: under The viewer pane.
 - **Windows**: **Remember Window on Close** and **Pair Windows as Source and
   Destination**, under Windows and layouts and under Sides, source and
-  destination.
+  destination; **Appearance**, **Window Title** and **Tab Key**, under The
+  window.
 - **Folder Tree Options** and **Global Filters**: under The folder tree and
   Seeing your files.
 
 CargoHatch follows the Omarchy theme, changing with it, and outlines its
-menus in the theme's accent colour.
+menus in the theme's accent colour, unless **Appearance** keeps it light or
+dark.
 
 **Help → About CargoHatch** shows the version and the licence.
 

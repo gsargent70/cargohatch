@@ -20,6 +20,18 @@ public:
     // temporary one.
     explicit Theme(const QString &currentDirectory = {}, QObject *parent = nullptr);
 
+    // LST-29: follow Omarchy's theme (or, without Omarchy, the desktop's
+    // light or dark setting), or always be dark or light. A theme of the
+    // other kind gives way to built-in colours, keeping its accent.
+    enum class Appearance { Follow, Dark, Light };
+    Appearance appearance() const { return m_appearance; }
+    void setAppearance(Appearance appearance);
+    static Appearance appearanceFromId(const QString &id);
+    static QString appearanceId(Appearance appearance);
+    // The program's theme, for the windows to set its appearance.
+    static Theme *app() { return s_app; }
+    static void setApp(Theme *theme) { s_app = theme; }
+
     QColor color(const QString &name) const;
     QColor accent() const { return color("accent"); }
     bool isDark() const;
@@ -30,6 +42,8 @@ public:
     // The colors used when Omarchy isn't installed: a neutral dark scheme with
     // Omarchy's default yellow accent.
     static QHash<QString, QColor> fallbackColors();
+    // The same for a light scheme.
+    static QHash<QString, QColor> lightColors();
     // Where Omarchy keeps the current theme.
     static QString defaultDirectory();
     // The hues a tab can be coloured with, by their names in colors.toml.
@@ -40,6 +54,15 @@ signals:
 
 private:
     void reload();
+    // Whether the colours read, or the desktop without Omarchy, are dark.
+    bool themeIsDark() const;
+    // The colours in use: the theme's, or built-in ones when the
+    // appearance asks for the other kind.
+    bool usesBuiltIn(bool *dark) const;
+
+    static inline Theme *s_app = nullptr;
+    Appearance m_appearance = Appearance::Follow;
+    bool m_fromOmarchy = false;
 
     QString m_directory;
     QHash<QString, QColor> m_colors;

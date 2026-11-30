@@ -58,28 +58,28 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | LST-09 | **Viewer pane** (preview panel): horizontal/vertical, size, lock | L | L | Done v0.3.0 | One pane per window, showing the active side's item under the cursor. F11 or View → Viewer Pane; beside or below the files; resized with its splitter; locked from its padlock or the View menu. Remembered with the window and in layouts |
 | LST-10 | **Metadata pane** (edit tags/properties of the selection) | L | L | Idea |  |
 | LST-11 | **Utility panel** with modes: Find, Simple Find, Advanced Find, Sync, Duplicates, Undo log, File log, FTP log, Script log, Diagnostic log, Email | L | L | Idea |  |
-| LST-12 | Status bar (on/off); styles: single, dual, independent, at bottom | L | S | Idea |  |
+| LST-12 | Status bar (on/off); styles: single, dual, independent, at bottom | L | S | Done (unreleased) | View → Status Bar: One for the Window, One for Each Side (a line under each side's files, with its own count), or Off. Messages and errors still show along the bottom while they last |
 | LST-13 | **Jobs bar** showing running and queued operations | L | L | Idea |  |
 | LST-14 | Lister commands: minimize, maximize, restore, tile H/V, cascade, minimize all, to front | A (via the WM) | S | Idea |  |
 | LST-15 | Set Lister position, size and title from a command | A (Wayland limits positioning) | M | Idea |  |
-| LST-16 | Window title options: full path, layout name, custom title (with codes); window icon = app or current folder icon | L | S | Idea |  |
+| LST-16 | Window title options: full path, layout name, custom title (with codes); window icon = app or current folder icon | L | S | Done (unreleased) | Settings → Windows → Window Title: Folder Name or Full Path (~ for home), after the layout's name when the window came from a layout or was saved in one (Show the Layout's Name). Not built: custom titles with codes, and a window icon per folder (Wayland takes the icon from the app id) |
 | LST-17 | Move top-row toolbars into the window title bar (CSD) | A | M | Idea |  |
 | LST-18 | **Styles**: named Lister arrangements (which panels are on, format lock, toolbar), switchable from a menu | L | L | Idea |  |
 | LST-19 | **Layouts**: save and restore a set of Listers (paths, tabs, panels, positions); folders of layouts; hide from lists; desktop shortcut to a layout | L | L | Done v0.1.0 | Layout folders and hiding layouts split out as LST-31 |
 | LST-20 | **Default Lister**: template for new windows; update automatically on close; positioning rules (fixed, same position, under mouse); virtual-desktop awareness | A | M | Done v0.1.0 | In part: remember on close. Position rules split out as LST-32 |
 | LST-21 | Undo close Lister; "Last closed Listers" list | L | S | Done v0.1.0 |  |
 | LST-22 | Admin mode: temporarily elevate a Lister with a timeout | A (polkit/pkexec helper) | L | Idea |  |
-| LST-23 | Read-only mode for a display | L | S | Idea |  |
+| LST-23 | Read-only mode for a display | L | S | Done (unreleased) | Tabs → Lock Tab → Read Only: nothing in the tab can be renamed, deleted, cut, created or moved out, and nothing pasted, dropped or copied in; opening, copying and dragging out still work. Shown in the status bar and kept with the tab |
 | LST-24 | **Navigation Lock**: both sides navigate in step, mirroring relative paths; warns when out of sync | L | L | Idea |  |
 | LST-25 | **Paired folders**: folder A automatically pairs with folder B (regex match/replace); auto-dual, auto-NavLock, default sync target | L | L | Idea |  |
 | LST-26 | Tab key cycles UI elements or swaps source/dest; Ctrl+Tab opens a tab switcher | L | M | Done v0.1.0 | Ctrl+Tab switcher only. Tab key moving focus split out as LST-33 |
-| LST-27 | Focus command: move focus to left/right, tree, path field, file display, panes | L | S | Idea |  |
+| LST-27 | Focus command: move focus to left/right, tree, path field, file display, panes | L | S | Done (unreleased) | Go → Move the Keyboard To: Left or Right Files (Top or Bottom when stacked), Folder Tree, Location Bar, Viewer Pane. Next and Previous Part of the Window (Ctrl+F6, Ctrl+Shift+F6) go round the parts showing |
 | LST-28 | Transition animations (navigate into/up/back/forward) | L | M | Idea |  |
-| LST-29 | Dark mode: follow system / always dark / always light | L | S | Idea |  |
+| LST-29 | Dark mode: follow system / always dark / always light | L | S | Done (unreleased) | Settings → Windows → Appearance: Follow the Desktop Theme (Omarchy's, or the desktop's light or dark setting without it), Always Dark, Always Light. When the theme is the other kind, built-in colours with the theme's accent |
 | LST-30 | UI spacing schemes (compact/normal/touch), switch automatically | L | M | Idea |  |
-| LST-31 | Layout folders; hide layouts from lists | L | S | Idea | Split from LST-19 |
+| LST-31 | Layout folders; hide layouts from lists | L | S | Done (unreleased) | A / in a layout's name puts it in a folder (Work/Photos is Photos in a Work menu). Window → Layouts → Show in Open Layout hides one from the menu; --layout still opens it. Split from LST-19 |
 | LST-32 | Default window position rules (fixed, same place, under the mouse) | A (Wayland limits positioning) | M | Idea | Split from LST-20 |
-| LST-33 | Tab key moves focus between UI elements or swaps source and destination | L | S | Idea | Split from LST-26; worth it once there's a tree or more panes |
+| LST-33 | Tab key moves focus between UI elements or swaps source and destination | L | S | Done (unreleased) | Settings → Windows → Tab Key: Switches Between the Sides, or Moves Through the Window (Tab and Shift+Tab go round the same parts as Ctrl+F6). Split from LST-26; worth it once there's a tree or more panes |
 | LST-34 | Errors in the status bar clear on the next key or click, or by themselves after 8 seconds | L | S | Done v0.2.0 | Was IDEA-08. Being sent home from a folder that did not open stays until a key or click |
 | LST-35 | A single window locked as the destination copies and moves from its paired source window, and says so | L | S | Done v0.2.0 | Was IDEA-17. Its menu says "Copy from Source Window" |
 
@@ -517,7 +517,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 
 A design choice. Each step builds on the ones before.
 
-1. **Keyboard and small window choices** (all small): LST-27 and LST-33 together (commands to put the keyboard in the left or right files, the tree, the location bar or the viewer pane; and whether Tab moves between sides or through every part of the window), LST-16 (window title: folder, full path or layout name), LST-12 (status bar on or off, one for each side in a dual display), LST-23 (a read-only side, which refuses to change files), LST-29 (light or dark regardless of the system theme, for use outside Omarchy), LST-31 (layout folders, and hiding layouts from the menu).
+1. **Keyboard and small window choices** (all small; done): LST-27 and LST-33 together (commands to put the keyboard in the left or right files, the tree, the location bar or the viewer pane; and whether Tab moves between sides or through every part of the window), LST-16 (window title: folder, full path or layout name), LST-12 (status bar on or off, one for each side in a dual display), LST-23 (a read-only side, which refuses to change files), LST-29 (light or dark regardless of the system theme, for use outside Omarchy), LST-31 (layout folders, and hiding layouts from the menu).
 2. **LST-05 turning on the dual display:** choose what the new side shows (the same folder, a set folder, or a tab group) and whether it becomes the source.
 3. **LST-24 Navigation Lock, then LST-25 paired folders:** both sides move in step through matching folders, for comparing two copies of a tree; then folders that pair up by themselves (a project and its backup), which turn on the dual display and the lock.
 4. **LST-13 jobs bar:** running copies, moves and deletes in a bar at the bottom of the window rather than separate progress windows. It comes into its own with COPY-07 (copy queues), so the two go together.
@@ -525,7 +525,7 @@ A design choice. Each step builds on the ones before.
 6. **LST-11 utility panel:** a panel at the bottom for Find, Sync, Duplicates and the logs. It's a home for those features, so it's built along with the first of them (FIND-01 find, FIND-07 duplicates, FIND-09 sync), not before.
 7. **LST-10 metadata pane:** editing tags and properties of the selection. It needs a metadata library (for pictures, music and documents), shared with REN-07 (names from metadata) and the metadata columns, so it goes with them.
 8. **LST-22 admin mode:** working in system folders through a polkit helper, with a time limit. Large and security-sensitive, so last.
-9. **Little use under Wayland and Omarchy, so worth dropping** (the user decides): LST-14 (minimise, tile and cascade from inside the app: Wayland leaves that to the compositor, and Hyprland tiles anyway), LST-15 and LST-32 (placing windows at set positions: Wayland doesn't allow it), LST-17 (toolbars in the title bar: Omarchy's windows have no title bars), LST-28 (animated navigation) and LST-30 (spacing schemes), which Omarchy's own apps don't have either.
+9. **Little use under Wayland and Omarchy** (kept as ideas for now): LST-14 (minimise, tile and cascade from inside the app: Wayland leaves that to the compositor, and Hyprland tiles anyway), LST-15 and LST-32 (placing windows at set positions: Wayland doesn't allow it), LST-17 (toolbars in the title bar: Omarchy's windows have no title bars), LST-28 (animated navigation) and LST-30 (spacing schemes), which Omarchy's own apps don't have either.
 
 ### The viewer (VWR), in order
 
@@ -547,7 +547,7 @@ A design choice. Each step builds on the ones before.
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
 - **v0.4.0** (2026-11-29): REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14, TAB-16, TAB-17
-- **Unreleased:** TAB-20, TAB-21, NAV-15, NAV-19, VWR-14, VWR-16, VWR-15, VWR-12
+- **Unreleased:** TAB-20, TAB-21, NAV-15, NAV-19, VWR-14, VWR-16, VWR-15, VWR-12, LST-27, LST-33, LST-16, LST-12, LST-29, LST-31, LST-23
 
 ---
 

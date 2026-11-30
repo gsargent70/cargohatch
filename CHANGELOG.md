@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Tabs → Lock Tab → Read Only keeps a tab from changing any files: nothing
+  in it can be renamed, deleted or moved out, and nothing put in it.
+- Settings → Windows → Appearance keeps CargoHatch always dark or always
+  light, whatever the theme.
+- Layouts can go in folders, with a / in the name, and Window → Layouts →
+  Show in Open Layout hides one from the menu.
+- View → Status Bar puts a status line under each side instead, or turns
+  the bar off.
+- Settings → Windows → Window Title shows the folder's full path, and the
+  title starts with the layout's name when the window came from one.
+- Go → Move the Keyboard To puts the keyboard in either side's files, the
+  folder tree, the location bar or the viewer pane, and Ctrl+F6 goes round
+  them. Settings → Windows → Tab Key can make Tab do the same.
+- Layouts with a / or a % in their name are saved properly.
+
 - Settings → Viewer Pane → Folders Without Previews lists folders, and
   optionally every network drive, where the viewer pane shows only a file's
   details without opening it.
