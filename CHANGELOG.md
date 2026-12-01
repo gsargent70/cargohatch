@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-11-30)
+
+An image viewer, QuickShow, camera RAW and many more kinds of pictures,
+the Navigation Lock and paired folders, ejecting drives, and more control
+over the window. CargoHatch now needs `libraw` and `qt6-imageformats`;
+`kimageformats` and ImageMagick are optional, for more kinds of pictures.
 
 - An image viewer: View → View Picture (Shift+Space) opens the picture in a
   window of its own, fitted or zoomed, turned, and full screen with F, with
@@ -41,7 +46,6 @@
   folder tree, the location bar or the viewer pane, and Ctrl+F6 goes round
   them. Settings → Windows → Tab Key can make Tab do the same.
 - Layouts with a / or a % in their name are saved properly.
-
 - Settings → Viewer Pane → Folders Without Previews lists folders, and
   optionally every network drive, where the viewer pane shows only a file's
   details without opening it.
