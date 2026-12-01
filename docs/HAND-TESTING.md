@@ -13,6 +13,16 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### ARC-16, ARC-17: folders, duplicates and moving out (unreleased)
+
+- [ ] Inside a zip: F7 makes a folder (try `a/b` and `{one,two}` with
+      several at once), Ctrl+D duplicates a file and a folder.
+- [ ] Inside a zip: Ctrl+X a file, go to a folder and Ctrl+V. It's moved
+      out, and gone from the zip. Then cut one and paste it into the
+      desktop's file manager instead: it stays in the zip.
+- [ ] F6 from inside a zip to the other side, with a name already taken
+      there and **Skip** chosen: nothing leaves the zip.
+
 ### ARC-14, COPY-17: sets of parts, Send by Email (unreleased)
 
 - [ ] Open the first part of a set someone else made (a `.7z.001` or

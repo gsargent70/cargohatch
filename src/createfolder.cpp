@@ -203,6 +203,7 @@ CreateFolder::Result CreateFolder::create(const QString &base, const QStringList
 CreateFolderDialog::CreateFolderDialog(const Setup &setup, QWidget *parent)
     : QDialog(parent),
       m_base(setup.base),
+      m_make(setup.make),
       m_name(new QComboBox(this)),
       m_names(new QPlainTextEdit(this)),
       m_several(new QCheckBox(tr("Create &several, one on each line"), this)),
@@ -333,7 +334,8 @@ void CreateFolderDialog::validate() {
 void CreateFolderDialog::accept() {
     if (!m_ok->isEnabled())
         return;
-    m_result = CreateFolder::create(m_base, CreateFolder::parse(text(), isSeveral()));
+    const QStringList paths = CreateFolder::parse(text(), isSeveral());
+    m_result = m_make ? m_make(m_base, paths) : CreateFolder::create(m_base, paths);
     if (m_result.created.isEmpty() && !m_result.errors.isEmpty()) {
         m_note->setText(m_result.errors.first());
         return;

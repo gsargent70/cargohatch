@@ -86,7 +86,21 @@ public:
     // RenameInArchive renames items inside an archive (ARC-03); Copy and
     // Move into a folder inside an archive add to it, and Delete (or Trash)
     // of items inside one takes them out of it.
-    enum class Kind { Copy, Move, Trash, Delete, Link, Extract, Archive, RenameInArchive };
+    // NewFolderInArchive makes the sources, paths inside an archive, as
+    // folders; DuplicateInArchive copies the sources, items inside an
+    // archive, beside themselves under free names (ARC-16).
+    enum class Kind {
+        Copy,
+        Move,
+        Trash,
+        Delete,
+        Link,
+        Extract,
+        Archive,
+        RenameInArchive,
+        NewFolderInArchive,
+        DuplicateInArchive
+    };
     // What a link made by Kind::Link is.
     enum class LinkType { Symbolic, Relative, Hard };
 
@@ -189,6 +203,22 @@ public:
     using PasswordResolver = std::function<bool(const QString &archive)>;
     void setPasswordResolver(PasswordResolver resolver) { m_passwordResolver = std::move(resolver); }
 
+    // ARC-03: an archive written again with changes.
+    struct Rewrite {
+        QString archive;
+        // Paths inside, with what's under them.
+        QSet<QString> remove;
+        // Old path inside to new, with what's under it.
+        QHash<QString, QString> renames;
+        // Items on the disk, each to the path inside it goes to. Folders
+        // are added alone; what's in them has entries of its own.
+        QList<QPair<QString, QString>> adds;
+        // New, empty folders, by path inside.
+        QStringList newFolders;
+        // Items copied, with what's under them, to a new path inside.
+        QHash<QString, QString> copies;
+    };
+
     void run();
     // Safe to call from any thread; stops at the next file or chunk.
     void cancel() { m_cancelled = true; }
@@ -237,17 +267,8 @@ private:
               bool topLevel, Planned &planned);
     bool writeEntry(Archives::Reader &reader, const QString &display, const QString &target, bool append,
                     qint64 size);
-    // ARC-03: an archive written again with changes.
-    struct Rewrite {
-        QString archive;
-        // Paths inside, with what's under them.
-        QSet<QString> remove;
-        // Old path inside to new, with what's under it.
-        QHash<QString, QString> renames;
-        // Items on the disk, each to the path inside it goes to. Folders
-        // are added alone; what's in them has entries of its own.
-        QList<QPair<QString, QString>> adds;
-    };
+    void makeFoldersInArchive();
+    void duplicateInArchive();
     bool rewriteArchive(const Rewrite &rewrite);
     void addIntoArchive(const QString &archive, const QString &inner);
     // Plans `source` going in at `inner`, merging with folders already
@@ -293,6 +314,8 @@ private:
     bool m_ownFolders = false;
     ArchiveOptions m_archiveOptions;
     QString m_renameArchive;
+    // Items extracting left alone, their names being taken (ARC-17).
+    int m_leftAlone = 0;
     QList<QPair<QString, QString>> m_renames;
     QString m_archiveTarget;
     qint64 m_newestSeconds = -1;

@@ -205,6 +205,9 @@ public slots:
     // COPY-17: starts an email with the selected files attached as they
     // are; false, saying why, when nothing can be sent.
     bool emailSelection();
+    // For tests: the removal from an archive started by the last paste of
+    // items cut from one (ARC-17).
+    OperationRunner *lastArchiveRemoval() const;
     // ARC-03: renames items, by name, in the archive folder `tab` shows.
     OperationRunner *renameInArchive(FolderTab *tab, const QList<QPair<QString, QString>> &names);
     // ARC-02: makes an archive of the selection in its folder, with the
@@ -481,6 +484,7 @@ private:
     QAction *m_extractHere, *m_extractToFolder, *m_extractToOther;
     QAction *m_createArchive = nullptr;
     QAction *m_extractTo = nullptr;
+    QPointer<OperationRunner> m_lastArchiveRemoval;
     QMenu *m_renameSelectMenu, *m_deleteOptionsMenu;
     QList<QAction *> m_renameSelectActions;
     // Check boxes in the menus bound to a TabOptions field.

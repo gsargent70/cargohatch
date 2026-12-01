@@ -6564,14 +6564,11 @@ private slots:
         QVERIFY(tab->openPath(root + "/photos.zip/2024"));
         QTRY_COMPARE(tab->itemCount(), 2);
 
-        // Some changes aren't made inside archives yet (ARC-03 has the rest),
-        // and nothing moves out.
+        // Nothing goes straight from one archive into another.
         tab->selectNames({"a.txt"});
         QTRY_COMPARE(tab->selectedPaths().size(), 1);
-        QVERIFY(!w.duplicateSelection());
-        QVERIFY2(tab->statusText().contains("can't be duplicated inside an archive"), qPrintable(tab->statusText()));
-        QVERIFY(!w.copySelection(true, dir.path()));
-        QVERIFY2(tab->statusText().contains("can't be moved out"), qPrintable(tab->statusText()));
+        QVERIFY(!w.copySelection(true, root + "/photos.zip"));
+        QVERIFY2(tab->statusText().contains("straight from one archive into another"), qPrintable(tab->statusText()));
         // It shows in the viewer pane.
         w.setViewerShown(true);
         QTRY_COMPARE(w.viewerPane()->contentText(), QString("a"));
@@ -7722,13 +7719,16 @@ private slots:
         QTRY_COMPARE(tab->itemCount(), 3);
         QVERIFY(!namesIn(root + "/box.zip").contains("c.txt"));
 
-        // Not yet: new folders, duplicates, cutting.
-        w.createFolder();
-        QVERIFY(tab->statusText().contains("New folders can't be made inside an archive"));
+        // Duplicated beside itself.
         tab->selectNames({"a.txt"});
         QTRY_COMPARE(tab->selectedPaths().size(), 1);
-        w.copyToClipboard(true);
-        QVERIFY(tab->statusText().contains("can't be cut out of an archive"));
+        runner = w.duplicateSelection();
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy duplicated(runner, &OperationRunner::finished);
+        QVERIFY(duplicated.wait(5000));
+        QCOMPARE(inside(root + "/box.zip", "a (2).txt"), QByteArray("bbb"));
+        QTRY_COMPARE(tab->selectedPaths(), QStringList{root + "/box.zip/a (2).txt"});
 
         // A kind that can only be read says so.
         QVERIFY(tab->openPath(root + "/old.cpio"));
@@ -7836,6 +7836,117 @@ private slots:
         QVERIFY(!w.emailSelection());
         QVERIFY(tab->statusText().contains("Archive and Email"));
         MainWindow::setMailer({});
+    }
+
+    void archivesMoveItemsOut()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QTemporaryDir cache;
+        const QByteArray before = qgetenv("XDG_CACHE_HOME");
+        qputenv("XDG_CACHE_HOME", cache.path().toUtf8());
+        const QString zip = dir.path() + "/box.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"a.txt", "aaa"}, {"docs/b.txt", "bbb"}, {"c.txt", "ccc"}, {"d.txt", "ddd"}}));
+        const QString out = dir.path() + "/out";
+        QDir().mkpath(out);
+
+        // Moved: out, then gone from the archive.
+        FileOperation move(FileOperation::Kind::Move, {zip + "/a.txt", zip + "/docs"}, out);
+        move.run();
+        QVERIFY2(move.errors().isEmpty(), qPrintable(move.errors().join('\n')));
+        QCOMPARE(read(out + "/a.txt"), QByteArray("aaa"));
+        QCOMPARE(read(out + "/docs/b.txt"), QByteArray("bbb"));
+        QCOMPARE(namesIn(zip), QStringList({"c.txt", "d.txt"}));
+        // Not all of it came out: the archive keeps everything.
+        write(out + "/c.txt", "mine");
+        FileOperation kept(FileOperation::Kind::Move, {zip + "/c.txt", zip + "/d.txt"}, out);
+        kept.setWhenExists(WhenExists::Skip);
+        kept.setUnattended(true);
+        kept.run();
+        QCOMPARE(read(out + "/d.txt"), QByteArray("ddd"));
+        QCOMPARE(namesIn(zip), QStringList({"c.txt", "d.txt"}));
+        QVERIFY(kept.skipped().join(' ').contains("nothing was taken out"));
+        QFile::remove(out + "/c.txt");
+        QFile::remove(out + "/d.txt");
+
+        // Through the window: Move To, and cut and paste.
+        const QString root = canonical(dir.path());
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QVERIFY(tab->openPath(root + "/box.zip"));
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->selectNames({"d.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        OperationRunner *runner = w.copySelection(true, root + "/out");
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy moved(runner, &OperationRunner::finished);
+        QVERIFY(moved.wait(5000));
+        QCOMPARE(read(root + "/out/d.txt"), QByteArray("ddd"));
+        QTRY_COMPARE(tab->itemCount(), 1);
+        tab->selectNames({"c.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        w.copyToClipboard(true);
+        QVERIFY(tab->openPath(root + "/out"));
+        QTRY_COMPARE(tab->itemCount(), 3);
+        runner = w.pasteFiles();
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy pasted(runner, &OperationRunner::finished);
+        QVERIFY(pasted.wait(5000));
+        QCOMPARE(read(root + "/out/c.txt"), QByteArray("ccc"));
+        QTRY_VERIFY(w.lastArchiveRemoval());
+        QTRY_COMPARE(namesIn(root + "/box.zip"), QStringList());
+        qputenv("XDG_CACHE_HOME", before);
+    }
+
+    void archivesNewFoldersAndDuplicates()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QString zip = dir.path() + "/box.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"a.txt", "aaa"}, {"docs/b.txt", "bbb"}, {"run.sh", "#!/bin/sh"}}));
+        // New folders, with the ones leading to them.
+        FileOperation folders(FileOperation::Kind::NewFolderInArchive, {zip + "/new/deep", zip + "/docs/more"});
+        folders.run();
+        QVERIFY2(folders.errors().isEmpty(), qPrintable(folders.errors().join('\n')));
+        QCOMPARE(namesIn(zip), QStringList({"a.txt", "docs/b.txt", "docs/more/", "new/", "new/deep/", "run.sh"}));
+        QCOMPARE(folders.created(), QStringList({zip + "/new/deep", zip + "/docs/more"}));
+        // A file in the way says so.
+        FileOperation clash(FileOperation::Kind::NewFolderInArchive, {zip + "/a.txt"});
+        clash.run();
+        QCOMPARE(clash.errors().size(), 1);
+
+        // Duplicates of a file and a folder, under free names.
+        FileOperation dup(FileOperation::Kind::DuplicateInArchive, {zip + "/a.txt", zip + "/docs", zip + "/run.sh"});
+        dup.run();
+        QVERIFY2(dup.errors().isEmpty(), qPrintable(dup.errors().join('\n')));
+        QCOMPARE(inside(zip, "a (2).txt"), QByteArray("aaa"));
+        QCOMPARE(inside(zip, "docs (2)/b.txt"), QByteArray("bbb"));
+        QVERIFY(namesIn(zip).contains("docs (2)/more/"));
+        QCOMPARE(inside(zip, "a.txt"), QByteArray("aaa"));
+        const QString out = dir.path() + "/out";
+        FileOperation extract(FileOperation::Kind::Extract, {zip}, out);
+        extract.run();
+        QVERIFY(QFileInfo(out + "/run (2).sh").isExecutable());
+        // Again: the next free name.
+        FileOperation again(FileOperation::Kind::DuplicateInArchive, {zip + "/a.txt"});
+        again.run();
+        QCOMPARE(again.created(), QStringList{zip + "/a (3).txt"});
+
+        // A hard link inside a copied folder points into the copy.
+        const QString tar = dir.path() + "/hard.tar";
+        QVERIFY(makeArchive(tar, "pax", {{"d/", {}}, {"d/one.txt", "shared"}, {"d/two.txt", "hardlink:d/one.txt"}}));
+        FileOperation hard(FileOperation::Kind::DuplicateInArchive, {tar + "/d"});
+        hard.run();
+        QVERIFY2(hard.errors().isEmpty(), qPrintable(hard.errors().join('\n')));
+        const QString hardOut = dir.path() + "/hard-out";
+        FileOperation hardExtract(FileOperation::Kind::Extract, {tar}, hardOut);
+        hardExtract.run();
+        QCOMPARE(read(hardOut + "/d (2)/two.txt"), QByteArray("shared"));
+        QCOMPARE(read(hardOut + "/d/two.txt"), QByteArray("shared"));
     }
 
     void encryptedZipsAskForTheirPassword()

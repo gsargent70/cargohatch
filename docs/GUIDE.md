@@ -542,8 +542,16 @@ Zstandard), files can be changed much as in a folder:
   Copy To…. Moving takes the files off the disk once they're in. A name
   that's taken brings the usual choices; folders merge.
 - **Rename:** F2, or Rename Several (names can trade places).
+- **New folders and duplicates:** Create Folder (F7) and Duplicate
+  (Ctrl+D) work inside an archive as in a folder.
 - **Delete:** Delete or Shift+Delete removes items from the archive for
   good, as nothing in an archive can go to the trash.
+- **Move or cut out:** Move to Other Side (F6), Move To…, or Cut and then
+  Paste in CargoHatch take items out of the archive and put them where you
+  paste. They leave the archive only once every one has come out whole:
+  if a name was taken and you skipped it, or something failed, the archive
+  keeps them all. Cut items pasted into another program stay in the
+  archive too.
 
 CargoHatch can't change an archive where it is, so each change writes the
 whole archive again beside the old one, with the progress window, and
@@ -553,9 +561,8 @@ archive that takes a while: a 170 MB zip takes a few seconds for each
 change. A password-protected zip asks for its password, and stays
 protected; everything in it is then protected with AES-256.
 
-Not yet: new folders, duplicates, links, and cutting or moving items out
-of an archive (copy them out, then delete them). A 7z or rar read through
-7-Zip, and kinds such as rar and ISO images, can only be read.
+Links can't be made inside an archive. A 7z or rar read through 7-Zip, a
+set of parts, and kinds such as rar and ISO images can only be read.
 
 ## Favourites and folder aliases
 

@@ -4,6 +4,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
+
 class QCheckBox;
 class QComboBox;
 class QLabel;
@@ -54,6 +56,9 @@ public:
         QStringList suggestions;
         bool several = false;
         CreateFolder::Then then = CreateFolder::Then::Select;
+        // Makes the folders, instead of making them on the disk: inside an
+        // archive, where they're made by an operation afterwards (ARC-16).
+        std::function<CreateFolder::Result(const QString &base, const QStringList &paths)> make;
     };
     CreateFolderDialog(const Setup &setup, QWidget *parent = nullptr);
 
@@ -73,6 +78,7 @@ private:
     void validate();
 
     QString m_base;
+    std::function<CreateFolder::Result(const QString &, const QStringList &)> m_make;
     QComboBox *m_name;
     QPlainTextEdit *m_names;
     QCheckBox *m_several;

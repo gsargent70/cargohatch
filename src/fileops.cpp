@@ -211,7 +211,16 @@ void FileOperation::run() {
     m_total = 0;
     m_fileNumber = 0;
     m_files = 0;
+    m_leftAlone = 0;
 
+    if (m_kind == Kind::NewFolderInArchive || m_kind == Kind::DuplicateInArchive) {
+        if (m_kind == Kind::NewFolderInArchive)
+            makeFoldersInArchive();
+        else
+            duplicateInArchive();
+        emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
+        return;
+    }
     if (m_kind == Kind::RenameInArchive) {
         renameInArchive();
         emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
@@ -228,6 +237,28 @@ void FileOperation::run() {
             emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
             return;
         }
+    }
+    // ARC-17: moving out of an archive is extracting, then taking the items
+    // out of it, but only once every one of them has come out whole.
+    if (m_kind == Kind::Move && !m_sources.isEmpty() &&
+        std::all_of(m_sources.cbegin(), m_sources.cend(), [](const QString &source) {
+            QString inner;
+            return Archives::split(source, nullptr, &inner) && !inner.isEmpty();
+        })) {
+        if (Archives::isInside(m_destination)) {
+            fail(tr("Items can't go straight from one archive into another yet. Copy them out first."));
+            return;
+        }
+        extract(QDir::cleanPath(m_destination));
+        if (m_cancelled)
+            return;
+        if (!m_errors.isEmpty() || !m_skipped.isEmpty() || m_leftAlone > 0) {
+            m_skipped << tr("Not everything came out of the archive, so nothing was taken out of it.");
+            return;
+        }
+        removeFromArchives();
+        emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
+        return;
     }
     if (m_kind == Kind::Copy || m_kind == Kind::Move) {
         QString archive, inner;
@@ -1531,6 +1562,8 @@ void FileOperation::plan(const QString &archive, const QString &inner, const Fil
         int files = 0;
         measure(archive, inner, entry, &bytes, &files);
         advance(bytes, entry.name);
+        // Left where it was: a move out must keep it in the archive.
+        ++m_leftAlone;
         return;
     }
     if (entry.isDir) {
@@ -1664,38 +1697,52 @@ QString joinIn(const QString &folder, const QString &name) {
 
 } // namespace
 
+namespace {
+
+// Whether `path` is taken in `archive` once the changes planned in `r`
+// are made; `entry` gets what's there, when it's there already.
+bool takenIn(const QString &archive, const QString &path, const FileOperation::Rewrite &r, FileEntry *entry) {
+    for (const auto &add : r.adds)
+        if (add.second == path)
+            return true;
+    for (const QString &folder : r.newFolders)
+        if (folder == path)
+            return true;
+    for (const QHash<QString, QString> *moved : {&r.renames, &r.copies})
+        for (auto it = moved->cbegin(); it != moved->cend(); ++it)
+            if (it.value() == path)
+                return true;
+    if (mappedPath(path, r.remove, {}).isEmpty() || r.renames.contains(path))
+        return false;
+    bool found = false;
+    const FileEntry e = Archives::entry(archive, path, &found);
+    if (entry)
+        *entry = e;
+    return found;
+}
+
+// "name (2).ext", "name (3).ext"… in `folder` of `archive`, the first free.
+QString freeIn(const QString &archive, const QString &folder, const QString &name, const FileOperation::Rewrite &r) {
+    const int dot = int(name.lastIndexOf('.'));
+    const QString stem = dot > 0 ? name.left(dot) : name;
+    const QString extension = dot > 0 ? name.mid(dot) : QString();
+    for (int n = 2;; ++n) {
+        const QString candidate = joinIn(folder, QStringLiteral("%1 (%2)%3").arg(stem).arg(n).arg(extension));
+        if (!takenIn(archive, candidate, r, nullptr))
+            return candidate;
+    }
+}
+
+} // namespace
+
 bool FileOperation::planAdd(const QString &archive, const QString &source, const QString &inner, Rewrite &r) {
     const Stat s = statOf(source);
     if (!s.ok) {
         fail(tr("%1 is no longer there.").arg(source));
         return false;
     }
-    // What's in the archive, after the changes planned so far.
-    auto taken = [&](const QString &path, FileEntry *entry) {
-        bool found = false;
-        for (const auto &add : std::as_const(r.adds))
-            if (add.second == path)
-                return true;
-        for (auto it = r.renames.cbegin(); it != r.renames.cend(); ++it)
-            if (it.value() == path)
-                return true;
-        if (mappedPath(path, r.remove, {}).isEmpty() || r.renames.contains(path))
-            return false;
-        const FileEntry e = Archives::entry(archive, path, &found);
-        if (entry)
-            *entry = e;
-        return found;
-    };
-    auto freeIn = [&](const QString &folder, const QString &name) {
-        const int dot = name.lastIndexOf('.');
-        const QString stem = dot > 0 ? name.left(dot) : name;
-        const QString extension = dot > 0 ? name.mid(dot) : QString();
-        for (int n = 2;; ++n) {
-            const QString candidate = joinIn(folder, QStringLiteral("%1 (%2)%3").arg(stem).arg(n).arg(extension));
-            if (!taken(candidate, nullptr))
-                return candidate;
-        }
-    };
+    auto taken = [&](const QString &path, FileEntry *entry) { return takenIn(archive, path, r, entry); };
+    auto free = [&](const QString &folder, const QString &name) { return freeIn(archive, folder, name, r); };
     auto children = [&](const QString &at) {
         bool all = true;
         for (const QString &name : entriesOf(source))
@@ -1757,11 +1804,11 @@ bool FileOperation::planAdd(const QString &archive, const QString &source, const
                     return false;
                 }
             } else {
-                target = freeIn(folder, name);
+                target = free(folder, name);
             }
             break;
         case WhenExists::RenameOld:
-            r.renames.insert(target, freeIn(folder, name));
+            r.renames.insert(target, free(folder, name));
             break;
         default:
             // Skip, or nothing to resume in an archive.
@@ -1805,6 +1852,12 @@ bool FileOperation::rewriteArchive(const Rewrite &r) {
         bytes += s.isFile() ? s.st.st_size : 0;
         files += s.isDir() ? 0 : 1;
     }
+    for (auto it = r.copies.cbegin(); it != r.copies.cend(); ++it) {
+        bool found = false;
+        const FileEntry entry = Archives::entry(r.archive, it.key(), &found);
+        if (found)
+            measure(r.archive, it.key(), entry, &bytes, &files);
+    }
     const qint64 doneBefore = m_done;
     m_total += bytes;
     m_files += files;
@@ -1831,30 +1884,11 @@ bool FileOperation::rewriteArchive(const Rewrite &r) {
         return abandon();
     }
 
-    // What's there already, changed as asked.
-    Archives::Reader reader(r.archive, {}, &m_cancelled);
+    // Copies an item the reader is on to `to`, its contents too.
     QByteArray buffer(int(kChunk), Qt::Uninitialized);
-    while (reader.next()) {
-        if (!waitWhilePaused())
-            return abandon();
-        const QString inner = reader.inner();
-        if (inner.isEmpty())
-            continue;
+    auto copyEntry = [&](Archives::Reader &reader, const QString &inner, const QString &to, const QString &hardLink) {
         const bool isFile = !reader.isDir() && !reader.isLink() && reader.hardLinkTarget().isEmpty();
         const qint64 size = isFile ? reader.size() : 0;
-        const QString to = mappedPath(inner, r.remove, r.renames);
-        if (to.isEmpty()) {
-            advance(size, {});
-            continue;
-        }
-        QString hardLink;
-        if (!reader.hardLinkTarget().isEmpty()) {
-            hardLink = mappedPath(reader.hardLinkTarget(), r.remove, r.renames);
-            if (hardLink.isEmpty()) {
-                fail(tr("%1 shares its contents with an item being removed, so it can't be kept.").arg(inner));
-                continue;
-            }
-        }
         struct stat st {};
         const uint permissionBits = reader.permissions();
         st.st_mode = (reader.isDir() ? S_IFDIR : reader.isLink() ? S_IFLNK : S_IFREG) |
@@ -1873,32 +1907,108 @@ bool FileOperation::rewriteArchive(const Rewrite &r) {
         startFile(r.archive + '/' + inner, size);
         if (!writer.add(to, st, reader.linkTarget(), hardLink)) {
             fail(tr("Couldn't write %1: %2").arg(r.archive, writer.error()));
-            return abandon();
+            return false;
         }
         if (!isFile)
-            continue;
+            return true;
         for (;;) {
             if (!waitWhilePaused())
-                return abandon();
+                return false;
             m_skipCurrent = false;
             const qint64 got = reader.read(buffer.data(), buffer.size());
             if (got == 0)
-                break;
+                return true;
             if (got < 0) {
                 fail(tr("Couldn't read %1: %2").arg(r.archive + '/' + inner, reader.error()));
-                return abandon();
+                return false;
             }
             if (!writer.write(buffer.constData(), got)) {
                 fail(tr("Couldn't write %1: %2").arg(r.archive, writer.error()));
-                return abandon();
+                return false;
             }
             m_fileDone += got;
             advance(got, nameIn(inner));
         }
+    };
+
+    // What's there already, changed as asked.
+    {
+        Archives::Reader reader(r.archive, {}, &m_cancelled);
+        while (reader.next()) {
+            if (!waitWhilePaused())
+                return abandon();
+            const QString inner = reader.inner();
+            if (inner.isEmpty())
+                continue;
+            const QString to = mappedPath(inner, r.remove, r.renames);
+            if (to.isEmpty()) {
+                const bool isFile = !reader.isDir() && !reader.isLink() && reader.hardLinkTarget().isEmpty();
+                advance(isFile ? reader.size() : 0, {});
+                continue;
+            }
+            QString hardLink;
+            if (!reader.hardLinkTarget().isEmpty()) {
+                hardLink = mappedPath(reader.hardLinkTarget(), r.remove, r.renames);
+                if (hardLink.isEmpty()) {
+                    fail(tr("%1 shares its contents with an item being removed, so it can't be kept.").arg(inner));
+                    continue;
+                }
+            }
+            if (!copyEntry(reader, inner, to, hardLink))
+                return abandon();
+        }
+        if (!reader.error().isEmpty()) {
+            fail(reader.error());
+            return abandon();
+        }
     }
-    if (!reader.error().isEmpty()) {
-        fail(reader.error());
-        return abandon();
+    // Copies, read again, as each item's contents can be written only once
+    // in a pass (ARC-16).
+    if (!r.copies.isEmpty()) {
+        auto copyOf = [&](const QString &inner) {
+            QString best;
+            for (auto it = r.copies.cbegin(); it != r.copies.cend(); ++it)
+                if (isUnder(inner, it.key()) && it.key().size() > best.size())
+                    best = it.key();
+            return best.isEmpty() ? QString() : r.copies.value(best) + inner.mid(best.size());
+        };
+        Archives::Reader reader(r.archive, {}, &m_cancelled);
+        while (reader.next()) {
+            if (!waitWhilePaused())
+                return abandon();
+            const QString inner = reader.inner();
+            const QString to = inner.isEmpty() ? QString() : copyOf(inner);
+            if (to.isEmpty())
+                continue;
+            QString hardLink;
+            if (!reader.hardLinkTarget().isEmpty()) {
+                // Within the copy, to the copy; otherwise to the original.
+                hardLink = copyOf(reader.hardLinkTarget());
+                if (hardLink.isEmpty())
+                    hardLink = mappedPath(reader.hardLinkTarget(), r.remove, r.renames);
+            }
+            if (!copyEntry(reader, inner, to, hardLink))
+                return abandon();
+        }
+        if (!reader.error().isEmpty()) {
+            fail(reader.error());
+            return abandon();
+        }
+    }
+    // New folders.
+    for (const QString &folder : r.newFolders) {
+        struct stat st {};
+        st.st_mode = S_IFDIR | 0755;
+        st.st_nlink = 1;
+        st.st_uid = ::getuid();
+        st.st_gid = ::getgid();
+        st.st_mtim = timespec{time_t(QDateTime::currentSecsSinceEpoch()), 0};
+        st.st_atim = st.st_mtim;
+        st.st_ctim = st.st_mtim;
+        if (!writer.add(folder, st)) {
+            fail(tr("Couldn't write %1: %2").arg(r.archive, writer.error()));
+            return abandon();
+        }
     }
     // Then what's new.
     for (const auto &add : r.adds)
@@ -2016,4 +2126,63 @@ void FileOperation::renameInArchive() {
     if (!r.renames.isEmpty() && rewriteArchive(r))
         for (const QString &to : std::as_const(r.renames))
             m_created << r.archive + '/' + to;
+}
+
+void FileOperation::makeFoldersInArchive() {
+    Rewrite r;
+    for (const QString &source : m_sources) {
+        QString archive, inner;
+        if (!Archives::split(source, &archive, &inner) || inner.isEmpty()) {
+            fail(tr("%1 isn't inside an archive.").arg(source));
+            continue;
+        }
+        if (!r.archive.isEmpty() && archive != r.archive) {
+            fail(tr("Folders can be made in one archive at a time."));
+            return;
+        }
+        r.archive = archive;
+        // With the folders leading to it, as on the disk.
+        QStringList chain;
+        for (QString at = inner; !at.isEmpty(); at = parentIn(at))
+            chain.prepend(at);
+        for (const QString &at : std::as_const(chain)) {
+            FileEntry entry;
+            if (takenIn(archive, at, r, &entry)) {
+                if (at == inner && !entry.isDir)
+                    fail(tr("%1 already exists.").arg(archive + '/' + at));
+                continue;
+            }
+            r.newFolders << at;
+        }
+        m_created << source;
+    }
+    if (r.newFolders.isEmpty() || !rewriteArchive(r))
+        m_created.clear();
+}
+
+void FileOperation::duplicateInArchive() {
+    Rewrite r;
+    for (const QString &source : m_sources) {
+        QString archive, inner;
+        if (!Archives::split(source, &archive, &inner) || inner.isEmpty()) {
+            fail(tr("%1 isn't inside an archive.").arg(source));
+            continue;
+        }
+        if (!r.archive.isEmpty() && archive != r.archive) {
+            fail(tr("Items can be duplicated in one archive at a time."));
+            return;
+        }
+        r.archive = archive;
+        bool found = false;
+        Archives::entry(archive, inner, &found);
+        if (!found) {
+            fail(tr("%1 is no longer there.").arg(source));
+            continue;
+        }
+        const QString copy = freeIn(archive, parentIn(inner), nameIn(inner), r);
+        r.copies.insert(inner, copy);
+        m_created << archive + '/' + copy;
+    }
+    if (r.copies.isEmpty() || !rewriteArchive(r))
+        m_created.clear();
 }

@@ -2373,12 +2373,8 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
         activeTab()->showError(tr("Select the items to copy or move first."));
         return nullptr;
     }
-    // Out of an archive, copying is extracting (ARC-04); moving out isn't
-    // done yet.
-    if (move && source->isInArchive()) {
-        activeTab()->showError(tr("Files can't be moved out of an archive yet. Copy them out, then delete them."));
-        return nullptr;
-    }
+    // Out of an archive, copying is extracting (ARC-04), and moving is
+    // extracting and then taking them out of it (ARC-17).
     QString target = folder;
     if (target.isEmpty()) {
         FolderTab *destination = from ? partnerTab() : destinationTab();
@@ -2401,9 +2397,9 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
     }
     if (move && source->refuseIfReadOnly())
         return nullptr;
-    const auto kind = source->isInArchive() ? FileOperation::Kind::Extract
-                      : move                 ? FileOperation::Kind::Move
-                                             : FileOperation::Kind::Copy;
+    const auto kind = move                    ? FileOperation::Kind::Move
+                      : source->isInArchive() ? FileOperation::Kind::Extract
+                                              : FileOperation::Kind::Copy;
     return startOperation(new FileOperation(kind, paths, target), source);
 }
 
@@ -2424,12 +2420,19 @@ void MainWindow::copySelectionTo(bool move, FolderTab *from) {
 
 OperationRunner *MainWindow::duplicateSelection() {
     FolderTab *tab = activeTab();
-    if (tab->isInArchive()) {
-        tab->showError(tr("Items can't be duplicated inside an archive yet."));
-        return nullptr;
-    }
     if (tab->refuseIfReadOnly())
         return nullptr;
+    // ARC-16: beside themselves inside the archive, written again.
+    if (tab->isInArchive()) {
+        const QStringList paths = tab->selectedPaths();
+        if (paths.isEmpty()) {
+            tab->showError(tr("Select the items to duplicate first."));
+            return nullptr;
+        }
+        OperationRunner *runner = startOperation(new FileOperation(FileOperation::Kind::DuplicateInArchive, paths), tab);
+        selectCreated(runner, tab);
+        return runner;
+    }
     const QStringList paths = tab->selectedPaths();
     if (paths.isEmpty()) {
         tab->showError(tr("Select the items to duplicate first."));
@@ -2495,14 +2498,22 @@ void MainWindow::showBriefly(const QString &message) {
     statusBar()->showMessage(message, 4000);
 }
 
+namespace {
+
+// ARC-17: the private copies of items cut from an archive, and the items
+// they stand for.
+QHash<QString, QString> s_cutFromArchive;
+
+} // namespace
+
+OperationRunner *MainWindow::lastArchiveRemoval() const {
+    return m_lastArchiveRemoval.data();
+}
+
 void MainWindow::copyToClipboard(bool cut) {
     // Cut files are moved by the paste.
     if (cut && activeTab()->refuseIfReadOnly())
         return;
-    if (cut && activeTab()->isInArchive()) {
-        activeTab()->showError(tr("Files can't be cut out of an archive yet. Copy them, then delete them."));
-        return;
-    }
     QStringList paths = activeTab()->selectedPaths();
     if (paths.isEmpty())
         return;
@@ -2516,6 +2527,13 @@ void MainWindow::copyToClipboard(bool cut) {
         if (!error.isEmpty() || paths.isEmpty()) {
             activeTab()->showError(error.isEmpty() ? tr("Nothing could be taken out of the archive.") : error);
             return;
+        }
+        // ARC-17: cut, they leave the archive once a paste here has moved
+        // these copies; pasted elsewhere, the archive stays as it is.
+        if (cut) {
+            const QStringList items = activeTab()->selectedPaths();
+            for (int i = 0; i < paths.size() && i < items.size(); ++i)
+                s_cutFromArchive.insert(paths.at(i), items.at(i));
         }
     }
     FileClipboard::instance()->setFiles(paths, cut);
@@ -2566,6 +2584,25 @@ OperationRunner *MainWindow::pasteFiles(const QString &folder) {
     if (files.cut)
         connect(runner, &OperationRunner::finished, FileClipboard::instance(),
                 [files] { FileClipboard::instance()->movedAway(files); });
+    QStringList fromArchive;
+    if (files.cut)
+        for (const QString &path : files.paths)
+            if (s_cutFromArchive.contains(path))
+                fromArchive << s_cutFromArchive.value(path);
+    if (!fromArchive.isEmpty()) {
+        QPointer<FolderTab> guard = tab;
+        connect(runner, &OperationRunner::finished, this, [this, guard, files, fromArchive](FileOperation *op) {
+            for (const QString &path : files.paths)
+                s_cutFromArchive.remove(path);
+            if (op->isCancelled() || !op->errors().isEmpty() || !op->skipped().isEmpty()) {
+                if (guard)
+                    guard->showError(tr("Not everything was pasted, so nothing was taken out of the archive."));
+                return;
+            }
+            auto *remove = new FileOperation(FileOperation::Kind::Delete, fromArchive);
+            m_lastArchiveRemoval = OperationRunner::start(remove, this);
+        });
+    }
     return runner;
 }
 
@@ -2995,13 +3032,19 @@ void MainWindow::openTerminal(const QString &folder) {
 
 void MainWindow::createFolder() {
     FolderTab *tab = activeTab();
-    if (tab->isInArchive()) {
-        tab->showError(tr("New folders can't be made inside an archive yet. Copy a folder in instead."));
-        return;
-    }
     if (tab->refuseIfReadOnly())
         return;
     CreateFolderDialog::Setup setup;
+    // ARC-16: inside an archive the names are only gathered here, and an
+    // operation writes the archive again with them afterwards.
+    QStringList inArchive;
+    if (tab->isInArchive())
+        setup.make = [&inArchive](const QString &, const QStringList &paths) {
+            inArchive = paths;
+            CreateFolder::Result result;
+            result.created = paths;
+            return result;
+        };
     setup.base = tab->currentPath();
     setup.several = m_options.createSeveral;
     setup.then = CreateFolder::thenFromId(m_options.createThen);
@@ -3014,6 +3057,14 @@ void MainWindow::createFolder() {
     if (dialog.exec() != QDialog::Accepted)
         return;
 
+    if (tab->isInArchive()) {
+        QStringList sources;
+        for (const QString &path : std::as_const(inArchive))
+            sources << tab->currentPath() + '/' + path;
+        if (!sources.isEmpty())
+            selectCreated(startOperation(new FileOperation(FileOperation::Kind::NewFolderInArchive, sources), tab), tab);
+        return;
+    }
     const CreateFolder::Result &result = dialog.result();
     TabOptions options = m_options;
     options.createSeveral = dialog.isSeveral();
