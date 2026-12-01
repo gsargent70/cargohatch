@@ -17,6 +17,8 @@
   into them, rename inside them (F2 and Rename Several), and delete from
   them. Each change writes the archive again beside the old one and puts
   it in place once it's whole, so a stopped change leaves it as it was.
+- A file opened from inside a zip, 7z or tar archive can be edited in its
+  application: each save puts it back into the archive.
 - Inside zip, 7z and tar archives, Create Folder and Duplicate work too,
   and items can be moved or cut out: they leave the archive once every one
   has come out whole.

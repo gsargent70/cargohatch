@@ -208,6 +208,9 @@ public slots:
     // For tests: the removal from an archive started by the last paste of
     // items cut from one (ARC-17).
     OperationRunner *lastArchiveRemoval() const;
+    // ARC-15: the files opened from archives, which go back in when saved.
+    // One for the whole program, as an editor can outlast the window.
+    static class Checkouts *checkouts();
     // ARC-03: renames items, by name, in the archive folder `tab` shows.
     OperationRunner *renameInArchive(FolderTab *tab, const QList<QPair<QString, QString>> &names);
     // ARC-02: makes an archive of the selection in its folder, with the

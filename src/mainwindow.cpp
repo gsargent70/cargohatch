@@ -31,6 +31,7 @@
 #include <QLineEdit>
 
 #include "archivedialog.h"
+#include "checkouts.h"
 #include "aboutdialog.h"
 #include "shortcutsdialog.h"
 #include "guidewindow.h"
@@ -2506,6 +2507,28 @@ QHash<QString, QString> s_cutFromArchive;
 
 } // namespace
 
+Checkouts *MainWindow::checkouts() {
+    static QPointer<Checkouts> instance;
+    if (instance)
+        return instance;
+    instance = new Checkouts(qApp);
+    QObject::connect(instance, &Checkouts::changed, qApp, [](const QString &copy, const QString &item) {
+        QString archive;
+        Archives::split(item, &archive);
+        auto *operation = new FileOperation(FileOperation::Kind::Copy, {copy}, QFileInfo(item).path());
+        operation->setWhenExists(WhenExists::Replace);
+        auto *window = qobject_cast<MainWindow *>(QApplication::activeWindow());
+        OperationRunner *runner = OperationRunner::start(operation, window);
+        QObject::connect(runner, &OperationRunner::finished, qApp, [item, archive](FileOperation *done) {
+            auto *shown = qobject_cast<MainWindow *>(QApplication::activeWindow());
+            if (shown && done->errors().isEmpty())
+                shown->showBriefly(tr("%1 was saved back into %2.")
+                                       .arg(QFileInfo(item).fileName(), QFileInfo(archive).fileName()));
+        });
+    });
+    return instance;
+}
+
 OperationRunner *MainWindow::lastArchiveRemoval() const {
     return m_lastArchiveRemoval.data();
 }
@@ -2791,14 +2814,24 @@ OperationRunner *MainWindow::openFromArchive(FolderTab *tab, const QStringList &
     auto *operation = new FileOperation(FileOperation::Kind::Extract, paths, folder);
     OperationRunner *runner = OperationRunner::start(operation, this);
     QPointer<FolderTab> guard = tab;
-    connect(runner, &OperationRunner::finished, this, [guard](FileOperation *op) {
+    connect(runner, &OperationRunner::finished, this, [guard, paths](FileOperation *op) {
         QStringList failed;
         for (const QString &path : op->created()) {
-            // Changes would be lost with the folder, so it's plain they
-            // can't be saved there.
-            QFile::setPermissions(path, QFile::permissions(path) &
-                                            ~(QFile::WriteOwner | QFile::WriteUser | QFile::WriteGroup |
-                                              QFile::WriteOther));
+            // ARC-15: a file from an archive that can be changed goes back
+            // in when it's saved. Otherwise changes would be lost with the
+            // folder, so it's plain they can't be saved there.
+            QString item;
+            for (const QString &candidate : paths)
+                if (QFileInfo(candidate).fileName() == QFileInfo(path).fileName())
+                    item = candidate;
+            QString archive;
+            if (!item.isEmpty() && QFileInfo(path).isFile() && Archives::split(item, &archive) &&
+                Archives::canChange(archive))
+                checkouts()->add(path, item);
+            else
+                QFile::setPermissions(path, QFile::permissions(path) &
+                                                ~(QFile::WriteOwner | QFile::WriteUser | QFile::WriteGroup |
+                                                  QFile::WriteOther));
             if (!FolderTab::openFile(path))
                 failed << QFileInfo(path).fileName();
         }

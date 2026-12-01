@@ -13,6 +13,17 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### ARC-15: editing a file inside an archive (unreleased)
+
+- [ ] Double-click a text file inside a zip, change it in your editor
+      (Neovim, and a graphical one) and save: the status bar says it was
+      saved back into the zip, and the zip has the new text.
+- [ ] Save twice more, quickly: the zip ends with the last version.
+- [ ] Do the same with a picture in an image editor, and a document in
+      LibreOffice, which save in their own ways.
+- [ ] Close the CargoHatch window while the editor is still open, save,
+      and check the zip.
+
 ### ARC-16, ARC-17: folders, duplicates and moving out (unreleased)
 
 - [ ] Inside a zip: F7 makes a folder (try `a/b` and `{one,two}` with

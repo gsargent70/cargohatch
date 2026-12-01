@@ -41,6 +41,7 @@
 #include "imageviewer.h"
 #include "archives.h"
 #include "archivedialog.h"
+#include "checkouts.h"
 #include "passwordprompt.h"
 
 #include <archive.h>
@@ -6825,13 +6826,14 @@ private slots:
         QCOMPARE(read(files.paths.first()), QByteArray("a"));
         QVERIFY(!files.cut);
 
-        // Opening one takes it out, read-only, and opens that.
+        // Opening one takes it out and opens that; from a zip it can be
+        // saved, and goes back in (ARC-15).
         tab->openName("a.txt");
         QTRY_COMPARE(opened.size(), 1);
         QVERIFY(opened.first().startsWith(cache.path() + "/cargohatch/from-archives/"));
         QCOMPARE(QFileInfo(opened.first()).fileName(), QString("a.txt"));
         QCOMPARE(read(opened.first()), QByteArray("a"));
-        QVERIFY(!QFileInfo(opened.first()).isWritable());
+        QVERIFY(QFileInfo(opened.first()).isWritable());
         // Several at once too.
         opened.clear();
         tab->selectNames({"a.txt", "b.txt"});
@@ -7947,6 +7949,58 @@ private slots:
         hardExtract.run();
         QCOMPARE(read(hardOut + "/d (2)/two.txt"), QByteArray("shared"));
         QCOMPARE(read(hardOut + "/d/two.txt"), QByteArray("shared"));
+    }
+
+    void windowsCheckOutOfArchives()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QTemporaryDir cache;
+        const QByteArray before = qgetenv("XDG_CACHE_HOME");
+        qputenv("XDG_CACHE_HOME", cache.path().toUtf8());
+        const QString zip = dir.path() + "/box.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"notes.txt", "first draft"}, {"docs/plan.txt", "plan"}}));
+        QVERIFY(makeArchive(dir.path() + "/old.cpio", "cpio", {{"c.txt", "c"}}));
+        const QString root = canonical(dir.path());
+        QStringList opened;
+        FolderTab::setOpener([&](const QString &path) {
+            opened << path;
+            return true;
+        });
+        MainWindow::checkouts()->setSettleTime(50);
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+
+        // Opened, edited and saved: the archive has the new version.
+        OperationRunner *runner = w.openFromArchive(tab, {root + "/box.zip/docs/plan.txt"});
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy done(runner, &OperationRunner::finished);
+        QVERIFY(done.wait(5000));
+        QCOMPARE(opened.size(), 1);
+        QVERIFY(QFileInfo(opened.first()).isWritable());
+        write(opened.first(), "second draft");
+        QTRY_COMPARE_WITH_TIMEOUT(inside(root + "/box.zip", "docs/plan.txt"), QByteArray("second draft"), 10000);
+        // Saved the way many editors do: a new file renamed over it.
+        write(opened.first() + ".tmp", "third draft");
+        QVERIFY(::rename(QFile::encodeName(opened.first() + ".tmp").constData(),
+                         QFile::encodeName(opened.first()).constData()) == 0);
+        QTRY_COMPARE_WITH_TIMEOUT(inside(root + "/box.zip", "docs/plan.txt"), QByteArray("third draft"), 10000);
+        QCOMPARE(inside(root + "/box.zip", "notes.txt"), QByteArray("first draft"));
+        QVERIFY(!namesIn(root + "/box.zip").contains("docs/plan.txt.tmp"));
+
+        // From a kind that can only be read: read-only, and left alone.
+        runner = w.openFromArchive(tab, {root + "/old.cpio/c.txt"});
+        runner->setQuiet(true);
+        QSignalSpy readOnly(runner, &OperationRunner::finished);
+        QVERIFY(readOnly.wait(5000));
+        QCOMPARE(opened.size(), 2);
+        QVERIFY(!QFileInfo(opened.last()).isWritable());
+        FolderTab::setOpener({});
+        qputenv("XDG_CACHE_HOME", before);
     }
 
     void encryptedZipsAskForTheirPassword()

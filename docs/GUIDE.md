@@ -452,9 +452,12 @@ the selected items inside the archive you're in:
   isn't there yet is made.
 
 Opening a file inside an archive takes it out into a private folder and
-opens it in its application. That copy is read-only, as changes to it
-wouldn't go back into the archive; save it somewhere else to keep your
-changes. Dragging files out of an archive, or copying them to the
+opens it in its application. In a zip, 7z or tar archive, which can be
+changed, you can edit it there: each time the application saves it,
+CargoHatch puts it back into the archive, and the status bar says so.
+From other kinds, such as rar and ISO images, the copy is read-only, as
+changes couldn't go back in; save it somewhere else to keep them.
+Dragging files out of an archive, or copying them to the
 clipboard, takes them out the same way, so any application can have them;
 that's up to 256 MB at once, as the window waits meanwhile. The private
 copies are tidied away after a day.
