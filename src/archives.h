@@ -45,6 +45,58 @@ FileEntry entry(const QString &archive, const QString &inner, bool *found, QStri
 // when nothing could be read, and `whole` whether all of it was.
 QByteArray read(const QString &archive, const QString &inner, qint64 maxBytes, QString *error, bool *whole = nullptr);
 
+// Reads an archive from start to end, one item at a time, for extracting
+// many items in one pass (ARC-04). Not for sharing between threads.
+class Reader {
+public:
+    explicit Reader(const QString &archive);
+    ~Reader();
+    Reader(const Reader &) = delete;
+    Reader &operator=(const Reader &) = delete;
+
+    // Moves to the next item; false at the end, or when the archive can't
+    // be read any further, which error() then says.
+    bool next();
+    // The item's path inside, cleaned; empty for one to leave alone.
+    QString inner() const;
+    bool isDir() const;
+    bool isLink() const;
+    // What a symbolic link points to, as written in the archive.
+    QString linkTarget() const;
+    // For a hard link: the earlier item, by its path inside, whose
+    // contents it shares; empty otherwise.
+    QString hardLinkTarget() const;
+    bool isEncrypted() const;
+    qint64 size() const;
+    // Permission bits, 0 when the archive doesn't say.
+    uint permissions() const;
+    // Seconds and nanoseconds since 1970, or `known` false.
+    qint64 modified(long *nanoseconds, bool *known) const;
+    // The item's contents, in pieces: bytes read, 0 at its end, -1 on an
+    // error, which error() then says until the next item.
+    qint64 read(char *buffer, qint64 size);
+    QString error() const { return m_error; }
+
+private:
+    void *m_archive = nullptr;
+    void *m_entry = nullptr;
+    QString m_path;
+    QString m_error;
+    // Nothing more can be read.
+    bool m_broken = false;
+};
+
+// ARC-10: a new, empty folder only this user can get into, for files taken
+// out of archives to be opened, dragged or pasted elsewhere. It's under the
+// cache folder, as /tmp is often in memory. Empty on failure, with `error`
+// saying why.
+QString privateFolder(QString *error = nullptr);
+// Where those folders are made.
+QString privateFolderBase();
+// Removes the ones more than a day old: whatever had them open has long
+// finished with them.
+void tidyPrivateFolders();
+
 // Forgets what's been read, for tests.
 void clearCache();
 

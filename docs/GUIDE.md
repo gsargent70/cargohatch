@@ -413,9 +413,8 @@ OpenDocument and EPUB files, still open in their applications.
 Inside an archive you can sort, filter and find as in any folder, and the
 viewer pane, QuickShow and the image viewer show what's in its files. The
 status bar says when you're in one. For now, archives are read-only:
-nothing in them can be changed, and files can't yet be copied, dragged or
-opened from them. A damaged archive, or one protected by a password, says
-so in the status bar.
+nothing in them can be changed or moved out. A damaged archive, or one
+protected by a password, says so in the status bar.
 
 A compressed tar has to be read from the start, so a big one takes a
 moment the first time; moving around inside it afterwards is quick.
@@ -423,6 +422,34 @@ Thumbnails aren't shown inside compressed tars, for the same reason.
 
 To open archives in their applications instead, turn off **Settings → Open
 Archives as Folders**.
+
+### Taking files out of archives
+
+Copying files out of an archive, to the other side or with **Copy To…**,
+extracts them, with the usual progress window and the usual choices when a
+name is already taken. The archive is read through once, however many
+files you take.
+
+**File → Extract** works on the selected archives, several at once, or on
+the selected items inside the archive you're in:
+
+- **Here** puts what's in them in the folder the archive is in.
+- **To a New Folder** puts each archive's contents in a new folder beside
+  it, named after it: `photos.zip` goes into `photos`. An archive that
+  holds a single folder already isn't put in another one.
+- **To the Other Side** puts them in the other side's folder.
+
+Opening a file inside an archive takes it out into a private folder and
+opens it in its application. That copy is read-only, as changes to it
+wouldn't go back into the archive; save it somewhere else to keep your
+changes. Dragging files out of an archive, or copying them to the
+clipboard, takes them out the same way, so any application can have them;
+that's up to 256 MB at once, as the window waits meanwhile. The private
+copies are tidied away after a day.
+
+Symbolic links in an archive are made last, so nothing in an archive can
+use one of its own links to put a file outside the folder you chose, and
+names that try to climb out with `..` are left out.
 
 ## Favourites and folder aliases
 

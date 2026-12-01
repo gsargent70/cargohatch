@@ -9,6 +9,7 @@
 #include <QSettings>
 #include <QStyleFactory>
 
+#include "archives.h"
 #include "folderaliases.h"
 #include "listermanager.h"
 #include "taboptions.h"
@@ -63,6 +64,8 @@ int main(int argc, char *argv[]) {
 
     const QStringList args = parser.positionalArguments();
     FolderAliases::setUser(TabOptions::load(settings).aliases);
+    // Files taken out of archives to be opened, from earlier days (ARC-10).
+    Archives::tidyPrivateFolders();
     ListerManager listers(&settings);
     // The remembered window comes back as it was; a folder given on the
     // command line opens in its active tab.

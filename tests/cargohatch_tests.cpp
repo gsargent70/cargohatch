@@ -125,12 +125,24 @@ static bool makeArchive(const QString &path, const char *format, const QList<QPa
         archive_entry *e = archive_entry_new();
         const bool folder = file.first.endsWith('/');
         archive_entry_set_pathname_utf8(e, file.first.toUtf8().constData());
-        archive_entry_set_filetype(e, folder ? AE_IFDIR : AE_IFREG);
-        archive_entry_set_perm(e, folder ? 0755 : 0644);
-        archive_entry_set_size(e, folder ? 0 : file.second.size());
+        // Contents of "symlink:x" or "hardlink:x" make a link to x (ARC-04).
+        const bool symlink = file.second.startsWith("symlink:");
+        const bool hardlink = file.second.startsWith("hardlink:");
+        if (symlink) {
+            archive_entry_set_filetype(e, AE_IFLNK);
+            archive_entry_set_symlink(e, file.second.mid(8).constData());
+        } else if (hardlink) {
+            archive_entry_set_filetype(e, AE_IFREG);
+            archive_entry_set_hardlink(e, file.second.mid(9).constData());
+        } else {
+            archive_entry_set_filetype(e, folder ? AE_IFDIR : AE_IFREG);
+        }
+        const bool executable = file.first.endsWith(".sh");
+        archive_entry_set_perm(e, folder || executable ? 0755 : 0644);
+        archive_entry_set_size(e, folder || symlink || hardlink ? 0 : file.second.size());
         archive_entry_set_mtime(e, 1700000000, 0);
         archive_write_header(a, e);
-        if (!folder)
+        if (!folder && !symlink && !hardlink)
             archive_write_data(a, file.second.constData(), size_t(file.second.size()));
         archive_entry_free(e);
     }
@@ -6544,16 +6556,14 @@ private slots:
         QVERIFY(tab->openPath(root + "/photos.zip/2024"));
         QTRY_COMPARE(tab->itemCount(), 2);
 
-        // Nothing inside can be changed, taken out or opened yet.
+        // Nothing inside can be changed, or moved out.
         tab->selectNames({"a.txt"});
         QTRY_COMPARE(tab->selectedPaths().size(), 1);
         QVERIFY(!w.deleteSelection(false));
         QVERIFY(tab->statusText().contains("can't be changed"));
-        QVERIFY(!w.copySelection(false, dir.path()));
-        QVERIFY(tab->statusText().contains("can't be copied"));
-        tab->openName("a.txt");
-        QVERIFY(opened.isEmpty());
-        // But it shows in the viewer pane.
+        QVERIFY(!w.copySelection(true, dir.path()));
+        QVERIFY2(tab->statusText().contains("can't be moved out"), qPrintable(tab->statusText()));
+        // It shows in the viewer pane.
         w.setViewerShown(true);
         QTRY_COMPARE(w.viewerPane()->contentText(), QString("a"));
 
@@ -6573,6 +6583,270 @@ private slots:
         options.browseArchives = true;
         w.setTabOptions(options);
         FolderTab::setOpener({});
+    }
+
+    void archivesExtractInOnePass()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QString zip = dir.path() + "/photos.zip";
+        QVERIFY(makeArchive(zip, "zip",
+                            {{"readme.txt", "inside"}, {"2024/a.txt", "aaa"}, {"2024/deep/b.txt", "bb"},
+                             {"run.sh", "#!/bin/sh"}, {"empty/", {}}, {"../escape.txt", "no"}}));
+        const QString out = dir.path() + "/out";
+
+        // The whole archive, folders only implied by names included.
+        FileOperation all(FileOperation::Kind::Extract, {zip}, out);
+        QSignalSpy progress(&all, &FileOperation::progress);
+        all.run();
+        QVERIFY2(all.errors().isEmpty(), qPrintable(all.errors().join('\n')));
+        QCOMPARE(read(out + "/readme.txt"), QByteArray("inside"));
+        QCOMPARE(read(out + "/2024/a.txt"), QByteArray("aaa"));
+        QCOMPARE(read(out + "/2024/deep/b.txt"), QByteArray("bb"));
+        QVERIFY(QFileInfo(out + "/empty").isDir());
+        QVERIFY(!QFileInfo::exists(dir.path() + "/escape.txt"));
+        QVERIFY(!QFileInfo::exists(out + "/escape.txt"));
+        // Dates and permissions come with them.
+        QCOMPARE(QFileInfo(out + "/readme.txt").lastModified().toSecsSinceEpoch(), 1700000000);
+        QVERIFY(QFileInfo(out + "/run.sh").isExecutable());
+        QVERIFY(!QFileInfo(out + "/readme.txt").isExecutable());
+        QCOMPARE(toSet(all.created()),
+                 QSet<QString>({out + "/readme.txt", out + "/2024", out + "/run.sh", out + "/empty"}));
+        QVERIFY(!progress.isEmpty());
+        QCOMPARE(progress.last().at(0).toLongLong(), qint64(6 + 3 + 2 + 9));
+        QCOMPARE(progress.last().at(1).toLongLong(), qint64(6 + 3 + 2 + 9));
+
+        // Again: the names are taken, and the policy decides.
+        write(out + "/2024/a.txt", "mine");
+        FileOperation skip(FileOperation::Kind::Extract, {zip + "/2024"}, out);
+        skip.setWhenExists(WhenExists::Skip);
+        skip.run();
+        QVERIFY(skip.errors().isEmpty());
+        QCOMPARE(read(out + "/2024/a.txt"), QByteArray("mine"));
+        FileOperation rename(FileOperation::Kind::Extract, {zip + "/2024/a.txt", zip + "/readme.txt"}, out + "/2024");
+        rename.setWhenExists(WhenExists::RenameNew);
+        rename.run();
+        QCOMPARE(read(out + "/2024/a (2).txt"), QByteArray("aaa"));
+        QCOMPARE(read(out + "/2024/readme.txt"), QByteArray("inside"));
+        // Asked, with the item in the archive as the incoming one.
+        FileOperation ask(FileOperation::Kind::Extract, {zip + "/readme.txt"}, out);
+        QList<FileOperation::Conflict> asked;
+        ask.setResolver([&](const FileOperation::Conflict &c) {
+            asked << c;
+            FileOperation::Resolution r;
+            r.action = WhenExists::Replace;
+            return r;
+        });
+        write(out + "/readme.txt", "old and longer");
+        ask.run();
+        QCOMPARE(asked.size(), 1);
+        QCOMPARE(asked.first().source, zip + "/readme.txt");
+        QCOMPARE(asked.first().sourceSize, 6);
+        QCOMPARE(read(out + "/readme.txt"), QByteArray("inside"));
+
+        // What isn't in it, or isn't an archive, says so.
+        write(dir.path() + "/plain.txt", "x");
+        FileOperation missing(FileOperation::Kind::Extract, {zip + "/nothere.txt", dir.path() + "/plain.txt"}, out);
+        missing.run();
+        QCOMPARE(missing.errors().size(), 2);
+    }
+
+    void archivesExtractToFoldersOfTheirOwn()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QVERIFY(makeArchive(dir.path() + "/loose.tar.gz", "pax", {{"a.txt", "a"}, {"b.txt", "b"}}, "gzip"));
+        QVERIFY(makeArchive(dir.path() + "/tidy.zip", "zip", {{"tidy/", {}}, {"tidy/c.txt", "c"}}));
+        QCOMPARE(FileOperation::folderNameFor("/x/loose.tar.gz"), QString("loose"));
+        QCOMPARE(FileOperation::folderNameFor("/x/tidy.zip"), QString("tidy"));
+        QCOMPARE(FileOperation::folderNameFor("/x/odd.name.7z"), QString("odd.name"));
+
+        FileOperation op(FileOperation::Kind::Extract, {dir.path() + "/loose.tar.gz", dir.path() + "/tidy.zip"},
+                         dir.path());
+        op.setExtractToOwnFolders(true);
+        op.run();
+        QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+        QCOMPARE(read(dir.path() + "/loose/a.txt"), QByteArray("a"));
+        QCOMPARE(read(dir.path() + "/loose/b.txt"), QByteArray("b"));
+        // A single folder isn't put in another.
+        QCOMPARE(read(dir.path() + "/tidy/c.txt"), QByteArray("c"));
+        QVERIFY(!QFileInfo::exists(dir.path() + "/tidy/tidy"));
+        QCOMPARE(toSet(op.created()),
+                 QSet<QString>({dir.path() + "/loose", dir.path() + "/tidy"}));
+
+        // A taken folder name is merged into, like copying, or gets a new
+        // name when the user is asked and says so.
+        FileOperation again(FileOperation::Kind::Extract, {dir.path() + "/loose.tar.gz"}, dir.path());
+        again.setExtractToOwnFolders(true);
+        again.setAskBeforeMerging(true);
+        again.setResolver([](const FileOperation::Conflict &c) {
+            FileOperation::Resolution r;
+            r.action = c.sourceIsDir ? WhenExists::RenameNew : WhenExists::Skip;
+            return r;
+        });
+        again.run();
+        QCOMPARE(read(dir.path() + "/loose (2)/a.txt"), QByteArray("a"));
+    }
+
+    void archivesExtractLinksSafely()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QTemporaryDir elsewhere;
+        // A link pointing out, then a file written "through" it: the file
+        // must land beside the link, never where it points.
+        QVERIFY(makeArchive(dir.path() + "/links.tar", "pax",
+                            {{"data.txt", "shared"}, {"same.txt", "hardlink:data.txt"},
+                             {"out", "symlink:" + elsewhere.path().toUtf8()}, {"rel", "symlink:data.txt"}}));
+        const QString out = dir.path() + "/out";
+        FileOperation op(FileOperation::Kind::Extract, {dir.path() + "/links.tar"}, out);
+        op.run();
+        QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+        QCOMPARE(read(out + "/same.txt"), QByteArray("shared"));
+        QCOMPARE(QFileInfo(out + "/rel").symLinkTarget(), out + "/data.txt");
+        QVERIFY(QFileInfo(out + "/out").isSymLink());
+
+        QVERIFY(makeArchive(dir.path() + "/sneaky.tar", "pax",
+                            {{"door", "symlink:" + elsewhere.path().toUtf8()}, {"door/planted.txt", "gotcha"}}));
+        FileOperation sneaky(FileOperation::Kind::Extract, {dir.path() + "/sneaky.tar"}, dir.path() + "/s");
+        sneaky.setWhenExists(WhenExists::Replace);
+        sneaky.run();
+        QVERIFY(!QFileInfo::exists(elsewhere.path() + "/planted.txt"));
+    }
+
+    void archivesHandFilesOver()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QTemporaryDir cache;
+        const QByteArray before = qgetenv("XDG_CACHE_HOME");
+        qputenv("XDG_CACHE_HOME", cache.path().toUtf8());
+        const QString zip = dir.path() + "/photos.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"2024/a.txt", "aaa"}, {"big.bin", QByteArray(4096, 'x')}}));
+
+        QString error;
+        const QStringList got = FileOperation::extractForHandOff({zip + "/2024"}, 1 << 20, &error);
+        QVERIFY2(error.isEmpty(), qPrintable(error));
+        QCOMPARE(got.size(), 1);
+        QVERIFY(got.first().startsWith(cache.path() + "/cargohatch/from-archives/"));
+        QCOMPARE(read(got.first() + "/a.txt"), QByteArray("aaa"));
+        QCOMPARE(QFile::permissions(QFileInfo(got.first()).path()) & (QFile::ReadOther | QFile::ReadGroup),
+                 QFile::Permissions());
+        // Too much at once is refused.
+        QVERIFY(FileOperation::extractForHandOff({zip + "/big.bin"}, 1000, &error).isEmpty());
+        QVERIFY(error.contains("more than"));
+
+        // Old ones are tidied away; today's stay.
+        const QString old = Archives::privateFolder();
+        QVERIFY(!old.isEmpty());
+        QCOMPARE(QProcess::execute("touch", {"-d", "3 days ago", old}), 0);
+        Archives::tidyPrivateFolders();
+        QVERIFY(!QFileInfo::exists(old));
+        QVERIFY(QFileInfo::exists(got.first()));
+
+        if (before.isNull())
+            qunsetenv("XDG_CACHE_HOME");
+        else
+            qputenv("XDG_CACHE_HOME", before);
+    }
+
+    void windowsTakeFilesOutOfArchives()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QTemporaryDir cache;
+        const QByteArray before = qgetenv("XDG_CACHE_HOME");
+        qputenv("XDG_CACHE_HOME", cache.path().toUtf8());
+        QVERIFY(makeArchive(dir.path() + "/photos.zip", "zip",
+                            {{"readme.txt", "inside"}, {"2024/a.txt", "a"}, {"2024/b.txt", "b"}}));
+        QVERIFY(makeArchive(dir.path() + "/more.tar.xz", "pax", {{"c.txt", "c"}, {"d.txt", "d"}}, "xz"));
+        QDir().mkpath(dir.path() + "/right");
+        const QString root = canonical(dir.path());
+        QStringList opened;
+        FolderTab::setOpener([&](const QString &path) {
+            opened << path;
+            return true;
+        });
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+
+        // Extract Here and To a New Folder, on several archives at once.
+        tab->selectNames({"photos.zip", "more.tar.xz", "right"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 3);
+        OperationRunner *runner = w.extractSelection(MainWindow::ExtractTo::NewFolder);
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy done(runner, &OperationRunner::finished);
+        QVERIFY(done.wait(5000));
+        QCOMPARE(read(root + "/photos/2024/a.txt"), QByteArray("a"));
+        QCOMPARE(read(root + "/more/c.txt"), QByteArray("c"));
+        QTRY_COMPARE(toSet(tab->selectedPaths()),
+                     QSet<QString>({root + "/photos", root + "/more"}));
+        tab->selectNames({"more.tar.xz"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        runner = w.extractSelection(MainWindow::ExtractTo::Here);
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy here(runner, &OperationRunner::finished);
+        QVERIFY(here.wait(5000));
+        QCOMPARE(read(root + "/d.txt"), QByteArray("d"));
+        tab->selectNames({"readme.txt"});
+        QVERIFY(!w.extractSelection(MainWindow::ExtractTo::Here));
+        QVERIFY(tab->statusText().contains("Select the archives"));
+
+        // Copying out of a browsed archive extracts.
+        QVERIFY(tab->openPath(root + "/photos.zip/2024"));
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->selectNames({"b.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        runner = w.copySelection(false, root + "/right");
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy copied(runner, &OperationRunner::finished);
+        QVERIFY(copied.wait(5000));
+        QCOMPARE(read(root + "/right/b.txt"), QByteArray("b"));
+
+        // Copied to the clipboard, they're taken out to a private folder.
+        tab->selectNames({"a.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        w.copyToClipboard(false);
+        const FileClipboard::Files files = FileClipboard::instance()->files();
+        QCOMPARE(files.paths.size(), 1);
+        QVERIFY(files.paths.first().startsWith(cache.path()));
+        QCOMPARE(read(files.paths.first()), QByteArray("a"));
+        QVERIFY(!files.cut);
+
+        // Opening one takes it out, read-only, and opens that.
+        tab->openName("a.txt");
+        QTRY_COMPARE(opened.size(), 1);
+        QVERIFY(opened.first().startsWith(cache.path() + "/cargohatch/from-archives/"));
+        QCOMPARE(QFileInfo(opened.first()).fileName(), QString("a.txt"));
+        QCOMPARE(read(opened.first()), QByteArray("a"));
+        QVERIFY(!QFileInfo(opened.first()).isWritable());
+        // Several at once too.
+        opened.clear();
+        tab->selectNames({"a.txt", "b.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 2);
+        w.openSelection(tab);
+        QTRY_COMPARE(opened.size(), 2);
+
+        // Extract Here inside an archive puts the chosen items beside it.
+        runner = w.extractSelection(MainWindow::ExtractTo::Here);
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy beside(runner, &OperationRunner::finished);
+        QVERIFY(beside.wait(5000));
+        QCOMPARE(read(root + "/a.txt"), QByteArray("a"));
+
+        FolderTab::setOpener({});
+        FileClipboard::instance()->setFiles({}, false);
+        if (before.isNull())
+            qunsetenv("XDG_CACHE_HOME");
+        else
+            qputenv("XDG_CACHE_HOME", before);
     }
 
     void cameraRawShowsItsPreview()
@@ -8044,6 +8318,7 @@ private:
     }
 
     static QString canonical(const QString &path) { return QFileInfo(path).canonicalFilePath(); }
+    static QSet<QString> toSet(const QStringList &list) { return QSet<QString>(list.begin(), list.end()); }
 
     // Drags `paths` from another program over `area` to `pos` and lets go.
     // True if the drop was taken.

@@ -6,9 +6,16 @@
   gzip, bzip2, xz, zstd and others), ISO images, cpio, cab, lha and xar.
   Go in and out as with any folder, or type a path that goes inside one;
   the viewer pane, QuickShow and the image viewer show what's in its files.
-  For now nothing in an archive can be changed, copied out or opened.
+  For now nothing in an archive can be changed.
   Settings → Open Archives as Folders turns this off. CargoHatch now needs
   `libarchive`, which every Arch system already has.
+- Files come out of archives: File → Extract puts the contents of the
+  selected archives here, in a new folder named after each, or on the other
+  side, with the progress window and the usual choices when a name is
+  taken. Copying out of an archive you're browsing extracts too. Opening a
+  file inside one opens a read-only copy taken out to a private folder,
+  and dragging or copying to the clipboard hand other applications real
+  files the same way.
 
 ## 0.5.0 (2026-11-30)
 

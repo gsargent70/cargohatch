@@ -36,6 +36,9 @@ class MainWindow : public QMainWindow, private FavoriteMenus::Receiver, public F
     Q_OBJECT
 
 public:
+    // Where Extract puts things (ARC-04).
+    enum class ExtractTo { Here, NewFolder, OtherSide };
+
     enum class Layout { SideBySide, Stacked };
     // LST-27: the parts of the window the keyboard can be put in.
     enum class Part { LeftFiles, RightFiles, Tree, Location, Viewer };
@@ -183,6 +186,14 @@ public slots:
     // IDEA-11: opens `tab`'s selected items: files in their applications,
     // folders in new tabs after it. Asks first if there are many.
     void openSelection(FolderTab *tab);
+    // ARC-10: takes files out of an archive into a private folder and opens
+    // them in their applications. They're read-only there, as changes
+    // wouldn't go back into the archive.
+    OperationRunner *openFromArchive(FolderTab *tab, const QStringList &paths);
+    // ARC-04: extracts the selected archives, or the selected items inside
+    // one, into the folder the archive is in, into a new folder there named
+    // after the archive, or into the other side's folder.
+    OperationRunner *extractSelection(ExtractTo where);
     // FCMD-01.
     void createFolder();
     // REN-03..REN-10: Rename Several, for the selected names.
@@ -446,6 +457,8 @@ private:
     QList<QAction *> m_dropActions;
     bool m_describingDrop = false;
     QAction *m_rename, *m_openTerminal;
+    QMenu *m_extractMenu = nullptr;
+    QAction *m_extractHere, *m_extractToFolder, *m_extractToOther;
     QMenu *m_renameSelectMenu, *m_deleteOptionsMenu;
     QList<QAction *> m_renameSelectActions;
     // Check boxes in the menus bound to a TabOptions field.

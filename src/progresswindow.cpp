@@ -92,7 +92,8 @@ void SpeedGraph::paintEvent(QPaintEvent *) {
 ProgressWindow::ProgressWindow(FileOperation *operation, QWidget *parent)
     : QDialog(parent),
       m_operation(operation),
-      m_bytes(operation->kind() == FileOperation::Kind::Copy || operation->kind() == FileOperation::Kind::Move),
+      m_bytes(operation->kind() == FileOperation::Kind::Copy || operation->kind() == FileOperation::Kind::Move ||
+              operation->kind() == FileOperation::Kind::Extract),
       m_action(new QLabel(this)),
       m_route(new QLabel(this)),
       m_fileBar(new QProgressBar(this)),
@@ -182,6 +183,7 @@ QString ProgressWindow::verb() const {
     case FileOperation::Kind::Trash: return tr("Moving to Trash");
     case FileOperation::Kind::Delete: return tr("Deleting");
     case FileOperation::Kind::Link: return tr("Creating links");
+    case FileOperation::Kind::Extract: return tr("Extracting");
     }
     return {};
 }

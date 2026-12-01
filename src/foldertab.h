@@ -148,10 +148,8 @@ public:
     // Whether files here can't be changed, for either reason.
     bool refusesChanges() const { return m_readOnly || m_inArchive; }
     // ARC-01: whether the tab shows the inside of an archive. Files in one
-    // can be looked at, but not yet taken out or opened.
+    // can be looked at and taken out, but not changed.
     bool isInArchive() const { return m_inArchive; }
-    // Shows why, and returns true, when files can't be taken from here.
-    bool refuseIfInArchive();
     // Whether opening an archive goes into it, as a folder (on by default).
     static void setBrowseArchives(bool browse);
     static bool browsesArchives();
@@ -282,6 +280,8 @@ signals:
     void newTabRequested(const QString &path);
     // Enter, or Open, on several selected items (IDEA-11).
     void openSelectionRequested();
+    // Files inside an archive to be taken out and opened (ARC-10).
+    void openFromArchiveRequested(const QStringList &paths);
     // The cursor or the selection moved, so previewPath() may have changed.
     void previewChanged();
     // Items in `folder` were renamed, each from its old name to its new one

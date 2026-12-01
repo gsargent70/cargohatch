@@ -30,6 +30,7 @@
 
 #include "breadcrumb.h"
 #include "fileclipboard.h"
+#include "fileops.h"
 #include "filedrag.h"
 #include "folderaliases.h"
 #include "filesortproxy.h"
@@ -432,19 +433,12 @@ void FolderTab::setReadOnly(bool readOnly) {
 
 bool FolderTab::refuseIfReadOnly() {
     if (m_inArchive) {
-        setError(tr("Files inside an archive can't be changed yet."));
+        setError(tr("Files inside an archive can't be changed yet. They can be copied out."));
         return true;
     }
     if (!m_readOnly)
         return false;
     setError(tr("This tab is read-only. Turn that off under Tabs → Lock Tab to change files here."));
-    return true;
-}
-
-bool FolderTab::refuseIfInArchive() {
-    if (!m_inArchive)
-        return false;
-    setError(tr("Files can't be copied or opened from inside an archive yet. Space shows them in QuickShow."));
     return true;
 }
 
@@ -629,8 +623,10 @@ void FolderTab::activate(const QModelIndex &index) {
     }
     if (m_fileHandler && m_fileHandler(path, mimeName))
         return;
-    if (refuseIfInArchive())
+    if (m_inArchive) {
+        emit openFromArchiveRequested({path});
         return;
+    }
     if (!openFile(path))
         setError(tr("No application is set up to open %1.").arg(QFileInfo(path).fileName()));
 }
@@ -1258,11 +1254,25 @@ QRect FolderTab::nameRect(const QModelIndex &index) const {
 }
 
 void FolderTab::startDrag() {
-    const QStringList paths = selectedPaths();
-    if (paths.isEmpty() || refuseIfInArchive())
+    QStringList paths = selectedPaths();
+    if (paths.isEmpty())
         return;
     const QModelIndex first = m_proxy->mapFromSource(m_model->index(m_model->rowOf(QFileInfo(paths.first()).fileName()), 0));
-    FileDrag::start(fileView(), paths, first.data(Qt::DecorationRole).value<QIcon>(), m_readOnly);
+    const QIcon icon = first.data(Qt::DecorationRole).value<QIcon>();
+    if (m_inArchive) {
+        // Whatever takes them needs real files: they're taken out first,
+        // into a private folder, and only copied from there (ARC-10).
+        QString error;
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        paths = FileOperation::extractForHandOff(paths, FileOperation::kHandOffLimit, &error);
+        QApplication::restoreOverrideCursor();
+        if (!error.isEmpty() || paths.isEmpty()) {
+            setError(error.isEmpty() ? tr("Nothing could be taken out of the archive.") : error);
+            return;
+        }
+    }
+    // Copies taken out of an archive are only copied: they're tidied away.
+    FileDrag::start(fileView(), paths, icon, m_readOnly, m_inArchive);
 }
 
 void FolderTab::acceptDrops(QAbstractItemView *view) {

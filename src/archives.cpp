@@ -8,6 +8,8 @@
 #include <QMimeDatabase>
 #include <QMutex>
 #include <QSet>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -369,6 +371,136 @@ QByteArray read(const QString &archivePath, const QString &inner, qint64 maxByte
     }
     archive_read_free(a);
     return data;
+}
+
+Reader::Reader(const QString &archivePath) : m_path(archivePath) {
+    bool opened = false;
+    archive *a = openArchive(archivePath, &opened);
+    m_archive = a;
+    if (!opened) {
+        m_error = describe(a, archivePath);
+        m_broken = true;
+    }
+}
+
+Reader::~Reader() {
+    archive_read_free(static_cast<archive *>(m_archive));
+}
+
+bool Reader::next() {
+    if (m_broken)
+        return false;
+    m_error.clear();
+    auto *a = static_cast<archive *>(m_archive);
+    archive_entry *e = nullptr;
+    const int status = archive_read_next_header(a, &e);
+    if (status == ARCHIVE_EOF) {
+        m_entry = nullptr;
+        return false;
+    }
+    if (status < ARCHIVE_WARN) {
+        m_entry = nullptr;
+        m_error = describe(a, m_path);
+        m_broken = true;
+        return false;
+    }
+    m_entry = e;
+    return true;
+}
+
+QString Reader::inner() const {
+    return m_entry ? clean(entryName(static_cast<archive_entry *>(m_entry))) : QString();
+}
+
+bool Reader::isDir() const {
+    return m_entry && archive_entry_filetype(static_cast<archive_entry *>(m_entry)) == AE_IFDIR;
+}
+
+bool Reader::isLink() const {
+    return m_entry && archive_entry_filetype(static_cast<archive_entry *>(m_entry)) == AE_IFLNK;
+}
+
+QString Reader::linkTarget() const {
+    if (!m_entry)
+        return {};
+    auto *e = static_cast<archive_entry *>(m_entry);
+    if (const char *utf8 = archive_entry_symlink_utf8(e))
+        return QString::fromUtf8(utf8);
+    const char *target = archive_entry_symlink(e);
+    return target ? QFile::decodeName(target) : QString();
+}
+
+QString Reader::hardLinkTarget() const {
+    if (!m_entry)
+        return {};
+    auto *e = static_cast<archive_entry *>(m_entry);
+    if (const char *utf8 = archive_entry_hardlink_utf8(e))
+        return clean(QString::fromUtf8(utf8));
+    const char *target = archive_entry_hardlink(e);
+    return target ? clean(QFile::decodeName(target)) : QString();
+}
+
+bool Reader::isEncrypted() const {
+    return m_entry && archive_entry_is_encrypted(static_cast<archive_entry *>(m_entry));
+}
+
+qint64 Reader::size() const {
+    auto *e = static_cast<archive_entry *>(m_entry);
+    return e && archive_entry_size_is_set(e) ? archive_entry_size(e) : 0;
+}
+
+uint Reader::permissions() const {
+    return m_entry ? uint(archive_entry_perm(static_cast<archive_entry *>(m_entry))) : 0;
+}
+
+qint64 Reader::modified(long *nanoseconds, bool *known) const {
+    auto *e = static_cast<archive_entry *>(m_entry);
+    *known = e && archive_entry_mtime_is_set(e);
+    *nanoseconds = *known ? archive_entry_mtime_nsec(e) : 0;
+    return *known ? qint64(archive_entry_mtime(e)) : 0;
+}
+
+qint64 Reader::read(char *buffer, qint64 size) {
+    auto *a = static_cast<archive *>(m_archive);
+    const la_ssize_t got = archive_read_data(a, buffer, size_t(size));
+    if (got < 0) {
+        const char *why = archive_error_string(a);
+        m_error = why ? QString::fromUtf8(why) : tr("The archive is damaged.");
+        return -1;
+    }
+    return got;
+}
+
+QString privateFolderBase() {
+    return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) +
+           QStringLiteral("/cargohatch/from-archives");
+}
+
+QString privateFolder(QString *error) {
+    const QString base = privateFolderBase();
+    if (!QDir().mkpath(base)) {
+        if (error)
+            *error = tr("Couldn't create the folder %1.").arg(base);
+        return {};
+    }
+    QFile::setPermissions(base, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    // Made readable by its owner only.
+    QTemporaryDir folder(base + QStringLiteral("/XXXXXX"));
+    if (!folder.isValid()) {
+        if (error)
+            *error = tr("Couldn't create a folder in %1: %2").arg(base, folder.errorString());
+        return {};
+    }
+    folder.setAutoRemove(false);
+    return folder.path();
+}
+
+void tidyPrivateFolders() {
+    const QDateTime before = QDateTime::currentDateTime().addDays(-1);
+    QDir base(privateFolderBase());
+    for (const QFileInfo &folder : base.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden))
+        if (!folder.isSymLink() && folder.lastModified() < before)
+            QDir(folder.filePath()).removeRecursively();
 }
 
 void clearCache() {

@@ -118,6 +118,7 @@ signals:
     void tabClosed(FolderTab *tab, int index);
     void lastTabCloseRequested();
     void openSelectionRequested(FolderTab *tab);
+    void openFromArchiveRequested(FolderTab *tab, const QStringList &paths);
     // A picture was opened while TabOptions::picturesInViewer is on.
     void viewPictureRequested(FolderTab *tab, const QString &path);
     // The user asked to link the tab at `index` with the other side's

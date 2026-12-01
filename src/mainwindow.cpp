@@ -171,6 +171,8 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         });
         connect(display, &FileDisplay::lastTabCloseRequested, this, [this, side] { closeLastTab(side); });
         connect(display, &FileDisplay::openSelectionRequested, this, &MainWindow::openSelection);
+        connect(display, &FileDisplay::openFromArchiveRequested, this,
+                [this](FolderTab *tab, const QStringList &paths) { openFromArchive(tab, paths); });
         connect(display, &FileDisplay::viewPictureRequested, this,
                 [this](FolderTab *tab, const QString &path) { viewPictures(tab, path); });
         connect(display, &FileDisplay::tabPathChanged, this,
@@ -640,6 +642,10 @@ void MainWindow::createActions() {
     m_rename = action(m_fileMenu, {QKeySequence(Qt::Key_F2)}, [this] { activeTab()->startRename(); });
     m_renameSeveral = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F2)}, [this] { renameSeveral(); });
     m_duplicate = action(m_fileMenu, {QKeySequence(Qt::CTRL | Qt::Key_D)}, [this] { duplicateSelection(); });
+    m_extractMenu = m_fileMenu->addMenu(QString());
+    m_extractHere = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::Here); });
+    m_extractToFolder = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::NewFolder); });
+    m_extractToOther = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::OtherSide); });
     m_fileMenu->addSeparator();
     m_trash = action(m_fileMenu, {QKeySequence(Qt::Key_Delete)}, [this] { deleteSelection(false); });
     m_deleteForever = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_Delete)}, [this] { deleteSelection(true); });
@@ -1905,6 +1911,8 @@ void MainWindow::updateChrome() {
     const bool items = tab->itemCount() > 0;
     for (QAction *a : {m_cut, m_copy, m_duplicate, m_trash, m_deleteForever})
         a->setEnabled(selected);
+    m_extractMenu->setEnabled(selected);
+    m_extractToOther->setEnabled(m_dual);
     updateTransferActions();
     m_rename->setEnabled(items);
     m_renameSeveral->setEnabled(selected);
@@ -2093,6 +2101,10 @@ void MainWindow::retranslate() {
     m_rename->setText(tr("Rename"));
     m_renameSeveral->setText(tr("Rename Several…"));
     m_duplicate->setText(tr("Duplicate"));
+    m_extractMenu->setTitle(tr("Extract"));
+    m_extractHere->setText(tr("Here"));
+    m_extractToFolder->setText(tr("To a New Folder"));
+    m_extractToOther->setText(tr("To the Other Side"));
     m_newWindow->setText(tr("New Window"));
     m_closeWindow->setText(tr("Close Window"));
     m_quit->setText(tr("Quit"));
@@ -2327,7 +2339,7 @@ OperationRunner *MainWindow::startOperation(FileOperation *operation, FolderTab 
     OperationRunner *runner = OperationRunner::start(operation, this);
     // A copy leaves its items behind, deselected, so the next command
     // doesn't act on them by accident; Reselect Previous brings them back.
-    if (operation->kind() == FileOperation::Kind::Copy) {
+    if (operation->kind() == FileOperation::Kind::Copy || operation->kind() == FileOperation::Kind::Extract) {
         QPointer<FolderTab> tab = source;
         const QString folder = source->currentPath();
         connect(runner, &OperationRunner::finished, source, [tab, folder](FileOperation *op) {
@@ -2351,8 +2363,12 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
         activeTab()->showError(tr("Select the items to copy or move first."));
         return nullptr;
     }
-    if (source->refuseIfInArchive())
+    // Out of an archive, copying is extracting (ARC-04); moving would take
+    // them out of it, which can't be done yet.
+    if (move && source->isInArchive()) {
+        activeTab()->showError(tr("Files can't be moved out of an archive yet, as it can't be changed. Copy them instead."));
         return nullptr;
+    }
     QString target = folder;
     if (target.isEmpty()) {
         FolderTab *destination = from ? partnerTab() : destinationTab();
@@ -2370,7 +2386,9 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
     }
     if (move && source->refuseIfReadOnly())
         return nullptr;
-    const auto kind = move ? FileOperation::Kind::Move : FileOperation::Kind::Copy;
+    const auto kind = source->isInArchive() ? FileOperation::Kind::Extract
+                      : move                 ? FileOperation::Kind::Move
+                                             : FileOperation::Kind::Copy;
     return startOperation(new FileOperation(kind, paths, target), source);
 }
 
@@ -2461,11 +2479,21 @@ void MainWindow::copyToClipboard(bool cut) {
     // Cut files are moved by the paste.
     if (cut && activeTab()->refuseIfReadOnly())
         return;
-    if (activeTab()->refuseIfInArchive())
-        return;
-    const QStringList paths = activeTab()->selectedPaths();
+    QStringList paths = activeTab()->selectedPaths();
     if (paths.isEmpty())
         return;
+    if (activeTab()->isInArchive()) {
+        // Pasting needs real files, here or in another application: they're
+        // taken out into a private folder first (ARC-10).
+        QString error;
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        paths = FileOperation::extractForHandOff(paths, FileOperation::kHandOffLimit, &error);
+        QApplication::restoreOverrideCursor();
+        if (!error.isEmpty() || paths.isEmpty()) {
+            activeTab()->showError(error.isEmpty() ? tr("Nothing could be taken out of the archive.") : error);
+            return;
+        }
+    }
     FileClipboard::instance()->setFiles(paths, cut);
     showBriefly(cut ? tr("%n items cut. Paste moves them.", "", int(paths.size()))
                     : tr("%n items copied. Paste puts copies in a folder.", "", int(paths.size())));
@@ -2631,7 +2659,7 @@ void MainWindow::openSelection(FolderTab *tab) {
     const QStringList paths = tab->selectedPaths();
     if (paths.size() == 1)
         tab->openName(QFileInfo(paths.first()).fileName());
-    if (paths.size() < 2 || tab->refuseIfInArchive())
+    if (paths.size() < 2)
         return;
     if (paths.size() > kOpenWithoutAsking) {
         QMessageBox box(QMessageBox::Question, tr("Open"), tr("Open %n items?", "", int(paths.size())),
@@ -2645,12 +2673,24 @@ void MainWindow::openSelection(FolderTab *tab) {
     }
     QStringList failed;
     QStringList folders;
+    QStringList inArchive;
     for (const QString &path : paths) {
-        if (QFileInfo(path).isDir())
+        if (tab->isInArchive()) {
+            bool found = false;
+            QString archive, inner;
+            Archives::split(path, &archive, &inner);
+            if (Archives::entry(archive, inner, &found).isDir)
+                folders << path;
+            else
+                inArchive << path;
+        } else if (QFileInfo(path).isDir()) {
             folders << path;
-        else if (!FolderTab::openFile(path))
+        } else if (!FolderTab::openFile(path)) {
             failed << QFileInfo(path).fileName();
+        }
     }
+    if (!inArchive.isEmpty())
+        openFromArchive(tab, inArchive);
     // The folders in order after the tab, showing the first of them.
     const int side = sideOf(tab);
     if (!folders.isEmpty() && side >= 0) {
@@ -2670,6 +2710,79 @@ void MainWindow::openSelection(FolderTab *tab) {
         tab->showError(tr("No application is set up to open %1.").arg(failed.first()));
     else if (!failed.isEmpty())
         tab->showError(tr("%n items couldn't be opened, as no application is set up for them.", "", int(failed.size())));
+}
+
+OperationRunner *MainWindow::openFromArchive(FolderTab *tab, const QStringList &paths) {
+    QString error;
+    const QString folder = Archives::privateFolder(&error);
+    if (folder.isEmpty()) {
+        tab->showError(error);
+        return nullptr;
+    }
+    auto *operation = new FileOperation(FileOperation::Kind::Extract, paths, folder);
+    OperationRunner *runner = OperationRunner::start(operation, this);
+    QPointer<FolderTab> guard = tab;
+    connect(runner, &OperationRunner::finished, this, [guard](FileOperation *op) {
+        QStringList failed;
+        for (const QString &path : op->created()) {
+            // Changes would be lost with the folder, so it's plain they
+            // can't be saved there.
+            QFile::setPermissions(path, QFile::permissions(path) &
+                                            ~(QFile::WriteOwner | QFile::WriteUser | QFile::WriteGroup |
+                                              QFile::WriteOther));
+            if (!FolderTab::openFile(path))
+                failed << QFileInfo(path).fileName();
+        }
+        if (guard && failed.size() == 1)
+            guard->showError(tr("No application is set up to open %1.").arg(failed.first()));
+        else if (guard && !failed.isEmpty())
+            guard->showError(
+                tr("%n items couldn't be opened, as no application is set up for them.", "", int(failed.size())));
+    });
+    return runner;
+}
+
+OperationRunner *MainWindow::extractSelection(ExtractTo where) {
+    FolderTab *tab = activeTab();
+    const QStringList selected = tab->selectedPaths();
+    QStringList sources;
+    QString folder = tab->currentPath();
+    if (tab->isInArchive()) {
+        // The chosen items, beside the archive they're in.
+        sources = selected;
+        QString archive;
+        Archives::split(folder, &archive);
+        folder = QFileInfo(archive).absolutePath();
+    } else {
+        for (const QString &path : selected)
+            if (QFileInfo(path).isFile() && Archives::isArchive(path))
+                sources << path;
+    }
+    if (sources.isEmpty()) {
+        tab->showError(tr("Select the archives to extract first."));
+        return nullptr;
+    }
+    if (where == ExtractTo::OtherSide) {
+        FolderTab *destination = destinationTab();
+        if (!destination) {
+            tab->showError(tr("There's no other side to extract to. Turn on Dual Display."));
+            return nullptr;
+        }
+        if (destination->refusesChanges()) {
+            tab->showError(destination->isInArchive() ? tr("Files can't be put into an archive yet.")
+                                                      : tr("The other side is read-only."));
+            return nullptr;
+        }
+        folder = destination->currentPath();
+    } else if (!tab->isInArchive() && tab->refuseIfReadOnly()) {
+        return nullptr;
+    }
+    auto *operation = new FileOperation(FileOperation::Kind::Extract, sources, folder);
+    operation->setExtractToOwnFolders(where == ExtractTo::NewFolder);
+    OperationRunner *runner = startOperation(operation, tab);
+    if (where != ExtractTo::OtherSide && !tab->isInArchive())
+        selectCreated(runner, tab);
+    return runner;
 }
 
 void MainWindow::openTerminal(const QString &folder) {

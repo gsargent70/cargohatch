@@ -8,6 +8,11 @@
 #include <atomic>
 #include <functional>
 
+struct FileEntry;
+namespace Archives {
+class Reader;
+}
+
 // What to do when a copied or moved item's name is already taken in the
 // destination (COPY-02). Folders that meet folders are always merged; the
 // policy decides for the files inside them.
@@ -35,7 +40,7 @@ QString title(WhenExists policy);
 } // namespace WhenExistsNames
 
 // Copies, moves, links, trashes or deletes files (COPY-01, COPY-02, DEL-01,
-// CLIP-01).
+// CLIP-01), or extracts them from archives (ARC-04).
 //
 // run() does the work and blocks, so the GUI calls it on a worker thread
 // and listens to progress(); tests call it directly. Errors don't stop the
@@ -44,7 +49,10 @@ class FileOperation : public QObject {
     Q_OBJECT
 
 public:
-    enum class Kind { Copy, Move, Trash, Delete, Link };
+    // Extract takes archives, whose contents are all extracted, or items
+    // inside archives, as "/x/photos.zip/2024"; each archive is read
+    // through once.
+    enum class Kind { Copy, Move, Trash, Delete, Link, Extract };
     // What a link made by Kind::Link is.
     enum class LinkType { Symbolic, Relative, Hard };
 
@@ -105,6 +113,18 @@ public:
     // free name, instead of being an error. For pasting (CLIP-01).
     void setCopyOntoItself(bool copy) { m_copyOntoItself = copy; }
     void setLinkType(LinkType type) { m_linkType = type; }
+    // Extracting, each archive's items go into a new folder named after
+    // it, unless they are a single folder already.
+    void setExtractToOwnFolders(bool own) { m_ownFolders = own; }
+    // The folder an archive extracts into: "photos" for "photos.tar.gz".
+    static QString folderNameFor(const QString &archive);
+    // ARC-10: extracts items from inside archives into a new private
+    // folder there and then, for handing to another application by
+    // dragging or the clipboard. Refuses more than `limit` bytes, as the
+    // window waits meanwhile. Returns the items made; `error` says why when
+    // something went wrong.
+    static QStringList extractForHandOff(const QStringList &paths, qint64 limit, QString *error);
+    static constexpr qint64 kHandOffLimit = qint64(256) << 20;
     // Ask before merging two folders, instead of merging them quietly.
     void setAskBeforeMerging(bool ask) { m_askMerge = ask; }
     // Ask before replacing a file that is read-only, even when the policy
@@ -146,6 +166,21 @@ signals:
     void fileStarted(int number, int count, const QString &path);
 
 private:
+    // Something arriving, on the disk or in an archive.
+    struct Incoming {
+        QString path;
+        bool isDir = false;
+        bool isFile = false;
+        qint64 size = 0;
+        QDateTime modified;
+    };
+    struct Planned;
+    void extract(const QString &destination);
+    void extractArchive(const QString &archive, const QStringList &inner, const QString &destination);
+    void plan(const QString &archive, const QString &inner, const FileEntry &entry, const QString &folder,
+              bool topLevel, Planned &planned);
+    bool writeEntry(Archives::Reader &reader, const QString &display, const QString &target, bool append,
+                    qint64 size);
     void transfer(const QString &source, const QString &folder, bool topLevel);
     bool copyFile(const QString &source, const QString &target, bool append);
     bool copyLink(const QString &source, const QString &target);
@@ -156,6 +191,7 @@ private:
     // with `target` possibly changed to a free name and `append` set for a
     // resume.
     bool resolve(const QString &source, QString *target, bool *append);
+    bool resolve(const Incoming &incoming, QString *target, bool *append);
     void fail(const QString &message);
     void advance(qint64 amount, const QString &name);
     void startFile(const QString &path, qint64 size);
@@ -174,6 +210,7 @@ private:
     bool m_duplicate = false;
     bool m_copyOntoItself = false;
     LinkType m_linkType = LinkType::Symbolic;
+    bool m_ownFolders = false;
     std::atomic<bool> m_cancelled{false};
     QStringList m_errors;
     QStringList m_created;

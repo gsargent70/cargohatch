@@ -1,11 +1,17 @@
 #include "fileops.h"
 
+#include "archives.h"
+#include "filemodel.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
+#include <QHash>
+#include <QMimeDatabase>
 #include <QSaveFile>
+#include <QSet>
 #include <QThread>
 
 #include <cerrno>
@@ -239,6 +245,12 @@ void FileOperation::run() {
         return;
     }
 
+    if (m_kind == Kind::Extract) {
+        extract(QDir::cleanPath(m_destination));
+        emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
+        return;
+    }
+
     m_files = 0;
     for (const QString &source : m_sources) {
         if (m_kind == Kind::Link) {
@@ -294,15 +306,25 @@ FileOperation::Resolution FileOperation::ask(const Conflict &conflict) {
 
 bool FileOperation::resolve(const QString &source, QString *target, bool *append) {
     const Stat s = statOf(source);
+    Incoming in;
+    in.path = source;
+    in.isDir = s.isDir();
+    in.isFile = s.isFile();
+    in.size = s.isFile() ? s.st.st_size : 0;
+    in.modified = modified(s);
+    return resolve(in, target, append);
+}
+
+bool FileOperation::resolve(const Incoming &in, QString *target, bool *append) {
     const Stat t = statOf(*target);
     Conflict c;
-    c.source = source;
+    c.source = in.path;
     c.target = *target;
-    c.sourceIsDir = s.isDir();
+    c.sourceIsDir = in.isDir;
     c.targetIsDir = t.isDir();
-    c.sourceSize = s.isDir() ? 0 : s.st.st_size;
+    c.sourceSize = in.isDir ? 0 : in.size;
     c.targetSize = t.isDir() ? 0 : t.st.st_size;
-    c.sourceModified = modified(s);
+    c.sourceModified = in.modified;
     c.targetModified = modified(t);
     c.targetReadOnly = t.isFile() && ::access(QFile::encodeName(*target).constData(), W_OK) != 0;
     const bool folders = c.sourceIsDir && c.targetIsDir;
@@ -339,7 +361,7 @@ bool FileOperation::resolve(const QString &source, QString *target, bool *append
     case WhenExists::Count:
         return false;
     case WhenExists::KeepNewer:
-        if (!folders && modified(s) <= modified(t))
+        if (!folders && in.modified <= modified(t))
             return false;
         [[fallthrough]];
     case WhenExists::Replace:
@@ -351,7 +373,7 @@ bool FileOperation::resolve(const QString &source, QString *target, bool *append
             fail(tr("Couldn't replace the folder %1 with a file.").arg(*target));
             return false;
         }
-        if (s.isDir()) {
+        if (in.isDir) {
             fail(tr("Couldn't replace the file %1 with a folder.").arg(*target));
             return false;
         }
@@ -398,14 +420,14 @@ bool FileOperation::resolve(const QString &source, QString *target, bool *append
             *append = true;
             return true;
         }
-        if (!s.isFile() || !t.isFile()) {
+        if (!in.isFile || !t.isFile()) {
             fail(tr("Only files can be resumed: %1").arg(*target));
             return false;
         }
-        if (t.st.st_size >= s.st.st_size) {
+        if (t.st.st_size >= in.size) {
             // Nothing left to copy, or the other file isn't an earlier part
             // of this one; either way there is nothing to resume.
-            if (t.st.st_size > s.st.st_size)
+            if (t.st.st_size > in.size)
                 fail(tr("%1 is larger than the file being copied, so it can't be resumed.").arg(*target));
             return false;
         }
@@ -707,4 +729,413 @@ bool FileOperation::removeTree(const QString &path) {
     }
     advance(1, name);
     return ok;
+}
+
+// Extracting (ARC-04). Each archive is planned from its index first: the
+// folders are made and every name already taken is settled, so the
+// questions all come before the wait. Then the archive is read through
+// once, writing the files planned. Symbolic links are made last, so that
+// nothing from the archive is ever written through one of its own links.
+
+namespace {
+
+// The permission bits new files don't get, read without changing them.
+mode_t currentUmask() {
+    QFile status(QStringLiteral("/proc/self/status"));
+    if (status.open(QIODevice::ReadOnly))
+        for (const QByteArray &line : status.readAll().split('\n'))
+            if (line.startsWith("Umask:"))
+                return mode_t(line.mid(6).trimmed().toUInt(nullptr, 8));
+    return 022;
+}
+
+QString nameIn(const QString &inner) {
+    return inner.mid(inner.lastIndexOf('/') + 1);
+}
+
+// The bytes and files under one item of an archive.
+void measure(const QString &archive, const QString &inner, const FileEntry &entry, qint64 *bytes, int *files) {
+    if (!entry.isDir) {
+        *bytes += entry.isLink ? 0 : entry.size;
+        ++*files;
+        return;
+    }
+    for (const FileEntry &child : Archives::list(archive, inner).entries)
+        measure(archive, inner + '/' + child.name, child, bytes, files);
+}
+
+} // namespace
+
+struct FileOperation::Planned {
+    struct File {
+        QString target;
+        bool append = false;
+        bool topLevel = false;
+        qint64 size = 0;
+    };
+    // By path inside the archive.
+    QHash<QString, File> files;
+    // Folders made, outermost first, with what the archive says of them.
+    QList<QPair<QString, QDateTime>> folders;
+};
+
+QString FileOperation::folderNameFor(const QString &archive) {
+    QString name = QFileInfo(archive).fileName();
+    // "photos.tar.gz" has one extension, "tar.gz".
+    const QString suffix = QMimeDatabase().suffixForFileName(name);
+    if (!suffix.isEmpty() && name.size() > suffix.size() + 1)
+        name.chop(suffix.size() + 1);
+    else if (const int dot = int(name.lastIndexOf('.')); dot > 0)
+        name.truncate(dot);
+    return name;
+}
+
+QStringList FileOperation::extractForHandOff(const QStringList &paths, qint64 limit, QString *error) {
+    qint64 bytes = 0;
+    int files = 0;
+    for (const QString &path : paths) {
+        QString archive;
+        QString inner;
+        bool found = false;
+        if (Archives::split(path, &archive, &inner))
+            measure(archive, inner, Archives::entry(archive, inner, &found), &bytes, &files);
+    }
+    if (bytes > limit) {
+        *error = tr("That's more than %1 to take out of the archive at once. Copy it to a folder instead.")
+                     .arg(FileModel::sizeText(limit));
+        return {};
+    }
+    const QString folder = Archives::privateFolder(error);
+    if (folder.isEmpty())
+        return {};
+    FileOperation operation(Kind::Extract, paths, folder);
+    operation.setWhenExists(WhenExists::Skip);
+    operation.run();
+    if (!operation.errors().isEmpty())
+        *error = operation.errors().first();
+    return operation.created();
+}
+
+void FileOperation::extract(const QString &destination) {
+    // By archive, in the order given; an empty path inside means all of it.
+    QStringList archives;
+    QHash<QString, QStringList> wanted;
+    for (const QString &source : std::as_const(m_sources)) {
+        QString archive;
+        QString inner;
+        if (!Archives::split(QDir::cleanPath(source), &archive, &inner)) {
+            fail(tr("%1 isn't an archive.").arg(QFileInfo(source).fileName()));
+            continue;
+        }
+        if (!wanted.contains(archive))
+            archives << archive;
+        QStringList &items = wanted[archive];
+        if (inner.isEmpty())
+            items = QStringList{QString()};
+        else if (!items.contains(QString()) && !items.contains(inner))
+            items << inner;
+    }
+
+    m_files = 0;
+    for (const QString &archive : std::as_const(archives)) {
+        const QStringList &items = wanted[archive];
+        if (items.contains(QString())) {
+            for (const FileEntry &e : Archives::list(archive, {}).entries)
+                measure(archive, e.name, e, &m_total, &m_files);
+            continue;
+        }
+        for (const QString &inner : items) {
+            bool found = false;
+            const FileEntry e = Archives::entry(archive, inner, &found);
+            if (found)
+                measure(archive, inner, e, &m_total, &m_files);
+        }
+    }
+    emit progress(0, m_total, 0, 0, {});
+
+    const Stat d = statOf(destination);
+    if (!d.ok && !QDir().mkpath(destination)) {
+        fail(tr("Couldn't create the folder %1.").arg(destination));
+        return;
+    }
+    if (d.ok && !d.isDir()) {
+        fail(tr("%1 is not a folder.").arg(destination));
+        return;
+    }
+    for (const QString &archive : std::as_const(archives)) {
+        if (m_cancelled)
+            break;
+        extractArchive(archive, wanted[archive], destination);
+    }
+}
+
+void FileOperation::extractArchive(const QString &archive, const QStringList &wanted, const QString &destination) {
+    const Archives::Listing top = Archives::list(archive, {});
+    if (!top.error.isEmpty() && top.entries.isEmpty()) {
+        fail(top.error);
+        return;
+    }
+    QList<QPair<QString, FileEntry>> items;
+    if (wanted.contains(QString())) {
+        for (const FileEntry &e : top.entries)
+            items.append({e.name, e});
+    } else {
+        for (const QString &inner : wanted) {
+            bool found = false;
+            const FileEntry e = Archives::entry(archive, inner, &found);
+            if (found)
+                items.append({inner, e});
+            else
+                fail(tr("%1 isn't in %2.").arg(inner, QFileInfo(archive).fileName()));
+        }
+    }
+    if (items.isEmpty())
+        return;
+
+    Planned planned;
+    QString folder = destination;
+    bool topLevel = true;
+    // A single folder is its own folder already.
+    if (m_ownFolders && !(items.size() == 1 && items.first().second.isDir)) {
+        Incoming in;
+        in.path = archive;
+        in.isDir = true;
+        in.modified = QFileInfo(archive).lastModified();
+        QString target = destination + '/' + folderNameFor(archive);
+        bool append = false;
+        if (statOf(target).ok && !resolve(in, &target, &append)) {
+            for (const auto &[inner, e] : std::as_const(items)) {
+                qint64 bytes = 0;
+                int files = 0;
+                measure(archive, inner, e, &bytes, &files);
+                advance(bytes, e.name);
+            }
+            return;
+        }
+        if (!statOf(target).isDir() && ::mkdir(QFile::encodeName(target).constData(), 0777) != 0) {
+            fail(tr("Couldn't create the folder %1: %2").arg(target, systemError()));
+            return;
+        }
+        m_created << target;
+        folder = target;
+        topLevel = false;
+    }
+    for (const auto &[inner, e] : std::as_const(items)) {
+        if (m_cancelled)
+            return;
+        plan(archive, inner, e, folder, topLevel, planned);
+    }
+
+    QHash<QString, QString> written;
+    QList<QPair<QString, QString>> links;
+    if (!planned.files.isEmpty() && !m_cancelled) {
+        Archives::Reader reader(archive);
+        const mode_t umask = currentUmask();
+        while (!planned.files.isEmpty() && reader.next()) {
+            if (!waitWhilePaused())
+                break;
+            const QString inner = reader.inner();
+            const auto it = planned.files.constFind(inner);
+            if (it == planned.files.cend() || reader.isDir())
+                continue;
+            const Planned::File file = *it;
+            planned.files.erase(it);
+            const QString display = archive + '/' + inner;
+            const QString name = nameIn(inner);
+            if (reader.isLink()) {
+                startFile(display, 0);
+                links.append({file.target, reader.linkTarget()});
+                if (file.topLevel)
+                    m_created << file.target;
+                advance(0, name);
+                continue;
+            }
+            if (const QString shared = reader.hardLinkTarget(); !shared.isEmpty()) {
+                // The same contents as an item already written.
+                startFile(display, 0);
+                const QString from = written.value(shared);
+                if (from.isEmpty()) {
+                    fail(tr("Couldn't extract %1, as the item it shares its contents with wasn't.").arg(display));
+                    continue;
+                }
+                const QByteArray to = QFile::encodeName(file.target);
+                if (statOf(file.target).ok)
+                    ::unlink(to.constData());
+                if (::link(QFile::encodeName(from).constData(), to.constData()) != 0 &&
+                    !QFile::copy(from, file.target)) {
+                    fail(tr("Couldn't extract %1.").arg(display));
+                    continue;
+                }
+                written.insert(inner, file.target);
+                if (file.topLevel)
+                    m_created << file.target;
+                advance(file.size, name);
+                continue;
+            }
+            if (reader.isEncrypted()) {
+                startFile(display, file.size);
+                fail(tr("Couldn't extract %1, as it's protected by a password. CargoHatch can't open those yet.")
+                         .arg(display));
+                advance(file.size, name);
+                continue;
+            }
+            if (!writeEntry(reader, display, file.target, file.append, file.size))
+                continue;
+            const uint permissions = reader.permissions() & 0777;
+            if (permissions != 0)
+                ::chmod(QFile::encodeName(file.target).constData(), (permissions & ~umask) | S_IRUSR);
+            bool known = false;
+            long nanoseconds = 0;
+            const qint64 seconds = reader.modified(&nanoseconds, &known);
+            if (known) {
+                const struct timespec times[2] = {{0, UTIME_NOW}, {time_t(seconds), nanoseconds}};
+                ::utimensat(AT_FDCWD, QFile::encodeName(file.target).constData(), times, 0);
+            }
+            written.insert(inner, file.target);
+            if (file.topLevel)
+                m_created << file.target;
+        }
+        if (!planned.files.isEmpty() && !m_cancelled) {
+            const QString why = reader.error();
+            for (auto it = planned.files.cbegin(); it != planned.files.cend(); ++it) {
+                if (why.isEmpty())
+                    fail(tr("%1 couldn't be found in %2.").arg(it.key(), QFileInfo(archive).fileName()));
+                advance(it->size, nameIn(it.key()));
+            }
+            if (!why.isEmpty())
+                fail(tr("%1 couldn't be read to the end: %2").arg(QFileInfo(archive).fileName(), why));
+        }
+    }
+
+    for (const auto &[target, pointsTo] : std::as_const(links)) {
+        const QByteArray path = QFile::encodeName(target);
+        if (statOf(target).ok)
+            ::unlink(path.constData());
+        if (::symlink(QFile::encodeName(pointsTo).constData(), path.constData()) != 0)
+            fail(tr("Couldn't create the link %1: %2").arg(target, systemError()));
+    }
+    // Last, as writing into a folder changes its date.
+    for (auto it = planned.folders.crbegin(); it != planned.folders.crend(); ++it) {
+        if (!it->second.isValid())
+            continue;
+        const qint64 ms = it->second.toMSecsSinceEpoch();
+        const struct timespec times[2] = {{0, UTIME_NOW}, {time_t(ms / 1000), long(ms % 1000) * 1000000}};
+        ::utimensat(AT_FDCWD, QFile::encodeName(it->first).constData(), times, AT_SYMLINK_NOFOLLOW);
+    }
+}
+
+void FileOperation::plan(const QString &archive, const QString &inner, const FileEntry &entry, const QString &folder,
+                         bool topLevel, Planned &planned) {
+    if (m_cancelled)
+        return;
+    Incoming in;
+    in.path = archive + '/' + inner;
+    in.isDir = entry.isDir;
+    in.isFile = !entry.isDir && !entry.isLink;
+    in.size = in.isFile ? entry.size : 0;
+    in.modified = entry.modified;
+    QString target = folder + '/' + entry.name;
+    bool append = false;
+    if (statOf(target).ok && !resolve(in, &target, &append)) {
+        qint64 bytes = 0;
+        int files = 0;
+        measure(archive, inner, entry, &bytes, &files);
+        advance(bytes, entry.name);
+        return;
+    }
+    if (entry.isDir) {
+        // Still taken after asking: the answer was to merge.
+        if (!statOf(target).isDir() && ::mkdir(QFile::encodeName(target).constData(), 0777) != 0) {
+            fail(tr("Couldn't create the folder %1: %2").arg(target, systemError()));
+            qint64 bytes = 0;
+            int files = 0;
+            measure(archive, inner, entry, &bytes, &files);
+            advance(bytes, entry.name);
+            return;
+        }
+        if (topLevel)
+            m_created << target;
+        planned.folders.append({target, entry.modified});
+        for (const FileEntry &child : Archives::list(archive, inner).entries)
+            plan(archive, inner + '/' + child.name, child, target, false, planned);
+        return;
+    }
+    Planned::File file;
+    file.target = target;
+    file.append = append && !entry.isLink;
+    file.topLevel = topLevel;
+    file.size = in.size;
+    planned.files.insert(inner, file);
+}
+
+bool FileOperation::writeEntry(Archives::Reader &reader, const QString &display, const QString &target, bool append,
+                               qint64 size) {
+    const QString name = nameIn(display);
+    startFile(display, size);
+    // As with copying, a new file is written beside the target and renamed
+    // into place at the end.
+    QSaveFile save(target);
+    QFile appendFile(target);
+    QIODevice *out = &save;
+    qint64 skip = 0;
+    if (append) {
+        out = &appendFile;
+        if (!appendFile.open(QIODevice::WriteOnly | QIODevice::Append)) {
+            fail(tr("Couldn't write %1: %2").arg(target, appendFile.errorString()));
+            advance(size, name);
+            return false;
+        }
+        skip = appendFile.size();
+    } else {
+        const QByteArray path = QFile::encodeName(target);
+        const Stat t = statOf(target);
+        if (t.isFile() && ::access(path.constData(), W_OK) != 0)
+            ::chmod(path.constData(), (t.st.st_mode & 07777) | S_IWUSR);
+        if (!save.open(QIODevice::WriteOnly)) {
+            fail(tr("Couldn't write %1: %2").arg(target, save.errorString()));
+            advance(size, name);
+            return false;
+        }
+    }
+    auto stop = [&](qint64 copied) {
+        if (!append)
+            save.cancelWriting();
+        advance(qMax<qint64>(0, size - copied), name);
+        return false;
+    };
+    QByteArray buffer(kChunk, Qt::Uninitialized);
+    qint64 copied = 0;
+    m_fileDone = 0;
+    for (;;) {
+        waitWhilePaused();
+        if (m_skipCurrent.exchange(false) && !m_cancelled) {
+            m_skipped << tr("%1 was skipped part way through.").arg(display);
+            return stop(copied);
+        }
+        if (m_cancelled)
+            return stop(copied);
+        const qint64 got = reader.read(buffer.data(), kChunk);
+        if (got < 0) {
+            fail(tr("Couldn't extract %1: %2").arg(display, reader.error()));
+            return stop(copied);
+        }
+        if (got == 0)
+            break;
+        // Resuming: what's there already is read past.
+        const qint64 from = qBound<qint64>(0, skip - copied, got);
+        if (got > from && out->write(buffer.constData() + from, got - from) != got - from) {
+            fail(tr("Couldn't write %1: %2").arg(target, out->errorString()));
+            return stop(copied);
+        }
+        copied += got;
+        m_fileDone = copied;
+        advance(got, name);
+    }
+    if (append) {
+        appendFile.close();
+    } else if (!save.commit()) {
+        fail(tr("Couldn't write %1: %2").arg(target, save.errorString()));
+        return false;
+    }
+    return true;
 }
