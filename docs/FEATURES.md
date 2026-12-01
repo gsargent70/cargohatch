@@ -343,15 +343,18 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 
 | ID | Feature | Fit | Size | Status | Notes |
 |---|---|---|---|---|---|
-| ARC-01 | **Browse into archives as folders** (zip built-in; 7z, rar and others via plugins), read-only by default, show in tree, hide extensions from tree | L (libarchive) | L | Idea |  |
-| ARC-02 | **Create archive**: type, compression level, AES 128/192/256 encryption, password, split volumes, full paths, single-folder removal, set archive date to newest file, self-extracting, multiple archives at once | L (SFX is Windows-only) | L | Idea |  |
-| ARC-03 | Copy into an existing zip (add); ask for encryption/compression on copy; temp-file safety for removable drives | L | M | Idea |  |
-| ARC-04 | Extract (here, to sub-folder, checkout); batch extract; **auto-extract and run** on double-click (installers) | L | L | Idea |  |
-| ARC-05 | Archive context menu (Add, Add to named, Archive and Email, Extract, cascade) | L | M | Idea |  |
-| ARC-06 | Zip comments (view/edit) | L | S | Idea |  |
-| ARC-07 | Archive entry properties (packed size, ratio, CRC, method) | L | S | Idea |  |
-| ARC-08 | VFS plugin manager (enable/disable, configure, order); plugin API | L (our own plugin ABI) | L | Idea |  |
-| ARC-09 | MTP devices and portable devices browsing | A (gvfs-mtp) | M | Idea |  |
+| ARC-01 | **Browse into archives as folders** (zip built-in; 7z, rar and others via plugins), read-only by default, show in tree, hide extensions from tree | L (libarchive) | L | Idea | libarchive (which pacman itself needs, so it's on every Arch system) reads zip, 7z, rar, tar.gz/xz/zst, iso, cab and more, so formats need no plugins. Read-only; changing archives is ARC-03, the tree TREE-09, encrypted ones ARC-11, plugins ARC-08 |
+| ARC-02 | **Create archive**: type, compression level, AES 128/192/256 encryption, password, split volumes, full paths, single-folder removal, set archive date to newest file, self-extracting, multiple archives at once | L (SFX is Windows-only) | L | Idea | libarchive writes zip (AES-256 passwords too), 7z and tar.gz/xz/zst. Split volumes and encrypted 7z need 7-Zip: split out as ARC-12. Self-extracting archives are a Windows thing: not planned |
+| ARC-03 | Copy into an existing zip (add); ask for encryption/compression on copy; temp-file safety for removable drives | L | M | Idea | libarchive can't change an archive in place: write a new one beside it and rename it over (safe on removable drives), or use 7-Zip's update when it's installed. Includes deleting and renaming inside, and checkout (edit a file from inside, put back when saved). The copying-in half of COPY-15 |
+| ARC-04 | Extract (here, to sub-folder, checkout); batch extract; **auto-extract and run** on double-click (installers) | L | L | Idea | Extract here, to a folder named after the archive (not doubled when it holds a single folder), or to the other side; several archives at once; the copy progress window and when-a-name-is-taken choices. "Auto-extract and run" is ARC-10 |
+| ARC-05 | Archive context menu (Add, Add to named, Archive and Email, Extract, cascade) | L | M | Idea | Add to "name.zip", Add to…, Extract Here, Extract to "name/", Extract to…, Archive and Email (xdg-email), in a submenu |
+| ARC-06 | Zip comments (view/edit) | L | S | Idea | libarchive doesn't read archive comments: read and rewrite the comment at the end of the zip directly |
+| ARC-07 | Archive entry properties (packed size, ratio, CRC, method) | L | S | Idea | As columns while browsing, and in the item's details. libarchive doesn't give packed size, CRC or method: read zip's central directory directly; other kinds show what libarchive gives |
+| ARC-08 | VFS plugin manager (enable/disable, configure, order); plugin API | L (our own plugin ABI) | L | Idea | Formats come from libarchive and remote places from NET, so a plugin API may never be needed |
+| ARC-09 | MTP devices and portable devices browsing | A (gvfs-mtp) | M | Idea | gvfs-mtp mounts phones and cameras under /run/user/<id>/gvfs; list them with the drives and mount on a click (gio mount). Independent of the other ARC items |
+| ARC-10 | Open a file from inside an archive: extract it to a private temporary folder and open it in its application | L | M | Idea | The Linux take on ARC-04's "auto-extract and run" |
+| ARC-11 | Encrypted archives: ask for the password when browsing or extracting, remember it until the archive is closed | L (7-Zip optional) | M | Idea | libarchive reads password-protected zips; encrypted 7z and rar need 7-Zip |
+| ARC-12 | Split volumes and encrypted 7z when creating an archive | A (7-Zip) | S | Idea | Split from ARC-02; libarchive can do neither |
 
 ## 17. FTP / SFTP and network (NET)
 
@@ -541,6 +544,21 @@ A design choice. Each step builds on the ones before.
 7. **VWR-10 Office documents:** converted to PDF by LibreOffice when it's installed, then shown by the PDF preview already there.
 8. **VWR-07 text viewer:** a window with find, go to line, hex mode and encoding detection. Large, and the pane already covers reading.
 9. **Last:** VWR-11 (text thumbnails, with VIEW-10), VWR-04 (marked pictures; its "send to a collection" waits for collections), VWR-13 (map lookup of GPS, which needs EXIF reading and an online service).
+
+### Archives (ARC), in order
+
+A design choice. Each step builds on the ones before. libarchive, which pacman itself needs and so is on every Arch system, reads zip, 7z, rar, tar.gz/xz/zst, iso and more, and writes zip (with AES-256 passwords), 7z and tar. So formats need no plugins. 7-Zip, optional, covers what libarchive can't: encrypted 7z and rar, split volumes, and quick changes to an existing archive.
+
+1. **ARC-01 browse into archives (read-only):** Enter or a double-click goes into an archive as if it were a folder, and Backspace comes back out. Names, sizes and dates show in the usual columns, with sorting and filtering, and the viewer pane and QuickShow preview files inside. The file list has only ever shown local folders, so this is where it learns to list something else. Remote places (NET) and phones (ARC-09) reuse that later, so it's worth doing carefully first.
+2. **Getting files out:** ARC-10 (open a file from inside: it's extracted to a private temporary folder and opened in its application) and ARC-04 (extract here, to a folder named after the archive, or to the other side; several archives at once; with the copy progress window and the when-a-name-is-taken choices). Copying or dragging out of a browsed archive, COPY-15's extracting half, comes with it.
+3. **ARC-11 encrypted archives:** ask for the password when going in or extracting. Password-protected zips are common in downloads, so this comes before making archives.
+4. **ARC-02 create archives:** zip, 7z or tar.gz/xz/zst; compression level; paths kept or not; one archive per item; the archive dated as its newest file; a zip password. Then ARC-12 (split volumes and encrypted 7z, through 7-Zip).
+5. **ARC-05 the archive menu:** the commands of steps 2 and 4 in a submenu of the right-click menu, plus Archive and Email.
+6. **ARC-03 changing archives:** copying or dragging into an archive (COPY-15's other half), and deleting and renaming inside. A new archive is written beside the old one and renamed over it, so a pulled USB stick never leaves half an archive, or 7-Zip updates it in place when it's installed. Checkout (edit a file from inside and put it back when it's saved) comes last in this step. The largest and riskiest step, so it waits until the reading side is settled.
+7. **Details:** ARC-07 (packed size, ratio, CRC and method, as columns and in the item's details) and ARC-06 (zip comments). Both read the zip's own directory, which libarchive doesn't give.
+8. **Archives elsewhere, each with its own feature:** TREE-09 (archives in the folder tree), NAV-04 (archives in the path field's menus), FIND-01 (searching inside archives, with Find), CLIP-02 (pasting as a zip).
+9. **ARC-09 phones and cameras:** through gvfs-mtp, listed with the drives. Independent of the other steps, so it can come at any point.
+10. **Last, perhaps never:** ARC-08 (a plugin API). libarchive covers the formats and NET covers remote places, so little would need it.
 
 ## Done by release
 
