@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 (2026-12-01)
+
+Making and changing archives: create zip, 7z and tar archives, add to them,
+rename, delete, move out and edit files inside them, and see how each file
+was packed. Archives and phones show in the folder tree. CargoHatch can now
+use `7zip` for archives in parts and protected 7z, `xdg-utils` for sending
+files by email, and `gvfs-mtp`, `gvfs-gphoto2` and `gvfs-afc` for phones
+and cameras, all optional.
 
 - File → Create Archive… makes a zip, 7z or tar archive (plain, or
   compressed with gzip, xz or Zstandard) of the selected items: choose the

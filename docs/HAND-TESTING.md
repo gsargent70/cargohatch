@@ -13,7 +13,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
-### ARC-09: phones and cameras (unreleased)
+### ARC-09: phones and cameras (v0.7.0)
 
 The tests only see made-up `gio` output, so these matter most.
 
@@ -29,7 +29,7 @@ The tests only see made-up `gio` output, so these matter most.
 - [ ] A camera (gphoto2), and an iPhone if you have one (with the
       `gvfs-afc` package; unlock it and trust the computer).
 
-### TREE-09: archives in the folder tree (unreleased)
+### TREE-09: archives in the folder tree (v0.7.0)
 
 - [ ] Turn on Settings → Folder Tree Options → Archives, and open your
       Downloads folder in the tree: archives show with an archive icon,
@@ -40,7 +40,7 @@ The tests only see made-up `gio` output, so these matter most.
       are listed. With the setting on, › on Downloads lists its archives
       after the folders.
 
-### ARC-06, ARC-07: zip details and comments (unreleased)
+### ARC-06, ARC-07: zip details and comments (v0.7.0)
 
 - [ ] In a zip you downloaded, turn on View → Columns → Packed Size, Ratio,
       CRC and Method: the numbers look sensible (pictures barely shrink,
@@ -49,7 +49,7 @@ The tests only see made-up `gio` output, so these matter most.
       program (`unzip -z`, 7-Zip, or Windows Explorer's zip properties): the
       comment shows there, and the zip still opens.
 
-### ARC-15: editing a file inside an archive (unreleased)
+### ARC-15: editing a file inside an archive (v0.7.0)
 
 - [ ] Double-click a text file inside a zip, change it in your editor
       (Neovim, and a graphical one) and save: the status bar says it was
@@ -60,7 +60,7 @@ The tests only see made-up `gio` output, so these matter most.
 - [ ] Close the CargoHatch window while the editor is still open, save,
       and check the zip.
 
-### ARC-16, ARC-17: folders, duplicates and moving out (unreleased)
+### ARC-16, ARC-17: folders, duplicates and moving out (v0.7.0)
 
 - [ ] Inside a zip: F7 makes a folder (try `a/b` and `{one,two}` with
       several at once), Ctrl+D duplicates a file and a folder.
@@ -70,14 +70,14 @@ The tests only see made-up `gio` output, so these matter most.
 - [ ] F6 from inside a zip to the other side, with a name already taken
       there and **Skip** chosen: nothing leaves the zip.
 
-### ARC-14, COPY-17: sets of parts, Send by Email (unreleased)
+### ARC-14, COPY-17: sets of parts, Send by Email (v0.7.0)
 
 - [ ] Open the first part of a set someone else made (a `.7z.001` or
       `.zip.001`, or a split rar if you have one), browse it and extract it.
 - [ ] Right-click two files → **Send by Email**: Thunderbird opens a new
       message with both attached.
 
-### ARC-03: changing archives (unreleased)
+### ARC-03: changing archives (v0.7.0)
 
 - [ ] Drag a few files from the desktop's file manager into a zip open in
       CargoHatch, then paste some in with Ctrl+V: they're added, and the
@@ -92,7 +92,7 @@ The tests only see made-up `gio` output, so these matter most.
       password, and the archive still asks for it in other programs.
 - [ ] Try a rar or ISO: changing it says it can only be read.
 
-### ARC-12: parts and protected 7z (unreleased)
+### ARC-12: parts and protected 7z (v0.7.0)
 
 - [ ] Make a 7z of a folder of a few GB, split into 700 MB parts, with a
       password and **Hide the names too**. The progress window moves along
@@ -105,7 +105,7 @@ The tests only see made-up `gio` output, so these matter most.
 - [ ] Cancel half way through a big set: no parts and no hidden
       `.cargohatch-…` folder are left behind.
 
-### ARC-05, ARC-13: the Archive menu and Extract To… (unreleased)
+### ARC-05, ARC-13: the Archive menu and Extract To… (v0.7.0)
 
 - [ ] Right-click a few files → **Archive → Add to "*name*.zip"**: the zip
       appears straight away, without a window, and is picked out.
@@ -118,7 +118,7 @@ The tests only see made-up `gio` output, so these matter most.
 - [ ] Look at the Archive submenu on a plain file, on an archive, and inside
       an archive: the right commands show, and nothing is cut off.
 
-### ARC-02: making archives (unreleased)
+### ARC-02: making archives (v0.7.0)
 
 - [ ] **File → Create Archive…** on a few files and a folder: the window
       opens at its own small size (not stretched by the floating-window
