@@ -24,20 +24,10 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
+Empty since 2026-12-01: every idea so far has been sorted into its section. The next new one is IDEA-32.
+
 | ID | Idea | Notes |
 |---|---|---|
-| IDEA-01 | An editor for folder tab-colour rules | Rules live in `cargohatch.conf` until there's a preferences window (CFG-01) |
-| IDEA-02 | Keep the recently closed windows list across restarts | Today only the last closed window survives a restart |
-| IDEA-03 | Save window state when the session ends (SIGTERM, logout), not only on close | Found while doing LST-20 |
-| IDEA-04 | Open the desktop's folder chooser on top of the CargoHatch window (pass the window handle to the portal) | Copy To… "Browse" opens it unparented for now |
-| IDEA-05 | Start renaming by clicking the name of an already selected item (slow double-click) | Other file managers offer it as an option; REN-01 has F2 only |
-| IDEA-06 | Configurable rename control keys, each selecting a part of the name or applying a preset | A common option for heavy renamers |
-| IDEA-09 | Check cut, copy and paste against Files, Dolphin and Thunar on Wayland | Formats are tested, other programs are not |
-| IDEA-13 | Rename, delete and create folders from the folder tree | Those keys do nothing there today, so they can't act on the file list by mistake |
-| IDEA-14 | Drag folders onto the favourites bar, and drag its items to reorder them | Came up with FAV-01; drag and drop is COPY-20 |
-| IDEA-19 | Open several files of one type in one application window (all the pictures in one viewer), where the application takes several files | Came up with FCMD-21, which opens each file on its own |
-| IDEA-29 | An AppImage for other distributions, built by the release workflow beside the Arch package | Bundles Qt, so programs CargoHatch starts (open with, terminals) must get the system's environment back, not the AppImage's; follows the desktop's Qt theme less well |
-| IDEA-30 | A Flatpak | Its sandbox works against a file manager: it needs the whole file system, and opening files in other programs or a terminal needs to reach past the sandbox |
 
 ---
 
@@ -82,6 +72,8 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | LST-33 | Tab key moves focus between UI elements or swaps source and destination | L | S | Done v0.5.0 | Settings → Windows → Tab Key: Switches Between the Sides, or Moves Through the Window (Tab and Shift+Tab go round the same parts as Ctrl+F6). Split from LST-26; worth it once there's a tree or more panes |
 | LST-34 | Errors in the status bar clear on the next key or click, or by themselves after 8 seconds | L | S | Done v0.2.0 | Was IDEA-08. Being sent home from a folder that did not open stays until a key or click |
 | LST-35 | A single window locked as the destination copies and moves from its paired source window, and says so | L | S | Done v0.2.0 | Was IDEA-17. Its menu says "Copy from Source Window" |
+| LST-36 | Keep the recently closed windows list across restarts | L | S | Idea | Today only the last closed window survives a restart. Was IDEA-02 |
+| LST-37 | Save window state when the session ends (SIGTERM, logout), not only on close | L | S | Idea | Found while doing LST-20. Was IDEA-03 |
 
 ## 2. Folder tabs (TAB)
 
@@ -108,6 +100,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | TAB-19 | Tab list menu, tab switcher popup | L | M | Done v0.1.0 |  |
 | TAB-20 | Close tabs whose device is ejected | A (udisks) | S | Done v0.5.0 | Split from TAB-07. Settings → Tabs → Close Tabs When Their Drive Is Removed (on by default). Watches /proc/self/mounts (MountWatcher, no udisks needed); tabs in or under a mount point that goes close, locked ones too, onto the Reopen Closed Tab list; a side's only tab goes home instead |
 | TAB-21 | Drag the inner edge of tabs down the side to set their width | L | S | Done v0.5.0 | Split from TAB-03. Drag the handle between side tabs and the files: previews in that display, sets Tab Sizes' side Width for every window on release; double-click goes back to fitting names |
+| TAB-22 | An editor for folder tab-colour rules | L | S | Idea | Rules live in `cargohatch.conf` until there's a preferences window (CFG-01), so it comes with that. Was IDEA-01 |
 
 ## 3. Navigation and the path field (NAV)
 
@@ -249,6 +242,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | COPY-20 | Drag-and-drop semantics: drop on files/folders toggle; spring-loaded folders; drag between Listers | L | L | Idea |  |
 | COPY-21 | Copy and move are offered by the locked source side's selection, and say so, while the other side is in use | L | S | Done v0.2.0 | Was IDEA-16. Errors show on the side in use |
 | COPY-22 | **Drag and drop**: drag files to the other side, a tab, a folder, the folder tree, the location bar, another window or another program. Ctrl copies, Shift moves, Ctrl+Shift links, Alt asks; the status bar says what letting go will do | L | M | Done v0.2.0 | Was IDEA-18. With no key: moves on the same drive, copies between drives and from other programs, or as Edit → When Dropping Files says. Holding files over a tab shows it. For other programs the key must be down as the drag starts (Wayland fixes what a drag offers then). Tested by hand on Hyprland, within CargoHatch and with Flea and Nautilus (2026-11-25). Spring-loaded folders and the rest stay in COPY-20 |
+| COPY-23 | Open the desktop's folder chooser on top of the CargoHatch window (pass the window handle to the portal) | L | S | Idea | Copy To… "Browse" opens it unparented for now; Extract To… (ARC-13) will use it too. Was IDEA-04 |
 
 ## 10. Delete and recycle (DEL)
 
@@ -277,6 +271,8 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | REN-09 | Presets (save/load/history); Undo rename; paste names from clipboard (one per line) | L | M | Done v0.4.0 | Presets menu in Rename Several: saved presets, the last ten choices, save and delete. Edit → Undo Rename (Ctrl+Z) for F2 and Rename Several, 20 deep per window. "List of names" mode, one per line, with Paste Names and Copy Current Names |
 | REN-10 | Ignore extension, case-sensitive match, apply even if no match | L | S | Done v0.3.0 | In Rename Several: match case, leave extensions out, change capitalisation where Find doesn't match |
 | REN-11 | Macros: several rename steps recorded and run in one go | L | M | Idea | Split from REN-06 |
+| REN-12 | Start renaming by clicking the name of an already selected item (slow double-click) | L | S | Idea | Other file managers offer it as an option; REN-01 has F2 only. Was IDEA-05 |
+| REN-13 | Configurable rename control keys, each selecting a part of the name or applying a preset | L | M | Idea | A common option for heavy renamers; fits with the hotkey editor (CUST-08). Was IDEA-06 |
 
 ## 12. Other file commands (FCMD)
 
@@ -303,6 +299,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | FCMD-19 | Run "Open with" menu, "Send to" menu, "New" menu | A (xdg MIME apps) | M | Idea |  |
 | FCMD-20 | **Open a terminal** in the current folder (Shift+F4, File menu, right-click on empty space), or in a folder from its right-click menu in the list or tree | L | S | Done v0.2.0 | Was IDEA-10. `xdg-terminal-exec` picks the terminal, falling back to `$TERMINAL`; what goes wrong is shown in the status bar. Tested by hand with Alacritty (2026-11-25) |
 | FCMD-21 | **Open several selected items** at once, with Enter or the right-click menu: files in their applications, folders in new tabs after the current one | L | S | Done v0.2.0 | Was IDEA-11. Asks first above 10 items. A double-click still opens the one clicked. Tested by hand (2026-11-25) |
+| FCMD-22 | Open several files of one type in one application window (all the pictures in one viewer), where the application takes several files | A (desktop files' %F/%U) | S | Idea | Came up with FCMD-21, which opens each file on its own. Was IDEA-19 |
 
 ## 13. Clipboard (CLIP)
 
@@ -314,6 +311,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | CLIP-04 | Copy file contents as image or text; copy info tips; copy column data | L | M | Idea |  |
 | CLIP-05 | **Screenshot** (window/all, save to file, timer, format, quality, name template) | A (Wayland portal) | M | Idea |  |
 | CLIP-06 | Clipboard-change script event | L | S | Idea |  |
+| CLIP-07 | Check cut, copy and paste against Files, Dolphin and Thunar on Wayland | L | S | Idea | Formats are tested, other programs are not. A hand check rather than code. Was IDEA-09 |
 
 ## 14. Search, duplicates and sync (FIND)
 
@@ -457,6 +455,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | FAV-03 | Recent folders list (size, include virtual, ignore transit folders) | L | M | Idea |  |
 | FAV-04 | Privacy: disable or clear history categories | L | S | Idea |  |
 | FAV-05 | Jump list / tray menu (recent and favourite items) | A (StatusNotifierItem) | M | Idea |  |
+| FAV-06 | Drag folders onto the favourites bar, and drag its items to reorder them | L | S | Idea | Came up with FAV-01; drag and drop in general is COPY-20. Was IDEA-14 |
 
 ## 23. Folder tree (TREE)
 
@@ -471,6 +470,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | TREE-07 | Tree lock (don't follow navigation) | L | S | Idea |  |
 | TREE-08 | Breadcrumb-style root items (This PC, Network, Cloud) | A | M | Idea |  |
 | TREE-09 | Archives in the folder tree | L | S | Idea | Split from TREE-03; needs ARC-01 |
+| TREE-10 | Rename, delete and create folders from the folder tree | L | M | Idea | Those keys do nothing there today, so they can't act on the file list by mistake. Was IDEA-13 |
 
 ## 24. Look and feel (LOOK)
 
@@ -505,18 +505,33 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | CFG-15 | External tools: text viewer, script editor, external image formats | L | M | Idea |  |
 | CFG-16 | **About window** with the logo, version and licence | L | S | Done v0.2.0 | Was IDEA-15. Under Help. Credits the user and Claude |
 | CFG-17 | **User guide** that goes through every feature and how to use it | L | M | Done v0.4.0 | Was IDEA-31. docs/GUIDE.md, by task, also in the program under Help → User Guide (Shift+F1) with its contents down the side and a find field. A test fails if a menu command isn't in it |
+| CFG-18 | An AppImage for other distributions, built by the release workflow beside the Arch package | A | M | Idea | Bundles Qt, so programs CargoHatch starts (open with, terminals) must get the system's environment back, not the AppImage's; follows the desktop's Qt theme less well. Was IDEA-29 |
+| CFG-19 | A Flatpak | A | M | Idea | Its sandbox works against a file manager: it needs the whole file system, and opening files in other programs or a terminal needs to reach past the sandbox. Doubtful. Was IDEA-30 |
 
 ---
 
 ## Suggested order (a design choice; the user decides)
 
-1. **First real release, "a usable dual-pane manager":** every feature chosen for it is built. Publishing it needs a public repo and a tarball-based PKGBUILD for omarchy-pkgs.
-2. **Power user:** COPY-07 (queues), REN-03..09 (advanced rename), FIND-01/02/04, FIND-09 (sync), FIND-07 (dupes), FCMD-03/09/10, VIEW-14 (Flat View), VIEW-15 (grouping), VIEW-25 (frozen columns), FMT-01..05, SEL-05, LST-24 (NavLock).
-3. **Archives and preview:** ARC-01..04, VWR-01/02/05, VIEW-08/10, FCMD-11.
-4. **Customization:** CUST-01/05/06/07/08/10, SCR-11 (status bar), LOOK-01/02.
-5. **Scripting and automation:** SCR-01/02/05/06/07/08.
-6. **Remote:** NET-01/02/03/08/11.
-7. **The rest:** labels and metadata (FCMD-05/06), collections, themes, backup.
+Revised 2026-12-01, after v0.6.0. Every open item is in one step. A step mostly builds on the ones before it, but the small items inside a step can come in any order. The window, viewer and archive steps are broken down further below.
+
+1. **Finish archives** (under way; the steps are under [Archives](#archives-arc-in-order)): ARC-13 (Extract To…), ARC-05 (the archive submenu) with COPY-17 (Archive and Email, through xdg-email), ARC-12 (split volumes and encrypted 7z through 7-Zip), ARC-03 (changing archives, COPY-15's other half), ARC-07 and ARC-06 (zip details and comments), TREE-09 and NAV-04 (archives in the tree and the path menus).
+2. **Everyday gaps.** Small and stand-alone, the things a daily user reaches for first. Files: FCMD-13 (Properties), FCMD-10 (folder sizes), FCMD-03 (permissions, owner and dates), FCMD-09 (checksums), FCMD-02 (new file from ~/Templates), FCMD-19 and FCMD-22 (Open With and New menus; several files in one application), COPY-11 (make links). Trash: DEL-05 (empty it), DEL-06 (restore from it). Getting around: NAV-13 (go to the containing folder), NAV-14 (mouse back and forward buttons), NAV-16 (be the desktop's file manager), NAV-09 (a `..` item), NAV-10 (read errors in the list, with Retry). Small fixes: REN-12 (slow double-click rename), REN-02 (rename the next item without leaving the field), TREE-10 (rename, delete and create in the tree), FAV-06 (drag onto the favourites bar), SEL-15 (where the selection goes after a delete or copy), SORT-06 (new items sort into place), COPY-23 (the folder chooser on top of the window), CLIP-07 (check the clipboard against other file managers).
+3. **The preferences window and sessions:** CFG-01 first, since many settings live in menus or the config file today. Then TAB-22 (tab colour rules), CFG-13 (mouse and keyboard behaviour), CFG-07 (shared settings), CFG-03 (start at login, reopen the last windows) with LST-36 and LST-37 (closed windows and window state kept across logouts), and FAV-03, FAV-04 and FAV-02 (recent folders, clearing history, learned favourites).
+4. **Find, duplicates and sync,** in the LST-11 utility panel, which is built with the first of them: FIND-01 (find by name, in archives too) with FIND-03 and FIND-06, FIND-10 and SEL-10 (empty folders), FIND-05 (plocate as a quick index), FIND-07 and FIND-08 (duplicates and choosing which to keep), FIND-09 (synchronise) with SEL-05 (select what's on one side only). Results want somewhere to live, so COLL-01 (collections) comes here with FIND-04, then COLL-02 and COPY-16.
+5. **Filters and selection:** FILT-06 (a rule builder for size, date, type and content) first, as everything here uses it: FIND-02 (advanced find), SEL-03 (advanced select), FILT-07, COPY-12 and DEL-07 (filtered copy and delete). Then the small ones: FILT-04, FILT-05, FILT-08, SEL-04, SEL-06, SEL-07, SEL-08, SEL-09, SEL-12, SEL-13, SEL-14, SORT-04, SORT-07.
+6. **Thumbnails and views:** VIEW-10 (the freedesktop thumbnail cache, shared with other file managers) first, with VWR-09's video thumbnails and VWR-11's text ones; then VIEW-08, VIEW-09, VIEW-11 and VIEW-16 (thumbnail size, modes, folder pictures, font scale). Then the big list modes: VIEW-14 (Flat View), VIEW-15 (grouping), VIEW-13 (expandable folders), VIEW-25 (frozen columns, already wanted), SORT-05 (manual order). Smaller: VIEW-05, VIEW-06, VIEW-07, VIEW-18, VIEW-20, VIEW-23, VIEW-04, VIEW-03, VIEW-12.
+7. **Folder formats:** FMT-01 (a folder's view, columns, sort and filters kept together) then FMT-02, FMT-03, FMT-04, FMT-05, FMT-06, FMT-07, FMT-08 and FILT-02, after step 6 so formats cover grouping and thumbnails. LST-18 (styles) follows, since its format lock needs them.
+8. **Big jobs:** COPY-07 (queues, one job per drive at a time) with LST-13 (the jobs bar), COPY-10 (a better error dialog: retry, skip identical), COPY-04 (copy only what's newer), COPY-09 (count first), FCMD-16 (an operations log) and then FCMD-15 (undo, which reads it), COPY-20 with TREE-06 (spring-loaded folders when dragging), COPY-05 (keep owners, extended attributes and ACLs), COPY-13, COPY-19, DEL-03, DEL-04, COPY-14, CFG-08 (sleep or shut down after a job), LOOK-05 (a sound when it's done).
+9. **Remote places,** reusing the way archives taught the list to show more than local folders: NET-14 (smb://, sftp:// and nfs:// through gio, the quickest win), then NET-01 (SFTP of its own), NET-02 (the address book) with NET-08 (passwords in the desktop's keyring), NET-03, NET-11 (edit a remote file, upload when saved), NAV-17, NET-12. Drives and devices: ARC-09 (phones and cameras), NAV-06 (drive buttons), COLL-03 (a This Computer page), TREE-08. FTP extras last, as FTP is fading: NET-06, NET-07, NET-10, NET-04, NET-05, NET-09, NET-13.
+10. **Metadata, tags and labels:** FCMD-06 (reading and writing EXIF, ID3 and document tags, through one library chosen here) unlocks REN-07 (names from tags), LST-10 (the metadata pane) and VIEW-24 (ratings). Then FCMD-05 (labels, in extended attributes) with FILT-09, FCMD-04 (comments), VIEW-17 (git status overlays), CFG-14 (cloud sync status).
+11. **The rest of the viewer** (steps under [The viewer](#the-viewer-vwr-in-order)): VWR-20, VWR-17, VWR-18, VWR-19, VWR-03, VWR-06, VWR-10, VWR-07, VWR-04, VWR-13. With them: FCMD-11 (convert and resize pictures), FCMD-17 (play sounds), FTYP-04.
+12. **Customisation:** CUST-05, CUST-06 and CUST-07 (commands: what a button or key runs) first, as the rest put commands somewhere: CUST-01 (editable tool bars and menus), CUST-10 (right-click menus), CUST-08 (keys inside the app; system-wide keys go through Hyprland's own bindings) with REN-13, CUST-09 (mouse actions), CUST-12, CUST-14, CUST-03, CUST-04, CUST-13, SCR-11 (status bar), NAV-05 (location bar buttons). File types: FTYP-01, FTYP-02, FTYP-03. And: NAV-11 (Quick Go), NAV-12 (lock a tab inside a folder), REN-08, REN-11, TREE-02, TREE-05, TREE-07.
+13. **Scripting and automation:** SCR-08 (a command-line tool that drives the running app over a socket) first, since it also lets tests and agents drive it; then SCR-05 (the expression language) with FILT-10 and SCR-06 (computed columns), SCR-01 (script add-ins), SCR-02 (events) with CLIP-06, SCR-03, SCR-07, SCR-09, SCR-10, SCR-04, CFG-12, CFG-10.
+14. **Look and language:** LOOK-06 (translations: the text already goes through `tr()`, so it's a matter of files and a language setting, following Omarchy's language), LOOK-01 (themes), LOOK-02, LOOK-03, LOOK-04, VIEW-21, VIEW-19, VIEW-22.
+15. **Extras, at any point:** CLIP-02 (paste a picture or text as a file), CLIP-04, CLIP-05 (screenshots through the portal), FCMD-07 and FCMD-08 (split and join files), FCMD-14 (print or save a listing), FCMD-18 (type summary), FCMD-12 (set a picture as the wallpaper), COPY-18 (install fonts), CFG-02 (back up the settings), CFG-15 (outside tools).
+16. **LST-22 admin mode:** working in system folders through a polkit helper. Large and security-sensitive, so late, and on its own.
+17. **Other distributions:** CFG-18 (AppImage), then CFG-09 (update checks, which only it would need; pacman updates the Arch package). CFG-19 (Flatpak) is doubtful, as its sandbox fights a file manager.
+18. **Little use under Wayland and Omarchy, perhaps never:** LST-14, LST-15, LST-17, LST-28, LST-30, LST-32 (see the window order below), CUST-02 (floating tool bars: Wayland won't place them), CUST-11 (Windows only), CFG-04 and FAV-05 (a tray icon and its menu, which Omarchy's own apps don't have), CFG-05 (a global key: one Hyprland binding does it, so document that instead), CFG-06 (the desktop: Omarchy has none), ARC-08 (a plugin API).
 
 ### The Lister window (LST), in order
 
@@ -554,7 +569,7 @@ A design choice. Each step builds on the ones before. libarchive, which pacman i
 2. **Getting files out (done):** ARC-10 (open a file from inside: it's extracted to a private temporary folder and opened in its application) and ARC-04 (extract here, to a folder named after the archive, or to the other side; several archives at once; with the copy progress window and the when-a-name-is-taken choices). Copying or dragging out of a browsed archive, COPY-15's extracting half, comes with it.
 3. **ARC-11 encrypted archives (done):** ask for the password when going in or extracting. Password-protected zips are common in downloads, so this comes before making archives.
 4. **ARC-02 create archives (done):** zip, 7z or tar.gz/xz/zst; compression level; paths kept or not; one archive per item; the archive dated as its newest file; a zip password. Then ARC-12 (split volumes and encrypted 7z, through 7-Zip).
-5. **ARC-05 the archive menu:** the commands of steps 2 and 4 in a submenu of the right-click menu, plus Archive and Email.
+5. **ARC-13 and ARC-05, the archive menu:** Extract To… (choose the folder), then the commands of steps 2 and 4 in a submenu of the right-click menu, plus Archive and Email (COPY-17). ARC-12 (split volumes and encrypted 7z through 7-Zip) can come before or after.
 6. **ARC-03 changing archives:** copying or dragging into an archive (COPY-15's other half), and deleting and renaming inside. A new archive is written beside the old one and renamed over it, so a pulled USB stick never leaves half an archive, or 7-Zip updates it in place when it's installed. Checkout (edit a file from inside and put it back when it's saved) comes last in this step. The largest and riskiest step, so it waits until the reading side is settled.
 7. **Details:** ARC-07 (packed size, ratio, CRC and method, as columns and in the item's details) and ARC-06 (zip comments). Both read the zip's own directory, which libarchive doesn't give.
 8. **Archives elsewhere, each with its own feature:** TREE-09 (archives in the folder tree), NAV-04 (archives in the path field's menus), FIND-01 (searching inside archives, with Find), CLIP-02 (pasting as a zip).
