@@ -66,7 +66,8 @@ still change between versions.
   camera saved in them; your own converter commands handle the rest.
 - Archives open like folders: zip, 7z, rar, tar (compressed too), ISO
   images and more, with previews of what's inside. Open, copy, drag or
-  extract files out of them; changing them comes later.
+  extract files out of them, and make new zip, 7z and tar archives, with a
+  password for a zip; changing an archive comes later.
 - An image viewer (Shift+Space) of its own: fit or zoom, full screen, and
   the rest of the folder's pictures, or the selected ones, a key away.
 

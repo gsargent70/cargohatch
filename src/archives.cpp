@@ -941,4 +941,149 @@ void clearCache() {
     recent.clear();
 }
 
+namespace {
+
+struct FormatInfo {
+    const char *id;
+    const char *extension;
+};
+
+const FormatInfo kFormats[] = {
+    {"zip", ".zip"},       {"7z", ".7z"},         {"tar", ".tar"},
+    {"tar.gz", ".tar.gz"}, {"tar.xz", ".tar.xz"}, {"tar.zst", ".tar.zst"},
+};
+static_assert(sizeof(kFormats) / sizeof(kFormats[0]) == int(Format::Count));
+
+} // namespace
+
+QString extensionOf(Format format) {
+    return QString::fromLatin1(kFormats[int(format)].extension);
+}
+
+QString idOf(Format format) {
+    return QString::fromLatin1(kFormats[int(format)].id);
+}
+
+Format formatFromId(const QString &id) {
+    for (int i = 0; i < int(Format::Count); ++i)
+        if (id == QLatin1String(kFormats[i].id))
+            return Format(i);
+    return Format::Zip;
+}
+
+bool takesPassword(Format format) {
+    return format == Format::Zip;
+}
+
+bool compresses(Format format) {
+    return format != Format::Tar;
+}
+
+Writer::Writer() = default;
+
+Writer::~Writer() {
+    if (m_archive)
+        archive_write_free(static_cast<archive *>(m_archive));
+}
+
+bool Writer::check(int result) {
+    if (result >= ARCHIVE_WARN)
+        return true;
+    const char *why = archive_error_string(static_cast<archive *>(m_archive));
+    m_error = why ? QString::fromUtf8(why) : tr("The archive couldn't be written.");
+    return false;
+}
+
+bool Writer::open(int fd, Format format, int level, const QString &password) {
+    auto *a = archive_write_new();
+    m_archive = a;
+    level = qBound(0, level, 9);
+    QByteArray options;
+    switch (format) {
+    case Format::Zip:
+        archive_write_set_format_zip(a);
+        options = level == 0 ? "zip:compression=store" : "zip:compression=deflate,zip:compression-level=" +
+                                                                QByteArray::number(level);
+        // Names are kept in UTF-8 and marked so, which every unzip reads.
+        options += ",zip:hdrcharset=UTF-8";
+        if (!password.isEmpty())
+            options += ",zip:encryption=aes256";
+        break;
+    case Format::SevenZip:
+        archive_write_set_format_7zip(a);
+        options = level == 0 ? "7zip:compression=store" : "7zip:compression=lzma2,7zip:compression-level=" +
+                                                                QByteArray::number(level);
+        break;
+    default:
+        // pax: no limits on name lengths or sizes, and names in UTF-8.
+        archive_write_set_format_pax_restricted(a);
+        break;
+    }
+    switch (format) {
+    case Format::TarGz:
+        archive_write_add_filter_gzip(a);
+        options = "gzip:compression-level=" + QByteArray::number(qMax(1, level));
+        break;
+    case Format::TarXz:
+        archive_write_add_filter_xz(a);
+        // One thread for each core: many times quicker, for a file a
+        // fraction of a percent larger.
+        options = "xz:threads=0,xz:compression-level=" + QByteArray::number(level);
+        break;
+    case Format::TarZst: {
+        // zstd runs from 1 to 19 (and beyond, with a lot of memory).
+        static const int zstd[] = {1, 1, 3, 5, 7, 9, 12, 15, 17, 19};
+        archive_write_add_filter_zstd(a);
+        options = "zstd:threads=0,zstd:compression-level=" + QByteArray::number(zstd[level]);
+        break;
+    }
+    default:
+        break;
+    }
+    if (!options.isEmpty() && !check(archive_write_set_options(a, options.constData())))
+        return false;
+    if (!password.isEmpty() && takesPassword(format) &&
+        !check(archive_write_set_passphrase(a, password.toUtf8().constData())))
+        return false;
+    // Whole blocks of padding only matter to tapes.
+    archive_write_set_bytes_in_last_block(a, 1);
+    return check(archive_write_open_fd(a, fd));
+}
+
+bool Writer::add(const QString &inner, const struct stat &st, const QString &linkTarget) {
+    auto *a = static_cast<archive *>(m_archive);
+    archive_entry *e = archive_entry_new();
+    archive_entry_copy_stat(e, &st);
+    archive_entry_update_pathname_utf8(e, inner.toUtf8().constData());
+    if (S_ISLNK(st.st_mode))
+        archive_entry_update_symlink_utf8(e, linkTarget.toUtf8().constData());
+    if (!S_ISREG(st.st_mode))
+        archive_entry_set_size(e, 0);
+    // Each file is stored whole, even one with other names.
+    archive_entry_set_nlink(e, 1);
+    const bool ok = check(archive_write_header(a, e));
+    archive_entry_free(e);
+    return ok;
+}
+
+bool Writer::write(const char *data, qint64 size) {
+    auto *a = static_cast<archive *>(m_archive);
+    while (size > 0) {
+        const la_ssize_t written = archive_write_data(a, data, size_t(size));
+        if (written < 0)
+            return check(int(written));
+        if (written == 0) {
+            m_error = tr("The archive couldn't be written.");
+            return false;
+        }
+        data += written;
+        size -= written;
+    }
+    return true;
+}
+
+bool Writer::close() {
+    return check(archive_write_close(static_cast<archive *>(m_archive)));
+}
+
 } // namespace Archives

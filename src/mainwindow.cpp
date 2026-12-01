@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <QLineEdit>
 
+#include "archivedialog.h"
 #include "aboutdialog.h"
 #include "shortcutsdialog.h"
 #include "guidewindow.h"
@@ -646,6 +647,7 @@ void MainWindow::createActions() {
     m_extractHere = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::Here); });
     m_extractToFolder = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::NewFolder); });
     m_extractToOther = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::OtherSide); });
+    m_createArchive = action(m_fileMenu, {}, [this] { createArchive(); });
     m_fileMenu->addSeparator();
     m_trash = action(m_fileMenu, {QKeySequence(Qt::Key_Delete)}, [this] { deleteSelection(false); });
     m_deleteForever = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_Delete)}, [this] { deleteSelection(true); });
@@ -1912,6 +1914,7 @@ void MainWindow::updateChrome() {
     for (QAction *a : {m_cut, m_copy, m_duplicate, m_trash, m_deleteForever})
         a->setEnabled(selected);
     m_extractMenu->setEnabled(selected);
+    m_createArchive->setEnabled(selected && !tab->isInArchive());
     m_extractToOther->setEnabled(m_dual);
     updateTransferActions();
     m_rename->setEnabled(items);
@@ -2105,6 +2108,7 @@ void MainWindow::retranslate() {
     m_extractHere->setText(tr("Here"));
     m_extractToFolder->setText(tr("To a New Folder"));
     m_extractToOther->setText(tr("To the Other Side"));
+    m_createArchive->setText(tr("Create Archive…"));
     m_newWindow->setText(tr("New Window"));
     m_closeWindow->setText(tr("Close Window"));
     m_quit->setText(tr("Quit"));
@@ -2782,6 +2786,37 @@ OperationRunner *MainWindow::extractSelection(ExtractTo where) {
     OperationRunner *runner = startOperation(operation, tab);
     if (where != ExtractTo::OtherSide && !tab->isInArchive())
         selectCreated(runner, tab);
+    return runner;
+}
+
+OperationRunner *MainWindow::createArchive(const ArchiveOptions *chosen) {
+    FolderTab *tab = activeTab();
+    const QStringList items = tab->selectedPaths();
+    if (items.isEmpty()) {
+        tab->showError(tr("Select the items to put in an archive first."));
+        return nullptr;
+    }
+    if (tab->isInArchive()) {
+        tab->showError(tr("Archives can't be made from items inside an archive yet. Extract them first."));
+        return nullptr;
+    }
+    if (tab->refuseIfReadOnly())
+        return nullptr;
+    const QString folder = tab->currentPath();
+    ArchiveOptions options;
+    if (chosen) {
+        options = *chosen;
+    } else {
+        ArchiveDialog dialog(items, folder, ArchiveDialog::load(*m_settings), this);
+        if (dialog.exec() != QDialog::Accepted)
+            return nullptr;
+        options = dialog.options();
+        ArchiveDialog::save(*m_settings, options);
+    }
+    auto *operation = new FileOperation(FileOperation::Kind::Archive, items, folder);
+    operation->setArchiveOptions(options);
+    OperationRunner *runner = startOperation(operation, tab);
+    selectCreated(runner, tab);
     return runner;
 }
 

@@ -194,6 +194,9 @@ public slots:
     // one, into the folder the archive is in, into a new folder there named
     // after the archive, or into the other side's folder.
     OperationRunner *extractSelection(ExtractTo where);
+    // ARC-02: makes an archive of the selection in its folder, with the
+    // choices from the Create Archive window, or `chosen` without asking.
+    OperationRunner *createArchive(const ArchiveOptions *chosen = nullptr);
     // FCMD-01.
     void createFolder();
     // REN-03..REN-10: Rename Several, for the selected names.
@@ -459,6 +462,7 @@ private:
     QAction *m_rename, *m_openTerminal;
     QMenu *m_extractMenu = nullptr;
     QAction *m_extractHere, *m_extractToFolder, *m_extractToOther;
+    QAction *m_createArchive = nullptr;
     QMenu *m_renameSelectMenu, *m_deleteOptionsMenu;
     QList<QAction *> m_renameSelectActions;
     // Check boxes in the menus bound to a TabOptions field.

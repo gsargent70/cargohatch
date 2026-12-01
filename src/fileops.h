@@ -11,7 +11,9 @@
 struct FileEntry;
 namespace Archives {
 class Reader;
-}
+class Writer;
+enum class Format;
+} // namespace Archives
 
 // What to do when a copied or moved item's name is already taken in the
 // destination (COPY-02). Folders that meet folders are always merged; the
@@ -39,8 +41,29 @@ WhenExists fromId(const QString &id);
 QString title(WhenExists policy);
 } // namespace WhenExistsNames
 
+// What a new archive is like (ARC-02).
+struct ArchiveOptions {
+    // The archive's name, without its extension; empty for one worked out
+    // from the items. Not used when each item gets its own.
+    QString name;
+    Archives::Format format{};
+    // 0, stored as it is, to 9, smallest.
+    int level = 5;
+    // Zip only.
+    QString password;
+    // An archive for each item, named after it, instead of one for all.
+    bool eachItem = false;
+    // Items are kept with their whole path from /, not from their folder.
+    bool fullPaths = false;
+    // A single folder's contents go at the top, without the folder.
+    bool withoutSingleFolder = false;
+    // The archive takes the date of the newest file in it.
+    bool dateAsNewest = false;
+};
+
 // Copies, moves, links, trashes or deletes files (COPY-01, COPY-02, DEL-01,
-// CLIP-01), or extracts them from archives (ARC-04).
+// CLIP-01), extracts them from archives (ARC-04) or makes archives of them
+// (ARC-02).
 //
 // run() does the work and blocks, so the GUI calls it on a worker thread
 // and listens to progress(); tests call it directly. Errors don't stop the
@@ -52,7 +75,8 @@ public:
     // Extract takes archives, whose contents are all extracted, or items
     // inside archives, as "/x/photos.zip/2024"; each archive is read
     // through once.
-    enum class Kind { Copy, Move, Trash, Delete, Link, Extract };
+    // Archive puts the sources into new archives in the destination folder.
+    enum class Kind { Copy, Move, Trash, Delete, Link, Extract, Archive };
     // What a link made by Kind::Link is.
     enum class LinkType { Symbolic, Relative, Hard };
 
@@ -118,6 +142,14 @@ public:
     void setExtractToOwnFolders(bool own) { m_ownFolders = own; }
     // The folder an archive extracts into: "photos" for "photos.tar.gz".
     static QString folderNameFor(const QString &archive);
+    void setArchiveOptions(const ArchiveOptions &options) { m_archiveOptions = options; }
+    // The name, without extension, an archive of `items` gets by default:
+    // the item's own for one, the folder's for several.
+    static QString archiveNameFor(const QStringList &items);
+    // `name` if `name` + `extension` is free in `folder`, else the first free
+    // of "name (2)", "name (3)"…, keeping a long extension like ".tar.gz"
+    // whole.
+    static QString freeArchiveName(const QString &folder, const QString &name, const QString &extension);
     // ARC-10: extracts items from inside archives into a new private
     // folder there and then, for handing to another application by
     // dragging or the clipboard. Refuses more than `limit` bytes, as the
@@ -185,6 +217,10 @@ private:
               bool topLevel, Planned &planned);
     bool writeEntry(Archives::Reader &reader, const QString &display, const QString &target, bool append,
                     qint64 size);
+    void createArchives(const QString &destination);
+    void writeArchive(const QStringList &items, const QString &target);
+    // False once the archive can't go on: cancelled, or it can't be written.
+    bool addToArchive(Archives::Writer &writer, const QString &path, const QString &inner);
     void transfer(const QString &source, const QString &folder, bool topLevel);
     bool copyFile(const QString &source, const QString &target, bool append);
     bool copyLink(const QString &source, const QString &target);
@@ -215,6 +251,10 @@ private:
     bool m_copyOntoItself = false;
     LinkType m_linkType = LinkType::Symbolic;
     bool m_ownFolders = false;
+    ArchiveOptions m_archiveOptions;
+    QString m_archiveTarget;
+    qint64 m_newestSeconds = -1;
+    long m_newestNanoseconds = 0;
     std::atomic<bool> m_cancelled{false};
     QStringList m_errors;
     QStringList m_created;

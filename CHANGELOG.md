@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- File → Create Archive… makes a zip, 7z or tar archive (plain, or
+  compressed with gzip, xz or Zstandard) of the selected items: choose the
+  name and how hard to compress, protect a zip with a password (AES-256),
+  make one archive for each item, leave out a single folder, keep full
+  paths, or date the archive as its newest file. The archive only takes
+  its name once it's whole, so a stopped or failed one leaves nothing.
+
 ## 0.6.0 (2026-12-01)
 
 Archives: zip, 7z, rar, tar and more open like folders, and files come out

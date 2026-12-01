@@ -40,6 +40,7 @@
 #include "quickshow.h"
 #include "imageviewer.h"
 #include "archives.h"
+#include "archivedialog.h"
 #include "passwordprompt.h"
 
 #include <archive.h>
@@ -6854,6 +6855,324 @@ private slots:
             qunsetenv("XDG_CACHE_HOME");
         else
             qputenv("XDG_CACHE_HOME", before);
+    }
+
+    // The names in an archive, folders ending in /, sorted.
+    static QStringList namesIn(const QString &archive)
+    {
+        QStringList names;
+        Archives::Reader reader(archive);
+        while (reader.next())
+            names << reader.inner() + (reader.isDir() ? "/" : "");
+        names.sort();
+        return names;
+    }
+
+    static QStringList makeArchives(const QStringList &items, const QString &folder, const ArchiveOptions &options,
+                                    QStringList *errors = nullptr)
+    {
+        FileOperation op(FileOperation::Kind::Archive, items, folder);
+        op.setArchiveOptions(options);
+        op.setWhenExists(WhenExists::RenameNew);
+        op.run();
+        if (errors)
+            *errors = op.errors();
+        return op.created();
+    }
+
+    void archivesCreateEveryFormat()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QString project = dir.path() + "/project";
+        QDir().mkpath(project + "/docs/empty");
+        write(project + "/readme.txt", "hello");
+        write(project + "/docs/notes.md", QByteArray(1500000, 'n'));
+        write(project + "/run.sh", "#!/bin/sh");
+        QFile::setPermissions(project + "/run.sh", QFile::permissions(project + "/run.sh") | QFile::ExeOwner);
+        QVERIFY(QFile::link("readme.txt", project + "/link.txt"));
+        setModified(project + "/readme.txt", QDateTime::fromSecsSinceEpoch(1700000000));
+
+        for (int i = 0; i < int(Archives::Format::Count); ++i) {
+            const auto format = Archives::Format(i);
+            const QString archive = dir.path() + "/made" + Archives::extensionOf(format);
+            ArchiveOptions options;
+            options.format = format;
+            options.name = "made";
+            options.level = i % 2 ? 9 : 1;
+            FileOperation op(FileOperation::Kind::Archive, {project}, dir.path());
+            op.setArchiveOptions(options);
+            QSignalSpy progress(&op, &FileOperation::progress);
+            op.run();
+            QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+            QCOMPARE(op.created(), QStringList{archive});
+            QVERIFY2(Archives::isArchive(archive), qPrintable(archive));
+            QCOMPARE(progress.last().at(0).toLongLong(), qint64(5 + 1500000 + 9));
+            QCOMPARE(progress.last().at(1).toLongLong(), qint64(5 + 1500000 + 9));
+            // Compressed, where the type compresses.
+            if (Archives::compresses(format))
+                QVERIFY(QFileInfo(archive).size() < 100000);
+
+            // And back out again, as it went in.
+            const QString out = dir.path() + "/out" + QString::number(i);
+            FileOperation extract(FileOperation::Kind::Extract, {archive}, out);
+            extract.run();
+            QVERIFY2(extract.errors().isEmpty(), qPrintable(extract.errors().join('\n')));
+            QCOMPARE(read(out + "/project/readme.txt"), QByteArray("hello"));
+            QCOMPARE(read(out + "/project/docs/notes.md"), QByteArray(1500000, 'n'));
+            QVERIFY(QFileInfo(out + "/project/docs/empty").isDir());
+            QVERIFY(QFileInfo(out + "/project/run.sh").isExecutable());
+            QVERIFY(!QFileInfo(out + "/project/readme.txt").isExecutable());
+            QCOMPARE(QFileInfo(out + "/project/readme.txt").lastModified().toSecsSinceEpoch(), 1700000000);
+            QVERIFY2(QFileInfo(out + "/project/link.txt").isSymLink(), qPrintable(archive));
+            QCOMPARE(read(out + "/project/link.txt"), QByteArray("hello"));
+        }
+        // Nothing is left behind from writing them.
+        QDir all(dir.path());
+        QCOMPARE(all.entryList({"made*"}, QDir::Files | QDir::Hidden).size(), int(Archives::Format::Count));
+        QCOMPARE(all.entryList(QDir::Files | QDir::Hidden).size(), int(Archives::Format::Count));
+    }
+
+    void archivesCreateWithChoices()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QString a = dir.path() + "/album";
+        QDir().mkpath(a + "/inner");
+        write(a + "/inner/f.txt", "f");
+        write(a + "/g.txt", "g");
+        write(dir.path() + "/notes.txt", "n");
+        write(dir.path() + "/.hidden", "h");
+        setModified(a + "/inner/f.txt", QDateTime::fromSecsSinceEpoch(1600000000));
+        setModified(a + "/g.txt", QDateTime::fromSecsSinceEpoch(1650000000));
+        const QString out = dir.path() + "/out";
+        QDir().mkpath(out);
+        QStringList errors;
+
+        // The names it suggests.
+        QCOMPARE(FileOperation::archiveNameFor({dir.path() + "/notes.txt"}), QString("notes"));
+        QCOMPARE(FileOperation::archiveNameFor({dir.path() + "/.hidden"}), QString(".hidden"));
+        QCOMPARE(FileOperation::archiveNameFor({a}), QString("album"));
+        QCOMPARE(FileOperation::archiveNameFor({a, dir.path() + "/notes.txt"}), QFileInfo(dir.path()).fileName());
+
+        // One for each item, named after it.
+        ArchiveOptions each;
+        each.eachItem = true;
+        QCOMPARE(toSet(makeArchives({a, dir.path() + "/notes.txt", dir.path() + "/.hidden"}, out, each, &errors)),
+                 QSet<QString>({out + "/album.zip", out + "/notes.zip", out + "/.hidden.zip"}));
+        QVERIFY(errors.isEmpty());
+        QCOMPARE(namesIn(out + "/album.zip"), QStringList({"album/", "album/g.txt", "album/inner/", "album/inner/f.txt"}));
+        QCOMPARE(namesIn(out + "/notes.zip"), QStringList({"notes.txt"}));
+
+        // A single folder left out.
+        ArchiveOptions flat;
+        flat.name = "flat";
+        flat.format = Archives::Format::TarGz;
+        flat.withoutSingleFolder = true;
+        QCOMPARE(makeArchives({a}, out, flat), QStringList{out + "/flat.tar.gz"});
+        QCOMPARE(namesIn(out + "/flat.tar.gz"), QStringList({"g.txt", "inner/", "inner/f.txt"}));
+        // Not when there's more than one item.
+        flat.name = "two";
+        makeArchives({a, dir.path() + "/notes.txt"}, out, flat);
+        QVERIFY(namesIn(out + "/two.tar.gz").contains("album/g.txt"));
+
+        // Full paths, from /.
+        ArchiveOptions full;
+        full.name = "full";
+        full.format = Archives::Format::SevenZip;
+        full.fullPaths = true;
+        makeArchives({a + "/g.txt"}, out, full);
+        QCOMPARE(namesIn(out + "/full.7z"), QStringList{QDir::cleanPath(a).mid(1) + "/g.txt"});
+
+        // Dated as the newest file in it.
+        ArchiveOptions dated;
+        dated.name = "dated";
+        dated.dateAsNewest = true;
+        makeArchives({a}, out, dated);
+        QCOMPARE(QFileInfo(out + "/dated.zip").lastModified().toSecsSinceEpoch(), 1650000000);
+
+        // A name that's taken: the policy decides, or the user is asked.
+        makeArchives({a}, out, dated);
+        QVERIFY(QFileInfo::exists(out + "/dated (2).zip"));
+        FileOperation ask(FileOperation::Kind::Archive, {dir.path() + "/notes.txt"}, out);
+        dated.dateAsNewest = false;
+        ask.setArchiveOptions(dated);
+        QList<FileOperation::Conflict> asked;
+        ask.setResolver([&](const FileOperation::Conflict &c) {
+            asked << c;
+            FileOperation::Resolution r;
+            r.action = WhenExists::Replace;
+            return r;
+        });
+        ask.run();
+        QVERIFY(ask.errors().isEmpty());
+        QCOMPARE(asked.size(), 1);
+        QCOMPARE(asked.first().target, out + "/dated.zip");
+        QCOMPARE(namesIn(out + "/dated.zip"), QStringList{"notes.txt"});
+        // Resuming makes no sense for an archive: a free name instead.
+        FileOperation resume(FileOperation::Kind::Archive, {dir.path() + "/notes.txt"}, out);
+        resume.setArchiveOptions(dated);
+        resume.setWhenExists(WhenExists::Resume);
+        resume.run();
+        QVERIFY(resume.errors().isEmpty());
+        QCOMPARE(resume.created(), QStringList{out + "/dated (3).zip"});
+
+        // An archive of an archive with its name doesn't write over it.
+        ArchiveOptions again;
+        again.eachItem = true;
+        QCOMPARE(makeArchives({out + "/notes.zip"}, out, again), QStringList{out + "/notes (2).zip"});
+
+        // Never inside a folder that goes into it.
+        QVERIFY(makeArchives({dir.path()}, out, dated, &errors).isEmpty());
+        QCOMPARE(errors.size(), 1);
+
+        // Cancelled, nothing is left.
+        FileOperation stop(FileOperation::Kind::Archive, {a}, out);
+        ArchiveOptions stopped;
+        stopped.name = "stopped";
+        stop.setArchiveOptions(stopped);
+        connect(&stop, &FileOperation::fileStarted, &stop, [&] { stop.cancel(); }, Qt::DirectConnection);
+        stop.run();
+        QVERIFY(stop.created().isEmpty());
+        QCOMPARE(QDir(out).entryList({"stopped*"}, QDir::Files | QDir::Hidden), QStringList());
+    }
+
+    void archivesCreateWithPassword()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        write(dir.path() + "/secret.txt", "the plans");
+        ArchiveOptions options;
+        options.name = "locked";
+        options.password = "s3cret";
+        QStringList errors;
+        QCOMPARE(makeArchives({dir.path() + "/secret.txt"}, dir.path(), options, &errors),
+                 QStringList{dir.path() + "/locked.zip"});
+        QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
+        const QString zip = dir.path() + "/locked.zip";
+        QVERIFY(!read(zip).contains("the plans"));
+        QVERIFY(Archives::needsPassword(zip));
+        QString error;
+        QVERIFY(!Archives::checkPassword(zip, "wrong", &error));
+        QVERIFY(Archives::checkPassword(zip, "s3cret", &error));
+        Archives::setPassword(zip, "s3cret");
+        Archives::hold(zip);
+        QCOMPARE(Archives::read(zip, "secret.txt", 100, &error), QByteArray("the plans"));
+        Archives::release(zip);
+        // 7-Zip reads it too, where it's installed.
+        if (!Archives::sevenZip().isEmpty()) {
+            QProcess sevenZip;
+            sevenZip.start(Archives::sevenZip(), {"t", "-ps3cret", zip});
+            QVERIFY(sevenZip.waitForFinished(10000));
+            QCOMPARE(sevenZip.exitCode(), 0);
+        }
+    }
+
+    void archiveDialogChecksItsChoices()
+    {
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/album");
+        write(dir.path() + "/notes.txt", "n");
+        write(dir.path() + "/album.zip", "taken");
+        ArchiveOptions last;
+        last.format = Archives::Format::TarXz;
+        last.level = 9;
+        last.dateAsNewest = true;
+        ArchiveDialog dialog({dir.path() + "/album"}, dir.path(), last);
+        // The last choices come back; the name is free.
+        QCOMPARE(dialog.formatBox()->currentIndex(), int(Archives::Format::TarXz));
+        QCOMPARE(dialog.nameField()->text(), QString("album"));
+        QVERIFY(dialog.dateBox()->isChecked());
+        QVERIFY(!dialog.passwordField()->isEnabled());
+        QVERIFY(!dialog.eachItemBox()->isEnabled());
+        QVERIFY(dialog.withoutFolderBox()->isEnabled());
+        QVERIFY(dialog.createButton()->isEnabled());
+        // A zip by that name is there already, so another name is offered.
+        dialog.formatBox()->setCurrentIndex(int(Archives::Format::Zip));
+        QCOMPARE(dialog.nameField()->text(), QString("album (2)"));
+        QVERIFY(dialog.passwordField()->isEnabled());
+        dialog.passwordField()->setText("one");
+        dialog.verifyField()->setText("two");
+        QVERIFY(!dialog.createButton()->isEnabled());
+        QVERIFY(dialog.problemLabel()->text().contains("don't match"));
+        dialog.verifyField()->setText("one");
+        QVERIFY(dialog.createButton()->isEnabled());
+        // A taken name typed in is allowed, with a warning.
+        dialog.nameField()->setText("album");
+        emit dialog.nameField()->textEdited("album");
+        QVERIFY(dialog.createButton()->isEnabled());
+        QVERIFY(dialog.problemLabel()->text().contains("already exists"));
+        dialog.nameField()->setText("a/b");
+        emit dialog.nameField()->textEdited("a/b");
+        QVERIFY(!dialog.createButton()->isEnabled());
+        dialog.nameField()->setText("mine");
+        emit dialog.nameField()->textEdited("mine");
+        dialog.fullPathsBox()->setChecked(true);
+        QVERIFY(!dialog.withoutFolderBox()->isEnabled());
+        const ArchiveOptions chosen = dialog.options();
+        QCOMPARE(chosen.name, QString("mine"));
+        QCOMPARE(chosen.format, Archives::Format::Zip);
+        QCOMPARE(chosen.level, 9);
+        QCOMPARE(chosen.password, QString("one"));
+        QVERIFY(chosen.fullPaths);
+        QVERIFY(!chosen.withoutSingleFolder);
+        // No name for each item on its own.
+        ArchiveDialog several({dir.path() + "/album", dir.path() + "/notes.txt"}, dir.path(), {});
+        QCOMPARE(several.nameField()->text(), QFileInfo(dir.path()).fileName());
+        several.eachItemBox()->setChecked(true);
+        QVERIFY(!several.nameField()->isEnabled());
+        QVERIFY(several.options().eachItem);
+        QVERIFY(several.options().name.isEmpty());
+
+        // What's kept for next time.
+        QSettings settings(dir.path() + "/settings.ini", QSettings::IniFormat);
+        ArchiveDialog::save(settings, chosen);
+        const ArchiveOptions loaded = ArchiveDialog::load(settings);
+        QCOMPARE(loaded.format, Archives::Format::Zip);
+        QCOMPARE(loaded.level, 9);
+        QVERIFY(loaded.fullPaths);
+        QVERIFY(loaded.password.isEmpty());
+        QVERIFY(loaded.name.isEmpty());
+    }
+
+    void windowsCreateArchives()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/album");
+        write(dir.path() + "/album/a.txt", "a");
+        write(dir.path() + "/notes.txt", "n");
+        const QString root = canonical(dir.path());
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->selectNames({"album", "notes.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 2);
+        ArchiveOptions options;
+        options.name = "both";
+        options.format = Archives::Format::TarZst;
+        OperationRunner *runner = w.createArchive(&options);
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy done(runner, &OperationRunner::finished);
+        QVERIFY(done.wait(5000));
+        QCOMPARE(namesIn(root + "/both.tar.zst"), QStringList({"album/", "album/a.txt", "notes.txt"}));
+        // The new archive is picked out.
+        QTRY_COMPARE(tab->selectedPaths(), QStringList{root + "/both.tar.zst"});
+
+        // Not from inside an archive, or with nothing chosen.
+        QVERIFY(tab->openPath(root + "/both.tar.zst"));
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->selectNames({"notes.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        QVERIFY(!w.createArchive(&options));
+        QVERIFY(tab->statusText().contains("inside an archive"));
+        QVERIFY(tab->openPath(root));
+        QTRY_COMPARE(tab->itemCount(), 3);
+        tab->selectNames({});
+        QVERIFY(!w.createArchive(&options));
     }
 
     void encryptedZipsAskForTheirPassword()

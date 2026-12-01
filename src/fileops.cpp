@@ -245,6 +245,12 @@ void FileOperation::run() {
         return;
     }
 
+    if (m_kind == Kind::Archive) {
+        createArchives(QDir::cleanPath(m_destination));
+        emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
+        return;
+    }
+
     if (m_kind == Kind::Extract) {
         extract(QDir::cleanPath(m_destination));
         emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
@@ -435,6 +441,249 @@ bool FileOperation::resolve(const Incoming &in, QString *target, bool *append) {
         return true;
     }
     return false;
+}
+
+QString FileOperation::archiveNameFor(const QStringList &items) {
+    if (items.size() == 1) {
+        const QFileInfo info(items.first());
+        const Stat s = statOf(items.first());
+        // "notes.txt" makes "notes.zip", but ".config" stays ".config".
+        if (!s.isDir() && !info.completeBaseName().isEmpty())
+            return info.completeBaseName();
+        return info.fileName();
+    }
+    const QString folder = items.isEmpty() ? QString() : QFileInfo(items.first()).path();
+    const QString name = QFileInfo(folder).fileName();
+    return name.isEmpty() ? tr("Archive") : name;
+}
+
+QString FileOperation::freeArchiveName(const QString &folder, const QString &name, const QString &extension) {
+    QString candidate = name;
+    for (int n = 2; statOf(folder + '/' + candidate + extension).ok; ++n)
+        candidate = QStringLiteral("%1 (%2)").arg(name).arg(n);
+    return candidate;
+}
+
+void FileOperation::createArchives(const QString &destination) {
+    m_files = 0;
+    for (const QString &source : m_sources) {
+        m_total += sizeOf(source);
+        m_files += filesIn(source);
+    }
+    emit progress(0, m_total, 0, 0, {});
+    if (!statOf(destination).isDir()) {
+        fail(tr("The folder %1 is no longer there.").arg(destination));
+        return;
+    }
+    for (const QString &source : m_sources) {
+        // An archive file itself goes in like any other file.
+        if (QString inner; Archives::split(source, nullptr, &inner) && !inner.isEmpty()) {
+            fail(tr("Archives can't be made from items inside archives yet: %1").arg(source));
+            return;
+        }
+        // It would take in the archive as it was being written.
+        if (statOf(source).isDir() && isInside(destination, source)) {
+            fail(tr("An archive can't be made inside a folder that goes into it: %1").arg(source));
+            return;
+        }
+    }
+
+    QList<QStringList> groups;
+    if (m_archiveOptions.eachItem)
+        for (const QString &source : m_sources)
+            groups << QStringList{source};
+    else
+        groups << m_sources;
+    const QString extension = Archives::extensionOf(m_archiveOptions.format);
+    for (const QStringList &items : std::as_const(groups)) {
+        if (m_cancelled)
+            break;
+        qint64 bytes = 0;
+        for (const QString &item : items)
+            bytes += sizeOf(item);
+        QString name = m_archiveOptions.eachItem || m_archiveOptions.name.isEmpty() ? archiveNameFor(items)
+                                                                                     : m_archiveOptions.name;
+        QString target = destination + '/' + name + extension;
+        if (statOf(target).ok) {
+            if (m_sources.contains(target)) {
+                // Never written over something going into it.
+                target = destination + '/' + freeArchiveName(destination, name, extension) + extension;
+            } else {
+                Incoming in;
+                in.path = items.first();
+                in.isFile = true;
+                in.size = bytes;
+                in.modified = QDateTime::currentDateTime();
+                // There's nothing to carry on from in an archive made
+                // before, so a free name is the nearest thing.
+                const WhenExists policy = m_policy;
+                if (m_policy == WhenExists::Resume)
+                    m_policy = WhenExists::RenameNew;
+                bool append = false;
+                const QString taken = target;
+                const bool go = resolve(in, &target, &append);
+                if (m_policy == WhenExists::RenameNew && policy == WhenExists::Resume)
+                    m_policy = policy;
+                if (go && append)
+                    fail(tr("An archive can't be resumed: %1").arg(target));
+                if (!go || append) {
+                    advance(bytes, {});
+                    continue;
+                }
+                // A free name keeps ".tar.gz" together: "name (2).tar.gz".
+                if (target != taken && QFileInfo(target).path() == destination &&
+                    target == destination + '/' + freeName(destination, name + extension))
+                    target = destination + '/' + freeArchiveName(destination, name, extension) + extension;
+            }
+        }
+        writeArchive(items, target);
+    }
+}
+
+void FileOperation::writeArchive(const QStringList &items, const QString &target) {
+    qint64 bytes = 0;
+    for (const QString &item : items)
+        bytes += sizeOf(item);
+    const qint64 doneBefore = m_done;
+    // Whatever wasn't counted on the way, as files can change meanwhile.
+    auto finish = [&] { advance(qMax<qint64>(0, doneBefore + bytes - m_done), {}); };
+
+    m_archiveTarget = target;
+    m_newestSeconds = -1;
+    // Written beside the target and renamed over it at the end, so a
+    // failure never leaves half an archive, or destroys the one replaced.
+    QSaveFile save(target);
+    save.setDirectWriteFallback(false);
+    if (!save.open(QIODevice::WriteOnly)) {
+        fail(tr("Couldn't write %1: %2").arg(target, save.errorString()));
+        finish();
+        return;
+    }
+    Archives::Writer writer;
+    if (!writer.open(save.handle(), m_archiveOptions.format, m_archiveOptions.level, m_archiveOptions.password)) {
+        fail(tr("Couldn't create %1: %2").arg(target, writer.error()));
+        save.cancelWriting();
+        finish();
+        return;
+    }
+    bool ok = true;
+    for (const QString &item : items) {
+        QString inner;
+        if (m_archiveOptions.fullPaths)
+            inner = QDir::cleanPath(item).mid(1);
+        else if (m_archiveOptions.withoutSingleFolder && items.size() == 1 && statOf(item).isDir())
+            inner.clear();
+        else
+            inner = QFileInfo(item).fileName();
+        if (!(ok = addToArchive(writer, item, inner)))
+            break;
+    }
+    if (ok && !m_cancelled)
+        // Compressing on several threads can leave a good deal still to do
+        // once everything has gone in.
+        emit progress(m_done, m_total, m_fileDone, m_fileSize,
+                      tr("%1: finishing").arg(QFileInfo(target).fileName()));
+    if (ok && !m_cancelled && !writer.close()) {
+        fail(tr("Couldn't write %1: %2").arg(target, writer.error()));
+        ok = false;
+    }
+    if (!ok || m_cancelled) {
+        save.cancelWriting();
+        finish();
+        return;
+    }
+    if (!save.commit()) {
+        fail(tr("Couldn't write %1: %2").arg(target, save.errorString()));
+        finish();
+        return;
+    }
+    if (m_archiveOptions.dateAsNewest && m_newestSeconds >= 0) {
+        const struct timespec times[2] = {{0, UTIME_NOW}, {m_newestSeconds, m_newestNanoseconds}};
+        ::utimensat(AT_FDCWD, QFile::encodeName(target).constData(), times, 0);
+    }
+    m_created << target;
+    finish();
+}
+
+bool FileOperation::addToArchive(Archives::Writer &writer, const QString &path, const QString &inner) {
+    if (!waitWhilePaused())
+        return false;
+    const Stat s = statOf(path);
+    if (!s.ok) {
+        fail(tr("%1 is no longer there.").arg(path));
+        return true;
+    }
+    auto writeFailed = [&] {
+        fail(tr("Couldn't write %1: %2").arg(m_archiveTarget, writer.error()));
+        return false;
+    };
+    auto noteDate = [&] {
+        const struct timespec &t = s.st.st_mtim;
+        if (t.tv_sec > m_newestSeconds || (t.tv_sec == m_newestSeconds && t.tv_nsec > m_newestNanoseconds)) {
+            m_newestSeconds = t.tv_sec;
+            m_newestNanoseconds = t.tv_nsec;
+        }
+    };
+
+    if (s.isDir()) {
+        if (!inner.isEmpty() && !writer.add(inner, s.st))
+            return writeFailed();
+        for (const QString &name : entriesOf(path))
+            if (!addToArchive(writer, path + '/' + name, inner.isEmpty() ? name : inner + '/' + name))
+                return false;
+        return true;
+    }
+
+    startFile(path, s.isFile() ? s.st.st_size : 0);
+    if (s.isLink()) {
+        QByteArray link(4096, '\0');
+        const ssize_t length = ::readlink(QFile::encodeName(path).constData(), link.data(), link.size());
+        if (length < 0) {
+            fail(tr("Couldn't read the link %1: %2").arg(path, systemError()));
+            return true;
+        }
+        link.truncate(length);
+        noteDate();
+        return writer.add(inner, s.st, QFile::decodeName(link)) || writeFailed();
+    }
+    if (!s.isFile()) {
+        m_skipped << tr("%1 was left out, as it isn't a file, folder or link.").arg(path);
+        return true;
+    }
+
+    const QString name = QFileInfo(path).fileName();
+    const qint64 size = s.st.st_size;
+    QFile in(path);
+    if (!in.open(QIODevice::ReadOnly)) {
+        fail(tr("Couldn't read %1: %2").arg(path, in.errorString()));
+        advance(size, name);
+        return true;
+    }
+    if (!writer.add(inner, s.st))
+        return writeFailed();
+    QByteArray buffer;
+    qint64 left = size;
+    while (left > 0) {
+        if (!waitWhilePaused())
+            return false;
+        // A file can't be left out once it has been started in the archive.
+        m_skipCurrent = false;
+        buffer = in.read(qMin(kChunk, left));
+        if (buffer.isEmpty()) {
+            if (in.error() != QFile::NoError)
+                fail(tr("Couldn't read %1: %2").arg(path, in.errorString()));
+            else
+                fail(tr("%1 got shorter while it was being added, so %2 wasn't made.").arg(path, m_archiveTarget));
+            return false;
+        }
+        if (!writer.write(buffer.constData(), buffer.size()))
+            return writeFailed();
+        left -= buffer.size();
+        m_fileDone += buffer.size();
+        advance(buffer.size(), name);
+    }
+    noteDate();
+    return true;
 }
 
 void FileOperation::transfer(const QString &source, const QString &folder, bool topLevel) {

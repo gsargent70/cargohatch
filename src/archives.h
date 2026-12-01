@@ -8,6 +8,8 @@
 
 #include <atomic>
 
+struct stat;
+
 // ARC-01: archives shown as folders, read through libarchive: zip, 7z, rar,
 // tar (plain, or compressed with gzip, bzip2, xz, zstd and others), ISO
 // images, cpio, cab, lha and xar. A path inside one is the archive's own
@@ -98,6 +100,46 @@ private:
     QStringList m_staged;
     int m_at = -1;
     QFile *m_file = nullptr;
+};
+
+// ARC-02: the kinds of archive that can be made.
+enum class Format { Zip, SevenZip, Tar, TarGz, TarXz, TarZst, Count };
+// ".zip", ".tar.gz" and so on.
+QString extensionOf(Format format);
+// "zip", "tar.gz": for settings.
+QString idOf(Format format);
+Format formatFromId(const QString &id);
+// Whether the format can protect its contents with a password.
+bool takesPassword(Format format);
+// Whether the format compresses at all.
+bool compresses(Format format);
+
+// Writes a new archive, one item at a time. Not for sharing between threads.
+class Writer {
+public:
+    Writer();
+    ~Writer();
+    Writer(const Writer &) = delete;
+    Writer &operator=(const Writer &) = delete;
+
+    // Starts an archive written to the open file `fd`. `level` runs from 0
+    // (stored as it is) to 9 (smallest, slowest). A `password` (zip only)
+    // protects the contents with AES-256; names stay readable.
+    bool open(int fd, Format format, int level, const QString &password = {});
+    // Adds an item at `inner`, its details taken from `st` (from lstat).
+    // A file's contents follow with write(); a symbolic link's target is
+    // `linkTarget`.
+    bool add(const QString &inner, const struct stat &st, const QString &linkTarget = {});
+    bool write(const char *data, qint64 size);
+    // Writes out the end of the archive.
+    bool close();
+    QString error() const { return m_error; }
+
+private:
+    bool check(int result);
+
+    void *m_archive = nullptr;
+    QString m_error;
 };
 
 // ARC-11: passwords. One given is kept, in memory only, while anything

@@ -460,6 +460,38 @@ Symbolic links in an archive are made last, so nothing in an archive can
 use one of its own links to put a file outside the folder you chose, and
 names that try to climb out with `..` are left out.
 
+### Making archives
+
+**File → Create Archive…** puts the selected files and folders into a new
+archive in the folder you're in, and picks it out when it's done. The
+window asks for:
+
+- **Name**: what the items suggest (a file's name, a folder's, or the
+  folder you're in for several), with a number added if it's taken.
+- **Type**: zip, 7-Zip, or tar, plain or compressed with gzip, xz or
+  Zstandard.
+- **Compression**: from none, which is quickest, to Ultra, which is
+  smallest and slowest.
+- **Password**: zips only. The contents are protected with AES-256, which
+  7-Zip and most unzip programs open, though some old ones can't; the names
+  of the files can still be seen. Type it twice.
+
+And below them:
+
+- **One archive for each item, named after it**: `photos` becomes
+  `photos.zip` and `notes.txt` becomes `notes.zip`.
+- **Leave out a single folder, keeping just what's in it**: an archive of
+  one folder holds its contents at the top, rather than the folder itself.
+- **Keep each item's full path from /**: names in the archive start from
+  the top of the disk, as `home/me/photos/a.jpg`.
+- **Date the archive as the newest file in it**, rather than now.
+
+The choices but the name and password are kept for next time. The archive
+is written beside its name and only takes it once it's whole, so one
+that's stopped or fails leaves nothing behind, and an archive it replaces
+is kept until then. A name already taken brings the usual choices. Files
+with several names (hard links) go in as separate copies.
+
 ## Favourites and folder aliases
 
 ### Favourites
