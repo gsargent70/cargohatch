@@ -32,6 +32,11 @@ struct FileEntry {
     uint groupId = 0;
     QString mimeName;
     QString linkTarget;
+    // ARC-07, for items inside archives that say: the size packed, -1 if
+    // not known; the CRC as hex; how it was packed.
+    qint64 packedSize = -1;
+    QString checksum;
+    QString method;
 
     // Sort keys, made the first time a sort needs them (SORT-03).
     mutable std::optional<QCollatorSortKey> nameKey;

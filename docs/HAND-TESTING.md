@@ -13,6 +13,15 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### ARC-06, ARC-07: zip details and comments (unreleased)
+
+- [ ] In a zip you downloaded, turn on View → Columns → Packed Size, Ratio,
+      CRC and Method: the numbers look sensible (pictures barely shrink,
+      text a lot) and match what 7-Zip's `7z l -slt` says.
+- [ ] Add a comment with Zip Comment…, then open the zip in another
+      program (`unzip -z`, 7-Zip, or Windows Explorer's zip properties): the
+      comment shows there, and the zip still opens.
+
 ### ARC-15: editing a file inside an archive (unreleased)
 
 - [ ] Double-click a text file inside a zip, change it in your editor

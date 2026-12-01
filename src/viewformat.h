@@ -19,6 +19,11 @@ enum class Column {
     Group,
     LinkTarget,
     FullPath,
+    // ARC-07: inside archives.
+    PackedSize,
+    Ratio,
+    Checksum,
+    Method,
     Count
 };
 

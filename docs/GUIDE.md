@@ -528,6 +528,9 @@ of this:
   with it attached, in the email program the desktop uses for email links
   (through `xdg-email`). The zip is made in a private folder and tidied
   away after a day.
+- **Zip Comment…**, for a zip selected or the one you're in, shows the
+  comment stored in it, and lets you change it unless the zip can only be
+  read.
 - With archives selected: **Extract Here**, **Extract to "*name*/"** (or
   **Extract Each to a Folder of Its Own**, for several), **Extract To…** and,
   with two sides showing, **Extract to Other Side**.
@@ -677,7 +680,12 @@ tab:
 In Details and Power, **View → Columns** shows or hides each column:
 **Name**, **Extension**, **Size**, **Type**, **Modified**, **Created**,
 **Accessed**, **Permissions**, **Owner**, **Group**, **Link Target** (where a
-symbolic link points) and **Full Path**. Drag a column's heading to move it,
+symbolic link points) and **Full Path**. Inside archives four more say how
+each file was packed: **Packed Size**, **Ratio** (the packed size as a share
+of the full size, so 30% is small), **CRC** (the checksum stored with it)
+and **Method** (such as Deflate, or AES-256 Deflate for a protected file).
+Zips give all four; archives read through 7-Zip give what it reports. Drag
+a column's heading to move it,
 drag its edge to size it, or use **Size All Columns to Fit**. Right-click a
 heading for the same choices.
 

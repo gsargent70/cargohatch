@@ -1,5 +1,7 @@
 #include "archives.h"
 
+#include "zipdirectory.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
@@ -201,6 +203,15 @@ bool listWithSevenZip(const QString &path, const QString &password, Index &index
                              : mimes.mimeTypeForFile(f.name, QMimeDatabase::MatchExtension).name();
         if (fields.value("Encrypted") == "+")
             index.encrypted.insert(inner);
+        // ARC-07: 7-Zip says these for every kind it reads.
+        if (!f.isDir) {
+            bool known = false;
+            const qint64 packed = fields.value("Packed Size").toLongLong(&known);
+            if (known)
+                f.packedSize = packed;
+            f.checksum = fields.value("CRC");
+            f.method = fields.value("Method");
+        }
         index.items.insert(inner, f);
     };
     QHash<QString, QString> fields;
@@ -314,6 +325,19 @@ std::shared_ptr<const Index> build(const QString &path, const QFileInfo &info) {
                 else
                     index->error = error;
             }
+        }
+    }
+
+    // ARC-07: a zip's own directory has what libarchive doesn't give.
+    if (!parts && !index->viaSevenZip && QMimeDatabase().mimeTypeForFile(path).name() == QLatin1String("application/zip")) {
+        const ZipDirectory::Listing zip = ZipDirectory::read(path);
+        for (auto it = zip.items.cbegin(); it != zip.items.cend(); ++it) {
+            auto item = index->items.find(clean(it.key()));
+            if (item == index->items.end() || item->isDir)
+                continue;
+            item->packedSize = it->packedSize;
+            item->checksum = QStringLiteral("%1").arg(it->crc, 8, 16, QLatin1Char('0')).toUpper();
+            item->method = it->method;
         }
     }
 

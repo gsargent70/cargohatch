@@ -205,6 +205,9 @@ public slots:
     // COPY-17: starts an email with the selected files attached as they
     // are; false, saying why, when nothing can be sent.
     bool emailSelection();
+    // ARC-06: shows the comment of the zip `zip` in a window to edit, or
+    // sets it to `text` without asking. False if it couldn't be changed.
+    bool editZipComment(const QString &zip, const QString *text = nullptr);
     // For tests: the removal from an archive started by the last paste of
     // items cut from one (ARC-17).
     OperationRunner *lastArchiveRemoval() const;

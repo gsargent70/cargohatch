@@ -97,6 +97,15 @@ bool FileSortProxy::lessThan(const QModelIndex &left, const QModelIndex &right) 
     case Column::Permissions:
         result = int(x.permissions.toInt()) - int(y.permissions.toInt());
         break;
+    case Column::PackedSize:
+        result = x.packedSize < y.packedSize ? -1 : x.packedSize > y.packedSize ? 1 : 0;
+        break;
+    case Column::Ratio: {
+        const double rx = x.size > 0 && x.packedSize >= 0 ? double(x.packedSize) / double(x.size) : -1;
+        const double ry = y.size > 0 && y.packedSize >= 0 ? double(y.packedSize) / double(y.size) : -1;
+        result = rx < ry ? -1 : rx > ry ? 1 : 0;
+        break;
+    }
     default:
         // Text columns compare the way names do.
         result = QString::localeAwareCompare(m_model->text(a, Column(left.column())),

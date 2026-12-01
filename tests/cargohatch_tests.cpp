@@ -42,6 +42,8 @@
 #include "archives.h"
 #include "archivedialog.h"
 #include "checkouts.h"
+#include "zipdirectory.h"
+#include "viewformat.h"
 #include "passwordprompt.h"
 
 #include <archive.h>
@@ -8001,6 +8003,127 @@ private slots:
         QVERIFY(!QFileInfo(opened.last()).isWritable());
         FolderTab::setOpener({});
         qputenv("XDG_CACHE_HOME", before);
+    }
+
+    // CRC-32 as zip uses it, worked out here to check the zip's own.
+    static quint32 crc32(const QByteArray &data)
+    {
+        quint32 crc = 0xffffffff;
+        for (const char c : data) {
+            crc ^= quint8(c);
+            for (int k = 0; k < 8; ++k)
+                crc = (crc >> 1) ^ (0xedb88320 & (0 - (crc & 1)));
+        }
+        return ~crc;
+    }
+
+    void archivesShowZipDetails()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QByteArray text = QByteArray("the quick brown fox ").repeated(200);
+        const QString zip = dir.path() + "/details.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"text.txt", text}, {"docs/a.txt", "aaa"}}));
+        ZipDirectory::Listing listing = ZipDirectory::read(zip);
+        QVERIFY(listing.ok);
+        QCOMPARE(listing.items.size(), 2);
+        QCOMPARE(listing.items.value("text.txt").size, text.size());
+        QCOMPARE(listing.items.value("text.txt").crc, crc32(text));
+        QCOMPARE(listing.items.value("text.txt").method, QString("Deflate"));
+        QVERIFY(listing.items.value("text.txt").packedSize < text.size() / 10);
+        // As the list shows them.
+        bool found = false;
+        const FileEntry entry = Archives::entry(zip, "text.txt", &found);
+        QVERIFY(found);
+        QCOMPARE(entry.packedSize, listing.items.value("text.txt").packedSize);
+        QCOMPARE(entry.checksum, QString("%1").arg(crc32(text), 8, 16, QLatin1Char('0')).toUpper());
+        QCOMPARE(entry.method, QString("Deflate"));
+        QCOMPARE(Columns::title(Column::PackedSize), QString("Packed Size"));
+        QCOMPARE(Columns::fromId("crc"), Column::Checksum);
+
+        // Stored, and protected.
+        write(dir.path() + "/plain.txt", text);
+        ArchiveOptions stored;
+        stored.name = "stored";
+        stored.level = 0;
+        makeArchives({dir.path() + "/plain.txt"}, dir.path(), stored);
+        QCOMPARE(ZipDirectory::read(dir.path() + "/stored.zip").items.value("plain.txt").method, QString("Stored"));
+        ArchiveOptions locked;
+        locked.name = "locked";
+        locked.password = "pw";
+        makeArchives({dir.path() + "/plain.txt"}, dir.path(), locked);
+        QCOMPARE(ZipDirectory::read(dir.path() + "/locked.zip").items.value("plain.txt").method,
+                 QString("AES-256 Deflate"));
+
+        // Zip64.
+        const QString big = dir.path() + "/zip64.zip";
+        archive *a = archive_write_new();
+        archive_write_set_format_zip(a);
+        archive_write_set_options(a, "zip:zip64");
+        QCOMPARE(archive_write_open_filename(a, QFile::encodeName(big).constData()), ARCHIVE_OK);
+        archive_entry *e = archive_entry_new();
+        archive_entry_set_pathname(e, "inside.txt");
+        archive_entry_set_filetype(e, AE_IFREG);
+        archive_entry_set_perm(e, 0644);
+        archive_entry_set_size(e, text.size());
+        archive_write_header(a, e);
+        archive_write_data(a, text.constData(), size_t(text.size()));
+        archive_entry_free(e);
+        archive_write_close(a);
+        archive_write_free(a);
+        listing = ZipDirectory::read(big);
+        QVERIFY(listing.ok);
+        QCOMPARE(listing.items.value("inside.txt").size, text.size());
+        QCOMPARE(listing.items.value("inside.txt").crc, crc32(text));
+
+        // Not a zip.
+        QVERIFY(!ZipDirectory::read(dir.path() + "/plain.txt").ok);
+    }
+
+    void archivesKeepZipComments()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QString zip = dir.path() + "/c.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"a.txt", "aaa"}}));
+        QCOMPARE(ZipDirectory::read(zip).comment, QString());
+        QString error;
+        // UTF-8, several lines, and the end record's own bytes in it.
+        const QString comment = QString::fromUtf8("Holiday photos — été 2026\nPK\x05\x06 not an end");
+        QVERIFY(ZipDirectory::setComment(zip, comment, &error));
+        QCOMPARE(ZipDirectory::read(zip).comment, comment);
+        QCOMPARE(inside(zip, "a.txt"), QByteArray("aaa"));
+        // Shorter again.
+        QVERIFY(ZipDirectory::setComment(zip, "short", &error));
+        QCOMPARE(ZipDirectory::read(zip).comment, QString("short"));
+        if (!Archives::sevenZip().isEmpty())
+            QCOMPARE(sevenZipRun({"t", zip}), 0);
+        QVERIFY(!ZipDirectory::setComment(zip, QString(70000, 'x'), &error));
+        QVERIFY(error.contains("65,535"));
+
+        // In the window: from the Archive menu, or straight.
+        const QString root = canonical(dir.path());
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        tab->selectNames({"c.zip"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        QMenu *menu = w.contextMenu(true);
+        QVERIFY(menuEntry(menu, "Zip Comment…"));
+        delete menu;
+        const QString text = "Kept by CargoHatch";
+        QVERIFY(w.editZipComment(root + "/c.zip", &text));
+        QCOMPARE(ZipDirectory::read(root + "/c.zip").comment, text);
+        // Inside it too.
+        QVERIFY(tab->openPath(root + "/c.zip"));
+        QTRY_COMPARE(tab->itemCount(), 1);
+        tab->selectNames({"a.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        menu = w.contextMenu(true);
+        QVERIFY(menuEntry(menu, "Zip Comment…"));
+        delete menu;
     }
 
     void encryptedZipsAskForTheirPassword()

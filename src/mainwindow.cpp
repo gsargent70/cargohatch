@@ -15,6 +15,10 @@
 #include <QMessageBox>
 #include <QMenuBar>
 #include <QProcess>
+#include <QMimeDatabase>
+#include <QVBoxLayout>
+#include <QDialogButtonBox>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSettings>
 #include <QStandardPaths>
@@ -32,6 +36,7 @@
 
 #include "archivedialog.h"
 #include "checkouts.h"
+#include "zipdirectory.h"
 #include "aboutdialog.h"
 #include "shortcutsdialog.h"
 #include "guidewindow.h"
@@ -2949,6 +2954,57 @@ OperationRunner *MainWindow::renameInArchive(FolderTab *tab, const QList<QPair<Q
     return runner;
 }
 
+bool MainWindow::editZipComment(const QString &zip, const QString *text) {
+    FolderTab *tab = activeTab();
+    const ZipDirectory::Listing listing = ZipDirectory::read(zip);
+    if (!listing.ok) {
+        tab->showError(tr("%1 isn't a zip, or its end is damaged.").arg(QFileInfo(zip).fileName()));
+        return false;
+    }
+    QString why;
+    const bool changeable = Archives::canChange(zip, &why);
+    QString comment = text ? *text : listing.comment;
+    if (!text) {
+        QDialog dialog(this);
+        dialog.setWindowTitle(tr("Zip Comment"));
+        auto *edit = new QPlainTextEdit(listing.comment, &dialog);
+        edit->setReadOnly(!changeable);
+        edit->setMinimumSize(fontMetrics().averageCharWidth() * 60, fontMetrics().lineSpacing() * 10);
+        auto *note = new QLabel(changeable ? tr("The comment is saved in %1 itself, and other zip programs show it.")
+                                                 .arg(QFileInfo(zip).fileName())
+                                           : why,
+                                &dialog);
+        note->setWordWrap(true);
+        note->setForegroundRole(QPalette::PlaceholderText);
+        auto *buttons = new QDialogButtonBox(changeable ? QDialogButtonBox::Save | QDialogButtonBox::Cancel
+                                                        : QDialogButtonBox::Close,
+                                             &dialog);
+        connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        auto *layout = new QVBoxLayout(&dialog);
+        layout->setSizeConstraint(QLayout::SetFixedSize); // see ChooseFolderDialog
+        layout->addWidget(edit);
+        layout->addWidget(note);
+        layout->addWidget(buttons);
+        edit->setFocus();
+        if (dialog.exec() != QDialog::Accepted || !changeable)
+            return false;
+        comment = edit->toPlainText();
+    } else if (!changeable) {
+        tab->showError(why);
+        return false;
+    }
+    if (comment == listing.comment)
+        return true;
+    if (!ZipDirectory::setComment(zip, comment, &why)) {
+        tab->showError(why);
+        return false;
+    }
+    Archives::forget(zip);
+    showBriefly(tr("The comment on %1 was saved.").arg(QFileInfo(zip).fileName()));
+    return true;
+}
+
 bool MainWindow::emailSelection() {
     FolderTab *tab = activeTab();
     const QStringList items = tab->selectedPaths();
@@ -4112,6 +4168,19 @@ void MainWindow::addArchiveMenu(QMenu *menu, FolderTab *tab, const QStringList &
                 [this, quick] { createArchive(&quick); });
         sub->addAction(m_createArchive);
         connect(sub->addAction(tr("Archive and Email")), &QAction::triggered, this, [this] { archiveAndEmail(); });
+    }
+    // ARC-06: the comment of the zip chosen, or the one being shown.
+    QString zip;
+    QString shown;
+    if (tab->isInArchive() && Archives::split(tab->currentPath(), &shown))
+        zip = shown;
+    else if (archives.size() == 1)
+        zip = archives.first();
+    if (!zip.isEmpty() && !Archives::isFirstPart(zip) &&
+        QMimeDatabase().mimeTypeForFile(zip).name() == QLatin1String("application/zip")) {
+        if (!sub->isEmpty())
+            sub->addSeparator();
+        connect(sub->addAction(tr("Zip Comment…")), &QAction::triggered, this, [this, zip] { editZipComment(zip); });
     }
     // Inside an archive, the chosen items come out; outside, the chosen
     // archives do.

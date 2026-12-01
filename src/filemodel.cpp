@@ -521,6 +521,14 @@ QString FileModel::text(int row, Column column) const {
     case Column::Group: return groupName(e.groupId);
     case Column::LinkTarget: return e.linkTarget;
     case Column::FullPath: return filePath(row);
+    case Column::PackedSize: return e.isDir || e.packedSize < 0 ? QString() : sizeText(e.packedSize);
+    case Column::Ratio:
+        if (e.isDir || e.packedSize < 0 || e.size <= 0)
+            return {};
+        // How much of the size is left, packed: 30% is small.
+        return QStringLiteral("%1%").arg(qRound(100.0 * double(e.packedSize) / double(e.size)));
+    case Column::Checksum: return e.checksum;
+    case Column::Method: return e.method;
     case Column::Count: break;
     }
     return {};

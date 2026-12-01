@@ -17,6 +17,10 @@
   into them, rename inside them (F2 and Rename Several), and delete from
   them. Each change writes the archive again beside the old one and puts
   it in place once it's whole, so a stopped change leaves it as it was.
+- Inside archives, the Packed Size, Ratio, CRC and Method columns say how
+  each file was packed: zips give all four, archives read through 7-Zip
+  what it reports. Right-click → Archive → Zip Comment… shows and edits a
+  zip's comment.
 - A file opened from inside a zip, 7z or tar archive can be edited in its
   application: each save puts it back into the archive.
 - Inside zip, 7z and tar archives, Create Folder and Duplicate work too,

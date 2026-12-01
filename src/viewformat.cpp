@@ -6,7 +6,8 @@ namespace Columns {
 namespace {
 
 const char *const kIds[] = {"name",     "ext",         "size",  "type",  "modified", "created",
-                            "accessed", "permissions", "owner", "group", "target",   "path"};
+                            "accessed", "permissions", "owner", "group", "target",   "path",
+                            "packed",   "ratio",       "crc",   "method"};
 
 } // namespace
 
@@ -40,6 +41,10 @@ QString title(Column column) {
     case Column::Group: return QCoreApplication::translate("Columns", "Group");
     case Column::LinkTarget: return QCoreApplication::translate("Columns", "Link Target");
     case Column::FullPath: return QCoreApplication::translate("Columns", "Full Path");
+    case Column::PackedSize: return QCoreApplication::translate("Columns", "Packed Size");
+    case Column::Ratio: return QCoreApplication::translate("Columns", "Ratio");
+    case Column::Checksum: return QCoreApplication::translate("Columns", "CRC");
+    case Column::Method: return QCoreApplication::translate("Columns", "Method");
     case Column::Count: break;
     }
     return {};
@@ -56,17 +61,21 @@ int defaultWidth(Column column) {
     case Column::Group: return 90;
     case Column::LinkTarget:
     case Column::FullPath: return 300;
+    case Column::PackedSize: return 90;
+    case Column::Ratio: return 60;
+    case Column::Checksum: return 90;
+    case Column::Method: return 130;
     default: return 150; // dates
     }
 }
 
 bool rightAligned(Column column) {
-    return column == Column::Size;
+    return column == Column::Size || column == Column::PackedSize || column == Column::Ratio;
 }
 
 bool sortsDescendingFirst(Column column) {
     return column == Column::Size || column == Column::Modified || column == Column::Created ||
-           column == Column::Accessed;
+           column == Column::Accessed || column == Column::PackedSize || column == Column::Ratio;
 }
 
 } // namespace Columns
