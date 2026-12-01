@@ -305,6 +305,7 @@ void FolderTree::setOptions(const TreeOptions &options, const GlobalFilter &filt
     contents.system = options.system;
     contents.drives = options.drives;
     contents.trash = options.trash;
+    contents.archives = options.archives;
     contents.filter = filter;
     if (options.favorites)
         contents.favorites = favorites;

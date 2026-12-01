@@ -1,11 +1,14 @@
 #include "foldertreemodel.h"
 #include "mountwatcher.h"
 
+#include "archives.h"
+
 #include <QCollator>
 #include <QDir>
 #include <QElapsedTimer>
 #include <QFileIconProvider>
 #include <QFileInfo>
+#include <QMimeDatabase>
 #include <QFutureWatcher>
 #include <QGuiApplication>
 #include <QStandardPaths>
@@ -89,18 +92,52 @@ void lookInside(const QString &path, FolderTreeModel::Folder *folder) {
 
 } // namespace
 
-QList<FolderTreeModel::Folder> FolderTreeModel::readFolders(const QString &path) {
+QList<FolderTreeModel::Folder> FolderTreeModel::readFolders(const QString &path, bool archives) {
     QList<Folder> folders;
+    // TREE-09: the folders inside an archive, from its index.
+    QString archive, inner;
+    if (Archives::split(path, &archive, &inner)) {
+        const QString base = inner.isEmpty() ? QString() : inner + '/';
+        for (const FileEntry &entry : Archives::list(archive, inner).entries) {
+            if (!entry.isDir)
+                continue;
+            Folder f;
+            f.name = entry.name;
+            for (const FileEntry &child : Archives::list(archive, base + entry.name).entries)
+                if (child.isDir) {
+                    f.anyInside = true;
+                    f.anyVisibleInside |= !child.isHidden;
+                }
+            folders << f;
+        }
+        return folders;
+    }
     DIR *dir = ::opendir(QFile::encodeName(path).constData());
     if (!dir)
         return folders;
     const QSet<QString> listed = FileModel::hiddenNames(path);
     QElapsedTimer clock;
     clock.start();
+    QMimeDatabase mimes;
     while (const dirent *entry = ::readdir(dir)) {
         const QByteArray raw(entry->d_name);
-        if (raw == "." || raw == ".." || !isDirectory(::dirfd(dir), entry))
+        if (raw == "." || raw == "..")
             continue;
+        if (!isDirectory(::dirfd(dir), entry)) {
+            // By its name alone, as looking into every file would be slow.
+            if (archives && (entry->d_type == DT_REG || entry->d_type == DT_UNKNOWN)) {
+                const QString name = QFile::decodeName(raw);
+                if (Archives::isArchiveType(mimes.mimeTypeForFile(name, QMimeDatabase::MatchExtension).name())) {
+                    Folder f;
+                    f.name = name;
+                    f.listed = listed.contains(name);
+                    f.archive = true;
+                    f.anyInside = f.anyVisibleInside = true;
+                    folders << f;
+                }
+            }
+            continue;
+        }
         Folder f;
         f.name = QFile::decodeName(raw);
         f.listed = listed.contains(f.name);
@@ -150,7 +187,8 @@ FolderTreeModel::FolderTreeModel(QObject *parent)
     : QAbstractItemModel(parent),
       m_matcher(m_options.filter),
       m_root(new Node),
-      m_folderIcon(QFileIconProvider().icon(QFileIconProvider::Folder)) {
+      m_folderIcon(QFileIconProvider().icon(QFileIconProvider::Folder)),
+      m_archiveIcon(QIcon::fromTheme(QStringLiteral("package-x-generic"), m_folderIcon)) {
     m_root->read = true;
     m_changedTimer.setSingleShot(true);
     m_changedTimer.setInterval(300);
@@ -182,6 +220,7 @@ FolderTreeModel::~FolderTreeModel() = default;
 
 void FolderTreeModel::setOptions(const Options &options) {
     const bool roots = options.drives != m_options.drives || options.trash != m_options.trash;
+    const bool reread = options.archives != m_options.archives;
     const bool contents =
         options.hidden != m_options.hidden || options.system != m_options.system || options.filter != m_options.filter;
     const bool favorites = !(options.favorites == m_options.favorites);
@@ -194,6 +233,11 @@ void FolderTreeModel::setOptions(const Options &options) {
     if (contents)
         for (const auto &child : m_root->children)
             rearrangeAll(child.get());
+    // Archive files come and go with the folders they're in.
+    if (reread)
+        for (Node *n : std::as_const(m_nodes))
+            if (n->read && !n->isGroup)
+                startRead(n);
 }
 
 std::unique_ptr<FolderTreeModel::Node> FolderTreeModel::make(Node *parent, const QString &path, const QString &name,
@@ -348,13 +392,22 @@ QModelIndex FolderTreeModel::addTowards(const QModelIndex &parent, const QString
         return {};
     const int start = n->path == "/" ? 1 : int(n->path.size()) + 1;
     const QString name = path.mid(start).section('/', 0, 0);
-    if (name.isEmpty() || !QFileInfo(joined(n->path, name)).isDir())
+    if (name.isEmpty())
+        return {};
+    // A folder, an archive file, or a folder inside an archive (TREE-09).
+    const QString target = joined(n->path, name);
+    QString archive, inner;
+    bool found = false;
+    const bool archived =
+        Archives::split(target, &archive, &inner) &&
+        (inner.isEmpty() ? QFileInfo(archive).isFile() : (Archives::entry(archive, inner, &found).isDir && found));
+    if (!archived && !QFileInfo(target).isDir())
         return {};
     int row = 0;
     while (row < int(n->children.size()) && before(n->children[row]->name, name))
         ++row;
     beginInsertRows(parent, row, row);
-    auto child = make(n, joined(n->path, name), name, m_folderIcon);
+    auto child = make(n, target, name, archived && inner.isEmpty() ? m_archiveIcon : m_folderIcon);
     child->added = true;
     n->children.insert(n->children.begin() + row, std::move(child));
     endInsertRows();
@@ -418,7 +471,7 @@ void FolderTreeModel::startRead(Node *n) {
         if (again && (read = m_nodes.value(id)))
             startRead(read);
     });
-    watcher->setFuture(QtConcurrent::run(&FolderTreeModel::readFolders, n->path));
+    watcher->setFuture(QtConcurrent::run(&FolderTreeModel::readFolders, n->path, m_options.archives));
 }
 
 bool FolderTreeModel::shows(const Node *parent, const Folder &f) const {
@@ -450,8 +503,9 @@ void FolderTreeModel::arrange(Node *n) {
                 emit dataChanged(indexOf(child), indexOf(child));
             continue;
         }
-        // Added ones stay for as long as they exist.
-        if (child->added && onDisk.contains(child->name))
+        // Added ones stay for as long as they exist: an archive file isn't
+        // among the folders read unless archives are shown.
+        if (child->added && (onDisk.contains(child->name) || QFileInfo(child->path).isFile()))
             continue;
         beginRemoveRows(indexOf(n), i, i);
         forget(child);
@@ -469,7 +523,7 @@ void FolderTreeModel::arrange(Node *n) {
         if (row < int(n->children.size()) && n->children[row]->name == f.name)
             continue;
         beginInsertRows(indexOf(n), row, row);
-        auto child = make(n, joined(n->path, f.name), f.name, m_folderIcon);
+        auto child = make(n, joined(n->path, f.name), f.name, f.archive ? m_archiveIcon : m_folderIcon);
         child->folder = f;
         n->children.insert(n->children.begin() + row, std::move(child));
         endInsertRows();
@@ -485,7 +539,8 @@ void FolderTreeModel::rearrangeAll(Node *n) {
 
 void FolderTreeModel::setWatched(const QModelIndex &index, bool watched) {
     const QString folder = path(index);
-    if (folder.isEmpty())
+    // Archives and what's in them aren't folders to watch.
+    if (folder.isEmpty() || Archives::isInside(folder))
         return;
     if (!watched) {
         m_watcher.removePath(folder);

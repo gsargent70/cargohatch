@@ -626,8 +626,10 @@ open a terminal in them, and files can be dropped on them.
 - **Position**: one tree for both sides or one for each, on the left or
   right.
 - **Contents**: whether it shows drives and network mounts, favourites, the
-  trash, hidden folders (when hidden files show), and system folders such as
-  `/proc` and `/sys`.
+  trash, hidden folders (when hidden files show), system folders such as
+  `/proc` and `/sys`, and archives, which open in the tree like folders
+  (while **Open Archives as Folders** is on). Inside an archive, the tree
+  shows the way to where you are whether or not archives are shown.
 - **Following**: whether it expands to the current folder, and collapses
   the other branches except those open in other tabs.
 - **Appearance**: arrows or plus and minus boxes, the indent, the row

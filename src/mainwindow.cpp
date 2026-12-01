@@ -1302,8 +1302,11 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     QList<Favorite> inTree = options.favorites.items;
     if (!options.favorites.bar.isEmpty())
         inTree.prepend(Favorite::branch(tr("Favourites Bar"), options.favorites.bar));
-    for (FolderTree *tree : m_trees)
-        tree->setOptions(options.tree, options.filter, inTree);
+    // Archives show in the tree only while they open as folders (TREE-09).
+    TreeOptions tree = options.tree;
+    tree.archives = tree.archives && options.browseArchives;
+    for (FolderTree *t : m_trees)
+        t->setOptions(tree, options.filter, inTree);
     m_favoritesBar->setFavorites(options.favorites.bar);
     m_favoritesBar->setVisible(options.favoritesBar);
     m_viewer->setWrapText(options.viewerWrap);

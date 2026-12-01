@@ -13,6 +13,14 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### TREE-09: archives in the folder tree (unreleased)
+
+- [ ] Turn on Settings → Folder Tree Options → Archives, and open your
+      Downloads folder in the tree: archives show with an archive icon,
+      expand to their folders, and a click opens them in the file list.
+- [ ] With it off, go into a folder deep inside an archive: the tree shows
+      the way there, and tidies it away when you leave.
+
 ### ARC-06, ARC-07: zip details and comments (unreleased)
 
 - [ ] In a zip you downloaded, turn on View → Columns → Packed Size, Ratio,

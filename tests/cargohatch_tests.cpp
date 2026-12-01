@@ -5317,6 +5317,66 @@ private slots:
         QVERIFY(FolderTreeModel::readFolders(dir.path() + "/nothing").isEmpty());
     }
 
+    void treeShowsArchives()
+    {
+        Archives::clearCache();
+        const FakeHome home;
+        const QString h = home.path();
+        QDir().mkpath(h + "/stuff");
+        QVERIFY(makeArchive(h + "/stuff/box.zip", "zip",
+                            {{"docs/", {}}, {"docs/deep/a.txt", "a"}, {"top.txt", "t"}, {".dot/x.txt", "x"}}));
+        write(h + "/stuff/notes.txt", "n");
+        // Read as folders: inside an archive, and archives among folders.
+        QHash<QString, FolderTreeModel::Folder> found;
+        for (const auto &f : FolderTreeModel::readFolders(h + "/stuff/box.zip"))
+            found.insert(f.name, f);
+        QCOMPARE(toSet(found.keys()), QSet<QString>({"docs", ".dot"}));
+        QVERIFY(found["docs"].anyVisibleInside);
+        QVERIFY(!found[".dot"].anyInside);
+        QCOMPARE(FolderTreeModel::readFolders(h + "/stuff/box.zip/docs").size(), 1);
+        QVERIFY(FolderTreeModel::readFolders(h + "/stuff").isEmpty());
+        const auto withArchives = FolderTreeModel::readFolders(h + "/stuff", true);
+        QCOMPARE(withArchives.size(), 1);
+        QVERIFY(withArchives.first().archive);
+
+        MainWindow w(h);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        FolderTree *tree = w.windowTree();
+        QTest::keyClick(w.activeTab()->fileView(), Qt::Key_F9);
+        QVERIFY(tree->isVisible());
+        FolderTreeView *view = tree->view();
+        auto selected = [&] { return tree->model()->path(view->currentIndex()); };
+        QTRY_COMPARE(selected(), h);
+        // Inside an archive, the tree shows the way there, even with
+        // archives not shown.
+        QVERIFY(w.activeTab()->openPath(h + "/stuff/box.zip/docs/deep"));
+        QTRY_COMPARE(selected(), h + "/stuff/box.zip/docs/deep");
+        auto showsBox = [&] {
+            const QModelIndex stuff = tree->model()->childTowards(tree->model()->rootFor(h), h + "/stuff");
+            return stuff.isValid() && tree->model()->childTowards(stuff, h + "/stuff/box.zip").isValid();
+        };
+        QVERIFY(showsBox());
+        QVERIFY(w.activeTab()->openPath(h));
+        QTRY_COMPARE(selected(), h);
+        QTRY_VERIFY(!showsBox());
+        // With archives shown, it's there all the time.
+        TabOptions options = w.tabOptions();
+        options.tree.archives = true;
+        w.setTabOptions(options);
+        QVERIFY(w.activeTab()->openPath(h + "/stuff"));
+        QTRY_COMPARE(selected(), h + "/stuff");
+        QTRY_VERIFY(showsBox());
+        QVERIFY(w.activeTab()->openPath(h));
+        QTRY_COMPARE(selected(), h);
+        QTest::qWait(200);
+        QVERIFY(showsBox());
+        // But not while archives don't open as folders.
+        options.browseArchives = false;
+        w.setTabOptions(options);
+        QTRY_VERIFY(!showsBox());
+    }
+
     void treeFollowsTheFileList()
     {
         const FakeHome home;

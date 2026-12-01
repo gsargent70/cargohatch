@@ -35,6 +35,8 @@ public:
         bool system = false;
         bool drives = true;
         bool trash = true;
+        // TREE-09: archive files, to open like folders.
+        bool archives = false;
         GlobalFilter filter;
         // Shown under an item of their own, if there are any.
         QList<Favorite> favorites;
@@ -49,6 +51,8 @@ public:
         // have some where finding out would take long.
         bool anyInside = false;
         bool anyVisibleInside = false;
+        // An archive file, shown as a folder (TREE-09).
+        bool archive = false;
     };
 
     explicit FolderTreeModel(QObject *parent = nullptr);
@@ -86,7 +90,8 @@ public:
     void fetchMore(const QModelIndex &parent) override;
 
     // The sub-folders of `path`, unsorted. Runs on a worker thread.
-    static QList<Folder> readFolders(const QString &path);
+    // Inside an archive, its folders; with `archives`, archive files too.
+    static QList<Folder> readFolders(const QString &path, bool archives = false);
     // The places worth showing as drives, from the kernel's list of mounts.
     static QStringList drivesFrom(const QByteArray &mounts, const QString &home);
 
@@ -139,4 +144,5 @@ private:
     QFile m_mounts;
     std::unique_ptr<QSocketNotifier> m_mountsNotifier;
     QIcon m_folderIcon;
+    QIcon m_archiveIcon;
 };

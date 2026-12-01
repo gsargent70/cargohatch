@@ -17,6 +17,9 @@
   into them, rename inside them (F2 and Rename Several), and delete from
   them. Each change writes the archive again beside the old one and puts
   it in place once it's whole, so a stopped change leaves it as it was.
+- The folder tree shows the way into an archive you're in, and with
+  Settings → Folder Tree Options → Archives, every archive, to open like a
+  folder.
 - Inside archives, the Packed Size, Ratio, CRC and Method columns say how
   each file was packed: zips give all four, archives read through 7-Zip
   what it reports. Right-click → Archive → Zip Comment… shows and edits a
