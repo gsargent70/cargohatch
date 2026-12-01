@@ -11,12 +11,16 @@
 #include <QHash>
 #include <QMimeDatabase>
 #include <QSaveFile>
+#include <QProcess>
+#include <QRegularExpression>
 #include <QSet>
+#include <QTemporaryDir>
 #include <QThread>
 
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
+#include <signal.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -494,7 +498,9 @@ void FileOperation::createArchives(const QString &destination) {
             groups << QStringList{source};
     else
         groups << m_sources;
-    const QString extension = Archives::extensionOf(m_archiveOptions.format);
+    // Parts are named "name.7z.001" on, and the first stands for the set.
+    const QString extension = Archives::extensionOf(m_archiveOptions.format) +
+                               (m_archiveOptions.splitBytes > 0 ? QStringLiteral(".001") : QString());
     for (const QStringList &items : std::as_const(groups)) {
         if (m_cancelled)
             break;
@@ -536,8 +542,195 @@ void FileOperation::createArchives(const QString &destination) {
                     target = destination + '/' + freeArchiveName(destination, name, extension) + extension;
             }
         }
-        writeArchive(items, target);
+        if (usesSevenZip(m_archiveOptions))
+            writeWithSevenZip(items, target);
+        else
+            writeArchive(items, target);
     }
+}
+
+bool FileOperation::usesSevenZip(const ArchiveOptions &o) {
+    if (o.splitBytes > 0)
+        return true;
+    return o.format == Archives::Format::SevenZip && (!o.password.isEmpty() || !Archives::sevenZip().isEmpty());
+}
+
+namespace {
+
+// The newest modification time under `path`, of files and links; -1 if
+// there are none.
+void newestIn(const QString &path, struct timespec *newest) {
+    const Stat s = statOf(path);
+    if (!s.ok)
+        return;
+    if (s.isDir()) {
+        for (const QString &name : entriesOf(path))
+            newestIn(path + '/' + name, newest);
+        return;
+    }
+    const struct timespec &t = s.st.st_mtim;
+    if (t.tv_sec > newest->tv_sec || (t.tv_sec == newest->tv_sec && t.tv_nsec > newest->tv_nsec))
+        *newest = t;
+}
+
+// The last line 7-Zip wrote that says something, for an error message.
+QString lastLine(const QByteArray &output) {
+    const QStringList lines = QString::fromUtf8(output).split('\n', Qt::SkipEmptyParts);
+    for (auto it = lines.crbegin(); it != lines.crend(); ++it)
+        if (!it->trimmed().isEmpty())
+            return it->trimmed();
+    return {};
+}
+
+} // namespace
+
+void FileOperation::writeWithSevenZip(const QStringList &items, const QString &target) {
+    qint64 bytes = 0;
+    for (const QString &item : items)
+        bytes += sizeOf(item);
+    const qint64 doneBefore = m_done;
+    auto finish = [&] { advance(qMax<qint64>(0, doneBefore + bytes - m_done), {}); };
+    const ArchiveOptions &o = m_archiveOptions;
+
+    const QString program = Archives::sevenZip();
+    if (program.isEmpty()) {
+        fail(tr("Splitting an archive into parts, and a 7z with a password, need 7-Zip (the 7zip package)."));
+        finish();
+        return;
+    }
+    const QString folder = QFileInfo(target).path();
+    // "photos.7z.001" is asked for as "photos.7z", and 7-Zip numbers it.
+    const bool split = o.splitBytes > 0;
+    const QString name = split ? QFileInfo(target).fileName().chopped(4) : QFileInfo(target).fileName();
+    // Made in a hidden folder beside the target and moved into place once
+    // whole, so a failure leaves nothing, as with the other archives.
+    QTemporaryDir work(folder + QStringLiteral("/.cargohatch-XXXXXX"));
+    if (!work.isValid()) {
+        fail(tr("Couldn't write %1: %2").arg(target, work.errorString()));
+        finish();
+        return;
+    }
+    QFile list(work.path() + QStringLiteral("/.list"));
+    if (!list.open(QIODevice::WriteOnly)) {
+        fail(tr("Couldn't write %1: %2").arg(target, list.errorString()));
+        finish();
+        return;
+    }
+    // Absolute paths go in under their own names; "folder/." puts in what's
+    // in a folder without the folder.
+    for (const QString &item : items) {
+        const bool contents = o.withoutSingleFolder && !o.fullPaths && items.size() == 1 && statOf(item).isDir();
+        list.write((QDir::cleanPath(item) + (contents ? QStringLiteral("/.") : QString())).toUtf8() + '\n');
+    }
+    list.close();
+    const QString made = work.path() + QStringLiteral("/parts");
+    QDir().mkpath(made);
+
+    QStringList arguments{QStringLiteral("a"),
+                          o.format == Archives::Format::Zip ? QStringLiteral("-tzip") : QStringLiteral("-t7z"),
+                          QStringLiteral("-mx=%1").arg(qBound(0, o.level, 9)),
+                          // Progress on the output, errors apart, names in UTF-8.
+                          QStringLiteral("-bsp1"), QStringLiteral("-bso0"), QStringLiteral("-bse2"),
+                          QStringLiteral("-sccUTF-8"), QStringLiteral("-scsUTF-8"),
+                          // Links stay links.
+                          QStringLiteral("-snl")};
+    if (o.fullPaths)
+        arguments << QStringLiteral("-spf2");
+    if (!o.password.isEmpty()) {
+        // Asked for on its input, so it never shows among running programs.
+        arguments << QStringLiteral("-p");
+        if (o.format == Archives::Format::Zip)
+            arguments << QStringLiteral("-mem=AES256");
+        else if (o.hideNames)
+            arguments << QStringLiteral("-mhe=on");
+    }
+    if (split)
+        arguments << QStringLiteral("-v%1b").arg(o.splitBytes);
+    // No "--": 7-Zip would take the list as a file's name after it. Both
+    // paths start with / or @, so neither can be mistaken for a switch.
+    arguments << made + '/' + name << '@' + list.fileName();
+
+    QProcess process;
+    process.setProgram(program);
+    process.setArguments(arguments);
+    process.start();
+    if (!process.waitForStarted()) {
+        fail(tr("Couldn't start 7-Zip: %1").arg(process.errorString()));
+        finish();
+        return;
+    }
+    if (!o.password.isEmpty()) {
+        // It asks twice, to be sure.
+        const QByteArray line = o.password.toUtf8() + '\n';
+        process.write(line + line);
+    }
+    process.closeWriteChannel();
+    startFile(target, bytes);
+    bool paused = false;
+    QByteArray errors;
+    static const QRegularExpression percent(QStringLiteral("(\\d+)%"));
+    while (!process.waitForFinished(100)) {
+        if (m_cancelled) {
+            if (paused)
+                ::kill(pid_t(process.processId()), SIGCONT);
+            process.kill();
+            process.waitForFinished();
+            finish();
+            return;
+        }
+        // Pausing stops 7-Zip where it is.
+        if (bool(m_paused) != paused) {
+            paused = m_paused;
+            ::kill(pid_t(process.processId()), paused ? SIGSTOP : SIGCONT);
+        }
+        errors += process.readAllStandardError();
+        const QString output = QString::fromUtf8(process.readAllStandardOutput());
+        QRegularExpressionMatch last;
+        for (auto it = percent.globalMatch(output); it.hasNext();)
+            last = it.next();
+        if (last.hasMatch()) {
+            const qint64 now = doneBefore + bytes * qMin(100, last.captured(1).toInt()) / 100;
+            m_fileDone = now - doneBefore;
+            if (now > m_done)
+                advance(now - m_done, QFileInfo(target).fileName());
+        }
+    }
+    errors += process.readAllStandardError();
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() > 1) {
+        const QString why = lastLine(errors);
+        fail(why.isEmpty() ? tr("Couldn't create %1.").arg(target) : tr("Couldn't create %1: %2").arg(target, why));
+        finish();
+        return;
+    }
+    // 1 is a warning, such as a file that couldn't be read; the rest went in.
+    if (process.exitCode() == 1)
+        fail(tr("Some items couldn't be added to %1: %2").arg(target, lastLine(errors)));
+
+    QStringList parts = QDir(made).entryList(QDir::Files | QDir::Hidden, QDir::Name);
+    struct timespec newest {-1, 0};
+    if (o.dateAsNewest)
+        for (const QString &item : items)
+            newestIn(item, &newest);
+    for (const QString &part : std::as_const(parts)) {
+        const QString to = folder + '/' + part;
+        if (::rename(QFile::encodeName(made + '/' + part).constData(), QFile::encodeName(to).constData()) != 0) {
+            fail(tr("Couldn't write %1: %2").arg(to, systemError()));
+            continue;
+        }
+        if (newest.tv_sec >= 0) {
+            const struct timespec times[2] = {{0, UTIME_NOW}, newest};
+            ::utimensat(AT_FDCWD, QFile::encodeName(to).constData(), times, 0);
+        }
+        m_created << to;
+    }
+    // A set it replaced may have had more parts: they'd only confuse.
+    if (split)
+        for (int n = int(parts.size()) + 1;; ++n) {
+            const QString extra = folder + '/' + name + QStringLiteral(".%1").arg(n, 3, 10, QLatin1Char('0'));
+            if (!statOf(extra).isFile() || !QFile::remove(extra))
+                break;
+        }
+    finish();
 }
 
 void FileOperation::writeArchive(const QStringList &items, const QString &target) {

@@ -474,9 +474,14 @@ window asks for:
   Zstandard.
 - **Compression**: from none, which is quickest, to Ultra, which is
   smallest and slowest.
-- **Password**: zips only. The contents are protected with AES-256, which
-  7-Zip and most unzip programs open, though some old ones can't; the names
-  of the files can still be seen. Type it twice.
+- **Password**: for a zip or, with 7-Zip installed (the `7zip` package), a
+  7z. The contents are protected with AES-256. A zip's names can still be
+  seen, and most unzip programs open it, though some old ones can't. A 7z
+  can hide its names too: tick **Hide the names too**. Type it twice.
+- **Split into parts of**: a zip or 7z in parts no bigger than the size
+  you choose, to fit a CD, a FAT32 USB stick, or a limit on email
+  attachments. The parts are named `photos.7z.001`, `photos.7z.002` and so
+  on; 7-Zip opens the set from the first. This needs 7-Zip too.
 
 And below them:
 
@@ -491,8 +496,12 @@ And below them:
 The choices but the name and password are kept for next time. The archive
 is written beside its name and only takes it once it's whole, so one
 that's stopped or fails leaves nothing behind, and an archive it replaces
-is kept until then. A name already taken brings the usual choices. Files
-with several names (hard links) go in as separate copies.
+is kept until then; a set of parts it replaces goes as a whole. A name
+already taken brings the usual choices. Files with several names (hard
+links) go in as separate copies.
+
+With 7-Zip installed, 7z archives are made by it, as it compresses on every
+core and is several times quicker than without it.
 
 ### The Archive menu
 

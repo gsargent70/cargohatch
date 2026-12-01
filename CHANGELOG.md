@@ -13,6 +13,10 @@
   email, through `xdg-email`), and for archives Extract Here, Extract to
   "*name*/", Extract To… and Extract to Other Side.
 - File → Extract → To a Folder… extracts into any folder you choose.
+- With 7-Zip installed, Create Archive can split a zip or 7z into parts
+  of a size you choose (CD, FAT32, DVD and others offered), and give a 7z a
+  password, hiding its names too if you like. 7z archives are made by
+  7-Zip then, on every core: several times quicker.
 
 ## 0.6.0 (2026-12-01)
 

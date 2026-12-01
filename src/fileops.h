@@ -49,8 +49,13 @@ struct ArchiveOptions {
     Archives::Format format{};
     // 0, stored as it is, to 9, smallest.
     int level = 5;
-    // Zip only.
+    // A zip, or a 7z when 7-Zip is installed (ARC-12).
     QString password;
+    // A 7z with a password hides the names in it too.
+    bool hideNames = false;
+    // ARC-12: parts of this many bytes, numbered .001, .002 and so on;
+    // 0 for one file. Zip and 7z only, through 7-Zip.
+    qint64 splitBytes = 0;
     // An archive for each item, named after it, instead of one for all.
     bool eachItem = false;
     // Items are kept with their whole path from /, not from their folder.
@@ -143,6 +148,10 @@ public:
     // The folder an archive extracts into: "photos" for "photos.tar.gz".
     static QString folderNameFor(const QString &archive);
     void setArchiveOptions(const ArchiveOptions &options) { m_archiveOptions = options; }
+    // Whether these choices are carried out by 7-Zip, rather than
+    // libarchive: parts, a 7z with a password, and any 7z when 7-Zip is
+    // installed, as it compresses on every core.
+    static bool usesSevenZip(const ArchiveOptions &options);
     // The name, without extension, an archive of `items` gets by default:
     // the item's own for one, the folder's for several.
     static QString archiveNameFor(const QStringList &items);
@@ -219,6 +228,7 @@ private:
                     qint64 size);
     void createArchives(const QString &destination);
     void writeArchive(const QStringList &items, const QString &target);
+    void writeWithSevenZip(const QStringList &items, const QString &target);
     // False once the archive can't go on: cancelled, or it can't be written.
     bool addToArchive(Archives::Writer &writer, const QString &path, const QString &inner);
     void transfer(const QString &source, const QString &folder, bool topLevel);

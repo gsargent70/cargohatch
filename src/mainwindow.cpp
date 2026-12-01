@@ -2863,6 +2863,7 @@ OperationRunner *MainWindow::archiveAndEmail() {
     options.format = Archives::Format::Zip;
     options.name = FileOperation::archiveNameFor(items);
     options.password.clear();
+    options.splitBytes = 0;
     options.eachItem = false;
     options.fullPaths = false;
     auto *operation = new FileOperation(FileOperation::Kind::Archive, items, folder);
@@ -3949,6 +3950,8 @@ void MainWindow::addArchiveMenu(QMenu *menu, FolderTab *tab, const QStringList &
         quick.name = FileOperation::freeArchiveName(tab->currentPath(), FileOperation::archiveNameFor(paths), extension);
         quick.eachItem = false;
         quick.password.clear();
+        // One file, as the menu says.
+        quick.splitBytes = 0;
         connect(sub->addAction(tr("Add to \"%1\"").arg(quick.name + extension)), &QAction::triggered, this,
                 [this, quick] { createArchive(&quick); });
         sub->addAction(m_createArchive);

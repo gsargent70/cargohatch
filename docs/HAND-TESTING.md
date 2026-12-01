@@ -13,6 +13,19 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### ARC-12: parts and protected 7z (unreleased)
+
+- [ ] Make a 7z of a folder of a few GB, split into 700 MB parts, with a
+      password and **Hide the names too**. The progress window moves along
+      as 7-Zip works, and Pause really pauses (the drive goes quiet).
+- [ ] Open the first part, `*.7z.001`, in 7-Zip or the desktop's archive
+      manager: it asks for the password before showing any names, and
+      extracts the whole set.
+- [ ] Make a zip in parts and put it together on another computer (Windows
+      Explorer can't open split zips; 7-Zip can).
+- [ ] Cancel half way through a big set: no parts and no hidden
+      `.cargohatch-…` folder are left behind.
+
 ### ARC-05, ARC-13: the Archive menu and Extract To… (unreleased)
 
 - [ ] Right-click a few files → **Archive → Add to "*name*.zip"**: the zip

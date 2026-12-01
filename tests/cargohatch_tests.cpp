@@ -7068,6 +7068,178 @@ private slots:
         }
     }
 
+    // Runs 7-Zip with `password` on its input; its exit code.
+    static int sevenZipRun(const QStringList &arguments, const QString &password = {})
+    {
+        QProcess p;
+        p.start(Archives::sevenZip(), arguments);
+        if (!p.waitForStarted())
+            return -1;
+        p.write(password.toUtf8() + "\n");
+        p.closeWriteChannel();
+        p.waitForFinished(30000);
+        return p.exitCode();
+    }
+
+    void archivesCreateInParts()
+    {
+        if (Archives::sevenZip().isEmpty())
+            QSKIP("7-Zip isn't installed");
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QString src = dir.path() + "/stuff";
+        QDir().mkpath(src + "/sub");
+        QByteArray noise(300000, 0);
+        for (int i = 0; i < noise.size(); ++i)
+            noise[i] = char((i * 7919 + i / 13) % 251);
+        write(src + "/sub/noise.bin", noise);
+        write(src + "/a.txt", "hello");
+        write(src + "/.hidden", "h");
+        QVERIFY(QFile::link("a.txt", src + "/link.txt"));
+        setModified(src + "/a.txt", QDateTime::fromSecsSinceEpoch(1600000000));
+        setModified(src + "/sub/noise.bin", QDateTime::fromSecsSinceEpoch(1650000000));
+        setModified(src + "/.hidden", QDateTime::fromSecsSinceEpoch(1500000000));
+        // The link's own date, not its file's: links count too.
+        QCOMPARE(QProcess::execute("touch", {"-h", "-d", "@1500000000", src + "/link.txt"}), 0);
+        const QString out = dir.path() + "/out";
+        QDir().mkpath(out);
+        QStringList errors;
+        auto partsIn = [&](const QString &name) {
+            return QDir(out).entryList({name + ".0*"}, QDir::Files, QDir::Name);
+        };
+
+        // A 7z in parts, with a password that hides the names too.
+        ArchiveOptions locked;
+        locked.name = "locked";
+        locked.format = Archives::Format::SevenZip;
+        locked.level = 0;
+        locked.password = "s3cret";
+        locked.hideNames = true;
+        locked.splitBytes = 100 * 1024;
+        locked.dateAsNewest = true;
+        const QStringList made = makeArchives({src}, out, locked, &errors);
+        QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
+        QCOMPARE(made.size(), 3);
+        QCOMPARE(partsIn("locked.7z"), QStringList({"locked.7z.001", "locked.7z.002", "locked.7z.003"}));
+        QCOMPARE(QFileInfo(out + "/locked.7z.001").lastModified().toSecsSinceEpoch(), 1650000000);
+        QVERIFY(QFileInfo(out + "/locked.7z.001").size() <= 100 * 1024);
+        QCOMPARE(sevenZipRun({"t", out + "/locked.7z.001"}, "s3cret"), 0);
+        QVERIFY(sevenZipRun({"l", out + "/locked.7z.001"}, "wrong") != 0);
+        const QString back = dir.path() + "/back";
+        QCOMPARE(sevenZipRun({"x", "-snl", "-o" + back, out + "/locked.7z.001"}, "s3cret"), 0);
+        QCOMPARE(read(back + "/stuff/sub/noise.bin"), noise);
+        QCOMPARE(read(back + "/stuff/.hidden"), QByteArray("h"));
+        QVERIFY(QFileInfo(back + "/stuff/link.txt").isSymLink());
+        // Nothing left over from the making.
+        QCOMPARE(QDir(out).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).size(), 3);
+
+        // Made again with bigger parts, the old set is replaced whole.
+        locked.splitBytes = 200 * 1024;
+        FileOperation again(FileOperation::Kind::Archive, {src}, out);
+        again.setArchiveOptions(locked);
+        again.setWhenExists(WhenExists::Replace);
+        again.run();
+        QVERIFY2(again.errors().isEmpty(), qPrintable(again.errors().join('\n')));
+        QCOMPARE(partsIn("locked.7z"), QStringList({"locked.7z.001", "locked.7z.002"}));
+        // Or kept, with the new set under a free name.
+        makeArchives({src}, out, locked);
+        QCOMPARE(partsIn("locked (2).7z").size(), 2);
+
+        // A zip in parts, a single folder's contents at the top.
+        ArchiveOptions zip;
+        zip.name = "plain";
+        zip.level = 0;
+        zip.splitBytes = 128 * 1024;
+        zip.withoutSingleFolder = true;
+        QCOMPARE(makeArchives({src}, out, zip, &errors).size(), 3);
+        QVERIFY(errors.isEmpty());
+        const QString zipBack = dir.path() + "/zipback";
+        QCOMPARE(sevenZipRun({"x", "-o" + zipBack, out + "/plain.zip.001"}), 0);
+        QCOMPARE(read(zipBack + "/sub/noise.bin"), noise);
+        QCOMPARE(read(zipBack + "/a.txt"), QByteArray("hello"));
+
+        // A 7z with a password, names shown: browsing lists it and asks.
+        ArchiveOptions shown;
+        shown.name = "shown";
+        shown.format = Archives::Format::SevenZip;
+        shown.password = "pw";
+        QCOMPARE(makeArchives({src + "/a.txt"}, out, shown, &errors), QStringList{out + "/shown.7z"});
+        QVERIFY(errors.isEmpty());
+        QCOMPARE(Archives::list(out + "/shown.7z", {}).entries.size(), 1);
+        QVERIFY(Archives::needsPassword(out + "/shown.7z"));
+        QString error;
+        QVERIFY(Archives::checkPassword(out + "/shown.7z", "pw", &error));
+
+        // Cancelled: no parts, nothing hidden left behind.
+        FileOperation stop(FileOperation::Kind::Archive, {src}, out);
+        ArchiveOptions stopped = zip;
+        stopped.name = "stopped";
+        stop.setArchiveOptions(stopped);
+        stop.cancel();
+        stop.run();
+        QVERIFY(stop.created().isEmpty());
+        QCOMPARE(QDir(out).entryList({"stopped*", ".cargohatch-*"}, QDir::AllEntries | QDir::Hidden), QStringList());
+    }
+
+    void archiveDialogOffersParts()
+    {
+        QCOMPARE(ArchiveDialog::parseSize("100 MB"), qint64(100) << 20);
+        QCOMPARE(ArchiveDialog::parseSize("650 MB (CD)"), qint64(650) << 20);
+        QCOMPARE(ArchiveDialog::parseSize("1.5g"), qint64(3) << 29);
+        QCOMPARE(ArchiveDialog::parseSize("700"), qint64(700) << 20);
+        QCOMPARE(ArchiveDialog::parseSize("512 KB"), qint64(512) << 10);
+        QCOMPARE(ArchiveDialog::parseSize("1 KB"), qint64(0));
+        QCOMPARE(ArchiveDialog::parseSize("lots"), qint64(0));
+        QCOMPARE(ArchiveDialog::sizeText(qint64(4095) << 20), QString("4095 MB"));
+        QCOMPARE(ArchiveDialog::sizeText(qint64(1) << 30), QString("1 GB"));
+
+        QTemporaryDir dir;
+        write(dir.path() + "/notes.txt", "n");
+        write(dir.path() + "/notes.7z.001", "taken");
+        ArchiveOptions last;
+        last.format = Archives::Format::SevenZip;
+        ArchiveDialog dialog({dir.path() + "/notes.txt"}, dir.path(), last);
+        // Without 7-Zip: no password for a 7z, and no parts.
+        dialog.setSevenZipAvailable(false);
+        QVERIFY(!dialog.passwordField()->isEnabled());
+        QVERIFY(dialog.passwordNote()->text().contains("7zip package"));
+        QVERIFY(!dialog.splitBox()->isEnabled());
+        QVERIFY(dialog.splitBox()->toolTip().contains("7-Zip"));
+        // With it.
+        dialog.setSevenZipAvailable(true);
+        QVERIFY(dialog.passwordField()->isEnabled());
+        QVERIFY(!dialog.hideNamesBox()->isEnabled());
+        dialog.passwordField()->setText("pw");
+        dialog.verifyField()->setText("pw");
+        QVERIFY(dialog.hideNamesBox()->isEnabled());
+        dialog.hideNamesBox()->setChecked(true);
+        QVERIFY(dialog.splitBox()->isEnabled());
+        QVERIFY(!dialog.splitSizeBox()->isEnabled());
+        dialog.splitBox()->setChecked(true);
+        QVERIFY(dialog.splitSizeBox()->isEnabled());
+        // The first part's name is taken, so another is offered.
+        QCOMPARE(dialog.nameField()->text(), QString("notes (2)"));
+        dialog.splitSizeBox()->setCurrentText("tiny");
+        QVERIFY(!dialog.createButton()->isEnabled());
+        dialog.splitSizeBox()->setCurrentText("650 MB (CD)");
+        QVERIFY(dialog.createButton()->isEnabled());
+        ArchiveOptions chosen = dialog.options();
+        QCOMPARE(chosen.splitBytes, qint64(650) << 20);
+        QVERIFY(chosen.hideNames);
+        QCOMPARE(chosen.password, QString("pw"));
+        // Tar can't be split or protected.
+        dialog.formatBox()->setCurrentIndex(int(Archives::Format::TarGz));
+        QVERIFY(!dialog.splitBox()->isEnabled());
+        QVERIFY(!dialog.passwordField()->isEnabled());
+        QCOMPARE(dialog.options().splitBytes, qint64(0));
+        QVERIFY(dialog.options().password.isEmpty());
+
+        QSettings settings(dir.path() + "/settings.ini", QSettings::IniFormat);
+        ArchiveDialog::save(settings, chosen);
+        QCOMPARE(ArchiveDialog::load(settings).splitBytes, qint64(650) << 20);
+        QVERIFY(ArchiveDialog::load(settings).hideNames);
+    }
+
     void archiveDialogChecksItsChoices()
     {
         QTemporaryDir dir;
