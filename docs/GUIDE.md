@@ -401,6 +401,29 @@ choices under the field, **Only When an Arrow Key Is Pressed** waits for ↓
 before showing it, and **Local Drives Only** leaves out network mounts,
 which can be slow to read.
 
+### Inside archives
+
+Opening a zip, 7z, rar or tar file (gzip, bzip2, xz and zstd ones too), an
+ISO image, or a cpio, cab, lha or xar archive goes into it, as if it were a
+folder. Its folders open the same way, **Go → Up** comes back out, and you
+can type a path that goes inside one, such as
+`~/Downloads/photos.zip/2024`. Documents that happen to be zips, such as
+OpenDocument and EPUB files, still open in their applications.
+
+Inside an archive you can sort, filter and find as in any folder, and the
+viewer pane, QuickShow and the image viewer show what's in its files. The
+status bar says when you're in one. For now, archives are read-only:
+nothing in them can be changed, and files can't yet be copied, dragged or
+opened from them. A damaged archive, or one protected by a password, says
+so in the status bar.
+
+A compressed tar has to be read from the start, so a big one takes a
+moment the first time; moving around inside it afterwards is quick.
+Thumbnails aren't shown inside compressed tars, for the same reason.
+
+To open archives in their applications instead, turn off **Settings → Open
+Archives as Folders**.
+
 ## Favourites and folder aliases
 
 ### Favourites

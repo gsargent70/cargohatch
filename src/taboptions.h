@@ -188,6 +188,8 @@ struct TabOptions {
     // rather than its application; and the viewer enlarges small pictures
     // to fit.
     bool picturesInViewer = false;
+    // ARC-01: opening an archive goes into it, as a folder.
+    bool browseArchives = true;
     bool imageViewerEnlarge = false;
     // VWR-08: "extensions: command" lines, and whether ImageMagick reads
     // the pictures nothing else can.

@@ -1,7 +1,9 @@
 #include "preview.h"
 
+#include "archives.h"
 #include "imageformats.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
@@ -124,6 +126,114 @@ void readPdf(const QString &path, const Preview::Limits &limits, Preview *p) {
     p->kind = Preview::Kind::Pdf;
 }
 
+// ARC-01: a file or folder inside an archive, read from the archive into
+// memory.
+Preview loadInArchive(const QString &path, const QString &archive, const QString &inner,
+                      const Preview::Limits &limits) {
+    using Kind = Preview::Kind;
+    Preview p;
+    p.path = path;
+    p.name = inner.mid(inner.lastIndexOf('/') + 1);
+    bool found = false;
+    QString error;
+    const FileEntry e = Archives::entry(archive, inner, &found, &error);
+    if (!found) {
+        p.kind = Kind::Error;
+        p.error = error.isEmpty() ? tr("%1 is no longer there.").arg(p.name) : error;
+        return p;
+    }
+    p.modified = e.modified;
+    QMimeDatabase db;
+    auto setType = [&p](const QMimeType &mime) {
+        p.mimeName = mime.name();
+        p.mimeComment = mime.comment();
+        p.iconName = mime.iconName();
+    };
+    if (e.isDir) {
+        setType(db.mimeTypeForName("inode/directory"));
+        if (limits.detailsOnly) {
+            p.kind = Kind::Info;
+            return p;
+        }
+        const Archives::Listing listing = Archives::list(archive, inner);
+        p.kind = Kind::Folder;
+        p.items = int(qMin<qsizetype>(listing.entries.size(), limits.folderItems));
+        p.moreItems = listing.entries.size() > limits.folderItems;
+        for (const FileEntry &item : listing.entries)
+            p.hiddenItems += item.isHidden ? 1 : 0;
+        return p;
+    }
+    p.size = e.size;
+    const QMimeType byName = db.mimeTypeForFile(p.name, QMimeDatabase::MatchExtension);
+    setType(byName);
+    p.kind = Kind::Info;
+    if (limits.detailsOnly)
+        return p;
+    if (e.isLink) {
+        p.note = tr("A link to %1.").arg(e.linkTarget);
+        return p;
+    }
+    if (p.size == 0) {
+        p.note = tr("The file is empty.");
+        return p;
+    }
+    const bool picture = byName.name().startsWith("image/");
+    const qint64 want = picture ? limits.animationBytes
+                                : (isTextMime(byName) || byName.isDefault() ? limits.textBytes : limits.hexBytes);
+    bool whole = false;
+    const QByteArray bytes = Archives::read(archive, inner, want, &error, &whole);
+    if (bytes.isEmpty() && !error.isEmpty()) {
+        p.kind = Kind::Error;
+        p.error = error;
+        return p;
+    }
+    const QMimeType mime = db.mimeTypeForFileNameAndData(p.name, bytes.left(4096));
+    setType(mime);
+    if (mime.name().startsWith("image/")) {
+        QBuffer buffer;
+        buffer.setData(bytes);
+        buffer.open(QIODevice::ReadOnly);
+        QImageReader reader(&buffer);
+        reader.setAutoTransform(true);
+        const QSize full = reader.size();
+        if (whole && reader.supportsAnimation() && reader.imageCount() != 1) {
+            p.kind = Kind::Animation;
+            p.data = bytes;
+            p.imageSize = full;
+            return p;
+        }
+        if (full.isValid() && (full.width() > limits.imageSide || full.height() > limits.imageSide))
+            reader.setScaledSize(full.scaled(limits.imageSide, limits.imageSide, Qt::KeepAspectRatio));
+        const QImage image = reader.read();
+        if (!image.isNull()) {
+            p.kind = Kind::Image;
+            p.image = image;
+            p.imageSize = full.isValid() ? full : image.size();
+            return p;
+        }
+        p.note = tr("This picture can't be shown from inside an archive.");
+        return p;
+    }
+    if (mime.inherits("application/pdf") || mime.name().startsWith("audio/") || mime.name().startsWith("video/")) {
+        p.note = tr("Files of this kind can't be previewed inside an archive yet.");
+        return p;
+    }
+    bool isText = false;
+    if (isTextMime(mime) || mime.isDefault())
+        p.text = Preview::decodeText(bytes, &isText);
+    if (isText) {
+        p.kind = Kind::Text;
+        p.data = bytes.left(limits.hexBytes);
+        p.truncated = !whole;
+        return p;
+    }
+    p.kind = Kind::Hex;
+    p.text.clear();
+    p.data = bytes.left(limits.hexBytes);
+    p.truncated = p.size > p.data.size();
+    return p;
+}
+
 } // namespace
 
 Preview Preview::load(const QString &path, const Limits &limits) {
@@ -131,6 +241,10 @@ Preview Preview::load(const QString &path, const Limits &limits) {
     p.path = path;
     if (path.isEmpty())
         return p;
+    // Only a path that isn't on the disk is looked for in an archive.
+    QString archive, inner;
+    if (!QFileInfo::exists(path) && Archives::split(path, &archive, &inner) && !inner.isEmpty())
+        return loadInArchive(path, archive, inner, limits);
     const QFileInfo info(path);
     p.name = info.fileName().isEmpty() ? path : info.fileName();
     if (!info.exists() && !info.isSymLink()) {

@@ -6,6 +6,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QBuffer>
 #include <QScrollArea>
 #include <QSettings>
 #include <QSignalSpy>
@@ -38,6 +39,10 @@
 #include "folderpairs.h"
 #include "quickshow.h"
 #include "imageviewer.h"
+#include "archives.h"
+
+#include <archive.h>
+#include <archive_entry.h>
 #include "imageview.h"
 #include "imageconverters.h"
 #include "imageformats.h"
@@ -102,6 +107,37 @@
 #include <QPdfWriter>
 
 using Role = FileDisplay::Role;
+
+// Writes an archive of `files` (a name ending in / is a folder) in the
+// given libarchive format, compressed by `filter` if given (ARC-01 tests).
+static bool makeArchive(const QString &path, const char *format, const QList<QPair<QString, QByteArray>> &files,
+                        const char *filter = nullptr)
+{
+    archive *a = archive_write_new();
+    archive_write_set_format_by_name(a, format);
+    if (filter)
+        archive_write_add_filter_by_name(a, filter);
+    if (archive_write_open_filename(a, QFile::encodeName(path).constData()) != ARCHIVE_OK) {
+        archive_write_free(a);
+        return false;
+    }
+    for (const auto &file : files) {
+        archive_entry *e = archive_entry_new();
+        const bool folder = file.first.endsWith('/');
+        archive_entry_set_pathname_utf8(e, file.first.toUtf8().constData());
+        archive_entry_set_filetype(e, folder ? AE_IFDIR : AE_IFREG);
+        archive_entry_set_perm(e, folder ? 0755 : 0644);
+        archive_entry_set_size(e, folder ? 0 : file.second.size());
+        archive_entry_set_mtime(e, 1700000000, 0);
+        archive_write_header(a, e);
+        if (!folder)
+            archive_write_data(a, file.second.constData(), size_t(file.second.size()));
+        archive_entry_free(e);
+    }
+    const bool ok = archive_write_close(a) == ARCHIVE_OK;
+    archive_write_free(a);
+    return ok;
+}
 
 class CargoHatchTests : public QObject {
     Q_OBJECT
@@ -6364,6 +6400,178 @@ private slots:
         viewer->setEnlarge(true);
         QVERIFY(w.tabOptions().imageViewerEnlarge);
         viewer->close();
+        FolderTab::setOpener({});
+    }
+
+    void archivesListLikeFolders()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QList<QPair<QString, QByteArray>> files{{"readme.txt", "Read me first.\n"},
+                                                       {"docs/guide.txt", "The guide."},
+                                                       {"docs/deep/x.txt", "x"},
+                                                       {".hidden", "secret"},
+                                                       {"empty/", {}}};
+        const QString zip = dir.path() + "/things.zip";
+        QVERIFY(makeArchive(zip, "zip", files));
+        QVERIFY(makeArchive(dir.path() + "/things.7z", "7zip", files));
+        QVERIFY(makeArchive(dir.path() + "/things.tar.gz", "pax", files, "gzip"));
+        write(dir.path() + "/broken.zip", "not really a zip at all");
+
+        // Where a path is.
+        QString archive, inner;
+        QVERIFY(Archives::split(zip + "/docs/deep", &archive, &inner));
+        QCOMPARE(archive, zip);
+        QCOMPARE(inner, QString("docs/deep"));
+        QVERIFY(Archives::split(zip, &archive, &inner));
+        QVERIFY(inner.isEmpty());
+        QVERIFY(!Archives::split(dir.path()));
+        QVERIFY(!Archives::split(dir.path() + "/nothing/here"));
+        // Documents that are zips inside open in their applications.
+        QVERIFY(Archives::isArchiveType("application/zip"));
+        QVERIFY(!Archives::isArchiveType("application/vnd.oasis.opendocument.text"));
+        QVERIFY(!Archives::isArchiveType("application/epub+zip"));
+
+        auto names = [](const Archives::Listing &listing) {
+            QStringList list;
+            for (const FileEntry &e : listing.entries)
+                list << e.name + (e.isDir ? "/" : "");
+            list.sort();
+            return list;
+        };
+        for (const QString &name : {QString("things.zip"), QString("things.7z"), QString("things.tar.gz")}) {
+            const QString path = dir.path() + "/" + name;
+            const Archives::Listing top = Archives::list(path, {});
+            QVERIFY2(top.error.isEmpty(), qPrintable(top.error));
+            QCOMPARE(names(top), QStringList({".hidden", "docs/", "empty/", "readme.txt"}));
+            // A folder only its files name is there all the same.
+            QCOMPARE(names(Archives::list(path, "docs")), QStringList({"deep/", "guide.txt"}));
+            QCOMPARE(names(Archives::list(path, "docs/deep")), QStringList({"x.txt"}));
+            QVERIFY(Archives::list(path, "empty").entries.isEmpty());
+            QString error;
+            bool whole = false;
+            QCOMPARE(Archives::read(path, "docs/guide.txt", 1024, &error, &whole), QByteArray("The guide."));
+            QVERIFY(whole);
+            QCOMPARE(Archives::read(path, "readme.txt", 4, &error, &whole), QByteArray("Read"));
+            QVERIFY(!whole);
+        }
+        bool found = false;
+        const FileEntry readme = Archives::entry(zip, "readme.txt", &found);
+        QVERIFY(found);
+        QCOMPARE(readme.size, qint64(15));
+        QCOMPARE(readme.modified.toSecsSinceEpoch(), qint64(1700000000));
+        QCOMPARE(readme.mimeName, QString("text/plain"));
+        QVERIFY(Archives::entry(zip, ".hidden", &found).isHidden);
+
+        // What can't be listed says why.
+        QVERIFY(Archives::list(zip, "nope").error.contains("isn't in things.zip"));
+        QVERIFY(Archives::list(zip, "readme.txt").error.contains("is a file"));
+        const Archives::Listing broken = Archives::list(dir.path() + "/broken.zip", {});
+        QVERIFY2(broken.error.contains("can't be read as an archive"), qPrintable(broken.error));
+        QString error;
+        QVERIFY(Archives::read(zip, "nope.txt", 100, &error).isEmpty());
+        QVERIFY(!error.isEmpty());
+    }
+
+    void previewsReachInsideArchives()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QImage picture(30, 20, QImage::Format_RGB32);
+        picture.fill(Qt::blue);
+        QByteArray png;
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        QVERIFY(picture.save(&buffer, "PNG"));
+        const QString zip = dir.path() + "/box.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"notes.txt", "hello from inside"}, {"pics/blue.png", png},
+                                          {"pics/more.txt", "more"}, {"data.bin", QByteArray("\x00\x01\x02", 3)}}));
+        Preview text = Preview::load(zip + "/notes.txt");
+        QCOMPARE(text.kind, Preview::Kind::Text);
+        QCOMPARE(text.text, QString("hello from inside"));
+        QCOMPARE(text.size, qint64(17));
+        Preview image = Preview::load(zip + "/pics/blue.png");
+        QCOMPARE(image.kind, Preview::Kind::Image);
+        QCOMPARE(image.imageSize, QSize(30, 20));
+        QCOMPARE(QColor(image.image.pixel(5, 5)), QColor(Qt::blue));
+        Preview folder = Preview::load(zip + "/pics");
+        QCOMPARE(folder.kind, Preview::Kind::Folder);
+        QCOMPARE(folder.items, 2);
+        QCOMPARE(Preview::load(zip + "/data.bin").kind, Preview::Kind::Hex);
+        QCOMPARE(Preview::load(zip + "/gone.txt").kind, Preview::Kind::Error);
+        // The archive itself, from outside, is still just a file.
+        QVERIFY(Preview::load(zip).kind != Preview::Kind::Folder);
+    }
+
+    void tabsBrowseIntoArchives()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QVERIFY(makeArchive(dir.path() + "/photos.zip", "zip",
+                            {{"readme.txt", "inside"}, {"2024/a.txt", "a"}, {"2024/b.txt", "b"}}));
+        write(dir.path() + "/broken.zip", "nonsense");
+        write(dir.path() + "/plain.txt", "outside");
+        QStringList opened;
+        FolderTab::setOpener([&](const QString &path) {
+            opened << path;
+            return true;
+        });
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+        const QString root = canonical(dir.path());
+
+        // Opening it goes in, as a folder.
+        tab->openName("photos.zip");
+        QCOMPARE(tab->currentPath(), root + "/photos.zip");
+        QVERIFY(tab->isInArchive());
+        QTRY_COMPARE(tab->itemCount(), 2);
+        QVERIFY2(tab->statusText().contains("In an archive"), qPrintable(tab->statusText()));
+        tab->openName("2024");
+        QCOMPARE(tab->currentPath(), root + "/photos.zip/2024");
+        QTRY_COMPARE(tab->itemCount(), 2);
+        // Going up comes back out, with the cursor on the archive.
+        tab->goUp();
+        QCOMPARE(tab->currentPath(), root + "/photos.zip");
+        QTRY_COMPARE(tab->fileView()->currentIndex().data().toString(), QString("2024"));
+        tab->goUp();
+        QCOMPARE(tab->currentPath(), root);
+        QVERIFY(!tab->isInArchive());
+        QTRY_COMPARE(tab->fileView()->currentIndex().data().toString(), QString("photos.zip"));
+        // A path typed in reaches inside too.
+        QVERIFY(tab->openPath(root + "/photos.zip/2024"));
+        QTRY_COMPARE(tab->itemCount(), 2);
+
+        // Nothing inside can be changed, taken out or opened yet.
+        tab->selectNames({"a.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        QVERIFY(!w.deleteSelection(false));
+        QVERIFY(tab->statusText().contains("can't be changed"));
+        QVERIFY(!w.copySelection(false, dir.path()));
+        QVERIFY(tab->statusText().contains("can't be copied"));
+        tab->openName("a.txt");
+        QVERIFY(opened.isEmpty());
+        // But it shows in the viewer pane.
+        w.setViewerShown(true);
+        QTRY_COMPARE(w.viewerPane()->contentText(), QString("a"));
+
+        // A damaged archive says so.
+        QVERIFY(tab->openPath(root + "/broken.zip"));
+        QTRY_VERIFY2(tab->statusText().contains("can't be read as an archive"), qPrintable(tab->statusText()));
+
+        // Turned off, an archive opens in its application.
+        TabOptions options = w.tabOptions();
+        options.browseArchives = false;
+        w.setTabOptions(options);
+        QVERIFY(tab->openPath(root));
+        QTRY_COMPARE(tab->itemCount(), 3);
+        tab->openName("photos.zip");
+        QCOMPARE(opened, QStringList({root + "/photos.zip"}));
+        QCOMPARE(tab->currentPath(), root);
+        options.browseArchives = true;
+        w.setTabOptions(options);
         FolderTab::setOpener({});
     }
 

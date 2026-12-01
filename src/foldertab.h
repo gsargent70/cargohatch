@@ -142,8 +142,19 @@ public:
     // same folder in another tab is not affected.
     bool isReadOnly() const { return m_readOnly; }
     void setReadOnly(bool readOnly);
-    // Shows why, and returns true, if the tab is read-only.
+    // Shows why, and returns true, if the tab is read-only, or shows the
+    // inside of an archive (ARC-01), which can't be changed yet.
     bool refuseIfReadOnly();
+    // Whether files here can't be changed, for either reason.
+    bool refusesChanges() const { return m_readOnly || m_inArchive; }
+    // ARC-01: whether the tab shows the inside of an archive. Files in one
+    // can be looked at, but not yet taken out or opened.
+    bool isInArchive() const { return m_inArchive; }
+    // Shows why, and returns true, when files can't be taken from here.
+    bool refuseIfInArchive();
+    // Whether opening an archive goes into it, as a folder (on by default).
+    static void setBrowseArchives(bool browse);
+    static bool browsesArchives();
     QString lockedPath() const { return m_lockedPath; }
     // Goes back to the folder the tab was locked on.
     void returnToLockedFolder();
@@ -376,4 +387,5 @@ private:
     bool m_highlighting = false;
     QTimer m_matchTimer;
     FileHandler m_fileHandler;
+    bool m_inArchive = false;
 };

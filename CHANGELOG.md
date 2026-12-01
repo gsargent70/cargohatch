@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Archives open like folders: zip, 7z, rar, tar (plain or compressed with
+  gzip, bzip2, xz, zstd and others), ISO images, cpio, cab, lha and xar.
+  Go in and out as with any folder, or type a path that goes inside one;
+  the viewer pane, QuickShow and the image viewer show what's in its files.
+  For now nothing in an archive can be changed, copied out or opened.
+  Settings → Open Archives as Folders turns this off. CargoHatch now needs
+  `libarchive`, which every Arch system already has.
+
 ## 0.5.0 (2026-11-30)
 
 An image viewer, QuickShow, camera RAW and many more kinds of pictures,

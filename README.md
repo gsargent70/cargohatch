@@ -64,6 +64,8 @@ still change between versions.
   in view while you move on. Space shows the same, big, in QuickShow.
 - Pictures of most kinds, camera RAW files included, by the preview the
   camera saved in them; your own converter commands handle the rest.
+- Archives open like folders: zip, 7z, rar, tar (compressed too), ISO
+  images and more, with previews of what's inside. Read-only for now.
 - An image viewer (Shift+Space) of its own: fit or zoom, full screen, and
   the rest of the folder's pictures, or the selected ones, a key away.
 
@@ -111,8 +113,8 @@ still change between versions.
 ## Install
 
 CargoHatch comes as an Arch package. It needs `qt6-base`, `qt6-wayland`,
-`qt6-multimedia`, `qt6-declarative`, `qt6-imageformats` and `libraw`,
-which pacman installs with it. These are optional: `poppler` for previews
+`qt6-multimedia`, `qt6-declarative`, `qt6-imageformats`, `libraw` and
+`libarchive`, which pacman installs with it. These are optional: `poppler` for previews
 of PDFs, `kimageformats` for more kinds of pictures, such as AVIF, HEIF and
 JPEG XL, and `imagemagick` for pictures nothing else reads.
 

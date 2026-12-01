@@ -4,9 +4,10 @@ CONFIG += c++17 release
 TARGET = cargohatch
 TEMPLATE = app
 
-# Camera RAW files (VWR-08); the thread-safe build, as previews load on worker threads.
+# Camera RAW files (VWR-08); the thread-safe build, as previews load on worker
+# threads. libarchive reads archives as folders (ARC-01).
 CONFIG += link_pkgconfig
-PKGCONFIG += libraw_r
+PKGCONFIG += libraw_r libarchive
 
 HEADERS += \
     src/breadcrumb.h \
@@ -29,7 +30,7 @@ HEADERS += \
     src/preview.h \
     src/batchrename.h \
     src/renamedialog.h \
-    src/viewerpane.h src/imageview.h src/imageviewer.h src/imageformats.h src/imageconverters.h src/quickshow.h \
+    src/viewerpane.h src/imageview.h src/imageviewer.h src/archives.h src/imageformats.h src/imageconverters.h src/quickshow.h \
     src/folderaliases.h \
     src/aliasdialog.h src/folderpairs.h src/folderpairsdialog.h \
     src/aboutdialog.h \
@@ -86,7 +87,7 @@ SOURCES += \
     src/preview.cpp \
     src/batchrename.cpp \
     src/renamedialog.cpp \
-    src/viewerpane.cpp src/imageview.cpp src/imageviewer.cpp src/imageformats.cpp src/imageconverters.cpp src/quickshow.cpp \
+    src/viewerpane.cpp src/imageview.cpp src/imageviewer.cpp src/archives.cpp src/imageformats.cpp src/imageconverters.cpp src/quickshow.cpp \
     src/folderaliases.cpp \
     src/aliasdialog.cpp src/folderpairs.cpp src/folderpairsdialog.cpp \
     src/aboutdialog.cpp \

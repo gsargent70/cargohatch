@@ -147,7 +147,7 @@ FileDisplay::FileDisplay(QWidget *parent)
     auto *drops = m_tabDrops = new FileDropTarget(m_tabBar, [this](const QPoint &pos) -> FileDropTarget::Place {
         const int index = m_tabBar->tabAt(pos);
         // Not on a read-only tab (LST-23).
-        return index < 0 || tab(index)->isReadOnly()
+        return index < 0 || tab(index)->refusesChanges()
                    ? FileDropTarget::Place{}
                    : FileDropTarget::Place{tab(index)->currentPath(), m_tabBar->tabRect(index)};
     });

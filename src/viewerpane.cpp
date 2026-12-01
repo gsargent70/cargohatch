@@ -341,6 +341,9 @@ void ViewerPane::watch() {
     if (m_preview.kind == Kind::None || m_preview.kind == Kind::Error || m_preview.kind == Kind::Folder)
         return;
     const QFileInfo info(m_preview.path);
+    // Something inside an archive isn't on the disk to watch.
+    if (!info.exists())
+        return;
     m_watcher->addPath(info.absoluteFilePath());
     m_watcher->addPath(info.absolutePath());
 }

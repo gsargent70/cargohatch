@@ -1,5 +1,6 @@
 #include "filemodel.h"
 
+#include <QBuffer>
 #include <QDir>
 #include <QFileIconProvider>
 #include <QFileInfo>
@@ -10,6 +11,7 @@
 #include <QPainter>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include "archives.h"
 #include "fileclipboard.h"
 #include "imageformats.h"
 
@@ -64,11 +66,19 @@ FileModel::FileModel(QObject *parent) : QAbstractTableModel(parent) {
     m_refreshTimer.setSingleShot(true);
     m_refreshTimer.setInterval(250);
     connect(&m_refreshTimer, &QTimer::timeout, this, &FileModel::refresh);
-    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] {
+    auto changed = [this] {
         if (m_paused)
             m_stale = true;
         else
             m_refreshTimer.start();
+    };
+    connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, changed);
+    // An archive being shown: saving it again often replaces the file, so
+    // it's watched again each time.
+    connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this, changed](const QString &path) {
+        if (!m_watcher.files().contains(path) && QFileInfo::exists(path))
+            m_watcher.addPath(path);
+        changed();
     });
 }
 
@@ -87,7 +97,14 @@ void FileModel::setPaused(bool paused) {
     }
 }
 
-QList<FileEntry> FileModel::readFolder(const QString &path) {
+QList<FileEntry> FileModel::readFolder(const QString &path, QString *error) {
+    QString archive, inner;
+    if (Archives::split(path, &archive, &inner)) {
+        Archives::Listing listing = Archives::list(archive, inner);
+        if (error)
+            *error = listing.error;
+        return listing.entries;
+    }
     QList<FileEntry> entries;
     QMimeDatabase mimes;
     const QFileInfoList infos =
@@ -162,8 +179,10 @@ Qt::ItemFlags FileModel::flags(const QModelIndex &index) const {
 }
 
 void FileModel::setFolder(const QString &path) {
-    if (!m_folder.isEmpty())
-        m_watcher.removePath(m_folder);
+    if (!m_watched.isEmpty())
+        m_watcher.removePath(m_watched);
+    m_watched.clear();
+    m_error.clear();
     beginResetModel();
     m_folder = path;
     m_entries.clear();
@@ -174,8 +193,11 @@ void FileModel::setFolder(const QString &path) {
     endResetModel();
     ++m_generation;
     m_stale = false;
-    if (!path.isEmpty())
-        m_watcher.addPath(path);
+    QString archive;
+    m_watched = Archives::split(path, &archive) ? archive : path;
+    m_noThumbnails = !archive.isEmpty() && QMimeDatabase().mimeTypeForFile(archive).name().contains("tar");
+    if (!m_watched.isEmpty())
+        m_watcher.addPath(m_watched);
     startRead(false);
 }
 
@@ -191,20 +213,30 @@ void FileModel::startRead(bool merge) {
     m_loading = true;
     m_rereadWanted = false;
     const int generation = m_generation;
-    auto *watcher = new QFutureWatcher<QList<FileEntry>>(this);
+    using Result = QPair<QList<FileEntry>, QString>;
+    auto *watcher = new QFutureWatcher<Result>(this);
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation, merge] {
         watcher->deleteLater();
         // A newer folder has been asked for in the meantime.
         if (generation != m_generation)
             return;
         m_loading = false;
-        apply(watcher->result(), merge);
+        const Result result = watcher->result();
+        const bool newError = result.second != m_error;
+        m_error = result.second;
+        apply(result.first, merge);
+        if (newError && !m_error.isEmpty())
+            emit readFailed(m_error);
         if (m_rereadWanted)
             refresh();
         else
             emit settled();
     });
-    watcher->setFuture(QtConcurrent::run(&FileModel::readFolder, m_folder));
+    watcher->setFuture(QtConcurrent::run([folder = m_folder] {
+        QString error;
+        QList<FileEntry> entries = readFolder(folder, &error);
+        return Result(entries, error);
+    }));
 }
 
 void FileModel::apply(const QList<FileEntry> &fresh, bool merge) {
@@ -352,8 +384,24 @@ void FileModel::requestThumbnail(int row) const {
             emit self->dataChanged(self->index(at, 0), self->index(at, 0), {Qt::DecorationRole});
     });
     watcher->setFuture(QtConcurrent::run([path, mimeName, size] {
-        // VWR-08: whatever the viewer can read, camera RAW files included.
-        const QImage image = ImageFormats::read(path, mimeName, size).image;
+        // VWR-08: whatever the viewer can read, camera RAW files included;
+        // inside an archive, what Qt reads from memory (ARC-01).
+        QString archive, inner;
+        QImage image;
+        if (Archives::split(path, &archive, &inner)) {
+            QString error;
+            const QByteArray data = Archives::read(archive, inner, 64 << 20, &error);
+            QBuffer buffer;
+            buffer.setData(data);
+            QImageReader reader(&buffer);
+            reader.setAutoTransform(true);
+            const QSize full = reader.size();
+            if (full.isValid() && (full.width() > size || full.height() > size))
+                reader.setScaledSize(full.scaled(size, size, Qt::KeepAspectRatio));
+            image = reader.read();
+        } else {
+            image = ImageFormats::read(path, mimeName, size).image;
+        }
         if (image.isNull())
             return image;
         // Centred on a square, so every item's label lines up in the grid.
@@ -488,7 +536,8 @@ QVariant FileModel::data(const QModelIndex &index, int role) const {
     case Qt::DecorationRole:
         if (column != Column::Name)
             return {};
-        if (m_thumbnailSize > 0 && (e.mimeName.startsWith("image/") || ImageFormats::hasConverter(e.name))) {
+        if (m_thumbnailSize > 0 && !m_noThumbnails &&
+            (e.mimeName.startsWith("image/") || ImageFormats::hasConverter(e.name))) {
             auto it = m_thumbnails.constFind(e.name);
             if (it != m_thumbnails.constEnd())
                 return *it;

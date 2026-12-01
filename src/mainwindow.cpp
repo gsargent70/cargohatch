@@ -36,6 +36,7 @@
 #include "folderpairsdialog.h"
 #include "quickshow.h"
 #include "imageviewer.h"
+#include "archives.h"
 #include "imageconverters.h"
 #include "imageformats.h"
 #include "createfolder.h"
@@ -1131,6 +1132,7 @@ void MainWindow::createActions() {
     m_viewerSettingsMenu->addSeparator();
     m_viewerExclusions = action(m_viewerSettingsMenu, {}, [this] { editViewerExclusions(); });
     m_imageConverters = action(m_viewerSettingsMenu, {}, [this] { editImageConverters(); });
+    choice(m_settingsMenu, &TabOptions::browseArchives, QT_TR_NOOP("Open Archives as Folders"));
     m_windowSettingsMenu = m_settingsMenu->addMenu(QString());
     m_rememberOnClose = action(m_windowSettingsMenu, {}, [this](bool on) {
         if (m_manager)
@@ -1292,6 +1294,7 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     m_quickShow->pane()->setAutoPlay(options.viewerAutoPlay);
     m_quickShow->pane()->setExclusions(options.viewerExclusions, options.viewerSkipNetwork);
     ImageFormats::setConverters(ImageFormats::parse(options.imageConverters), options.useImageMagick);
+    FolderTab::setBrowseArchives(options.browseArchives);
     updateQuickShowText();
     if (m_imageViewer)
         m_imageViewer->setEnlarge(options.imageViewerEnlarge);
@@ -2348,6 +2351,8 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
         activeTab()->showError(tr("Select the items to copy or move first."));
         return nullptr;
     }
+    if (source->refuseIfInArchive())
+        return nullptr;
     QString target = folder;
     if (target.isEmpty()) {
         FolderTab *destination = from ? partnerTab() : destinationTab();
@@ -2355,9 +2360,10 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
             activeTab()->showError(tr("There's no other side to copy to. Turn on Dual Display, or use Copy To…"));
             return nullptr;
         }
-        // A read-only tab takes nothing in (LST-23).
-        if (destination->isReadOnly()) {
-            activeTab()->showError(tr("The other side is read-only."));
+        // A read-only tab takes nothing in (LST-23), nor does an archive yet.
+        if (destination->refusesChanges()) {
+            activeTab()->showError(destination->isInArchive() ? tr("Files can't be put into an archive yet.")
+                                                              : tr("The other side is read-only."));
             return nullptr;
         }
         target = destination->currentPath();
@@ -2454,6 +2460,8 @@ void MainWindow::showBriefly(const QString &message) {
 void MainWindow::copyToClipboard(bool cut) {
     // Cut files are moved by the paste.
     if (cut && activeTab()->refuseIfReadOnly())
+        return;
+    if (activeTab()->refuseIfInArchive())
         return;
     const QStringList paths = activeTab()->selectedPaths();
     if (paths.isEmpty())
@@ -2558,7 +2566,7 @@ OperationRunner *MainWindow::performDrop(const FileDrag::Drop &drop) {
     FolderTab *source = from ? from : to ? to : activeTab();
     // Files dragged from a read-only tab are only copied or linked
     // (LST-23).
-    if (from && from->isReadOnly() &&
+    if (from && from->refusesChanges() &&
         (drop.action == FileDrag::Action::Move || drop.action == FileDrag::Action::Trash)) {
         from->refuseIfReadOnly();
         return nullptr;
@@ -2623,7 +2631,7 @@ void MainWindow::openSelection(FolderTab *tab) {
     const QStringList paths = tab->selectedPaths();
     if (paths.size() == 1)
         tab->openName(QFileInfo(paths.first()).fileName());
-    if (paths.size() < 2)
+    if (paths.size() < 2 || tab->refuseIfInArchive())
         return;
     if (paths.size() > kOpenWithoutAsking) {
         QMessageBox box(QMessageBox::Question, tr("Open"), tr("Open %n items?", "", int(paths.size())),
@@ -2665,7 +2673,10 @@ void MainWindow::openSelection(FolderTab *tab) {
 }
 
 void MainWindow::openTerminal(const QString &folder) {
-    const QString where = folder.isEmpty() ? activeTab()->currentPath() : folder;
+    QString where = folder.isEmpty() ? activeTab()->currentPath() : folder;
+    // Inside an archive, in the folder the archive is in.
+    if (QString archive; !QFileInfo(where).isDir() && Archives::split(where, &archive))
+        where = QFileInfo(archive).absolutePath();
     QPointer<MainWindow> window = this;
     Terminal::open(where, this, [window](const QString &why) {
         if (window)

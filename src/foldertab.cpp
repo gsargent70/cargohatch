@@ -1,4 +1,5 @@
 #include "foldertab.h"
+#include "archives.h"
 #include "imageviewer.h"
 
 #include <QApplication>
@@ -37,6 +38,9 @@
 #include "tiledelegate.h"
 
 namespace {
+
+// Whether opening an archive goes into it (ARC-01).
+bool browseArchives = true;
 
 // How many folders the back and forward drop-downs list.
 constexpr int kHistoryMenuEntries = 25;
@@ -222,6 +226,7 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
                     countItems();
             });
     connect(m_model, &FileModel::settled, this, &FolderTab::selectPending);
+    connect(m_model, &FileModel::readFailed, this, &FolderTab::setError);
     // Cut items are dimmed, here and in any other tab showing them.
     connect(FileClipboard::instance(), &FileClipboard::cutChanged, this, [this] {
         m_details->viewport()->update();
@@ -245,6 +250,20 @@ QString FolderTab::checkFolder(const QString &rawPath, QString *error) {
     const QString path = rawPath.startsWith('~') ? FolderAliases::expand(rawPath) : rawPath;
     const QFileInfo info(path);
     QString message;
+    // ARC-01: an archive, or a folder inside one. Whether that folder is
+    // there is found as the archive is read, away from the window.
+    QString archive, inner;
+    if (!info.isDir() && Archives::split(path, &archive, &inner)) {
+        const QFileInfo file(archive);
+        if (!file.isReadable()) {
+            if (error)
+                *error = tr("You don't have permission to open %1.").arg(archive);
+            return {};
+        }
+        if (error)
+            error->clear();
+        return inner.isEmpty() ? file.canonicalFilePath() : file.canonicalFilePath() + '/' + inner;
+    }
     if (path.isEmpty() || !info.exists())
         message = tr("%1 does not exist.").arg(path);
     else if (!info.isDir())
@@ -268,7 +287,7 @@ QString FolderTab::nextGhost(const QString &oldPath, const QString &oldGhost, co
 bool FolderTab::openPath(const QString &path) {
     // IDEA-12: a file's path opens its folder with the file selected.
     const QFileInfo file(path.startsWith('~') ? FolderAliases::expand(path) : path);
-    if (file.exists() && !file.isDir()) {
+    if (file.exists() && !file.isDir() && !(browseArchives && Archives::isArchive(file.absoluteFilePath()))) {
         const QString folder = file.absolutePath();
         if (redirectIfLocked(folder, path))
             return false;
@@ -310,6 +329,7 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     if (!m_path.isEmpty() && isBelow(m_path, path))
         m_selectWhenLoaded = m_path.left(m_path.indexOf('/', path == "/" ? 1 : path.size() + 1));
     m_path = path;
+    m_inArchive = Archives::split(path);
     m_error.clear();
     m_itemCount = -1;
     m_hidden = 0;
@@ -358,10 +378,11 @@ bool FolderTab::goForward(int steps) {
 }
 
 void FolderTab::goUp() {
-    QDir dir(m_path);
-    if (!dir.cdUp())
+    // From the path alone: a folder inside an archive isn't on the disk.
+    if (m_path.isEmpty() || m_path == QLatin1String("/"))
         return;
-    openPath(dir.absolutePath());
+    const int slash = int(m_path.lastIndexOf('/'));
+    openPath(slash <= 0 ? QStringLiteral("/") : m_path.left(slash));
 }
 
 void FolderTab::goRoot() {
@@ -410,10 +431,29 @@ void FolderTab::setReadOnly(bool readOnly) {
 }
 
 bool FolderTab::refuseIfReadOnly() {
+    if (m_inArchive) {
+        setError(tr("Files inside an archive can't be changed yet."));
+        return true;
+    }
     if (!m_readOnly)
         return false;
     setError(tr("This tab is read-only. Turn that off under Tabs → Lock Tab to change files here."));
     return true;
+}
+
+bool FolderTab::refuseIfInArchive() {
+    if (!m_inArchive)
+        return false;
+    setError(tr("Files can't be copied or opened from inside an archive yet. Space shows them in QuickShow."));
+    return true;
+}
+
+void FolderTab::setBrowseArchives(bool browse) {
+    browseArchives = browse;
+}
+
+bool FolderTab::browsesArchives() {
+    return browseArchives;
 }
 
 void FolderTab::returnToLockedFolder() {
@@ -471,7 +511,9 @@ QString FolderTab::statusText() const {
         text += QStringLiteral("  ·  ") + tr("%n filtered out", "", m_filteredOut);
     if (m_hidden)
         text += QStringLiteral("  ·  ") + tr("%n hidden", "", m_hidden);
-    if (m_readOnly)
+    if (m_inArchive)
+        text += QStringLiteral("  ·  ") + tr("In an archive, read only");
+    else if (m_readOnly)
         text += QStringLiteral("  ·  ") + tr("Read only");
     return text;
 }
@@ -579,11 +621,15 @@ void FolderTab::activate(const QModelIndex &index) {
         return;
     }
     const QString path = pathAt(index);
-    if (isFolderAt(index)) {
+    const QString mimeName = m_model->entry(m_proxy->mapToSource(index).row()).mimeName;
+    // An archive opens as a folder (ARC-01).
+    if (isFolderAt(index) || (browseArchives && !m_inArchive && Archives::isArchiveType(mimeName))) {
         openPath(path);
         return;
     }
-    if (m_fileHandler && m_fileHandler(path, m_model->entry(m_proxy->mapToSource(index).row()).mimeName))
+    if (m_fileHandler && m_fileHandler(path, mimeName))
+        return;
+    if (refuseIfInArchive())
         return;
     if (!openFile(path))
         setError(tr("No application is set up to open %1.").arg(QFileInfo(path).fileName()));
@@ -1213,7 +1259,7 @@ QRect FolderTab::nameRect(const QModelIndex &index) const {
 
 void FolderTab::startDrag() {
     const QStringList paths = selectedPaths();
-    if (paths.isEmpty())
+    if (paths.isEmpty() || refuseIfInArchive())
         return;
     const QModelIndex first = m_proxy->mapFromSource(m_model->index(m_model->rowOf(QFileInfo(paths.first()).fileName()), 0));
     FileDrag::start(fileView(), paths, first.data(Qt::DecorationRole).value<QIcon>(), m_readOnly);
@@ -1223,7 +1269,7 @@ void FolderTab::acceptDrops(QAbstractItemView *view) {
     new FileDropTarget(view->viewport(), [this, view](const QPoint &pos) -> FileDropTarget::Place {
         // On a folder, into it; in Details, only on its name, so there is
         // somewhere left that means the folder being shown.
-        if (m_readOnly)
+        if (refusesChanges())
             return {};
         const QModelIndex index = view->indexAt(pos);
         if (isFolderAt(index) && (view != m_details || index.column() == int(Column::Name)))

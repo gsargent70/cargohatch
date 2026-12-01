@@ -98,7 +98,11 @@ public:
     void setThumbnailSize(int size);
 
     // Reads `path` without touching the model; it runs on a worker thread.
-    static QList<FileEntry> readFolder(const QString &path);
+    // A path inside an archive lists that folder of it (ARC-01); `error`, if
+    // given, says why an archive couldn't be read.
+    static QList<FileEntry> readFolder(const QString &path, QString *error = nullptr);
+    // What went wrong reading the folder last, if anything.
+    QString error() const { return m_error; }
     // The names in `folder`'s .hidden file, one per line.
     static QSet<QString> hiddenNames(const QString &folder);
     // Reads one item.
@@ -124,6 +128,8 @@ signals:
     void loaded();
     // The list is up to date: nothing more is waiting to be read.
     void settled();
+    // The folder couldn't be read: an archive that's damaged, say.
+    void readFailed(const QString &message);
 
 private:
     void startRead(bool merge);
@@ -144,6 +150,12 @@ private:
     bool m_paused = false;
     bool m_stale = false;
     QFileSystemWatcher m_watcher;
+    // What's watched: the folder, or the archive file it's inside.
+    QString m_watched;
+    QString m_error;
+    // Inside a compressed tar, each picture would mean reading the archive
+    // from the start, so there are no thumbnails.
+    bool m_noThumbnails = false;
     QTimer m_refreshTimer;
     SortOptions m_sortOptions;
     QCollator m_collator;
