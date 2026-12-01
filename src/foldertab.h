@@ -55,6 +55,7 @@ public:
 
     // Opens `path`, or the home folder if `path` can't be opened.
     explicit FolderTab(const QString &path, QWidget *parent = nullptr);
+    ~FolderTab() override;
 
     QString currentPath() const { return m_path; }
     QString ghostPath() const { return m_ghost; }
@@ -388,4 +389,9 @@ private:
     QTimer m_matchTimer;
     FileHandler m_fileHandler;
     bool m_inArchive = false;
+    // ARC-11: the archive this tab is in, held so its password is kept,
+    // and the one whose password has been asked for on this visit.
+    QString m_heldArchive;
+    QString m_askedArchive;
+    void askForPassword();
 };

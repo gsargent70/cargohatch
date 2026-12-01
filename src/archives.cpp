@@ -8,13 +8,17 @@
 #include <QMimeDatabase>
 #include <QMutex>
 #include <QSet>
+#include <QProcess>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QThread>
 
 #include <archive.h>
 #include <archive_entry.h>
 
 #include <memory>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace Archives {
 
@@ -34,6 +38,11 @@ struct Index {
     QHash<QString, FileEntry> items;
     QSet<QString> encrypted;
     QString error;
+    // ARC-11: the names themselves are protected by the password.
+    bool headerEncrypted = false;
+    // Read through 7-Zip, as libarchive can't decrypt it: an encrypted 7z
+    // or rar archive.
+    bool viaSevenZip = false;
 };
 
 QMutex cacheLock;
@@ -41,6 +50,14 @@ QMutex cacheLock;
 QList<QString> recent;
 QHash<QString, std::shared_ptr<const Index>> cache;
 constexpr int kKept = 4;
+// ARC-11: the passwords given, and how many things hold each archive open.
+QHash<QString, QString> passwords;
+QHash<QString, int> holds;
+
+QString passwordFor(const QString &path) {
+    QMutexLocker locker(&cacheLock);
+    return passwords.value(path);
+}
 
 // A name inside an archive as a clean relative path, or empty for one to
 // leave out: the top folder itself, and anything climbing out with "..".
@@ -98,10 +115,12 @@ QString nameOf(const QString &path) {
 // Opens `path` for reading with every format and filter libarchive has;
 // `opened` says whether that worked. Trying the formats can leave a
 // message behind even when one of them fits, so only the result counts.
-archive *openArchive(const QString &path, bool *opened) {
+archive *openArchive(const QString &path, bool *opened, const QString &password = {}) {
     archive *a = archive_read_new();
     archive_read_support_filter_all(a);
     archive_read_support_format_all(a);
+    if (!password.isEmpty())
+        archive_read_add_passphrase(a, password.toUtf8().constData());
     *opened = archive_read_open_filename(a, QFile::encodeName(path).constData(), 64 * 1024) == ARCHIVE_OK;
     return a;
 }
@@ -110,11 +129,97 @@ QString describe(archive *a, const QString &archivePath) {
     const QString name = QFileInfo(archivePath).fileName();
     const char *why = archive_error_string(a);
     const QString reason = why ? QString::fromUtf8(why) : QString();
-    if (reason.contains(QLatin1String("encrypted"), Qt::CaseInsensitive))
-        return tr("%1 is protected by a password, and CargoHatch can't open those yet.").arg(name);
+    if (reason.contains(QLatin1String("encrypted"), Qt::CaseInsensitive) ||
+        reason.contains(QLatin1String("passphrase"), Qt::CaseInsensitive))
+        return tr("%1 is protected by a password.").arg(name);
     if (reason.isEmpty())
         return tr("%1 can't be read as an archive.").arg(name);
     return tr("%1 can't be read as an archive: %2").arg(name, reason);
+}
+
+// Runs 7-Zip with `arguments`, giving it the password the way it asks for
+// one, on its input, so it never shows in the list of running programs.
+// Returns its exit code, or -1 if it couldn't be run.
+int runSevenZip(const QStringList &arguments, const QString &password, QByteArray *output, QString *errors) {
+    QProcess process;
+    process.start(sevenZip(), arguments);
+    if (!process.waitForStarted()) {
+        if (errors)
+            *errors = process.errorString();
+        return -1;
+    }
+    process.write(password.toUtf8() + '\n');
+    process.closeWriteChannel();
+    process.waitForFinished(-1);
+    if (output)
+        *output = process.readAllStandardOutput();
+    if (errors)
+        *errors = QString::fromUtf8(process.readAllStandardError()).trimmed();
+    return process.exitStatus() == QProcess::NormalExit ? process.exitCode() : -1;
+}
+
+uint modeFrom(const QString &modeText) {
+    // "drwxr-xr-x"
+    uint mode = 0;
+    static const char letters[] = "rwxrwxrwx";
+    for (int i = 0; i < 9 && i + 1 < modeText.size(); ++i)
+        if (modeText.at(i + 1) == QLatin1Char(letters[i]) || (i % 3 == 2 && modeText.at(i + 1).isLetter()))
+            mode |= 0400u >> i;
+    return mode;
+}
+
+// The archive's contents as 7-Zip lists them, with their technical
+// details, for archives whose names are encrypted.
+bool listWithSevenZip(const QString &path, const QString &password, Index &index, QString *error) {
+    QByteArray output;
+    QString errors;
+    const int code = runSevenZip({"l", "-slt", "-ba", "-sccUTF-8", "--", path}, password, &output, &errors);
+    if (code != 0) {
+        const QString name = QFileInfo(path).fileName();
+        *error = errors.contains(QLatin1String("password"), Qt::CaseInsensitive)
+                     ? tr("%1 is protected by a password.").arg(name)
+                     : tr("%1 can't be read as an archive: %2").arg(name, errors);
+        return false;
+    }
+    QMimeDatabase mimes;
+    auto add = [&](const QHash<QString, QString> &fields) {
+        const QString inner = clean(fields.value("Path"));
+        if (inner.isEmpty())
+            return;
+        const QString attributes = fields.value("Attributes");
+        const QString modeText = attributes.section(' ', 1, 1);
+        FileEntry f;
+        f.name = nameOf(inner);
+        f.isDir = attributes.startsWith('D') || modeText.startsWith('d') || fields.value("Folder") == "+";
+        f.isLink = modeText.startsWith('l');
+        f.isHidden = f.name.startsWith('.');
+        f.size = f.isDir ? 0 : fields.value("Size").toLongLong();
+        f.modified = QDateTime::fromString(fields.value("Modified").left(19), "yyyy-MM-dd HH:mm:ss");
+        f.permissions = permissionsOf(modeText.isEmpty() ? (f.isDir ? 0755 : 0644) : modeFrom(modeText));
+        f.mimeName = f.isDir ? QStringLiteral("inode/directory")
+                             : mimes.mimeTypeForFile(f.name, QMimeDatabase::MatchExtension).name();
+        if (fields.value("Encrypted") == "+")
+            index.encrypted.insert(inner);
+        index.items.insert(inner, f);
+    };
+    QHash<QString, QString> fields;
+    for (const QByteArray &raw : output.split('\n')) {
+        const QString line = QString::fromUtf8(raw).trimmed();
+        if (line.isEmpty()) {
+            if (!fields.isEmpty())
+                add(fields);
+            fields.clear();
+            continue;
+        }
+        const int equals = int(line.indexOf(QLatin1String(" = ")));
+        if (equals > 0)
+            fields.insert(line.left(equals), line.mid(equals + 3));
+        else if (line.endsWith(QLatin1String(" =")))
+            fields.insert(line.chopped(2), {});
+    }
+    if (!fields.isEmpty())
+        add(fields);
+    return true;
 }
 
 std::shared_ptr<const Index> build(const QString &path, const QFileInfo &info) {
@@ -165,9 +270,33 @@ std::shared_ptr<const Index> build(const QString &path, const QFileInfo &info) {
         }
         archive_read_data_skip(a);
     }
+    const char *why = failed ? archive_error_string(a) : nullptr;
+    const bool headerEncrypted = why && QString::fromUtf8(why).contains(QLatin1String("encrypted"), Qt::CaseInsensitive);
     if (failed)
         index->error = describe(a, path);
     archive_read_free(a);
+
+    // ARC-11: libarchive decrypts zips, but not 7z or rar; 7-Zip does.
+    const bool zip = QMimeDatabase().mimeTypeForFile(path).name() == QLatin1String("application/zip");
+    if (!zip && (headerEncrypted || !index->encrypted.isEmpty())) {
+        index->viaSevenZip = true;
+        index->headerEncrypted = headerEncrypted;
+        if (sevenZip().isEmpty()) {
+            index->error = tr("%1 is protected by a password, and opening it needs 7-Zip, from the 7zip package.")
+                               .arg(QFileInfo(path).fileName());
+        } else if (headerEncrypted) {
+            const QString password = passwordFor(path);
+            if (!password.isEmpty()) {
+                index->items.clear();
+                index->encrypted.clear();
+                QString error;
+                if (listWithSevenZip(path, password, *index, &error))
+                    index->error.clear();
+                else
+                    index->error = error;
+            }
+        }
+    }
 
     // Many archives name only their files: the folders above them are there
     // all the same.
@@ -304,22 +433,83 @@ FileEntry entry(const QString &archivePath, const QString &inner, bool *found, Q
     return item != index->items.cend() ? *item : FileEntry();
 }
 
+namespace {
+
+QString sevenZipError(const QString &errors, const QString &name) {
+    if (errors.contains(QLatin1String("Wrong password"), Qt::CaseInsensitive))
+        return tr("The password for %1 isn't right.").arg(name);
+    return tr("7-Zip couldn't read %1: %2").arg(name, errors.section('\n', 0, 0));
+}
+
+QByteArray readWithSevenZip(const QString &archivePath, const QString &inner, const QString &password, qint64 maxBytes,
+                            QString *error, bool *whole) {
+    QByteArray data;
+    QProcess process;
+    process.start(sevenZip(), {"x", "-so", "-spd", "-sccUTF-8", "--", archivePath, inner});
+    if (!process.waitForStarted()) {
+        if (error)
+            *error = process.errorString();
+        return data;
+    }
+    process.write(password.toUtf8() + '\n');
+    process.closeWriteChannel();
+    bool more = false;
+    for (;;) {
+        if (process.bytesAvailable() == 0 && !process.waitForReadyRead(-1) && process.bytesAvailable() == 0)
+            break;
+        data += process.read(maxBytes + 1 - data.size());
+        if (data.size() > maxBytes) {
+            more = true;
+            data.truncate(maxBytes);
+            process.kill();
+            break;
+        }
+    }
+    process.waitForFinished(-1);
+    if (!more && (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0)) {
+        if (error)
+            *error = sevenZipError(QString::fromUtf8(process.readAllStandardError()).trimmed(),
+                                   inner.mid(inner.lastIndexOf('/') + 1));
+        data.clear();
+        return data;
+    }
+    if (whole)
+        *whole = !more;
+    return data;
+}
+
+} // namespace
+
 QByteArray read(const QString &archivePath, const QString &inner, qint64 maxBytes, QString *error, bool *whole) {
     QByteArray data;
     if (whole)
         *whole = false;
     const QString wanted = clean(inner);
     const QString name = nameOf(wanted);
+    const QString password = passwordFor(archivePath);
     {
         const std::shared_ptr<const Index> index = indexOf(archivePath);
-        if (index->encrypted.contains(wanted)) {
+        if (!index->error.isEmpty() && index->items.isEmpty()) {
             if (error)
-                *error = tr("%1 is protected by a password, and CargoHatch can't open those yet.").arg(name);
+                *error = index->error;
             return data;
+        }
+        if (index->encrypted.contains(wanted) && password.isEmpty()) {
+            if (error)
+                *error = tr("%1 is protected by a password.").arg(name);
+            return data;
+        }
+        if (index->viaSevenZip) {
+            if (sevenZip().isEmpty()) {
+                if (error)
+                    *error = index->error;
+                return data;
+            }
+            return readWithSevenZip(archivePath, wanted, password, maxBytes, error, whole);
         }
     }
     bool opened = false;
-    archive *a = openArchive(archivePath, &opened);
+    archive *a = openArchive(archivePath, &opened, password);
     archive_entry *e = nullptr;
     bool found = false;
     bool failed = !opened;
@@ -373,9 +563,24 @@ QByteArray read(const QString &archivePath, const QString &inner, qint64 maxByte
     return data;
 }
 
-Reader::Reader(const QString &archivePath) : m_path(archivePath) {
+Reader::Reader(const QString &archivePath, const QStringList &only, const std::atomic<bool> *stop)
+    : m_path(archivePath) {
+    bool viaSevenZip = false;
+    {
+        const std::shared_ptr<const Index> index = indexOf(archivePath);
+        viaSevenZip = index->viaSevenZip;
+        if (viaSevenZip && sevenZip().isEmpty()) {
+            m_error = index->error;
+            m_broken = true;
+            return;
+        }
+    }
+    if (viaSevenZip) {
+        m_broken = !stage(only, stop);
+        return;
+    }
     bool opened = false;
-    archive *a = openArchive(archivePath, &opened);
+    archive *a = openArchive(archivePath, &opened, passwordFor(archivePath));
     m_archive = a;
     if (!opened) {
         m_error = describe(a, archivePath);
@@ -384,13 +589,81 @@ Reader::Reader(const QString &archivePath) : m_path(archivePath) {
 }
 
 Reader::~Reader() {
-    archive_read_free(static_cast<archive *>(m_archive));
+    if (m_archive)
+        archive_read_free(static_cast<archive *>(m_archive));
+    delete m_file;
+    if (!m_staging.isEmpty())
+        QDir(m_staging).removeRecursively();
+}
+
+bool Reader::stage(const QStringList &only, const std::atomic<bool> *stop) {
+    m_staging = privateFolder(&m_error);
+    if (m_staging.isEmpty())
+        return false;
+    QStringList arguments{"x", "-y", "-bd", "-bso0", "-bsp0", "-spd", "-sccUTF-8", "-o" + m_staging, "--", m_path};
+    // A long list goes as a whole archive rather than past the system's
+    // limit on arguments.
+    if (!only.isEmpty() && only.size() <= 500)
+        arguments << only;
+    QProcess process;
+    process.start(sevenZip(), arguments);
+    if (!process.waitForStarted()) {
+        m_error = process.errorString();
+        return false;
+    }
+    process.write(passwordFor(m_path).toUtf8() + '\n');
+    process.closeWriteChannel();
+    while (!process.waitForFinished(200)) {
+        if (stop && *stop) {
+            process.kill();
+            process.waitForFinished(-1);
+            m_error = tr("Stopped.");
+            return false;
+        }
+    }
+    const QString errors = QString::fromUtf8(process.readAllStandardError()).trimmed();
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() > 1) {
+        m_error = sevenZipError(errors, QFileInfo(m_path).fileName());
+        return false;
+    }
+    // In the index's order; only what's really under the folder, as a
+    // link 7-Zip made could point anywhere.
+    const QString root = QFileInfo(m_staging).canonicalFilePath() + '/';
+    QStringList wanted = only;
+    if (wanted.isEmpty()) {
+        const std::shared_ptr<const Index> index = indexOf(m_path);
+        for (auto it = index->items.cbegin(); it != index->items.cend(); ++it)
+            if (!it->isDir)
+                wanted << it.key();
+    }
+    for (const QString &inner : std::as_const(wanted)) {
+        const QString path = m_staging + '/' + inner;
+        const QFileInfo info(path);
+        if (!info.isSymLink() && !info.exists())
+            continue;
+        if (!QFileInfo(info.path()).canonicalFilePath().append('/').startsWith(root))
+            continue;
+        m_staged << inner;
+    }
+    return true;
 }
 
 bool Reader::next() {
     if (m_broken)
         return false;
     m_error.clear();
+    if (!m_staging.isEmpty()) {
+        delete m_file;
+        m_file = nullptr;
+        if (++m_at >= m_staged.size())
+            return false;
+        if (!isLink()) {
+            m_file = new QFile(m_staging + '/' + m_staged.at(m_at));
+            if (!m_file->open(QIODevice::ReadOnly))
+                m_error = m_file->errorString();
+        }
+        return true;
+    }
     auto *a = static_cast<archive *>(m_archive);
     archive_entry *e = nullptr;
     const int status = archive_read_next_header(a, &e);
@@ -408,19 +681,41 @@ bool Reader::next() {
     return true;
 }
 
+namespace {
+
+struct stat statOf(const QString &path, bool *ok) {
+    struct stat st {};
+    *ok = ::lstat(QFile::encodeName(path).constData(), &st) == 0;
+    return st;
+}
+
+} // namespace
+
 QString Reader::inner() const {
+    if (!m_staging.isEmpty())
+        return m_at >= 0 && m_at < m_staged.size() ? m_staged.at(m_at) : QString();
     return m_entry ? clean(entryName(static_cast<archive_entry *>(m_entry))) : QString();
 }
 
 bool Reader::isDir() const {
+    if (!m_staging.isEmpty())
+        return false;
     return m_entry && archive_entry_filetype(static_cast<archive_entry *>(m_entry)) == AE_IFDIR;
 }
 
 bool Reader::isLink() const {
+    if (!m_staging.isEmpty())
+        return QFileInfo(m_staging + '/' + inner()).isSymLink();
     return m_entry && archive_entry_filetype(static_cast<archive_entry *>(m_entry)) == AE_IFLNK;
 }
 
 QString Reader::linkTarget() const {
+    if (!m_staging.isEmpty()) {
+        QByteArray link(4096, '\0');
+        const ssize_t length =
+            ::readlink(QFile::encodeName(m_staging + '/' + inner()).constData(), link.data(), link.size());
+        return length > 0 ? QFile::decodeName(link.left(length)) : QString();
+    }
     if (!m_entry)
         return {};
     auto *e = static_cast<archive_entry *>(m_entry);
@@ -441,19 +736,36 @@ QString Reader::hardLinkTarget() const {
 }
 
 bool Reader::isEncrypted() const {
-    return m_entry && archive_entry_is_encrypted(static_cast<archive_entry *>(m_entry));
+    // Taken out by 7-Zip, it has been decrypted already; libarchive needs
+    // the password for an encrypted zip item.
+    return m_entry && archive_entry_is_encrypted(static_cast<archive_entry *>(m_entry)) &&
+           passwordFor(m_path).isEmpty();
 }
 
 qint64 Reader::size() const {
+    if (!m_staging.isEmpty())
+        return m_file ? m_file->size() : 0;
     auto *e = static_cast<archive_entry *>(m_entry);
     return e && archive_entry_size_is_set(e) ? archive_entry_size(e) : 0;
 }
 
 uint Reader::permissions() const {
+    if (!m_staging.isEmpty()) {
+        bool ok = false;
+        const struct stat st = statOf(m_staging + '/' + inner(), &ok);
+        return ok ? uint(st.st_mode & 07777) : 0;
+    }
     return m_entry ? uint(archive_entry_perm(static_cast<archive_entry *>(m_entry))) : 0;
 }
 
 qint64 Reader::modified(long *nanoseconds, bool *known) const {
+    if (!m_staging.isEmpty()) {
+        bool ok = false;
+        const struct stat st = statOf(m_staging + '/' + inner(), &ok);
+        *known = ok;
+        *nanoseconds = ok ? st.st_mtim.tv_nsec : 0;
+        return ok ? qint64(st.st_mtim.tv_sec) : 0;
+    }
     auto *e = static_cast<archive_entry *>(m_entry);
     *known = e && archive_entry_mtime_is_set(e);
     *nanoseconds = *known ? archive_entry_mtime_nsec(e) : 0;
@@ -461,14 +773,134 @@ qint64 Reader::modified(long *nanoseconds, bool *known) const {
 }
 
 qint64 Reader::read(char *buffer, qint64 size) {
+    if (!m_staging.isEmpty()) {
+        if (!m_file) {
+            if (m_error.isEmpty())
+                m_error = tr("Nothing to read.");
+            return -1;
+        }
+        const qint64 got = m_file->read(buffer, size);
+        if (got < 0)
+            m_error = m_file->errorString();
+        return got;
+    }
     auto *a = static_cast<archive *>(m_archive);
     const la_ssize_t got = archive_read_data(a, buffer, size_t(size));
     if (got < 0) {
         const char *why = archive_error_string(a);
-        m_error = why ? QString::fromUtf8(why) : tr("The archive is damaged.");
+        const QString reason = why ? QString::fromUtf8(why) : QString();
+        if (reason.contains(QLatin1String("passphrase"), Qt::CaseInsensitive))
+            m_error = tr("The password for %1 isn't right.").arg(QFileInfo(m_path).fileName());
+        else
+            m_error = reason.isEmpty() ? tr("The archive is damaged.") : reason;
         return -1;
     }
     return got;
+}
+
+QString sevenZip() {
+    static const QString program = [] {
+        for (const char *name : {"7z", "7zz"})
+            if (const QString found = QStandardPaths::findExecutable(QString::fromLatin1(name)); !found.isEmpty())
+                return found;
+        return QString();
+    }();
+    return program;
+}
+
+bool readsThroughSevenZip(const QString &archivePath) {
+    return indexOf(archivePath)->viaSevenZip;
+}
+
+bool needsPassword(const QString &archivePath) {
+    const std::shared_ptr<const Index> index = indexOf(archivePath);
+    if (!index->headerEncrypted && index->encrypted.isEmpty())
+        return false;
+    return passwordFor(archivePath).isEmpty();
+}
+
+bool checkPassword(const QString &archivePath, const QString &password, QString *error) {
+    const QString name = QFileInfo(archivePath).fileName();
+    const std::shared_ptr<const Index> index = indexOf(archivePath);
+    if (password.isEmpty()) {
+        *error = tr("The password for %1 isn't right.").arg(name);
+        return false;
+    }
+    if (index->viaSevenZip && sevenZip().isEmpty()) {
+        *error = index->error;
+        return false;
+    }
+    if (index->headerEncrypted) {
+        QString errors;
+        const int code = runSevenZip({"l", "-ba", "--", archivePath}, password, nullptr, &errors);
+        if (code != 0)
+            *error = sevenZipError(errors, name);
+        return code == 0;
+    }
+    // The smallest encrypted file, read to the end: only its checksum
+    // shows that the password is right.
+    QString smallest;
+    qint64 smallestSize = -1;
+    for (const QString &inner : index->encrypted) {
+        const FileEntry &e = index->items.value(inner);
+        if (!e.isDir && (smallestSize < 0 || e.size < smallestSize)) {
+            smallest = inner;
+            smallestSize = e.size;
+        }
+    }
+    if (smallest.isEmpty())
+        return true;
+    if (index->viaSevenZip) {
+        QString errors;
+        const int code = runSevenZip({"t", "-bd", "-bso0", "-bsp0", "-spd", "-sccUTF-8", "--", archivePath, smallest},
+                                     password, nullptr, &errors);
+        if (code != 0)
+            *error = sevenZipError(errors, name);
+        return code == 0;
+    }
+    bool opened = false;
+    archive *a = openArchive(archivePath, &opened, password);
+    bool ok = false;
+    archive_entry *e = nullptr;
+    while (opened && archive_read_next_header(a, &e) >= ARCHIVE_WARN) {
+        if (clean(entryName(e)) != smallest)
+            continue;
+        char buffer[64 * 1024];
+        la_ssize_t got = 0;
+        while ((got = archive_read_data(a, buffer, sizeof buffer)) > 0) {
+        }
+        ok = got == 0;
+        break;
+    }
+    archive_read_free(a);
+    if (!ok)
+        *error = tr("The password for %1 isn't right.").arg(name);
+    return ok;
+}
+
+void setPassword(const QString &archivePath, const QString &password) {
+    QMutexLocker locker(&cacheLock);
+    passwords.insert(archivePath, password);
+    // Names that only the password shows are read again.
+    cache.remove(archivePath);
+    recent.removeAll(archivePath);
+}
+
+void hold(const QString &archivePath) {
+    QMutexLocker locker(&cacheLock);
+    ++holds[archivePath];
+}
+
+void release(const QString &archivePath) {
+    QMutexLocker locker(&cacheLock);
+    auto it = holds.find(archivePath);
+    if (it == holds.end() || --*it > 0)
+        return;
+    holds.erase(it);
+    if (passwords.remove(archivePath) > 0) {
+        cache.remove(archivePath);
+        recent.removeAll(archivePath);
+    }
 }
 
 QString privateFolderBase() {

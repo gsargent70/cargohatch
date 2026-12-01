@@ -389,6 +389,9 @@ void FileModel::requestThumbnail(int row) const {
         QString archive, inner;
         QImage image;
         if (Archives::split(path, &archive, &inner)) {
+            // Not worth running 7-Zip for every picture (ARC-11).
+            if (Archives::readsThroughSevenZip(archive))
+                return image;
             QString error;
             const QByteArray data = Archives::read(archive, inner, 64 << 20, &error);
             QBuffer buffer;

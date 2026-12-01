@@ -353,7 +353,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | ARC-08 | VFS plugin manager (enable/disable, configure, order); plugin API | L (our own plugin ABI) | L | Idea | Formats come from libarchive and remote places from NET, so a plugin API may never be needed |
 | ARC-09 | MTP devices and portable devices browsing | A (gvfs-mtp) | M | Idea | gvfs-mtp mounts phones and cameras under /run/user/<id>/gvfs; list them with the drives and mount on a click (gio mount). Independent of the other ARC items |
 | ARC-10 | Open a file from inside an archive: extract it to a private temporary folder and open it in its application | L | M | Done (unreleased) | Opening a file inside (Enter, double-click, several at once) extracts it into a private folder under ~/.cache/cargohatch/from-archives, read-only, and opens that. Dragging out and copying to the clipboard extract the same way first (up to 256 MB, as the window waits), so any application can take them; drags are copy-only. Folders more than a day old are removed at startup |
-| ARC-11 | Encrypted archives: ask for the password when browsing or extracting, remember it until the archive is closed | L (7-Zip optional) | M | Idea | libarchive reads password-protected zips; encrypted 7z and rar need 7-Zip |
+| ARC-11 | Encrypted archives: ask for the password when browsing or extracting, remember it until the archive is closed | L (7-Zip optional) | M | Done (unreleased) | Asked on the way into an archive (once a visit, again when wrong) and when extracting, opening or copying out needs it; checked against the smallest protected file. Kept in memory only while a tab is inside the archive or an extraction runs. Zips (ZipCrypto and AES) through libarchive; encrypted 7z and rar, names hidden or not, through 7-Zip (optional 7zip package), with the password given on its input, never its command line; no thumbnails in those, and extracting them shows no progress until 7-Zip has finished. A tab in the background asks only once it is shown and reloaded |
 | ARC-12 | Split volumes and encrypted 7z when creating an archive | A (7-Zip) | S | Idea | Split from ARC-02; libarchive can do neither |
 | ARC-13 | Extract To…: choose the folder to extract into, as Copy To… does | L | S | Idea | A fourth item for File → Extract and the ARC-05 menu |
 
@@ -552,7 +552,7 @@ A design choice. Each step builds on the ones before. libarchive, which pacman i
 
 1. **ARC-01 browse into archives (read-only; done):** Enter or a double-click goes into an archive as if it were a folder, and Backspace comes back out. Names, sizes and dates show in the usual columns, with sorting and filtering, and the viewer pane and QuickShow preview files inside. The file list has only ever shown local folders, so this is where it learns to list something else. Remote places (NET) and phones (ARC-09) reuse that later, so it's worth doing carefully first.
 2. **Getting files out (done):** ARC-10 (open a file from inside: it's extracted to a private temporary folder and opened in its application) and ARC-04 (extract here, to a folder named after the archive, or to the other side; several archives at once; with the copy progress window and the when-a-name-is-taken choices). Copying or dragging out of a browsed archive, COPY-15's extracting half, comes with it.
-3. **ARC-11 encrypted archives:** ask for the password when going in or extracting. Password-protected zips are common in downloads, so this comes before making archives.
+3. **ARC-11 encrypted archives (done):** ask for the password when going in or extracting. Password-protected zips are common in downloads, so this comes before making archives.
 4. **ARC-02 create archives:** zip, 7z or tar.gz/xz/zst; compression level; paths kept or not; one archive per item; the archive dated as its newest file; a zip password. Then ARC-12 (split volumes and encrypted 7z, through 7-Zip).
 5. **ARC-05 the archive menu:** the commands of steps 2 and 4 in a submenu of the right-click menu, plus Archive and Email.
 6. **ARC-03 changing archives:** copying or dragging into an archive (COPY-15's other half), and deleting and renaming inside. A new archive is written beside the old one and renamed over it, so a pulled USB stick never leaves half an archive, or 7-Zip updates it in place when it's installed. Checkout (edit a file from inside and put it back when it's saved) comes last in this step. The largest and riskiest step, so it waits until the reading side is settled.
@@ -568,7 +568,7 @@ A design choice. Each step builds on the ones before. libarchive, which pacman i
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
 - **v0.4.0** (2026-11-29): REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14, TAB-16, TAB-17
 - **v0.5.0** (2026-11-30): TAB-20, TAB-21, NAV-15, NAV-19, VWR-14, VWR-16, VWR-15, VWR-12, LST-27, LST-33, LST-16, LST-12, LST-29, LST-31, LST-23, LST-05, LST-24, LST-25, VWR-05, VWR-08, VWR-02
-- **Unreleased:** ARC-01, ARC-04, ARC-10
+- **Unreleased:** ARC-01, ARC-04, ARC-10, ARC-11
 
 ---
 

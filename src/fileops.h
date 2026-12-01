@@ -132,6 +132,10 @@ public:
     void setAskBeforeReplacingReadOnly(bool ask) { m_askReadOnly = ask; }
     void setDeleteConfirmation(const DeleteConfirmation &confirm) { m_deleteConfirm = confirm; }
     void setDeleteResolver(DeleteResolver resolver) { m_deleteResolver = std::move(resolver); }
+    // ARC-11: asked for an archive's password when extracting needs one;
+    // true once it has been given. Without one, protected items fail.
+    using PasswordResolver = std::function<bool(const QString &archive)>;
+    void setPasswordResolver(PasswordResolver resolver) { m_passwordResolver = std::move(resolver); }
 
     void run();
     // Safe to call from any thread; stops at the next file or chunk.
@@ -225,6 +229,7 @@ private:
     bool m_mergeForAll = false;
     DeleteConfirmation m_deleteConfirm;
     DeleteResolver m_deleteResolver;
+    PasswordResolver m_passwordResolver;
     bool m_deleteAll[3] = {false, false, false};
     std::atomic<bool> m_paused{false};
     std::atomic<bool> m_skipCurrent{false};

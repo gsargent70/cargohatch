@@ -40,6 +40,7 @@
 #include "quickshow.h"
 #include "imageviewer.h"
 #include "archives.h"
+#include "passwordprompt.h"
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -111,12 +112,18 @@ using Role = FileDisplay::Role;
 // Writes an archive of `files` (a name ending in / is a folder) in the
 // given libarchive format, compressed by `filter` if given (ARC-01 tests).
 static bool makeArchive(const QString &path, const char *format, const QList<QPair<QString, QByteArray>> &files,
-                        const char *filter = nullptr)
+                        const char *filter = nullptr, const char *password = nullptr,
+                        const char *encryption = "aes256")
 {
     archive *a = archive_write_new();
     archive_write_set_format_by_name(a, format);
     if (filter)
         archive_write_add_filter_by_name(a, filter);
+    // A zip protected by a password (ARC-11).
+    if (password) {
+        archive_write_set_options(a, (QByteArray("zip:encryption=") + encryption).constData());
+        archive_write_set_passphrase(a, password);
+    }
     if (archive_write_open_filename(a, QFile::encodeName(path).constData()) != ARCHIVE_OK) {
         archive_write_free(a);
         return false;
@@ -6847,6 +6854,142 @@ private slots:
             qunsetenv("XDG_CACHE_HOME");
         else
             qputenv("XDG_CACHE_HOME", before);
+    }
+
+    void encryptedZipsAskForTheirPassword()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        for (const char *encryption : {"aes256", "zipcrypt"}) {
+            const QString zip = dir.path() + "/locked-" + encryption + ".zip";
+            QVERIFY(makeArchive(zip, "zip", {{"notes.txt", "secret notes"}, {"sub/b.txt", "bee"}}, nullptr, "s3cret",
+                                encryption));
+            // The names show without it; the contents don't.
+            QCOMPARE(Archives::list(zip, {}).entries.size(), 2);
+            QVERIFY(Archives::needsPassword(zip));
+            QString error;
+            QVERIFY(Archives::read(zip, "notes.txt", 100, &error).isEmpty());
+            QVERIFY2(error.contains("protected by a password"), qPrintable(error));
+            QVERIFY(!Archives::checkPassword(zip, "wrong", &error));
+            QVERIFY(error.contains("isn't right"));
+            QVERIFY(Archives::checkPassword(zip, "s3cret", &error));
+
+            // Extracting asks, and goes on with the answer.
+            QStringList asked;
+            FileOperation op(FileOperation::Kind::Extract, {zip}, dir.path() + "/out-" + encryption);
+            op.setPasswordResolver([&](const QString &archive) {
+                asked << archive;
+                Archives::setPassword(archive, "s3cret");
+                return true;
+            });
+            op.run();
+            QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+            QCOMPARE(asked, QStringList({zip}));
+            QCOMPARE(read(dir.path() + "/out-" + encryption + "/sub/b.txt"), QByteArray("bee"));
+            // Nothing held it but the extraction, so it's forgotten.
+            QVERIFY(Archives::needsPassword(zip));
+
+            // Without an answer, its protected files fail and say why.
+            FileOperation refused(FileOperation::Kind::Extract, {zip}, dir.path() + "/refused");
+            refused.run();
+            QCOMPARE(refused.errors().size(), 2);
+            QVERIFY2(refused.errors().first().contains("protected by a password"), qPrintable(refused.errors().first()));
+
+            // Held, as by a tab, the password stays for reading.
+            Archives::hold(zip);
+            Archives::setPassword(zip, "s3cret");
+            QCOMPARE(Archives::read(zip, "notes.txt", 100, &error), QByteArray("secret notes"));
+            QVERIFY(!Archives::needsPassword(zip));
+            Archives::release(zip);
+            QVERIFY(Archives::needsPassword(zip));
+        }
+    }
+
+    void encrypted7zGoesThroughSevenZip()
+    {
+        if (Archives::sevenZip().isEmpty())
+            QSKIP("7-Zip isn't installed");
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/src/sub");
+        write(dir.path() + "/src/a.txt", "alpha");
+        write(dir.path() + "/src/sub/b.txt", "bravo");
+        for (const QString &name : {QString("contents.7z"), QString("names.7z")}) {
+            QStringList arguments{"a", "-bso0", "-bsp0", "-pk3y", dir.path() + "/" + name, "a.txt", "sub"};
+            if (name == "names.7z")
+                arguments.insert(4, "-mhe=on");
+            QProcess p;
+            p.setWorkingDirectory(dir.path() + "/src");
+            p.start(Archives::sevenZip(), arguments);
+            QVERIFY(p.waitForFinished());
+            QCOMPARE(p.exitCode(), 0);
+        }
+        const QString contents = dir.path() + "/contents.7z";
+        const QString names = dir.path() + "/names.7z";
+        QVERIFY(Archives::readsThroughSevenZip(contents));
+        QCOMPARE(Archives::list(contents, {}).entries.size(), 2);
+        // With its names protected, there's nothing to list yet.
+        const Archives::Listing hidden = Archives::list(names, {});
+        QVERIFY(hidden.entries.isEmpty());
+        QVERIFY2(hidden.error.contains("protected by a password"), qPrintable(hidden.error));
+        QString error;
+        for (const QString &archive : {contents, names}) {
+            QVERIFY(Archives::needsPassword(archive));
+            QVERIFY(!Archives::checkPassword(archive, "nope", &error));
+            QVERIFY2(error.contains("isn't right"), qPrintable(error));
+            QVERIFY2(Archives::checkPassword(archive, "k3y", &error), qPrintable(error));
+            Archives::hold(archive);
+            Archives::setPassword(archive, "k3y");
+            QCOMPARE(Archives::list(archive, "sub").entries.size(), 1);
+            QCOMPARE(Archives::read(archive, "sub/b.txt", 100, &error), QByteArray("bravo"));
+            bool whole = false;
+            QCOMPARE(Archives::read(archive, "a.txt", 3, &error, &whole), QByteArray("alp"));
+            QVERIFY(!whole);
+            FileOperation op(FileOperation::Kind::Extract, {archive}, dir.path() + "/out-" + QFileInfo(archive).baseName());
+            op.run();
+            QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+            QCOMPARE(read(dir.path() + "/out-" + QFileInfo(archive).baseName() + "/sub/b.txt"), QByteArray("bravo"));
+            QCOMPARE(read(dir.path() + "/out-" + QFileInfo(archive).baseName() + "/a.txt"), QByteArray("alpha"));
+            Archives::release(archive);
+        }
+        // Forgotten once released: the names are hidden again.
+        QVERIFY(Archives::list(names, {}).entries.isEmpty());
+    }
+
+    void tabsAskForArchivePasswords()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QString zip = dir.path() + "/locked.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"notes.txt", "secret notes"}}, nullptr, "s3cret"));
+        QStringList answers{"wrong", "s3cret"};
+        QList<bool> wrongs;
+        PasswordPrompt::setAsker([&](const QString &archive, bool wrong, bool *ok) {
+            Q_UNUSED(archive);
+            wrongs << wrong;
+            *ok = !answers.isEmpty();
+            return answers.isEmpty() ? QString() : answers.takeFirst();
+        });
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        tab->openName("locked.zip");
+        // Asked on the way in, again after a wrong one.
+        QTRY_COMPARE(wrongs, QList<bool>({false, true}));
+        QTRY_COMPARE(tab->itemCount(), 1);
+        tab->selectNames({"notes.txt"});
+        w.setViewerShown(true);
+        QTRY_COMPARE(w.viewerPane()->contentText(), QString("secret notes"));
+        // Not asked again while it's open.
+        QVERIFY(tab->openPath(tab->currentPath()));
+        QTest::qWait(50);
+        QCOMPARE(wrongs.size(), 2);
+        // Leaving forgets it.
+        tab->goUp();
+        QTRY_VERIFY(Archives::needsPassword(zip));
+        PasswordPrompt::setAsker({});
     }
 
     void cameraRawShowsItsPreview()

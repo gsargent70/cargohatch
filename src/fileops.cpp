@@ -836,6 +836,22 @@ void FileOperation::extract(const QString &destination) {
             items << inner;
     }
 
+    // Passwords first (ARC-11), as the contents of an archive whose names
+    // are protected can't even be counted without one. Held until the end,
+    // so a password given here is kept for the whole extraction.
+    for (const QString &archive : std::as_const(archives)) {
+        Archives::hold(archive);
+        if (!m_cancelled && !m_unattended && m_passwordResolver && Archives::needsPassword(archive))
+            m_passwordResolver(archive);
+    }
+    struct Release {
+        const QStringList &archives;
+        ~Release() {
+            for (const QString &archive : archives)
+                Archives::release(archive);
+        }
+    } release{archives};
+
     m_files = 0;
     for (const QString &archive : std::as_const(archives)) {
         const QStringList &items = wanted[archive];
@@ -929,7 +945,7 @@ void FileOperation::extractArchive(const QString &archive, const QStringList &wa
     QHash<QString, QString> written;
     QList<QPair<QString, QString>> links;
     if (!planned.files.isEmpty() && !m_cancelled) {
-        Archives::Reader reader(archive);
+        Archives::Reader reader(archive, planned.files.keys(), &m_cancelled);
         const mode_t umask = currentUmask();
         while (!planned.files.isEmpty() && reader.next()) {
             if (!waitWhilePaused())
@@ -974,8 +990,7 @@ void FileOperation::extractArchive(const QString &archive, const QStringList &wa
             }
             if (reader.isEncrypted()) {
                 startFile(display, file.size);
-                fail(tr("Couldn't extract %1, as it's protected by a password. CargoHatch can't open those yet.")
-                         .arg(display));
+                fail(tr("Couldn't extract %1, as it's protected by a password.").arg(display));
                 advance(file.size, name);
                 continue;
             }

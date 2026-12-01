@@ -23,6 +23,7 @@
 #include <QMouseEvent>
 #include <QStackedWidget>
 #include <QStorageInfo>
+#include <QTimer>
 #include <QToolButton>
 #include <QTreeView>
 #include <QUrl>
@@ -31,6 +32,7 @@
 #include "breadcrumb.h"
 #include "fileclipboard.h"
 #include "fileops.h"
+#include "passwordprompt.h"
 #include "filedrag.h"
 #include "folderaliases.h"
 #include "filesortproxy.h"
@@ -228,6 +230,8 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
             });
     connect(m_model, &FileModel::settled, this, &FolderTab::selectPending);
     connect(m_model, &FileModel::readFailed, this, &FolderTab::setError);
+    connect(m_model, &FileModel::readFailed, this, &FolderTab::askForPassword);
+    connect(m_model, &FileModel::loaded, this, &FolderTab::askForPassword);
     // Cut items are dimmed, here and in any other tab showing them.
     connect(FileClipboard::instance(), &FileClipboard::cutChanged, this, [this] {
         m_details->viewport()->update();
@@ -330,7 +334,16 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     if (!m_path.isEmpty() && isBelow(m_path, path))
         m_selectWhenLoaded = m_path.left(m_path.indexOf('/', path == "/" ? 1 : path.size() + 1));
     m_path = path;
-    m_inArchive = Archives::split(path);
+    QString archive;
+    m_inArchive = Archives::split(path, &archive);
+    if (archive != m_heldArchive) {
+        if (!m_heldArchive.isEmpty())
+            Archives::release(m_heldArchive);
+        m_heldArchive = archive;
+        m_askedArchive.clear();
+        if (!archive.isEmpty())
+            Archives::hold(archive);
+    }
     m_error.clear();
     m_itemCount = -1;
     m_hidden = 0;
@@ -440,6 +453,28 @@ bool FolderTab::refuseIfReadOnly() {
         return false;
     setError(tr("This tab is read-only. Turn that off under Tabs → Lock Tab to change files here."));
     return true;
+}
+
+FolderTab::~FolderTab() {
+    if (!m_heldArchive.isEmpty())
+        Archives::release(m_heldArchive);
+}
+
+void FolderTab::askForPassword() {
+    // Once a visit, when the tab is in front, and after the event that
+    // got here has finished.
+    if (!m_inArchive || m_askedArchive == m_heldArchive || !isVisible())
+        return;
+    m_askedArchive = m_heldArchive;
+    const QString archive = m_heldArchive;
+    QTimer::singleShot(0, this, [this, archive] {
+        if (m_heldArchive != archive || !Archives::needsPassword(archive))
+            return;
+        if (PasswordPrompt::obtain(archive, this)) {
+            clearError();
+            m_model->refresh();
+        }
+    });
 }
 
 void FolderTab::setBrowseArchives(bool browse) {

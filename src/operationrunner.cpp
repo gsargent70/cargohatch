@@ -1,4 +1,5 @@
 #include "operationrunner.h"
+#include "passwordprompt.h"
 
 #include <QApplication>
 #include <QFileInfo>
@@ -76,6 +77,17 @@ OperationRunner::OperationRunner(FileOperation *operation, QWidget *window)
                 this, [this, &a, &q] { a = askDelete(q, m_window ? m_window.data() : m_parent.data()); },
                 Qt::BlockingQueuedConnection);
         return a;
+    });
+    operation->setPasswordResolver([this](const QString &archive) {
+        bool known = false;
+        if (!m_operation->isCancelled())
+            QMetaObject::invokeMethod(
+                this,
+                [this, &known, &archive] {
+                    known = PasswordPrompt::obtain(archive, m_window ? m_window.data() : m_parent.data());
+                },
+                Qt::BlockingQueuedConnection);
+        return known;
     });
     connect(operation, &FileOperation::progress, this,
             [this](qint64 done, qint64 total, qint64 fileDone, qint64 fileSize, const QString &name) {

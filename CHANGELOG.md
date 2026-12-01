@@ -16,6 +16,10 @@
   file inside one opens a read-only copy taken out to a private folder,
   and dragging or copying to the clipboard hand other applications real
   files the same way.
+- Archives protected by a password ask for it on the way in and when
+  extracting, and keep it in memory only while you're inside. Zips work as
+  they are; encrypted 7z and rar archives need 7-Zip (the optional `7zip`
+  package).
 
 ## 0.5.0 (2026-11-30)
 

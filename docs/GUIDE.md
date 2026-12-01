@@ -413,8 +413,17 @@ OpenDocument and EPUB files, still open in their applications.
 Inside an archive you can sort, filter and find as in any folder, and the
 viewer pane, QuickShow and the image viewer show what's in its files. The
 status bar says when you're in one. For now, archives are read-only:
-nothing in them can be changed or moved out. A damaged archive, or one
-protected by a password, says so in the status bar.
+nothing in them can be changed or moved out. A damaged archive says so in
+the status bar.
+
+When an archive is protected by a password, CargoHatch asks for it as you
+go in, and again if it isn't right. Some archives show their names without
+the password and only need it for what's in the files; others hide even
+the names. If you cancel, you can still see whatever names it shows, and
+extracting asks again. The password is kept in memory only while a tab is
+inside that archive, or while it's being extracted, and is forgotten
+after that. Zips need nothing more; encrypted 7z and rar archives are read
+with 7-Zip, from the `7zip` package. Thumbnails aren't shown inside those.
 
 A compressed tar has to be read from the start, so a big one takes a
 moment the first time; moving around inside it afterwards is quick.

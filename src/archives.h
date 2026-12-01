@@ -6,6 +6,8 @@
 #include <QList>
 #include <QString>
 
+#include <atomic>
+
 // ARC-01: archives shown as folders, read through libarchive: zip, 7z, rar,
 // tar (plain, or compressed with gzip, bzip2, xz, zstd and others), ISO
 // images, cpio, cab, lha and xar. A path inside one is the archive's own
@@ -49,7 +51,12 @@ QByteArray read(const QString &archive, const QString &inner, qint64 maxBytes, Q
 // many items in one pass (ARC-04). Not for sharing between threads.
 class Reader {
 public:
-    explicit Reader(const QString &archive);
+    // `only`, if given, names the files that are wanted, by path inside;
+    // others may be passed over. An archive 7-Zip reads (ARC-11) is
+    // taken out to a private folder first, the wanted files only, which
+    // `stop` can cut short.
+    explicit Reader(const QString &archive, const QStringList &only = {},
+                    const std::atomic<bool> *stop = nullptr);
     ~Reader();
     Reader(const Reader &) = delete;
     Reader &operator=(const Reader &) = delete;
@@ -78,13 +85,39 @@ public:
     QString error() const { return m_error; }
 
 private:
+    bool stage(const QStringList &only, const std::atomic<bool> *stop);
+
     void *m_archive = nullptr;
     void *m_entry = nullptr;
     QString m_path;
     QString m_error;
     // Nothing more can be read.
     bool m_broken = false;
+    // Through 7-Zip: the files taken out, and the one being read.
+    QString m_staging;
+    QStringList m_staged;
+    int m_at = -1;
+    QFile *m_file = nullptr;
 };
+
+// ARC-11: passwords. One given is kept, in memory only, while anything
+// holds the archive: a tab showing its inside, or an extraction.
+
+// Whether the archive has items protected by a password, or names, and
+// no password has been given for it.
+bool needsPassword(const QString &archive);
+// Whether `password` opens the archive; `error` says why not.
+bool checkPassword(const QString &archive, const QString &password, QString *error);
+void setPassword(const QString &archive, const QString &password);
+void hold(const QString &archive);
+// Once nothing holds the archive, its password is forgotten, with what
+// was read using it.
+void release(const QString &archive);
+// 7-Zip's program, which reads encrypted 7z and rar archives; empty if it
+// isn't installed.
+QString sevenZip();
+// Whether the archive is read through 7-Zip, a program run for each read.
+bool readsThroughSevenZip(const QString &archive);
 
 // ARC-10: a new, empty folder only this user can get into, for files taken
 // out of archives to be opened, dragged or pasted elsewhere. It's under the
