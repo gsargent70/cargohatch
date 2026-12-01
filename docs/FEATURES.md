@@ -383,7 +383,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | VWR-05 | **QuickShow**: press Space for an instant popup preview, dismiss on key release, frameless | L | M | Done (unreleased) | Space in a file list: a frameless popup over most of the screen, with everything the viewer pane shows. Tap to keep it open (Space, Escape or Enter closes), hold to show only while held. Arrows move through the folder, + and − zoom, Page Up/Down scroll text; clicking outside closes it. View → QuickShow; Settings → Viewer Pane → Space Opens QuickShow (on by default; Ctrl+Space still selects) |
 | VWR-06 | Viewer mouse configuration (edge-click next/prev, wheel actions) | L | S | Idea |  |
 | VWR-07 | Text viewer with hex mode, find/replace, go to line, UTF-8 detection | L | L | Idea |  |
-| VWR-08 | Image formats: JPEG, PNG, GIF (animated), BMP, PCX, TGA, WebP, JPEG2000, camera RAW (LibRaw/dcraw settings), PNM; external converter commands for unknown formats | L | L | Idea |  |
+| VWR-08 | Image formats: JPEG, PNG, GIF (animated), BMP, PCX, TGA, WebP, JPEG2000, camera RAW (LibRaw/dcraw settings), PNM; external converter commands for unknown formats | L | L | Done (unreleased) | Every picture reader goes through one place, for the viewer pane, QuickShow and thumbnails. qt6-imageformats (WebP, TIFF, TGA, WBMP, ICNS) and libraw are now required. Camera RAW by the embedded preview, turned by the camera's orientation; developed at half size when there's none. kimageformats (AVIF, HEIF, JPEG XL, JPEG 2000, PCX, PSD, XCF…) and ImageMagick optional, the latter as a fallback. Settings → Viewer Pane → Image Converters…: "extensions: command %f" lines, tried first. RAW development settings not done |
 | VWR-09 | Audio tags and waveform thumbnails; movie thumbnails/preview | L (ffmpeg) | M | Idea |  |
 | VWR-10 | Document preview (Office/PDF via a plugin) | A (poppler; LibreOffice optional) | L | Idea | The first page of a PDF shows in the viewer pane (VWR-01); Office documents still to do |
 | VWR-11 | Text-file thumbnails | L | S | Idea |  |
@@ -533,7 +533,7 @@ A design choice. Each step builds on the ones before.
 
 1. **Viewer pane polish** (all small): VWR-14 (refresh when the file changes, move on when it's deleted), VWR-16 (video's first frame, play by itself), VWR-15 (zoom, rotate and flip in the pane), VWR-12 (no previews in chosen folders, such as network shares).
 2. **VWR-05 QuickShow (done):** Space for an instant full-size preview. Reuses the pane's previews in a frameless popup, and settles keys and focus before a separate window.
-3. **VWR-08 image formats:** declare qt6-imageformats (WebP, TIFF, TGA and more; installed here but not required by the package), camera RAW through the embedded JPEG LibRaw already pulls out, then external converters. Every later viewer gains from it, so it comes before the standalone viewer.
+3. **VWR-08 image formats (done):** declare qt6-imageformats (WebP, TIFF, TGA and more; installed here but not required by the package), camera RAW through the embedded JPEG LibRaw already pulls out, then external converters. Every later viewer gains from it, so it comes before the standalone viewer.
 4. **VWR-02 standalone image viewer:** fit, zoom, full screen, next and previous in the folder, checkerboard behind transparency, reusing VWR-15's zoom and rotate. Then VWR-17 (slideshow), VWR-18 (rotate, crop, save as) and VWR-19 (gamma, histogram, magnifier).
 5. **Viewer and window together:** VWR-03 (the viewer follows the selection and the selection follows the viewer), VWR-06 (mouse: edge clicks, wheel actions).
 6. **Media:** VWR-09, audio tags in the pane from Qt Multimedia (no new dependency), and video thumbnails with ffmpegthumbnailer. The thumbnail half belongs with VIEW-10 (the thumbnail cache), so VIEW-10 comes with it.
@@ -547,7 +547,7 @@ A design choice. Each step builds on the ones before.
 - **v0.2.0** (first public release, 2026-11-27): VIEW-01, VIEW-02 (in part), SORT-01/02/03, COPY-01/02/03/08, DEL-01/02, SEL-01/02, REN-01, FCMD-01, CLIP-01/03, FILT-01/03, SEL-11, CUST-15, NAV-03/07, LST-08, TREE-01/03/04, FAV-01, CFG-16, LST-34, COPY-21/22, FCMD-20/21, NAV-08/18, LST-35, CUST-16/17, LOOK-07
 - **v0.3.0** (2026-11-28): LST-09, VWR-01, REN-03, REN-04, REN-05, REN-10
 - **v0.4.0** (2026-11-29): REN-06, REN-09, CFG-17, TAB-03, TAB-06, TAB-14, TAB-16, TAB-17
-- **Unreleased:** TAB-20, TAB-21, NAV-15, NAV-19, VWR-14, VWR-16, VWR-15, VWR-12, LST-27, LST-33, LST-16, LST-12, LST-29, LST-31, LST-23, LST-05, LST-24, LST-25, VWR-05
+- **Unreleased:** TAB-20, TAB-21, NAV-15, NAV-19, VWR-14, VWR-16, VWR-15, VWR-12, LST-27, LST-33, LST-16, LST-12, LST-29, LST-31, LST-23, LST-05, LST-24, LST-25, VWR-05, VWR-08
 
 ---
 

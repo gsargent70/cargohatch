@@ -550,7 +550,8 @@ turns the hiding of dotfiles and `.hidden` names on and off.
 **View → Viewer Pane** (F11) shows what's under the cursor on the active
 side:
 
-- **Images**, including animated ones, fitted to the pane. Its Fit button
+- **Images**, including animated ones, fitted to the pane. See [Kinds of
+  pictures](#kinds-of-pictures) for which ones it reads. Its Fit button
   switches between fitting and actual size, and so does clicking the
   picture. The mouse wheel zooms in and out about the point under the
   mouse, and dragging moves a zoomed picture about. Right-click it for
@@ -592,6 +593,43 @@ with the folders inside it included; `*` and `?` stand for any characters
 and `~` for your home folder, so `~/Private` or `/mnt/backup*`. **Add
 Current Folder** adds the folder you're in. **Network drives** treats every
 share from another computer the same way.
+
+### Kinds of pictures
+
+The viewer pane, QuickShow and the picture thumbnails read the same kinds
+of pictures:
+
+- **The usual ones**: JPEG, PNG, GIF (animated too), WebP, BMP, TIFF, TGA,
+  SVG, ICO and a few more.
+- **Camera RAW files** from almost any camera (CR2, CR3, NEF, ARW, DNG, ORF,
+  RW2, RAF, PEF and others). These show the preview the camera saved inside
+  the file, which is quick, turned the right way up; the line under the
+  picture says so. A RAW file with no preview is developed at half size
+  instead, which takes a moment.
+- **Many more** if **kimageformats** is installed: PCX, Photoshop, GIMP,
+  Krita and others, and AVIF, HEIF and HEIC, JPEG XL, JPEG 2000 and EXR
+  when the libraries for them are installed too (libavif, libheif, libjxl,
+  openjpeg2 and openexr).
+- **Anything ImageMagick reads**, if it's installed, for pictures nothing
+  else can read.
+
+A picture of a kind none of these read shows only its details, with a note
+saying so.
+
+**Settings → Viewer Pane → Image Converters…** sets your own commands for
+other kinds. Each line is the extensions, a colon, then the command, with
+`%f` where the file goes. The command writes the picture to its output, as
+PNG or any kind CargoHatch reads, for example:
+
+```
+jxl: djxl %f - --output_format png
+heic heif: magick %f png:-
+```
+
+Your converters come first, so one can also replace the usual way of
+reading a kind. A converter has 15 seconds to finish. Turn off **Use
+ImageMagick for other pictures CargoHatch can't read** there to keep
+ImageMagick out of it.
 
 ### QuickShow
 

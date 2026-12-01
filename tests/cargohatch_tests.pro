@@ -3,14 +3,18 @@ CONFIG += c++17 testcase
 TARGET = cargohatch_tests
 TEMPLATE = app
 
+# Camera RAW files (VWR-08); the thread-safe build, as previews load on worker threads.
+CONFIG += link_pkgconfig
+PKGCONFIG += libraw_r
+
 INCLUDEPATH += ../src
 
 HEADERS += \
-    ../src/breadcrumb.h ../src/terminal.h ../src/filedrag.h ../src/filedisplay.h ../src/filemodel.h ../src/fileops.h ../src/favoritesdialog.h ../src/favoritesbar.h ../src/favorites.h ../src/treeoptions.h ../src/tabsizedialog.h ../src/mountwatcher.h ../src/drives.h ../src/viewerexclusions.h ../src/foldertreemodel.h ../src/foldertree.h ../src/pathcompleter.h ../src/preview.h ../src/batchrename.h ../src/renamedialog.h ../src/viewerpane.h ../src/quickshow.h ../src/folderaliases.h ../src/aboutdialog.h \
+    ../src/breadcrumb.h ../src/terminal.h ../src/filedrag.h ../src/filedisplay.h ../src/filemodel.h ../src/fileops.h ../src/favoritesdialog.h ../src/favoritesbar.h ../src/favorites.h ../src/treeoptions.h ../src/tabsizedialog.h ../src/mountwatcher.h ../src/drives.h ../src/viewerexclusions.h ../src/foldertreemodel.h ../src/foldertree.h ../src/pathcompleter.h ../src/preview.h ../src/batchrename.h ../src/renamedialog.h ../src/viewerpane.h ../src/imageformats.h ../src/imageconverters.h ../src/quickshow.h ../src/folderaliases.h ../src/aboutdialog.h \
     ../src/shortcutsdialog.h ../src/guidewindow.h ../src/aliasdialog.h ../src/folderpairs.h ../src/folderpairsdialog.h ../src/quickfilter.h ../src/namematch.h ../src/findbar.h ../src/nameformat.h ../src/globalfilter.h ../src/fileclipboard.h ../src/createfolder.h ../src/folderpicker.h ../src/operationrunner.h ../src/progresswindow.h ../src/renamedelegate.h ../src/replacedialog.h ../src/selectpattern.h ../src/filesortproxy.h ../src/tiledelegate.h ../src/viewformat.h ../src/foldertab.h ../src/history.h ../src/icons.h ../src/listermanager.h ../src/listerstate.h \
     ../src/mainwindow.h ../src/savedsets.h ../src/tabbar.h ../src/taboptions.h ../src/tabswitcher.h ../src/theme.h ../src/translator.h
 SOURCES += cargohatch_tests.cpp \
-    ../src/breadcrumb.cpp ../src/terminal.cpp ../src/filedrag.cpp ../src/filedisplay.cpp ../src/filemodel.cpp ../src/fileops.cpp ../src/favoritesdialog.cpp ../src/favoritesbar.cpp ../src/favorites.cpp ../src/treeoptions.cpp ../src/tabsizedialog.cpp ../src/mountwatcher.cpp ../src/drives.cpp ../src/viewerexclusions.cpp ../src/foldertreemodel.cpp ../src/foldertree.cpp ../src/pathcompleter.cpp ../src/preview.cpp ../src/batchrename.cpp ../src/renamedialog.cpp ../src/viewerpane.cpp ../src/quickshow.cpp ../src/folderaliases.cpp ../src/aboutdialog.cpp \
+    ../src/breadcrumb.cpp ../src/terminal.cpp ../src/filedrag.cpp ../src/filedisplay.cpp ../src/filemodel.cpp ../src/fileops.cpp ../src/favoritesdialog.cpp ../src/favoritesbar.cpp ../src/favorites.cpp ../src/treeoptions.cpp ../src/tabsizedialog.cpp ../src/mountwatcher.cpp ../src/drives.cpp ../src/viewerexclusions.cpp ../src/foldertreemodel.cpp ../src/foldertree.cpp ../src/pathcompleter.cpp ../src/preview.cpp ../src/batchrename.cpp ../src/renamedialog.cpp ../src/viewerpane.cpp ../src/imageformats.cpp ../src/imageconverters.cpp ../src/quickshow.cpp ../src/folderaliases.cpp ../src/aboutdialog.cpp \
     ../src/shortcutsdialog.cpp ../src/guidewindow.cpp ../src/aliasdialog.cpp ../src/folderpairs.cpp ../src/folderpairsdialog.cpp ../src/quickfilter.cpp ../src/namematch.cpp ../src/findbar.cpp ../src/nameformat.cpp ../src/globalfilter.cpp ../src/fileclipboard.cpp ../src/createfolder.cpp ../src/folderpicker.cpp ../src/operationrunner.cpp ../src/progresswindow.cpp ../src/renamedelegate.cpp ../src/replacedialog.cpp ../src/selectpattern.cpp ../src/filesortproxy.cpp ../src/tiledelegate.cpp ../src/viewformat.cpp ../src/foldertab.cpp ../src/history.cpp ../src/icons.cpp ../src/listermanager.cpp ../src/listerstate.cpp \
     ../src/mainwindow.cpp ../src/savedsets.cpp ../src/tabbar.cpp ../src/taboptions.cpp ../src/tabswitcher.cpp ../src/theme.cpp ../src/translator.cpp
 

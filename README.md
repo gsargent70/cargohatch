@@ -61,7 +61,9 @@ still change between versions.
 - A viewer pane (F11), beside or below the files, previews what's under the
   cursor: images, text, a hex dump of anything else, the first page of a
   PDF, audio and video, and how much is in a folder. Lock it to keep a file
-  in view while you move on.
+  in view while you move on. Space shows the same, big, in QuickShow.
+- Pictures of most kinds, camera RAW files included, by the preview the
+  camera saved in them; your own converter commands handle the rest.
 
 **Working with files**
 - Copy or move to the other side, to any folder you type or pick, or
@@ -107,8 +109,10 @@ still change between versions.
 ## Install
 
 CargoHatch comes as an Arch package. It needs `qt6-base`, `qt6-wayland`,
-`qt6-multimedia` and `qt6-declarative`, which pacman installs with it.
-`poppler` is optional, for previews of PDFs.
+`qt6-multimedia`, `qt6-declarative`, `qt6-imageformats` and `libraw`,
+which pacman installs with it. These are optional: `poppler` for previews
+of PDFs, `kimageformats` for more kinds of pictures, such as AVIF, HEIF and
+JPEG XL, and `imagemagick` for pictures nothing else reads.
 
 ### From a release
 

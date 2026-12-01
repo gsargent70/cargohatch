@@ -273,6 +273,8 @@ public slots:
     void editTabSizes();
     // VWR-12.
     void editViewerExclusions();
+    // VWR-08.
+    void editImageConverters();
     // Asks for a pattern and selects by it (SEL-02).
     void selectMatching();
     // Used by "Browse…" when asking for a folder; the desktop portal if unset.
@@ -347,6 +349,7 @@ private:
     QAction *m_showViewer, *m_viewerBeside, *m_viewerBelowAction, *m_viewerSwitch, *m_viewerLock;
     QMenu *m_viewerLayoutMenu, *m_viewerSettingsMenu;
     QuickShow *m_quickShow;
+    QAction *m_imageConverters;
     QAction *m_quickShowAction;
     void updateQuickShowText();
     // The window's tree beside everything else.

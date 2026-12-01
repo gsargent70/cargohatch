@@ -37,6 +37,8 @@
 #include "folderaliases.h"
 #include "folderpairs.h"
 #include "quickshow.h"
+#include "imageconverters.h"
+#include "imageformats.h"
 #include "foldertree.h"
 #include "foldertreemodel.h"
 #include "treeoptions.h"
@@ -6231,6 +6233,88 @@ private slots:
         tab->selectNone();
         view->setCurrentIndex({});
         QVERIFY(!w.quickShow());
+    }
+
+    void cameraRawShowsItsPreview()
+    {
+        // A tiny DNG made for these tests: a 64 × 48 sensor and a 48 × 32
+        // preview, red on the left and blue on the right, with the camera
+        // turned a quarter turn clockwise.
+        const QString file = QFINDTESTDATA("data/camera.dng");
+        QVERIFY(!file.isEmpty());
+        const Preview p = Preview::load(file);
+        QCOMPARE(p.kind, Preview::Kind::Image);
+        QCOMPARE(p.image.size(), QSize(32, 48));
+        QCOMPARE(p.imageSize, QSize(48, 64));
+        QVERIFY(!p.note.isEmpty());
+        // Turned upright: what was on the left is now at the top.
+        const QColor top = p.image.pixelColor(16, 4), bottom = p.image.pixelColor(16, 44);
+        QVERIFY2(top.red() > 150 && top.blue() < 100, qPrintable(top.name()));
+        QVERIFY2(bottom.blue() > 150 && bottom.red() < 100, qPrintable(bottom.name()));
+
+        const ImageFormats::Result small = ImageFormats::read(file, "image/x-adobe-dng", 16);
+        QCOMPARE(small.image.size(), QSize(10, 16));
+        QVERIFY(ImageFormats::isCameraRaw("image/x-nikon-nef"));
+        QVERIFY(!ImageFormats::isCameraRaw("image/png"));
+    }
+
+    void imageConvertersReadOtherPictures()
+    {
+        QTemporaryDir dir;
+        const QString root = canonical(dir.path());
+        QImage picture(20, 10, QImage::Format_RGB32);
+        picture.fill(Qt::green);
+        QVERIFY(picture.save(root + "/real.png"));
+        // Stands in for a converter: whatever it's given, it writes the PNG.
+        write(root + "/convert.sh", QString("#!/bin/sh\ncat '%1'\n").arg(root + "/real.png").toUtf8());
+        QFile::setPermissions(root + "/convert.sh", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        write(root + "/pic.xyz", "not a picture anyone knows");
+        write(root + "/pic.pcx", "not really a PCX");
+
+        QStringList errors;
+        const QList<ImageFormats::Converter> parsed = ImageFormats::parse(
+            {"xyz .ABC: " + root + "/convert.sh %f", "", "# a comment", "nocolon", "q: no file", ": x %f"}, &errors);
+        QCOMPARE(parsed.size(), 1);
+        QCOMPARE(parsed.first().extensions, QStringList({"xyz", "abc"}));
+        QCOMPARE(errors.size(), 3);
+        QVERIFY(errors.first().startsWith("Line 4"));
+
+        // Nothing reads them yet.
+        ImageFormats::setImageMagick(QString());
+        ImageFormats::setConverters({}, true);
+        Preview p = Preview::load(root + "/pic.pcx");
+        QCOMPARE(p.kind, Preview::Kind::Info);
+        QVERIFY(p.note.contains("kimageformats"));
+
+        // The user's converter, by extension, even for a type that isn't a picture.
+        ImageFormats::setConverters(parsed, true);
+        p = Preview::load(root + "/pic.xyz");
+        QCOMPARE(p.kind, Preview::Kind::Image);
+        QCOMPARE(p.image.size(), QSize(20, 10));
+
+        // ImageMagick, when it's there and allowed, reads the rest.
+        ImageFormats::setImageMagick(root + "/convert.sh");
+        QCOMPARE(Preview::load(root + "/pic.pcx").kind, Preview::Kind::Image);
+        ImageFormats::setConverters(parsed, false);
+        QCOMPARE(Preview::load(root + "/pic.pcx").kind, Preview::Kind::Info);
+
+        // A converter that isn't there says so.
+        ImageFormats::setConverters(ImageFormats::parse({"xyz: " + root + "/missing %f"}), true);
+        p = Preview::load(root + "/pic.xyz");
+        QCOMPARE(p.kind, Preview::Kind::Error);
+        QVERIFY(p.error.contains("missing"));
+        ImageFormats::setConverters({}, true);
+        ImageFormats::setImageMagick(QString());
+
+        // The dialog won't take a line it can't use.
+        ImageConvertersDialog dialog({"heic: magick %f png:-"}, true);
+        auto *ok = dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+        QVERIFY(ok->isEnabled());
+        dialog.field()->setPlainText("heic: magick png:-");
+        QVERIFY(!ok->isEnabled());
+        dialog.field()->setPlainText("heic heif: magick %f png:-\n\n");
+        QVERIFY(ok->isEnabled());
+        QCOMPARE(dialog.lines(), QStringList({"heic heif: magick %f png:-"}));
     }
 
     void viewerPaneKeepsUpWithItsFile()

@@ -184,6 +184,10 @@ struct TabOptions {
     bool viewerAutoPlay = false;
     // VWR-05: Space in a file list opens QuickShow rather than selecting.
     bool quickShowOnSpace = true;
+    // VWR-08: "extensions: command" lines, and whether ImageMagick reads
+    // the pictures nothing else can.
+    QStringList imageConverters;
+    bool useImageMagick = true;
     // Folders (paths or wildcards, with what's inside them) whose files the
     // viewer pane only gives the details of, and whether network drives are
     // treated so too (VWR-12).

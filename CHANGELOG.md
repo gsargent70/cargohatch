@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Camera RAW files (CR2, CR3, NEF, ARW, DNG and others) show in the viewer
+  pane, QuickShow and thumbnails, by the preview the camera saved in them.
+  CargoHatch now needs `libraw` and `qt6-imageformats` (WebP, TIFF, TGA).
+- With `kimageformats` or ImageMagick installed, many more kinds of
+  pictures show, and Settings → Viewer Pane → Image Converters… sets your
+  own commands for others.
 - QuickShow: Space in a file list shows the item under the cursor big, in a
   popup. Tap Space to keep it open, or hold it to look only while held; the
   arrow keys go through the folder. Settings → Viewer Pane → Space Opens

@@ -11,6 +11,7 @@
 #include <QtConcurrent/QtConcurrentRun>
 
 #include "fileclipboard.h"
+#include "imageformats.h"
 
 #include <grp.h>
 #include <pwd.h>
@@ -332,6 +333,7 @@ void FileModel::requestThumbnail(int row) const {
     auto *self = const_cast<FileModel *>(this);
     const QString path = filePath(row);
     const QString name = e.name;
+    const QString mimeName = e.mimeName;
     const int size = m_thumbnailSize;
     const int generation = m_thumbnailGeneration;
     const QString folder = m_folder;
@@ -349,17 +351,11 @@ void FileModel::requestThumbnail(int row) const {
         if (at >= 0)
             emit self->dataChanged(self->index(at, 0), self->index(at, 0), {Qt::DecorationRole});
     });
-    watcher->setFuture(QtConcurrent::run([path, size] {
-        QImageReader reader(path);
-        reader.setAutoTransform(true);
-        const QSize full = reader.size();
-        if (full.isValid())
-            reader.setScaledSize(full.scaled(size, size, Qt::KeepAspectRatio));
-        QImage image = reader.read();
+    watcher->setFuture(QtConcurrent::run([path, mimeName, size] {
+        // VWR-08: whatever the viewer can read, camera RAW files included.
+        const QImage image = ImageFormats::read(path, mimeName, size).image;
         if (image.isNull())
             return image;
-        if (image.width() > size || image.height() > size)
-            image = image.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         // Centred on a square, so every item's label lines up in the grid.
         QImage square(size, size, QImage::Format_ARGB32_Premultiplied);
         square.fill(Qt::transparent);
@@ -492,7 +488,7 @@ QVariant FileModel::data(const QModelIndex &index, int role) const {
     case Qt::DecorationRole:
         if (column != Column::Name)
             return {};
-        if (m_thumbnailSize > 0 && e.mimeName.startsWith("image/")) {
+        if (m_thumbnailSize > 0 && (e.mimeName.startsWith("image/") || ImageFormats::hasConverter(e.name))) {
             auto it = m_thumbnails.constFind(e.name);
             if (it != m_thumbnails.constEnd())
                 return *it;

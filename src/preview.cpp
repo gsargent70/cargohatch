@@ -1,5 +1,7 @@
 #include "preview.h"
 
+#include "imageformats.h"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
@@ -58,31 +60,38 @@ void readFolder(const QString &path, const Preview::Limits &limits, Preview *p) 
     }
 }
 
-bool readImage(const QString &path, const Preview::Limits &limits, Preview *p) {
-    QImageReader reader(path);
-    reader.setAutoTransform(true);
-    if (!reader.canRead())
-        return false;
-    p->imageSize = reader.size();
-    if (reader.supportsAnimation() && reader.imageCount() != 1 && p->size <= limits.animationBytes) {
-        QString error;
-        p->data = readStart(path, limits.animationBytes, &error);
-        if (!p->data.isEmpty()) {
-            p->kind = Preview::Kind::Animation;
-            return true;
+bool readImage(const QString &path, const QString &mimeName, const Preview::Limits &limits, Preview *p) {
+    // Animations go to QMovie whole, unless the user reads them their own way.
+    if (!ImageFormats::hasConverter(path)) {
+        QImageReader reader(path);
+        if (reader.canRead() && reader.supportsAnimation() && reader.imageCount() != 1 &&
+            p->size <= limits.animationBytes) {
+            p->imageSize = reader.size();
+            QString error;
+            p->data = readStart(path, limits.animationBytes, &error);
+            if (!p->data.isEmpty()) {
+                p->kind = Preview::Kind::Animation;
+                return true;
+            }
         }
     }
-    const QSize size = reader.size();
-    if (size.isValid() && (size.width() > limits.imageSide || size.height() > limits.imageSide))
-        reader.setScaledSize(size.scaled(limits.imageSide, limits.imageSide, Qt::KeepAspectRatio));
-    p->image = reader.read();
-    if (p->image.isNull()) {
+    const ImageFormats::Result r = ImageFormats::read(path, mimeName, limits.imageSide);
+    if (!r.error.isEmpty()) {
         p->kind = Preview::Kind::Error;
-        p->error = tr("This image can't be read: %1").arg(reader.errorString());
+        p->error = r.error;
         return true;
     }
-    if (!p->imageSize.isValid())
-        p->imageSize = p->image.size();
+    if (r.image.isNull()) {
+        if (!mimeName.startsWith(QLatin1String("image/")))
+            return false;
+        p->kind = Preview::Kind::Info;
+        p->note = tr("Pictures of this kind can't be shown. Installing kimageformats or ImageMagick adds many "
+                     "more, or a converter can be added under Settings → Viewer Pane → Image Converters.");
+        return true;
+    }
+    p->image = r.image;
+    p->imageSize = r.fullSize.isValid() ? r.fullSize : r.image.size();
+    p->note = r.note;
     p->kind = Preview::Kind::Image;
     return true;
 }
@@ -174,7 +183,8 @@ Preview Preview::load(const QString &path, const Limits &limits) {
         p.note = tr("The file is empty.");
         return p;
     }
-    if (mime.name().startsWith("image/") && readImage(path, limits, &p))
+    if ((mime.name().startsWith("image/") || ImageFormats::hasConverter(path)) &&
+        readImage(path, mime.name(), limits, &p))
         return p;
     if (mime.inherits("application/pdf")) {
         readPdf(path, limits, &p);

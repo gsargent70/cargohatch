@@ -35,6 +35,8 @@
 #include "folderaliases.h"
 #include "folderpairsdialog.h"
 #include "quickshow.h"
+#include "imageconverters.h"
+#include "imageformats.h"
 #include "createfolder.h"
 #include "favoritesdialog.h"
 #include "fileclipboard.h"
@@ -1123,6 +1125,7 @@ void MainWindow::createActions() {
     choice(m_viewerSettingsMenu, &TabOptions::quickShowOnSpace, QT_TR_NOOP("Space Opens QuickShow"));
     m_viewerSettingsMenu->addSeparator();
     m_viewerExclusions = action(m_viewerSettingsMenu, {}, [this] { editViewerExclusions(); });
+    m_imageConverters = action(m_viewerSettingsMenu, {}, [this] { editImageConverters(); });
     m_windowSettingsMenu = m_settingsMenu->addMenu(QString());
     m_rememberOnClose = action(m_windowSettingsMenu, {}, [this](bool on) {
         if (m_manager)
@@ -1283,6 +1286,7 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     m_quickShow->pane()->setWrapText(options.viewerWrap);
     m_quickShow->pane()->setAutoPlay(options.viewerAutoPlay);
     m_quickShow->pane()->setExclusions(options.viewerExclusions, options.viewerSkipNetwork);
+    ImageFormats::setConverters(ImageFormats::parse(options.imageConverters), options.useImageMagick);
     updateQuickShowText();
     if (Theme *theme = Theme::app())
         theme->setAppearance(Theme::appearanceFromId(options.appearance));
@@ -2264,6 +2268,7 @@ void MainWindow::retranslate() {
     m_shortenActions.at(2)->setText(tr("By Fading Out"));
     m_viewerSettingsMenu->setTitle(tr("Viewer Pane"));
     m_viewerExclusions->setText(tr("Folders Without Previews…"));
+    m_imageConverters->setText(tr("Image Converters…"));
     m_windowSettingsMenu->setTitle(tr("Windows"));
     m_rememberOnClose->setText(tr("Remember Window on Close"));
     m_pairWindows->setText(tr("Pair Windows as Source and Destination"));
@@ -3468,6 +3473,19 @@ void MainWindow::cycleFocus(int step) {
         m_viewer->takeFocus();
     else
         part->setFocus(step < 0 ? Qt::BacktabFocusReason : Qt::TabFocusReason);
+}
+
+void MainWindow::editImageConverters() {
+    ImageConvertersDialog dialog(m_options.imageConverters, m_options.useImageMagick, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    TabOptions options = m_options;
+    options.imageConverters = dialog.lines();
+    options.useImageMagick = dialog.useImageMagick();
+    setTabOptions(options);
+    // What's on show may read differently now.
+    if (m_viewerShown)
+        m_viewer->showPath(m_viewer->path(), true);
 }
 
 void MainWindow::editViewerExclusions() {
