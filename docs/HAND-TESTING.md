@@ -1,0 +1,113 @@
+# Hand testing
+
+These are the things the automated tests and CI can't check, so a person has
+to try them. The test suite runs offscreen with made-up files. It never
+touches the real desktop: other programs, drag and drop and the clipboard
+between programs, the desktop's own windows (folder chooser, terminal), real
+drives, USB sticks and network shares, camera files and videos, or how things
+look and feel under Omarchy and Hyprland.
+
+Each feature's change adds its items here. Tick an item once it's been tried,
+with the date and what happened, and move it to **Done** in the next change.
+Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
+
+## To test
+
+### ARC-02: making archives (unreleased)
+
+- [ ] **File → Create Archive…** on a few files and a folder: the window
+      opens at its own small size (not stretched by the floating-window
+      rule), the name is selected ready to type over, and the new archive is
+      picked out in the list when it's done.
+- [ ] Make a zip with a password, then open it in another program (7-Zip,
+      the archive manager, or a Windows PC). It asks for the password and
+      the files come out right. The names show without the password; the
+      contents don't.
+- [ ] Archive a big folder (a few GB) as tar.xz onto a USB stick. The
+      progress window moves steadily, then says "*name*: finishing" for a
+      while at the end, and the archive is there afterwards.
+- [ ] Do it again and press **Cancel** half way: no archive and no stray
+      temporary file is left on the stick.
+- [ ] Try 7z at Normal on a large folder and judge whether the time is
+      bearable (it compresses on one core, unlike xz and zstd).
+
+### ARC-01, ARC-04, ARC-10, ARC-11: archives (v0.6.0)
+
+- [ ] Open real archives you have, from downloads or backups: zip, rar, 7z,
+      tar.gz and an ISO. Go in and out, sort, and preview pictures and text
+      inside with the viewer pane and Space.
+- [ ] Double-click a PDF or picture inside a zip: it opens in its usual
+      application, and that application can't save over it (read-only).
+- [ ] Drag a file out of an archive into another program (a browser upload
+      field, a chat app, the desktop's file manager) and check it arrives.
+      Copy a file inside an archive with Ctrl+C and paste it in another file
+      manager.
+- [ ] A password-protected zip from a real source: the password is asked on
+      the way in, a wrong one asks again, and extracting doesn't ask twice.
+      The same for an encrypted 7z or rar, with the `7zip` package installed.
+- [ ] **File → Extract → To a New Folder** on a big archive onto a USB stick:
+      pause, resume and finish; then once more with Cancel.
+
+### NAV-15, NAV-19: ejecting drives (v0.5.0)
+
+- [ ] Eject a USB stick (right-click it in the folder tree → **Eject
+      Drive**, or **Go → Eject This Drive**): it says the stick can be
+      removed, and tabs showing it close.
+- [ ] Before ejecting, leave a file from the stick open with unsaved changes
+      in Neovim, and another in LibreOffice: CargoHatch lists both and offers
+      **Eject Anyway** or **Cancel**.
+- [ ] Unplug a stick, or let a network share drop, while a tab shows it: the
+      tab closes rather than hanging, and the window stays responsive.
+
+### VWR-01, VWR-02, VWR-05, VWR-08: viewer, QuickShow and pictures (v0.3.0 to v0.5.0)
+
+- [ ] A video in the viewer pane shows its first picture, then plays with
+      sound. Offscreen grabs can't see video, so this is only checked by hand.
+- [ ] A PDF shows its first page in the pane (with `poppler` installed).
+- [ ] RAW files from your own camera show in the pane, in QuickShow and in
+      the image viewer.
+- [ ] The image viewer (Shift+Space) full screen on your monitor: fit, zoom,
+      next and previous, and back out with Esc.
+- [ ] Space for QuickShow and Space again to close it, quickly and many
+      times over, with the keyboard staying in the file list.
+
+### LST-29 and the theme: how it looks (v0.5.0)
+
+- [ ] Switch Omarchy's theme while CargoHatch is open: the accent (selection,
+      progress bars) follows. Then **Settings → Windows → Appearance** set to
+      always dark and always light: both are readable, and dialogs match.
+- [ ] Look over the main windows on your real screen and scale: menus,
+      the Keyboard Shortcuts window (F1), the guide (Shift+F1), the progress
+      window, the name-taken window. Note anything clipped or cramped.
+
+### Everyday work with other programs (v0.2.0 on)
+
+- [ ] Drag files between CargoHatch and the desktop's file manager both
+      ways, and into a browser upload field.
+- [ ] Cut, copy and paste files between CargoHatch and Files, Dolphin or
+      Thunar, both ways (CLIP-07): copies stay copies, and cut-and-paste
+      moves.
+- [ ] **Copy To…** (Shift+F5) → Browse opens the desktop's folder chooser,
+      and the folder chosen is used. Note whether the chooser opens on top of
+      the CargoHatch window (COPY-23).
+- [ ] Shift+F4 opens your terminal in the folder you're in.
+- [ ] Opening files with Enter uses the same applications as the rest of the
+      desktop.
+- [ ] Copy a few GB to a slow USB stick and to a network share: the speed
+      graph and time left look sensible, pause holds, and the window stays
+      responsive.
+- [ ] Move a file to the trash on a USB stick, then find it in the desktop's
+      trash.
+
+### Every release
+
+- [ ] Install the release package (`sudo pacman -U` the file attached to the
+      release; `omarchy-pkg-add cargohatch` once it's in Omarchy's packages).
+      CargoHatch shows in the app launcher with its icon, and the window gets
+      the icon too.
+- [ ] Open two windows with some tabs, quit with Ctrl+Q and start again: the
+      windows, tabs and settings come back.
+
+## Done
+
+Nothing yet.

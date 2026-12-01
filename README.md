@@ -208,7 +208,9 @@ edited by hand.
 
 [`docs/FEATURES.md`](docs/FEATURES.md) lists what's built and what could come
 next, each with an ID. Features are picked from that list and built, tested
-and released one at a time.
+and released one at a time. Things that still need checking by hand, on a
+real desktop with real drives and other programs, are in
+[`docs/HAND-TESTING.md`](docs/HAND-TESTING.md).
 
 ## Licence
 

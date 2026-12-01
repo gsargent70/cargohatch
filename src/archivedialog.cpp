@@ -95,7 +95,7 @@ ArchiveDialog::ArchiveDialog(const QStringList &items, const QString &folder, co
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     auto *layout = new QVBoxLayout(this);
-    layout->setSizeConstraint(QLayout::SetMinimumSize);
+    layout->setSizeConstraint(QLayout::SetFixedSize); // see ChooseFolderDialog
     layout->addLayout(form);
     layout->addWidget(m_eachItem);
     layout->addWidget(m_withoutFolder);

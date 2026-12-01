@@ -13,7 +13,7 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 - Pick features by ID (e.g. `NAV-03`, `COPY-12`). Each ID is one implementable, testable unit, and IDs never change. Items split from a bigger one take the next free number in their section.
 - New ideas go in the **Ideas inbox** as soon as they come up, then move into a section once discussed.
-- A feature's row is updated in the same change that builds it.
+- A feature's row is updated in the same change that builds it. The same change adds anything only a person can check, on a real desktop, to [HAND-TESTING.md](HAND-TESTING.md).
 - [Suggested order](#suggested-order-a-design-choice-the-user-decides) and [Done by release](#done-by-release) are near the end.
 
 **Status:** `Idea` (captured) · `Planned` (wanted) · `Doing` (being built) · `Done vX.Y.Z` (shipped; `Done (unreleased, <commit>)` until the release) · `Dropped` (reason in Notes)
