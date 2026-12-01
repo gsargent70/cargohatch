@@ -1,5 +1,7 @@
 #include "breadcrumb.h"
 
+#include "archives.h"
+
 #include <QCollator>
 #include <QDir>
 #include <QEvent>
@@ -10,6 +12,7 @@
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QMenu>
+#include <QMimeDatabase>
 #include <QMouseEvent>
 #include <QStackedLayout>
 #include <QToolButton>
@@ -102,11 +105,27 @@ QList<Crumb> Breadcrumb::crumbs(const QString &path, const QString &ghost) {
     return list;
 }
 
-QStringList Breadcrumb::subfolders(const QString &path, QStringList *hidden) {
-    const QStringList names =
-        QDir(path).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDir::NoSort);
+QStringList Breadcrumb::subfolders(const QString &path, QStringList *hidden, QStringList *archives) {
+    QStringList names;
+    QString archive, inner;
+    if (Archives::split(path, &archive, &inner)) {
+        // Inside an archive, from its index (NAV-04).
+        for (const FileEntry &entry : Archives::list(archive, inner).entries)
+            if (entry.isDir)
+                names << entry.name;
+    } else {
+        names = QDir(path).entryList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDir::NoSort);
+        if (archives) {
+            archives->clear();
+            QMimeDatabase mimes;
+            // By name alone, as looking into every file would be slow.
+            for (const QString &name : QDir(path).entryList(QDir::Files | QDir::Hidden, QDir::NoSort))
+                if (Archives::isArchiveType(mimes.mimeTypeForFile(name, QMimeDatabase::MatchExtension).name()))
+                    *archives << name;
+        }
+    }
     QStringList visible, dotted;
-    for (const QString &name : names)
+    for (const QString &name : std::as_const(names))
         (name.startsWith('.') ? dotted : visible).append(name);
 
     QCollator collator;
@@ -115,6 +134,8 @@ QStringList Breadcrumb::subfolders(const QString &path, QStringList *hidden) {
     auto byName = [&](const QString &a, const QString &b) { return collator.compare(a, b) < 0; };
     std::sort(visible.begin(), visible.end(), byName);
     std::sort(dotted.begin(), dotted.end(), byName);
+    if (archives)
+        std::sort(archives->begin(), archives->end(), byName);
 
     if (hidden)
         *hidden = dotted;
@@ -235,17 +256,19 @@ void Breadcrumb::fitToWidth() {
 void Breadcrumb::fillFolderMenu(QMenu *menu, const QString &folder, const QString &highlight) {
     menu->clear();
     QStringList hidden;
-    QStringList visible = subfolders(folder, &hidden);
+    QStringList archives;
+    QStringList visible = subfolders(folder, &hidden, m_archivesShown ? &archives : nullptr);
     const GlobalFilter::Matcher matcher(m_filter);
     const QSet<QString> listed = FileModel::hiddenNames(folder);
-    for (QStringList *names : {&visible, &hidden})
+    for (QStringList *names : {&visible, &hidden, &archives})
         names->removeIf([&](const QString &name) {
             // The folder the path goes through stays, even if it is hidden.
             return name != highlight && matcher.hides(name, true, listed.contains(name));
         });
-    const QIcon icon = QFileIconProvider().icon(QFileIconProvider::Folder);
+    const QIcon folderIcon = QFileIconProvider().icon(QFileIconProvider::Folder);
+    const QIcon archiveIcon = QIcon::fromTheme(QStringLiteral("package-x-generic"), folderIcon);
     int added = 0;
-    auto add = [&](const QString &name) {
+    auto add = [&](const QString &name, const QIcon &icon) {
         if (added++ >= kMaxMenuEntries)
             return;
         const QString target = folder == "/" ? "/" + name : folder + "/" + name;
@@ -258,13 +281,17 @@ void Breadcrumb::fillFolderMenu(QMenu *menu, const QString &folder, const QStrin
         connect(action, &QAction::triggered, this, [this, target] { emit pathRequested(target); });
     };
     for (const QString &name : visible)
-        add(name);
+        add(name, folderIcon);
     if (!visible.isEmpty() && !hidden.isEmpty())
         menu->addSeparator();
     for (const QString &name : hidden)
-        add(name);
+        add(name, folderIcon);
+    if (!archives.isEmpty() && (!visible.isEmpty() || !hidden.isEmpty()))
+        menu->addSeparator();
+    for (const QString &name : archives)
+        add(name, archiveIcon);
 
-    const int total = visible.size() + hidden.size();
+    const int total = int(visible.size() + hidden.size() + archives.size());
     if (total == 0)
         menu->addAction(tr("No sub-folders"))->setEnabled(false);
     else if (total > kMaxMenuEntries)

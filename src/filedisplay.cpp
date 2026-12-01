@@ -340,6 +340,8 @@ void FileDisplay::applySortOptions(FolderTab *tab) const {
     tab->setRenameSelection(m_options.renameSelection());
     tab->setGlobalFilter(m_options.filter);
     tab->breadcrumb()->setCompletionOptions(m_options.completionOptions());
+    // NAV-04: archives in the location bar's menus, as in the tree.
+    tab->breadcrumb()->setArchivesShown(m_options.tree.archives && m_options.browseArchives);
     tab->setFindOptions(m_options.findOptions());
     tab->setFilterOptions(m_options.filterMode, {m_options.filterRealTime, m_options.filterClearOnNavigate,
                                                  m_options.filterSelectFirst});

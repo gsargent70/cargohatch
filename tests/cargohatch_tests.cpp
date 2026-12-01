@@ -354,6 +354,25 @@ private slots:
         QVERIFY(FolderTab::nextGhost("/a", "/a/b/c", "/a/z").isEmpty());
     }
 
+    void locationMenusReachIntoArchives()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/folder");
+        QVERIFY(makeArchive(dir.path() + "/b.zip", "zip", {{"docs/", {}}, {"docs/a.txt", "a"}, {"top.txt", "t"},
+                                                         {"pics/x.png", "x"}}));
+        QVERIFY(makeArchive(dir.path() + "/a.tar.gz", "pax", {{"t.txt", "t"}}, "gzip"));
+        write(dir.path() + "/notes.txt", "n");
+        // Folders inside an archive, implied ones too.
+        QCOMPARE(Breadcrumb::subfolders(dir.path() + "/b.zip"), QStringList({"docs", "pics"}));
+        QCOMPARE(Breadcrumb::subfolders(dir.path() + "/b.zip/docs"), QStringList());
+        // Archives among the folders, when asked for, apart.
+        QStringList hidden, archives;
+        QCOMPARE(Breadcrumb::subfolders(dir.path(), &hidden, &archives), QStringList{"folder"});
+        QCOMPARE(archives, QStringList({"a.tar.gz", "b.zip"}));
+        QCOMPARE(Breadcrumb::subfolders(dir.path()), QStringList{"folder"});
+    }
+
     void subfoldersSortNaturallyWithHiddenLast()
     {
         QTemporaryDir dir;

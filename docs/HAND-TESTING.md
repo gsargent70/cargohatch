@@ -20,6 +20,9 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       expand to their folders, and a click opens them in the file list.
 - [ ] With it off, go into a folder deep inside an archive: the tree shows
       the way there, and tidies it away when you leave.
+- [ ] Inside an archive, click › in the location bar: the folders in it
+      are listed. With the setting on, › on Downloads lists its archives
+      after the folders.
 
 ### ARC-06, ARC-07: zip details and comments (unreleased)
 

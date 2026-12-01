@@ -386,7 +386,9 @@ the command line, which suits one started from a key binding or a launcher.
 
 The location bar shows the folder as a row of buttons, one per folder in the
 path. Click one to go there. Click › beside one for a menu of the folders
-inside it. After going up, the folders you came from stay in the bar,
+inside it, hidden ones below the rest; inside an archive, the folders in
+it. With **Settings → Folder Tree Options → Archives** on, archives are
+listed last, to go into like folders. After going up, the folders you came from stay in the bar,
 dimmed, so you can click your way back down.
 
 **Go → Edit Path** (Ctrl+L), or a click on the bar's empty space, turns it

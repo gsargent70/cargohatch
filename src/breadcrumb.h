@@ -37,6 +37,8 @@ public:
 
     // Leaves hidden folders out of the sub-folder menus (FILT-03).
     void setGlobalFilter(const GlobalFilter &filter);
+    // NAV-04: archive files in the folder menus too, to go into.
+    void setArchivesShown(bool shown) { m_archivesShown = shown; }
     void setCompletionOptions(const PathCompleter::Options &options) { m_completer->setOptions(options); }
     PathCompleter *completer() const { return m_completer; }
 
@@ -53,7 +55,9 @@ public:
     static QList<Crumb> crumbs(const QString &path, const QString &ghost);
     // The sub-folders of `path`, naturally sorted: visible ones first, then
     // hidden ones (names starting with a dot).
-    static QStringList subfolders(const QString &path, QStringList *hidden = nullptr);
+    // Inside an archive, the folders in it. With `archives`, archive files
+    // go there, apart (NAV-04).
+    static QStringList subfolders(const QString &path, QStringList *hidden = nullptr, QStringList *archives = nullptr);
 
 signals:
     void pathRequested(const QString &path);
@@ -86,4 +90,5 @@ private:
     QString m_path;
     QString m_ghost;
     GlobalFilter m_filter;
+    bool m_archivesShown = false;
 };

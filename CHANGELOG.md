@@ -19,7 +19,8 @@
   it in place once it's whole, so a stopped change leaves it as it was.
 - The folder tree shows the way into an archive you're in, and with
   Settings → Folder Tree Options → Archives, every archive, to open like a
-  folder.
+  folder. The location bar's › menus list the folders inside an archive,
+  and with that setting, the archives in a folder.
 - Inside archives, the Packed Size, Ratio, CRC and Method columns say how
   each file was packed: zips give all four, archives read through 7-Zip
   what it reports. Right-click → Archive → Zip Comment… shows and edits a
