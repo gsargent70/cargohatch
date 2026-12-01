@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.6.0 (2026-12-01)
+
+Archives: zip, 7z, rar, tar and more open like folders, and files come out
+of them by extracting, copying, dragging or opening, password-protected
+ones included. CargoHatch now needs `libarchive`, which every Arch system
+already has, and can use `7zip` for encrypted 7z and rar archives.
 
 - Archives open like folders: zip, 7z, rar, tar (plain or compressed with
   gzip, bzip2, xz, zstd and others), ISO images, cpio, cab, lha and xar.

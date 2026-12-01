@@ -20,7 +20,7 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName("cargohatch");
     app.setApplicationDisplayName("CargoHatch");
-    app.setApplicationVersion("0.5.0");
+    app.setApplicationVersion("0.6.0");
 
     // Matches the window to cargohatch.desktop, so the compositor (Wayland
     // app_id) and the launcher pick up the installed icon.
