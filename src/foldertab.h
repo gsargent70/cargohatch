@@ -115,6 +115,13 @@ public:
     // start any. True if it could be asked.
     using Opener = std::function<bool(const QString &path)>;
     static void setOpener(Opener opener);
+    // Asked first when a file is opened, with its type; true if it saw to
+    // it, such as a picture shown in the image viewer (VWR-02).
+    using FileHandler = std::function<bool(const QString &path, const QString &mimeName)>;
+    void setFileHandler(FileHandler handler) { m_fileHandler = std::move(handler); }
+    // VWR-02: the pictures in the list, in its order; only the selected
+    // ones when `selectedOnly`.
+    QStringList picturePaths(bool selectedOnly) const;
     static bool openFile(const QString &path);
 
     // Opens the folder or file called `name`.
@@ -368,4 +375,5 @@ private:
     int m_findFrom = -1;
     bool m_highlighting = false;
     QTimer m_matchTimer;
+    FileHandler m_fileHandler;
 };

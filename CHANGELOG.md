@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- An image viewer: View → View Picture (Shift+Space) opens the picture in a
+  window of its own, fitted or zoomed, turned, and full screen with F, with
+  the arrow keys going through the folder's pictures, or the selected ones.
+  Settings → Viewer Pane → Open Pictures in the Image Viewer opens pictures
+  there when you double-click them.
 - Camera RAW files (CR2, CR3, NEF, ARW, DNG and others) show in the viewer
   pane, QuickShow and thumbnails, by the preview the camera saved in them.
   CargoHatch now needs `libraw` and `qt6-imageformats` (WebP, TIFF, TGA).

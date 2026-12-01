@@ -64,6 +64,8 @@ still change between versions.
   in view while you move on. Space shows the same, big, in QuickShow.
 - Pictures of most kinds, camera RAW files included, by the preview the
   camera saved in them; your own converter commands handle the rest.
+- An image viewer (Shift+Space) of its own: fit or zoom, full screen, and
+  the rest of the folder's pictures, or the selected ones, a key away.
 
 **Working with files**
 - Copy or move to the other side, to any folder you type or pick, or

@@ -650,6 +650,38 @@ under the cursor; with QuickShow it doesn't, but Ctrl+Space still does. If
 you'd rather Space selected, turn off **Settings → Viewer Pane → Space
 Opens QuickShow**.
 
+### The image viewer
+
+**View → View Picture** (Shift+Space) opens the picture under the cursor
+in a window of its own, to look at properly and step through the rest. If
+several pictures are selected, it steps through just those; otherwise
+through every picture in the list, in the list's order. It reads the same
+kinds of pictures as the viewer pane, and reads the next one ahead, so
+stepping through is quick.
+
+| Key | What it does |
+| --- | --- |
+| Right, Down, Page Down, Space | Next picture |
+| Left, Up, Page Up, Backspace | Previous picture |
+| Home, End | First and last picture |
+| + and − (or the wheel) | Zoom in and out |
+| 0 | Fit to the window |
+| 1 | Actual size |
+| R and L | Rotate right and left |
+| F, F11 or Enter (or double-click) | Full screen, on black |
+| Escape | Leave full screen, or close |
+| Q or Ctrl+W | Close |
+
+Drag a zoomed picture to move it about. Pictures bigger than the window
+are fitted to it; smaller ones stay their own size, unless you turn on
+**Enlarge Small Pictures to Fit** in the right-click menu, which also has
+flipping. See-through parts show a checkerboard. Turning and flipping
+only change how the picture is shown, never the file.
+
+To open pictures in the viewer when you double-click them or press Enter,
+rather than in their application, turn on **Settings → Viewer Pane → Open
+Pictures in the Image Viewer**.
+
 ## Selecting and finding
 
 ### Selecting

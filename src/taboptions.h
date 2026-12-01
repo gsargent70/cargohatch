@@ -184,6 +184,11 @@ struct TabOptions {
     bool viewerAutoPlay = false;
     // VWR-05: Space in a file list opens QuickShow rather than selecting.
     bool quickShowOnSpace = true;
+    // VWR-02: opening a picture shows it in CargoHatch's image viewer
+    // rather than its application; and the viewer enlarges small pictures
+    // to fit.
+    bool picturesInViewer = false;
+    bool imageViewerEnlarge = false;
     // VWR-08: "extensions: command" lines, and whether ImageMagick reads
     // the pictures nothing else can.
     QStringList imageConverters;

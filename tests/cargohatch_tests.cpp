@@ -37,6 +37,8 @@
 #include "folderaliases.h"
 #include "folderpairs.h"
 #include "quickshow.h"
+#include "imageviewer.h"
+#include "imageview.h"
 #include "imageconverters.h"
 #include "imageformats.h"
 #include "foldertree.h"
@@ -6233,6 +6235,136 @@ private slots:
         tab->selectNone();
         view->setCurrentIndex({});
         QVERIFY(!w.quickShow());
+    }
+
+    void imageViewerStepsThroughPictures()
+    {
+        QTemporaryDir dir;
+        QImage red(40, 20, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        QVERIFY(red.save(dir.path() + "/a.png"));
+        QImage clear(30, 30, QImage::Format_ARGB32);
+        clear.fill(Qt::transparent);
+        QVERIFY(clear.save(dir.path() + "/b.png"));
+        write(dir.path() + "/c.png", "not a picture at all");
+        QVERIFY(red.save(dir.path() + "/d.png"));
+        const QStringList paths{dir.path() + "/a.png", dir.path() + "/b.png", dir.path() + "/c.png",
+                                dir.path() + "/d.png"};
+
+        ImageViewer viewer;
+        viewer.resize(400, 300);
+        viewer.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&viewer));
+        viewer.open(paths, 0);
+        QTRY_COMPARE(viewer.preview().kind, Preview::Kind::Image);
+        QVERIFY2(viewer.detailsText().contains("1 of 4"), qPrintable(viewer.detailsText()));
+        QVERIFY2(viewer.detailsText().contains("40 × 20"), qPrintable(viewer.detailsText()));
+        QVERIFY(viewer.windowTitle().startsWith("a.png (1 of 4)"));
+        // The next picture is read before it's asked for.
+        QTRY_VERIFY(viewer.hasRead(paths[1]));
+
+        // Small pictures aren't enlarged, unless asked.
+        QCOMPARE(viewer.view()->scale(), 1.0);
+        viewer.setEnlarge(true);
+        QVERIFY(viewer.view()->scale() > 5);
+        viewer.setEnlarge(false);
+        QTest::keyClick(&viewer, Qt::Key_Plus);
+        QCOMPARE(viewer.view()->scale(), 1.25);
+        QVERIFY2(viewer.detailsText().contains("125%"), qPrintable(viewer.detailsText()));
+        QTest::keyClick(&viewer, Qt::Key_0);
+        QVERIFY(viewer.view()->isFit());
+        QTest::keyClick(&viewer, Qt::Key_R);
+        QCOMPARE(viewer.view()->shownSize(), QSize(20, 40));
+
+        // The keys step through, stopping at the ends; a new picture starts
+        // upright.
+        QTest::keyClick(&viewer, Qt::Key_Right);
+        QCOMPARE(viewer.index(), 1);
+        QTRY_COMPARE(viewer.preview().path, paths[1]);
+        QCOMPARE(viewer.view()->quarterTurns(), 0);
+        QVERIFY(viewer.preview().image.hasAlphaChannel());
+        QTest::keyClick(&viewer, Qt::Key_Space);
+        QTRY_COMPARE(viewer.preview().path, paths[2]);
+        QVERIFY2(!viewer.messageText().isEmpty(), "an unreadable file says so");
+        QTest::keyClick(&viewer, Qt::Key_End);
+        QTRY_COMPARE(viewer.preview().path, paths[3]);
+        QVERIFY(!viewer.step(1));
+        QTest::keyClick(&viewer, Qt::Key_Home);
+        QCOMPARE(viewer.index(), 0);
+        QVERIFY(!viewer.step(-1));
+        QTest::keyClick(&viewer, Qt::Key_Backspace);
+        QCOMPARE(viewer.index(), 0);
+
+        // Full screen hides the details; Escape leaves it, then closes.
+        QTest::keyClick(&viewer, Qt::Key_F);
+        QVERIFY(viewer.isFullScreenShown());
+        QTest::keyClick(&viewer, Qt::Key_Escape);
+        QVERIFY(!viewer.isFullScreenShown());
+        QVERIFY(viewer.isVisible());
+        QTest::keyClick(&viewer, Qt::Key_Escape);
+        QVERIFY(!viewer.isVisible());
+    }
+
+    void picturesOpenInTheImageViewer()
+    {
+        QTemporaryDir dir;
+        QImage red(40, 20, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        for (const char *name : {"a.png", "b.png", "c.png"})
+            QVERIFY(red.save(dir.path() + "/" + name));
+        write(dir.path() + "/notes.txt", "words");
+        QStringList opened;
+        FolderTab::setOpener([&](const QString &path) {
+            opened << path;
+            return true;
+        });
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 4);
+        const QString root = canonical(dir.path());
+
+        // View Picture: all the folder's pictures, in the list's order.
+        tab->selectNames({"b.png"});
+        QVERIFY(w.viewPictures());
+        ImageViewer *viewer = w.imageViewer();
+        QVERIFY(viewer && viewer->isVisible());
+        QCOMPARE(viewer->paths(), QStringList({root + "/a.png", root + "/b.png", root + "/c.png"}));
+        QCOMPARE(viewer->index(), 1);
+        viewer->close();
+
+        // With several selected, just those.
+        tab->selectNames({"a.png", "c.png"});
+        QVERIFY(w.viewPictures());
+        QCOMPARE(viewer->paths(), QStringList({root + "/a.png", root + "/c.png"}));
+        viewer->close();
+
+        // Not a picture: it says so.
+        tab->selectNames({"notes.txt"});
+        QVERIFY(!w.viewPictures());
+        QVERIFY(!viewer->isVisible());
+
+        // Opening a picture goes to its application, unless asked otherwise.
+        tab->selectNames({"c.png"});
+        tab->openName("c.png");
+        QCOMPARE(opened, QStringList({root + "/c.png"}));
+        TabOptions options = w.tabOptions();
+        options.picturesInViewer = true;
+        w.setTabOptions(options);
+        tab->openName("c.png");
+        QCOMPARE(opened.size(), 1);
+        QVERIFY(viewer->isVisible());
+        QCOMPARE(viewer->path(), root + "/c.png");
+        // Other files still go to their application.
+        tab->openName("notes.txt");
+        QCOMPARE(opened.size(), 2);
+
+        // The viewer's choice to enlarge is kept.
+        viewer->setEnlarge(true);
+        QVERIFY(w.tabOptions().imageViewerEnlarge);
+        viewer->close();
+        FolderTab::setOpener({});
     }
 
     void cameraRawShowsItsPreview()

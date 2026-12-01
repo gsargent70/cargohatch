@@ -1,4 +1,5 @@
 #include "filedisplay.h"
+#include "imageviewer.h"
 
 #include "breadcrumb.h"
 
@@ -536,6 +537,12 @@ void FileDisplay::connectTab(FolderTab *tab) {
         emit contextMenuRequested(tab, position, onItems);
     });
     connect(tab, &FolderTab::openSelectionRequested, this, [this, tab] { emit openSelectionRequested(tab); });
+    tab->setFileHandler([this, tab](const QString &path, const QString &mimeName) {
+        if (!m_options.picturesInViewer || !ImageViewer::isPicture(path, mimeName))
+            return false;
+        emit viewPictureRequested(tab, path);
+        return true;
+    });
     connect(tab, &FolderTab::newTabRequested, this,
             [this, tab](const QString &path) { openInNewTab(path, indexOf(tab) + 1); });
 }

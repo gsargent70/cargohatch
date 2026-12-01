@@ -35,6 +35,7 @@
 #include "folderaliases.h"
 #include "folderpairsdialog.h"
 #include "quickshow.h"
+#include "imageviewer.h"
 #include "imageconverters.h"
 #include "imageformats.h"
 #include "createfolder.h"
@@ -169,6 +170,8 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         });
         connect(display, &FileDisplay::lastTabCloseRequested, this, [this, side] { closeLastTab(side); });
         connect(display, &FileDisplay::openSelectionRequested, this, &MainWindow::openSelection);
+        connect(display, &FileDisplay::viewPictureRequested, this,
+                [this](FolderTab *tab, const QString &path) { viewPictures(tab, path); });
         connect(display, &FileDisplay::tabPathChanged, this,
                 [this, side](FolderTab *tab) { sidePathChanged(side, tab); });
         connect(display, &FileDisplay::tabPathChanged, this, &MainWindow::updateChrome);
@@ -777,6 +780,7 @@ void MainWindow::createActions() {
     m_viewerLock = action(m_viewerLayoutMenu, {}, [this](bool on) { m_viewer->setLocked(on); });
     // Space itself is caught in eventFilter, from the file lists only.
     m_quickShowAction = action(m_viewMenu, {}, [this] { quickShow(); });
+    m_viewPicture = action(m_viewMenu, {QKeySequence(Qt::SHIFT | Qt::Key_Space)}, [this] { viewPictures(); });
     // When the file shown goes, the pane follows the selection again, once
     // the list has caught up (VWR-14).
     connect(m_viewer, &ViewerPane::fileRemoved, this, [this] {
@@ -1123,6 +1127,7 @@ void MainWindow::createActions() {
     choice(m_viewerSettingsMenu, &TabOptions::viewerWrap, QT_TR_NOOP("Wrap Long Lines of Text"));
     choice(m_viewerSettingsMenu, &TabOptions::viewerAutoPlay, QT_TR_NOOP("Play Audio and Video When Shown"));
     choice(m_viewerSettingsMenu, &TabOptions::quickShowOnSpace, QT_TR_NOOP("Space Opens QuickShow"));
+    choice(m_viewerSettingsMenu, &TabOptions::picturesInViewer, QT_TR_NOOP("Open Pictures in the Image Viewer"));
     m_viewerSettingsMenu->addSeparator();
     m_viewerExclusions = action(m_viewerSettingsMenu, {}, [this] { editViewerExclusions(); });
     m_imageConverters = action(m_viewerSettingsMenu, {}, [this] { editImageConverters(); });
@@ -1288,6 +1293,8 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     m_quickShow->pane()->setExclusions(options.viewerExclusions, options.viewerSkipNetwork);
     ImageFormats::setConverters(ImageFormats::parse(options.imageConverters), options.useImageMagick);
     updateQuickShowText();
+    if (m_imageViewer)
+        m_imageViewer->setEnlarge(options.imageViewerEnlarge);
     if (Theme *theme = Theme::app())
         theme->setAppearance(Theme::appearanceFromId(options.appearance));
     placeTrees();
@@ -2269,6 +2276,7 @@ void MainWindow::retranslate() {
     m_viewerSettingsMenu->setTitle(tr("Viewer Pane"));
     m_viewerExclusions->setText(tr("Folders Without Previews…"));
     m_imageConverters->setText(tr("Image Converters…"));
+    m_viewPicture->setText(tr("View Picture"));
     m_windowSettingsMenu->setTitle(tr("Windows"));
     m_rememberOnClose->setText(tr("Remember Window on Close"));
     m_pairWindows->setText(tr("Pair Windows as Source and Destination"));
@@ -3136,6 +3144,43 @@ bool MainWindow::quickShow(bool byKey) {
     if (path.isEmpty())
         return false;
     m_quickShow->open(path, this, byKey);
+    return true;
+}
+
+ImageViewer *MainWindow::imageViewer() const {
+    return m_imageViewer;
+}
+
+bool MainWindow::viewPictures(FolderTab *tab, const QString &chosen) {
+    if (!tab)
+        tab = activeTab();
+    if (!tab)
+        return false;
+    const QString path = chosen.isEmpty() ? tab->previewPath() : chosen;
+    // Several pictures selected: those; otherwise all the list's.
+    QStringList paths = tab->picturePaths(true);
+    if (paths.size() < 2 || (!path.isEmpty() && !paths.contains(path)))
+        paths = tab->picturePaths(false);
+    const int index = path.isEmpty() ? 0 : int(paths.indexOf(path));
+    if (paths.isEmpty() || index < 0) {
+        tab->showError(path.isEmpty() || paths.isEmpty() ? tr("There are no pictures here.")
+                                                         : tr("%1 isn't a picture.").arg(QFileInfo(path).fileName()));
+        return false;
+    }
+    if (!m_imageViewer) {
+        // Its own window, kept for next time; it floats over this one.
+        m_imageViewer = new ImageViewer(this);
+        m_imageViewer->setEnlarge(m_options.imageViewerEnlarge);
+        connect(m_imageViewer, &ImageViewer::enlargeChanged, this, [this](bool on) {
+            TabOptions options = m_options;
+            options.imageViewerEnlarge = on;
+            setTabOptions(options);
+        });
+    }
+    m_imageViewer->open(paths, index);
+    m_imageViewer->show();
+    m_imageViewer->raise();
+    m_imageViewer->activateWindow();
     return true;
 }
 

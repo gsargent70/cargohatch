@@ -1,0 +1,101 @@
+#pragma once
+
+#include "preview.h"
+
+#include <QHash>
+#include <QSet>
+#include <QStringList>
+#include <QWidget>
+
+class QBuffer;
+class QLabel;
+class QMovie;
+class QStackedWidget;
+class QThreadPool;
+class ImageView;
+
+// VWR-02: a window of its own for looking at pictures, one at a time, with
+// the rest of the folder's (or the selection's) a key away. Fits the window
+// or zooms, turns and mirrors as the viewer pane does, goes full screen,
+// and reads the next picture before it's asked for, so stepping through is
+// quick. Only how a picture is shown changes, never the file.
+class ImageViewer : public QWidget {
+    Q_OBJECT
+
+public:
+    explicit ImageViewer(QWidget *parent = nullptr);
+    ~ImageViewer() override;
+
+    // Whether the viewer is for a file of this type: any picture, or a file
+    // one of the user's converters reads.
+    static bool isPicture(const QString &path, const QString &mimeName);
+
+    // Shows `paths[index]`, with the others to step through.
+    void open(const QStringList &paths, int index);
+    QStringList paths() const { return m_paths; }
+    int index() const { return m_index; }
+    QString path() const { return m_index >= 0 && m_index < m_paths.size() ? m_paths[m_index] : QString(); }
+
+    // Moves through the pictures, stopping at either end; false if it
+    // can't go further.
+    bool step(int delta);
+    void showFirst();
+    void showLast();
+
+    void setFullScreen(bool on);
+    bool isFullScreenShown() const { return m_fullScreen; }
+    // Fitting enlarges pictures smaller than the window.
+    void setEnlarge(bool enlarge);
+    bool enlarges() const { return m_enlarge; }
+
+    ImageView *view() const { return m_view; }
+    const Preview &preview() const { return m_preview; }
+    bool isLoading() const { return m_loading; }
+    // What's said in place of a picture, and the line under it, for tests.
+    QString messageText() const;
+    QString detailsText() const;
+    // Whether `path` has been read already, for tests of reading ahead.
+    bool hasRead(const QString &path) const { return m_cache.contains(path); }
+
+signals:
+    // A picture has been shown, or said it can't be.
+    void loaded();
+    void enlargeChanged(bool enlarge);
+
+protected:
+    void keyPressEvent(QKeyEvent *event) override;
+    void changeEvent(QEvent *event) override;
+    void closeEvent(QCloseEvent *event) override;
+
+private:
+    void showCurrent();
+    void request(const QString &path);
+    void present(const Preview &preview);
+    void readAhead();
+    void showMessage(const QString &text);
+    void updateDetails();
+    void updateTitle();
+    void showMenu(const QPoint &at);
+    void clearMovie();
+
+    QStringList m_paths;
+    int m_index = -1;
+    // Which way the last step went, so the next picture that way is read
+    // first.
+    int m_direction = 1;
+    Preview m_preview;
+    bool m_loading = false;
+    bool m_fullScreen = false;
+    bool m_enlarge = false;
+    bool m_wasMaximized = false;
+    // Pictures read, kept for the one shown and its neighbours.
+    QHash<QString, Preview> m_cache;
+    QSet<QString> m_reading;
+    QThreadPool *m_pool;
+    QStackedWidget *m_pages;
+    QLabel *m_message;
+    ImageView *m_view;
+    QLabel *m_details;
+    QMovie *m_movie = nullptr;
+    QBuffer *m_movieData = nullptr;
+};

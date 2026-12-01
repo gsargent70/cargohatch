@@ -19,7 +19,7 @@ class QThreadPool;
 class QTimer;
 class QToolButton;
 class QVideoWidget;
-class ImageCanvas;
+class ImageView;
 
 // The window's viewer pane (LST-09, VWR-01): a preview of the file or folder
 // under the cursor in the active side's list. Images, text, a hex dump of
@@ -156,8 +156,7 @@ private:
     QToolButton *m_lock;
     QStackedWidget *m_pages;
     QLabel *m_message;
-    QScrollArea *m_imageScroll;
-    ImageCanvas *m_canvas;
+    ImageView *m_image;
     QPlainTextEdit *m_text;
     QWidget *m_mediaPage = nullptr;
     QVideoWidget *m_video = nullptr;

@@ -1,0 +1,55 @@
+#pragma once
+
+#include <QImage>
+#include <QScrollArea>
+
+class ImageCanvas;
+
+// A picture in a scroll area, as the viewer pane, QuickShow and the image
+// viewer show it: fitted to the space (never enlarged, unless asked), or
+// zoomed and scrolled (VWR-15), turned and mirrored as seen, with a
+// checkerboard behind see-through parts. The wheel zooms about the mouse
+// and dragging moves a zoomed picture about. Only how it's shown changes,
+// never the file.
+class ImageView : public QScrollArea {
+    Q_OBJECT
+
+public:
+    explicit ImageView(QWidget *parent = nullptr);
+
+    void setImage(const QImage &image);
+    // Back to upright and unmirrored, for a new file.
+    void resetOrientation();
+    // Fitted to the space, or at its own size.
+    void setFit(bool fit);
+    bool isFit() const;
+    // Fitting enlarges pictures smaller than the space too (VWR-02).
+    void setEnlarge(bool enlarge);
+    // Zooms by `factor` about `at` (in the canvas), or the middle; from
+    // fitting the space down to a few pixels across, up to 16 times.
+    void zoomBy(double factor, QPoint at = QPoint(-1, -1));
+    // The scale the picture is drawn at, fitted or not.
+    double scale() const;
+    // Each turn or mirror applies to the picture as it's seen now;
+    // clockwise for positive.
+    void rotate(int quarters);
+    void flip(bool horizontal);
+    int quarterTurns() const;
+    // The picture's size as turned, before scaling.
+    QSize shownSize() const;
+    // Where the picture is drawn in the canvas.
+    QRect imageRect() const;
+    // What's drawn under the picture where it's not covering: the window's
+    // colour, or another (black for full screen).
+    void setBackdrop(const QColor &colour);
+
+signals:
+    void clicked();
+    void doubleClicked();
+    void menuRequested(const QPoint &globalPos);
+    // The scale or fit changed.
+    void zoomChanged();
+
+private:
+    ImageCanvas *m_canvas;
+};

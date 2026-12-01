@@ -18,6 +18,7 @@ class FolderTab;
 class FolderTree;
 class ViewerPane;
 class QuickShow;
+class ImageViewer;
 class ListerManager;
 class ShortcutsDialog;
 class GuideWindow;
@@ -247,6 +248,11 @@ public slots:
     // false if there's nothing to show. `byKey` when Space opened it.
     bool quickShow(bool byKey = false);
     QuickShow *quickShowPopup() const { return m_quickShow; }
+    // VWR-02: shows `path` (or the item under the cursor) in the image
+    // viewer, with the selected pictures to step through when several are
+    // selected, otherwise all the list's.
+    bool viewPictures(FolderTab *tab = nullptr, const QString &path = {});
+    ImageViewer *imageViewer() const;
     // FAV-01: asks for a name and branch, then adds `path` (or the current
     // folder); `onBar` adds it to the bar without asking.
     void addFavorite(const QString &path = {}, bool onBar = false);
@@ -351,6 +357,8 @@ private:
     QuickShow *m_quickShow;
     QAction *m_imageConverters;
     QAction *m_quickShowAction;
+    QAction *m_viewPicture;
+    QPointer<ImageViewer> m_imageViewer;
     void updateQuickShowText();
     // The window's tree beside everything else.
     QSplitter *m_outer;

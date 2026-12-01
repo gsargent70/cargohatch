@@ -119,6 +119,8 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.viewerWrap = settings.value("viewer/wrap", o.viewerWrap).toBool();
     o.viewerAutoPlay = settings.value("viewer/autoPlay", o.viewerAutoPlay).toBool();
     o.quickShowOnSpace = settings.value("viewer/quickShow", o.quickShowOnSpace).toBool();
+    o.picturesInViewer = settings.value("imageViewer/openPictures", o.picturesInViewer).toBool();
+    o.imageViewerEnlarge = settings.value("imageViewer/enlarge", o.imageViewerEnlarge).toBool();
     o.imageConverters = settings.value("viewer/converters").toStringList();
     o.useImageMagick = settings.value("viewer/imageMagick", o.useImageMagick).toBool();
     o.viewerExclusions = settings.value("viewer/exclusions", o.viewerExclusions).toStringList();
@@ -245,6 +247,8 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("viewer/wrap", viewerWrap);
     settings.setValue("viewer/autoPlay", viewerAutoPlay);
     settings.setValue("viewer/quickShow", quickShowOnSpace);
+    settings.setValue("imageViewer/openPictures", picturesInViewer);
+    settings.setValue("imageViewer/enlarge", imageViewerEnlarge);
     settings.setValue("viewer/converters", imageConverters);
     settings.setValue("viewer/imageMagick", useImageMagick);
     settings.setValue("viewer/exclusions", viewerExclusions);

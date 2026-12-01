@@ -1,4 +1,5 @@
 #include "foldertab.h"
+#include "imageviewer.h"
 
 #include <QApplication>
 #include <QContextMenuEvent>
@@ -582,6 +583,8 @@ void FolderTab::activate(const QModelIndex &index) {
         openPath(path);
         return;
     }
+    if (m_fileHandler && m_fileHandler(path, m_model->entry(m_proxy->mapToSource(index).row()).mimeName))
+        return;
     if (!openFile(path))
         setError(tr("No application is set up to open %1.").arg(QFileInfo(path).fileName()));
 }
@@ -897,6 +900,21 @@ QStringList FolderTab::selectedPaths() const {
     QStringList paths;
     for (const QModelIndex &index : rows)
         paths << pathAt(index);
+    return paths;
+}
+
+QStringList FolderTab::picturePaths(bool selectedOnly) const {
+    const QItemSelectionModel *selection = m_details->selectionModel();
+    QStringList paths;
+    for (int row = 0; row < m_proxy->rowCount(); ++row) {
+        if (selectedOnly && !selection->isRowSelected(row, QModelIndex()))
+            continue;
+        const QModelIndex index = m_proxy->index(row, 0);
+        const FileEntry &entry = m_model->entry(m_proxy->mapToSource(index).row());
+        const QString path = pathAt(index);
+        if (!entry.isDir && ImageViewer::isPicture(path, entry.mimeName))
+            paths << path;
+    }
     return paths;
 }
 
