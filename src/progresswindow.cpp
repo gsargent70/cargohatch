@@ -1,5 +1,7 @@
 #include "progresswindow.h"
 
+#include "archives.h"
+
 #include <QCheckBox>
 #include <QDir>
 #include <QFileInfo>
@@ -93,7 +95,8 @@ ProgressWindow::ProgressWindow(FileOperation *operation, QWidget *parent)
     : QDialog(parent),
       m_operation(operation),
       m_bytes(operation->kind() == FileOperation::Kind::Copy || operation->kind() == FileOperation::Kind::Move ||
-              operation->kind() == FileOperation::Kind::Extract || operation->kind() == FileOperation::Kind::Archive),
+              operation->kind() == FileOperation::Kind::Extract || operation->kind() == FileOperation::Kind::Archive ||
+              operation->kind() == FileOperation::Kind::RenameInArchive),
       m_action(new QLabel(this)),
       m_route(new QLabel(this)),
       m_fileBar(new QProgressBar(this)),
@@ -131,7 +134,11 @@ ProgressWindow::ProgressWindow(FileOperation *operation, QWidget *parent)
     m_fileBar->setVisible(m_bytes);
     m_graph->setVisible(m_bytes);
     // A file can't be taken back out of an archive being written.
-    m_skip->setVisible(m_bytes && operation->kind() != FileOperation::Kind::Archive);
+    // A file can't be left out part way through an archive being written,
+    // nor one being changed (ARC-03).
+    m_skip->setVisible(m_bytes && operation->kind() != FileOperation::Kind::Archive &&
+                       operation->kind() != FileOperation::Kind::RenameInArchive &&
+                       !Archives::isInside(operation->destination()));
     m_skip->setToolTip(tr("Leave the file being copied and go on with the next"));
     m_unattended->setToolTip(tr("Don't stop to ask: skip anything that would need an answer, and list it at the end"));
     m_unattended->setChecked(operation->isUnattended());
@@ -186,6 +193,7 @@ QString ProgressWindow::verb() const {
     case FileOperation::Kind::Link: return tr("Creating links");
     case FileOperation::Kind::Extract: return tr("Extracting");
     case FileOperation::Kind::Archive: return tr("Archiving");
+    case FileOperation::Kind::RenameInArchive: return tr("Renaming in the archive");
     }
     return {};
 }

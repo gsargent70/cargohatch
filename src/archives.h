@@ -128,8 +128,10 @@ public:
     bool open(int fd, Format format, int level, const QString &password = {});
     // Adds an item at `inner`, its details taken from `st` (from lstat).
     // A file's contents follow with write(); a symbolic link's target is
-    // `linkTarget`.
-    bool add(const QString &inner, const struct stat &st, const QString &linkTarget = {});
+    // `linkTarget`. A hard link (tar) names the earlier item whose contents
+    // it shares in `hardLinkTarget`, and has none of its own.
+    bool add(const QString &inner, const struct stat &st, const QString &linkTarget = {},
+             const QString &hardLinkTarget = {});
     bool write(const char *data, qint64 size);
     // Writes out the end of the archive.
     bool close();
@@ -141,6 +143,17 @@ private:
     void *m_archive = nullptr;
     QString m_error;
 };
+
+// ARC-03: whether the archive can be changed, and as what kind; `why` says
+// why not. Zip, 7z and tar (plain or with gzip, xz or zstd) can be, as
+// libarchive writes them, unless they're 7z or rar read through 7-Zip.
+bool canChange(const QString &archive, QString *why = nullptr, Format *format = nullptr);
+// Whether anything in the archive is protected by a password.
+bool isProtected(const QString &archive);
+// The password given for the archive, or empty.
+QString passwordOf(const QString &archive);
+// Forgets what was read of one archive, keeping its password.
+void forget(const QString &archive);
 
 // ARC-11: passwords. One given is kept, in memory only, while anything
 // holds the archive: a tab showing its inside, or an extraction.

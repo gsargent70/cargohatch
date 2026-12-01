@@ -147,7 +147,10 @@ public:
     // inside of an archive (ARC-01), which can't be changed yet.
     bool refuseIfReadOnly();
     // Whether files here can't be changed, for either reason.
-    bool refusesChanges() const { return m_readOnly || m_inArchive; }
+    bool refusesChanges() const { return !whyRefused().isEmpty(); }
+    // Why changes can't be made here, or empty: a read-only tab, or an
+    // archive of a kind that can only be read (ARC-03).
+    QString whyRefused() const;
     // ARC-01: whether the tab shows the inside of an archive. Files in one
     // can be looked at and taken out, but not changed.
     bool isInArchive() const { return m_inArchive; }
@@ -283,6 +286,10 @@ signals:
     void openSelectionRequested();
     // Files inside an archive to be taken out and opened (ARC-10).
     void openFromArchiveRequested(const QStringList &paths);
+    // ARC-03: items in this archive folder to be renamed, by name, old to
+    // new, all at once. Renaming inside an archive writes it again, so it's
+    // done as an operation with a progress window, not here.
+    void archiveRenameRequested(const QList<QPair<QString, QString>> &names);
     // The cursor or the selection moved, so previewPath() may have changed.
     void previewChanged();
     // Items in `folder` were renamed, each from its old name to its new one

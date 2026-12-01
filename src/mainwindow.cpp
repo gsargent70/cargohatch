@@ -176,6 +176,8 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         connect(display, &FileDisplay::openSelectionRequested, this, &MainWindow::openSelection);
         connect(display, &FileDisplay::openFromArchiveRequested, this,
                 [this](FolderTab *tab, const QStringList &paths) { openFromArchive(tab, paths); });
+        connect(display, &FileDisplay::archiveRenameRequested, this,
+                [this](FolderTab *tab, const QList<QPair<QString, QString>> &names) { renameInArchive(tab, names); });
         connect(display, &FileDisplay::viewPictureRequested, this,
                 [this](FolderTab *tab, const QString &path) { viewPictures(tab, path); });
         connect(display, &FileDisplay::tabPathChanged, this,
@@ -2371,10 +2373,10 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
         activeTab()->showError(tr("Select the items to copy or move first."));
         return nullptr;
     }
-    // Out of an archive, copying is extracting (ARC-04); moving would take
-    // them out of it, which can't be done yet.
+    // Out of an archive, copying is extracting (ARC-04); moving out isn't
+    // done yet.
     if (move && source->isInArchive()) {
-        activeTab()->showError(tr("Files can't be moved out of an archive yet, as it can't be changed. Copy them instead."));
+        activeTab()->showError(tr("Files can't be moved out of an archive yet. Copy them out, then delete them."));
         return nullptr;
     }
     QString target = folder;
@@ -2384,13 +2386,18 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
             activeTab()->showError(tr("There's no other side to copy to. Turn on Dual Display, or use Copy To…"));
             return nullptr;
         }
-        // A read-only tab takes nothing in (LST-23), nor does an archive yet.
+        // A read-only tab takes nothing in (LST-23), nor does an archive
+        // that can only be read.
         if (destination->refusesChanges()) {
-            activeTab()->showError(destination->isInArchive() ? tr("Files can't be put into an archive yet.")
+            activeTab()->showError(destination->isInArchive() ? destination->whyRefused()
                                                               : tr("The other side is read-only."));
             return nullptr;
         }
         target = destination->currentPath();
+    }
+    if (source->isInArchive() && Archives::isInside(target)) {
+        activeTab()->showError(tr("Items can't go straight from one archive into another yet. Copy them out first."));
+        return nullptr;
     }
     if (move && source->refuseIfReadOnly())
         return nullptr;
@@ -2417,6 +2424,10 @@ void MainWindow::copySelectionTo(bool move, FolderTab *from) {
 
 OperationRunner *MainWindow::duplicateSelection() {
     FolderTab *tab = activeTab();
+    if (tab->isInArchive()) {
+        tab->showError(tr("Items can't be duplicated inside an archive yet."));
+        return nullptr;
+    }
     if (tab->refuseIfReadOnly())
         return nullptr;
     const QStringList paths = tab->selectedPaths();
@@ -2461,7 +2472,8 @@ OperationRunner *MainWindow::deleteSelection(bool reverse) {
     const QStringList paths = tab->selectedPaths();
     if (paths.isEmpty())
         return nullptr;
-    const bool permanently = m_options.useTrash == reverse;
+    // Nothing inside an archive can go to the trash (ARC-03).
+    const bool permanently = tab->isInArchive() || m_options.useTrash == reverse;
     if (!confirmRemoval(paths, permanently))
         return nullptr;
     const auto kind = permanently ? FileOperation::Kind::Delete : FileOperation::Kind::Trash;
@@ -2487,6 +2499,10 @@ void MainWindow::copyToClipboard(bool cut) {
     // Cut files are moved by the paste.
     if (cut && activeTab()->refuseIfReadOnly())
         return;
+    if (cut && activeTab()->isInArchive()) {
+        activeTab()->showError(tr("Files can't be cut out of an archive yet. Copy them, then delete them."));
+        return;
+    }
     QStringList paths = activeTab()->selectedPaths();
     if (paths.isEmpty())
         return;
@@ -2607,6 +2623,10 @@ OperationRunner *MainWindow::performDrop(const FileDrag::Drop &drop) {
         from->refuseIfReadOnly();
         return nullptr;
     }
+    if (drop.action == FileDrag::Action::Link && Archives::isInside(drop.folder)) {
+        (to ? to : activeTab())->showError(tr("Links to files can't be made inside an archive."));
+        return nullptr;
+    }
     if (drop.action == FileDrag::Action::Trash) {
         if (!confirmRemoval(drop.paths, false))
             return nullptr;
@@ -2625,6 +2645,10 @@ OperationRunner *MainWindow::performDrop(const FileDrag::Drop &drop) {
 
 OperationRunner *MainWindow::pasteLinks(FileOperation::LinkType type) {
     FolderTab *tab = activeTab();
+    if (tab->isInArchive()) {
+        tab->showError(tr("Links to files can't be made inside an archive."));
+        return nullptr;
+    }
     if (tab->refuseIfReadOnly())
         return nullptr;
     const FileClipboard::Files files = FileClipboard::instance()->files();
@@ -2776,9 +2800,12 @@ OperationRunner *MainWindow::extractSelection(ExtractTo where, const QString &ch
             tab->showError(tr("There's no other side to extract to. Turn on Dual Display."));
             return nullptr;
         }
+        if (destination->isInArchive()) {
+            tab->showError(tr("Items can't go straight from one archive into another yet. Extract them first."));
+            return nullptr;
+        }
         if (destination->refusesChanges()) {
-            tab->showError(destination->isInArchive() ? tr("Files can't be put into an archive yet.")
-                                                      : tr("The other side is read-only."));
+            tab->showError(tr("The other side is read-only."));
             return nullptr;
         }
         folder = destination->currentPath();
@@ -2796,7 +2823,7 @@ OperationRunner *MainWindow::extractSelection(ExtractTo where, const QString &ch
             folder = chosenFolder;
         }
         if (Archives::isInside(folder)) {
-            tab->showError(tr("Files can't be put into an archive yet."));
+            tab->showError(tr("Items can't go straight from one archive into another yet. Extract them first."));
             return nullptr;
         }
     } else if (!tab->isInArchive() && tab->refuseIfReadOnly()) {
@@ -2833,6 +2860,24 @@ bool sendByEmail(const QStringList &files, QString *error) {
 }
 
 } // namespace
+
+OperationRunner *MainWindow::renameInArchive(FolderTab *tab, const QList<QPair<QString, QString>> &names) {
+    if (tab->refuseIfReadOnly())
+        return nullptr;
+    QString archive, inner;
+    if (!Archives::split(tab->currentPath(), &archive, &inner))
+        return nullptr;
+    QList<QPair<QString, QString>> paths;
+    for (const auto &name : names) {
+        const QString folder = inner.isEmpty() ? QString() : inner + '/';
+        paths.append({folder + name.first, folder + name.second});
+    }
+    auto *operation = new FileOperation(FileOperation::Kind::RenameInArchive, {}, {});
+    operation->setArchiveRenames(archive, paths);
+    OperationRunner *runner = startOperation(operation, tab);
+    selectCreated(runner, tab);
+    return runner;
+}
 
 void MainWindow::setMailer(Mailer mailer) {
     s_mailer = std::move(mailer);
@@ -2927,6 +2972,10 @@ void MainWindow::openTerminal(const QString &folder) {
 
 void MainWindow::createFolder() {
     FolderTab *tab = activeTab();
+    if (tab->isInArchive()) {
+        tab->showError(tr("New folders can't be made inside an archive yet. Copy a folder in instead."));
+        return;
+    }
     if (tab->refuseIfReadOnly())
         return;
     CreateFolderDialog::Setup setup;

@@ -539,6 +539,8 @@ void FileDisplay::connectTab(FolderTab *tab) {
     connect(tab, &FolderTab::openSelectionRequested, this, [this, tab] { emit openSelectionRequested(tab); });
     connect(tab, &FolderTab::openFromArchiveRequested, this,
             [this, tab](const QStringList &paths) { emit openFromArchiveRequested(tab, paths); });
+    connect(tab, &FolderTab::archiveRenameRequested, this,
+            [this, tab](const QList<QPair<QString, QString>> &names) { emit archiveRenameRequested(tab, names); });
     tab->setFileHandler([this, tab](const QString &path, const QString &mimeName) {
         if (!m_options.picturesInViewer || !ImageViewer::isPicture(path, mimeName))
             return false;

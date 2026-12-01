@@ -3,6 +3,8 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QObject>
+#include <QHash>
+#include <QSet>
 #include <QStringList>
 
 #include <atomic>
@@ -81,7 +83,10 @@ public:
     // inside archives, as "/x/photos.zip/2024"; each archive is read
     // through once.
     // Archive puts the sources into new archives in the destination folder.
-    enum class Kind { Copy, Move, Trash, Delete, Link, Extract, Archive };
+    // RenameInArchive renames items inside an archive (ARC-03); Copy and
+    // Move into a folder inside an archive add to it, and Delete (or Trash)
+    // of items inside one takes them out of it.
+    enum class Kind { Copy, Move, Trash, Delete, Link, Extract, Archive, RenameInArchive };
     // What a link made by Kind::Link is.
     enum class LinkType { Symbolic, Relative, Hard };
 
@@ -148,6 +153,12 @@ public:
     // The folder an archive extracts into: "photos" for "photos.tar.gz".
     static QString folderNameFor(const QString &archive);
     void setArchiveOptions(const ArchiveOptions &options) { m_archiveOptions = options; }
+    // For RenameInArchive: paths inside `archive`, old to new, all at once,
+    // so names can trade places.
+    void setArchiveRenames(const QString &archive, const QList<QPair<QString, QString>> &renames) {
+        m_renameArchive = archive;
+        m_renames = renames;
+    }
     // Whether these choices are carried out by 7-Zip, rather than
     // libarchive: parts, a 7z with a password, and any 7z when 7-Zip is
     // installed, as it compresses on every core.
@@ -226,11 +237,30 @@ private:
               bool topLevel, Planned &planned);
     bool writeEntry(Archives::Reader &reader, const QString &display, const QString &target, bool append,
                     qint64 size);
+    // ARC-03: an archive written again with changes.
+    struct Rewrite {
+        QString archive;
+        // Paths inside, with what's under them.
+        QSet<QString> remove;
+        // Old path inside to new, with what's under it.
+        QHash<QString, QString> renames;
+        // Items on the disk, each to the path inside it goes to. Folders
+        // are added alone; what's in them has entries of its own.
+        QList<QPair<QString, QString>> adds;
+    };
+    bool rewriteArchive(const Rewrite &rewrite);
+    void addIntoArchive(const QString &archive, const QString &inner);
+    // Plans `source` going in at `inner`, merging with folders already
+    // there and resolving taken names; false if any of it was left out.
+    bool planAdd(const QString &archive, const QString &source, const QString &inner, Rewrite &rewrite);
+    void removeFromArchives();
+    void renameInArchive();
     void createArchives(const QString &destination);
     void writeArchive(const QStringList &items, const QString &target);
     void writeWithSevenZip(const QStringList &items, const QString &target);
     // False once the archive can't go on: cancelled, or it can't be written.
-    bool addToArchive(Archives::Writer &writer, const QString &path, const QString &inner);
+    // A folder's contents too, unless `recurse` is false.
+    bool addToArchive(Archives::Writer &writer, const QString &path, const QString &inner, bool recurse = true);
     void transfer(const QString &source, const QString &folder, bool topLevel);
     bool copyFile(const QString &source, const QString &target, bool append);
     bool copyLink(const QString &source, const QString &target);
@@ -262,6 +292,8 @@ private:
     LinkType m_linkType = LinkType::Symbolic;
     bool m_ownFolders = false;
     ArchiveOptions m_archiveOptions;
+    QString m_renameArchive;
+    QList<QPair<QString, QString>> m_renames;
     QString m_archiveTarget;
     qint64 m_newestSeconds = -1;
     long m_newestNanoseconds = 0;

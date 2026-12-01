@@ -444,14 +444,21 @@ void FolderTab::setReadOnly(bool readOnly) {
     emit statusChanged();
 }
 
+QString FolderTab::whyRefused() const {
+    if (m_readOnly)
+        return tr("This tab is read-only. Turn that off under Tabs → Lock Tab to change files here.");
+    QString archive;
+    QString why;
+    if (m_inArchive && Archives::split(m_path, &archive) && !Archives::canChange(archive, &why))
+        return why + ' ' + tr("Its files can be copied out.");
+    return {};
+}
+
 bool FolderTab::refuseIfReadOnly() {
-    if (m_inArchive) {
-        setError(tr("Files inside an archive can't be changed yet. They can be copied out."));
-        return true;
-    }
-    if (!m_readOnly)
+    const QString why = whyRefused();
+    if (why.isEmpty())
         return false;
-    setError(tr("This tab is read-only. Turn that off under Tabs → Lock Tab to change files here."));
+    setError(why);
     return true;
 }
 
@@ -1207,6 +1214,24 @@ QString FolderTab::renameOnDisk(const QString &folder, const QString &oldName, c
 
 bool FolderTab::renameItem(const QString &oldName, const QString &rawNewName) {
     const QString newName = rawNewName.trimmed();
+    if (m_inArchive) {
+        QString error;
+        if (newName.isEmpty())
+            error = tr("A name can't be empty.");
+        else if (newName.contains('/'))
+            error = tr("A name can't contain /.");
+        else if (newName == "." || newName == "..")
+            error = tr("%1 can't be used as a name.").arg(newName);
+        else if (newName != oldName && m_model->rowOf(newName) >= 0)
+            error = tr("%1 already exists.").arg(newName);
+        if (!error.isEmpty()) {
+            setError(error);
+            return false;
+        }
+        if (newName != oldName)
+            emit archiveRenameRequested({qMakePair(oldName, newName)});
+        return true;
+    }
     const QString error = renameOnDisk(m_path, oldName, newName);
     if (!error.isEmpty()) {
         setError(error);
@@ -1245,6 +1270,17 @@ QSet<QString> FolderTab::itemNames() const {
 
 bool FolderTab::renameItems(const QList<BatchRename::Item> &items) {
     rememberSelection();
+    if (m_inArchive) {
+        // All at once, so names can trade places; the plan has checked
+        // them against each other and the rest of the folder.
+        QList<QPair<QString, QString>> names;
+        for (const BatchRename::Item &item : items)
+            if (item.changes() && item.problem.isEmpty())
+                names.append({item.oldName, item.newName});
+        if (!names.isEmpty())
+            emit archiveRenameRequested(names);
+        return true;
+    }
     QStringList renamed;
     QList<QPair<QString, QString>> moves;
     const QStringList errors = BatchRename::perform(m_path, items, &renamed, &moves);

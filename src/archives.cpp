@@ -16,6 +16,7 @@
 #include <archive.h>
 #include <archive_entry.h>
 
+#include <algorithm>
 #include <memory>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -812,6 +813,49 @@ bool readsThroughSevenZip(const QString &archivePath) {
     return indexOf(archivePath)->viaSevenZip;
 }
 
+bool canChange(const QString &archivePath, QString *why, Format *format) {
+    const QString name = QFileInfo(archivePath).fileName();
+    const QString lower = name.toLower();
+    static const QList<QPair<QLatin1String, Format>> kinds = {
+        {QLatin1String(".tar.gz"), Format::TarGz},   {QLatin1String(".tgz"), Format::TarGz},
+        {QLatin1String(".tar.xz"), Format::TarXz},   {QLatin1String(".txz"), Format::TarXz},
+        {QLatin1String(".tar.zst"), Format::TarZst}, {QLatin1String(".tzst"), Format::TarZst},
+        {QLatin1String(".tar"), Format::Tar},        {QLatin1String(".zip"), Format::Zip},
+        {QLatin1String(".7z"), Format::SevenZip},
+    };
+    auto refuse = [why](const QString &reason) {
+        if (why)
+            *why = reason;
+        return false;
+    };
+    const auto kind = std::find_if(kinds.cbegin(), kinds.cend(), [&](const auto &k) { return lower.endsWith(k.first); });
+    if (kind == kinds.cend())
+        return refuse(tr("%1 can only be read: zip, 7z and tar archives can be changed.").arg(name));
+    if (readsThroughSevenZip(archivePath))
+        return refuse(tr("%1 is protected by a password in a way that can't be changed here yet.").arg(name));
+    const QFileInfo info(archivePath);
+    if (!info.isWritable() || !QFileInfo(info.absolutePath()).isWritable())
+        return refuse(tr("You can't change %1, or the folder it's in.").arg(name));
+    if (format)
+        *format = kind->second;
+    return true;
+}
+
+bool isProtected(const QString &archivePath) {
+    const std::shared_ptr<const Index> index = indexOf(archivePath);
+    return index->headerEncrypted || !index->encrypted.isEmpty();
+}
+
+QString passwordOf(const QString &archivePath) {
+    return passwordFor(archivePath);
+}
+
+void forget(const QString &archivePath) {
+    QMutexLocker locker(&cacheLock);
+    cache.remove(archivePath);
+    recent.removeAll(archivePath);
+}
+
 bool needsPassword(const QString &archivePath) {
     const std::shared_ptr<const Index> index = indexOf(archivePath);
     if (!index->headerEncrypted && index->encrypted.isEmpty())
@@ -1050,14 +1094,17 @@ bool Writer::open(int fd, Format format, int level, const QString &password) {
     return check(archive_write_open_fd(a, fd));
 }
 
-bool Writer::add(const QString &inner, const struct stat &st, const QString &linkTarget) {
+bool Writer::add(const QString &inner, const struct stat &st, const QString &linkTarget,
+                 const QString &hardLinkTarget) {
     auto *a = static_cast<archive *>(m_archive);
     archive_entry *e = archive_entry_new();
     archive_entry_copy_stat(e, &st);
     archive_entry_update_pathname_utf8(e, inner.toUtf8().constData());
     if (S_ISLNK(st.st_mode))
         archive_entry_update_symlink_utf8(e, linkTarget.toUtf8().constData());
-    if (!S_ISREG(st.st_mode))
+    if (!hardLinkTarget.isEmpty())
+        archive_entry_update_hardlink_utf8(e, hardLinkTarget.toUtf8().constData());
+    if (!S_ISREG(st.st_mode) || !hardLinkTarget.isEmpty())
         archive_entry_set_size(e, 0);
     // Each file is stored whole, even one with other names.
     archive_entry_set_nlink(e, 1);

@@ -412,9 +412,10 @@ OpenDocument and EPUB files, still open in their applications.
 
 Inside an archive you can sort, filter and find as in any folder, and the
 viewer pane, QuickShow and the image viewer show what's in its files. The
-status bar says when you're in one. For now, archives are read-only:
-nothing in them can be changed or moved out. A damaged archive says so in
-the status bar.
+status bar says when you're in one. Zip, 7z and tar archives can be
+changed too (see [Changing archives](#changing-archives)); other kinds,
+such as rar and ISO images, can only be read. A damaged archive says so
+in the status bar.
 
 When an archive is protected by a password, CargoHatch asks for it as you
 go in, and again if it isn't right. Some archives show their names without
@@ -522,6 +523,31 @@ of this:
 
 Inside an archive, the menu has only the Extract commands, for the items
 you've chosen.
+
+### Changing archives
+
+Inside a zip, 7z or tar archive (plain, or compressed with gzip, xz or
+Zstandard), files can be changed much as in a folder:
+
+- **Copy or move in:** copy or move to an archive's folder on the other
+  side, paste, drag files onto it, or type a path inside an archive in
+  Copy To…. Moving takes the files off the disk once they're in. A name
+  that's taken brings the usual choices; folders merge.
+- **Rename:** F2, or Rename Several (names can trade places).
+- **Delete:** Delete or Shift+Delete removes items from the archive for
+  good, as nothing in an archive can go to the trash.
+
+CargoHatch can't change an archive where it is, so each change writes the
+whole archive again beside the old one, with the progress window, and
+puts it in place once it's whole. A change that's stopped or fails, or a
+USB stick pulled out part way, leaves the archive as it was. On a big
+archive that takes a while: a 170 MB zip takes a few seconds for each
+change. A password-protected zip asks for its password, and stays
+protected; everything in it is then protected with AES-256.
+
+Not yet: new folders, duplicates, links, and cutting or moving items out
+of an archive (copy them out, then delete them). A 7z or rar read through
+7-Zip, and kinds such as rar and ISO images, can only be read.
 
 ## Favourites and folder aliases
 

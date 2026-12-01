@@ -6564,11 +6564,12 @@ private slots:
         QVERIFY(tab->openPath(root + "/photos.zip/2024"));
         QTRY_COMPARE(tab->itemCount(), 2);
 
-        // Nothing inside can be changed, or moved out.
+        // Some changes aren't made inside archives yet (ARC-03 has the rest),
+        // and nothing moves out.
         tab->selectNames({"a.txt"});
         QTRY_COMPARE(tab->selectedPaths().size(), 1);
-        QVERIFY(!w.deleteSelection(false));
-        QVERIFY(tab->statusText().contains("can't be changed"));
+        QVERIFY(!w.duplicateSelection());
+        QVERIFY2(tab->statusText().contains("can't be duplicated inside an archive"), qPrintable(tab->statusText()));
         QVERIFY(!w.copySelection(true, dir.path()));
         QVERIFY2(tab->statusText().contains("can't be moved out"), qPrintable(tab->statusText()));
         // It shows in the viewer pane.
@@ -7460,6 +7461,283 @@ private slots:
         delete menu;
         QVERIFY(!w.archiveAndEmail());
         qputenv("XDG_CACHE_HOME", before);
+    }
+
+    // Contents of a file in an archive, read through extraction.
+    static QByteArray inside(const QString &archive, const QString &inner)
+    {
+        QString error;
+        return Archives::read(archive, inner, 1 << 20, &error);
+    }
+
+    static QStringList runInto(FileOperation::Kind kind, const QStringList &sources, const QString &destination,
+                               WhenExists policy = WhenExists::Skip)
+    {
+        FileOperation op(kind, sources, destination);
+        op.setWhenExists(policy);
+        op.run();
+        return op.errors();
+    }
+
+    void archivesChangeInPlace()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QString zip = dir.path() + "/box.zip";
+        QVERIFY(makeArchive(zip, "zip",
+                            {{"readme.txt", "old readme"}, {"docs/", {}}, {"docs/a.txt", "aaa"}, {"docs/b.txt", "bbb"},
+                             {"run.sh", "#!/bin/sh"}, {"deep/x/y.txt", "implied folders"}}));
+        write(dir.path() + "/new.txt", "new");
+        QDir().mkpath(dir.path() + "/extra/sub");
+        write(dir.path() + "/extra/sub/x.txt", "x");
+        write(dir.path() + "/readme.txt", "new readme");
+        QStringList errors;
+
+        // Copied into a folder inside it.
+        errors = runInto(FileOperation::Kind::Copy, {dir.path() + "/new.txt", dir.path() + "/extra"}, zip + "/docs");
+        QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
+        QCOMPARE(namesIn(zip), QStringList({"deep/x/y.txt", "docs/", "docs/a.txt", "docs/b.txt", "docs/extra/",
+                                            "docs/extra/sub/", "docs/extra/sub/x.txt", "docs/new.txt", "readme.txt",
+                                            "run.sh"}));
+        QCOMPARE(inside(zip, "docs/new.txt"), QByteArray("new"));
+        QCOMPARE(inside(zip, "docs/a.txt"), QByteArray("aaa"));
+        QVERIFY(QFileInfo::exists(dir.path() + "/new.txt"));
+        // What was there keeps its date and permissions.
+        const QString out = dir.path() + "/out";
+        FileOperation extract(FileOperation::Kind::Extract, {zip}, out);
+        extract.run();
+        QVERIFY(QFileInfo(out + "/run.sh").isExecutable());
+        QCOMPARE(QFileInfo(out + "/docs/a.txt").lastModified().toSecsSinceEpoch(), 1700000000);
+
+        // Names already taken: skipped, replaced, given a free name, or asked.
+        runInto(FileOperation::Kind::Copy, {dir.path() + "/readme.txt"}, zip);
+        QCOMPARE(inside(zip, "readme.txt"), QByteArray("old readme"));
+        runInto(FileOperation::Kind::Copy, {dir.path() + "/readme.txt"}, zip, WhenExists::RenameNew);
+        QCOMPARE(inside(zip, "readme (2).txt"), QByteArray("new readme"));
+        FileOperation ask(FileOperation::Kind::Copy, {dir.path() + "/readme.txt"}, zip);
+        QList<FileOperation::Conflict> asked;
+        ask.setResolver([&](const FileOperation::Conflict &c) {
+            asked << c;
+            FileOperation::Resolution r;
+            r.action = WhenExists::Replace;
+            return r;
+        });
+        ask.run();
+        QVERIFY(ask.errors().isEmpty());
+        QCOMPARE(asked.size(), 1);
+        QCOMPARE(asked.first().target, zip + "/readme.txt");
+        QCOMPARE(asked.first().targetSize, 10);
+        QCOMPARE(inside(zip, "readme.txt"), QByteArray("new readme"));
+        // RenameOld moves the one inside out of the way.
+        write(dir.path() + "/run.sh", "new script");
+        runInto(FileOperation::Kind::Copy, {dir.path() + "/run.sh"}, zip, WhenExists::RenameOld);
+        QCOMPARE(inside(zip, "run.sh"), QByteArray("new script"));
+        QCOMPARE(inside(zip, "run (2).sh"), QByteArray("#!/bin/sh"));
+        // Folders merge.
+        QDir().mkpath(dir.path() + "/docs");
+        write(dir.path() + "/docs/c.txt", "ccc");
+        runInto(FileOperation::Kind::Copy, {dir.path() + "/docs"}, zip);
+        QCOMPARE(inside(zip, "docs/c.txt"), QByteArray("ccc"));
+        QCOMPARE(inside(zip, "docs/a.txt"), QByteArray("aaa"));
+
+        // Moved in: gone from the disk.
+        write(dir.path() + "/moving.txt", "moving");
+        errors = runInto(FileOperation::Kind::Move, {dir.path() + "/moving.txt"}, zip);
+        QVERIFY(errors.isEmpty());
+        QCOMPARE(inside(zip, "moving.txt"), QByteArray("moving"));
+        QVERIFY(!QFileInfo::exists(dir.path() + "/moving.txt"));
+
+        // Renamed, folders implied by names too, and two names traded.
+        FileOperation rename(FileOperation::Kind::RenameInArchive, {}, {});
+        rename.setArchiveRenames(zip, {{"docs", "papers"}, {"deep", "deeper"}});
+        rename.run();
+        QVERIFY2(rename.errors().isEmpty(), qPrintable(rename.errors().join('\n')));
+        QCOMPARE(inside(zip, "papers/extra/sub/x.txt"), QByteArray("x"));
+        QCOMPARE(inside(zip, "deeper/x/y.txt"), QByteArray("implied folders"));
+        QVERIFY(!namesIn(zip).contains("docs/a.txt"));
+        FileOperation swap(FileOperation::Kind::RenameInArchive, {}, {});
+        swap.setArchiveRenames(zip, {{"papers/a.txt", "papers/b.txt"}, {"papers/b.txt", "papers/a.txt"}});
+        swap.run();
+        QVERIFY(swap.errors().isEmpty());
+        QCOMPARE(inside(zip, "papers/a.txt"), QByteArray("bbb"));
+        QCOMPARE(inside(zip, "papers/b.txt"), QByteArray("aaa"));
+        FileOperation clash(FileOperation::Kind::RenameInArchive, {}, {});
+        clash.setArchiveRenames(zip, {{"papers/a.txt", "papers/c.txt"}});
+        clash.run();
+        QCOMPARE(clash.errors().size(), 1);
+        QVERIFY(clash.errors().first().contains("already exists"));
+
+        // Deleted, a folder with all in it.
+        FileOperation remove(FileOperation::Kind::Delete, {zip + "/papers", zip + "/readme (2).txt"});
+        remove.run();
+        QVERIFY(remove.errors().isEmpty());
+        QCOMPARE(namesIn(zip), QStringList({"deeper/x/y.txt", "moving.txt", "readme.txt", "run (2).sh", "run.sh"}));
+        // Trash means the same inside an archive.
+        FileOperation trash(FileOperation::Kind::Trash, {zip + "/moving.txt"});
+        trash.run();
+        QVERIFY(!namesIn(zip).contains("moving.txt"));
+
+        // Stopped part way: the archive is as it was, with nothing beside it.
+        const QByteArray before = read(zip);
+        FileOperation stop(FileOperation::Kind::Copy, {dir.path() + "/new.txt"}, zip);
+        connect(&stop, &FileOperation::fileStarted, &stop, [&] { stop.cancel(); }, Qt::DirectConnection);
+        stop.run();
+        QCOMPARE(read(zip), before);
+        QCOMPARE(QDir(dir.path()).entryList({"box.zip*", ".box.zip*"}, QDir::Files | QDir::Hidden),
+                 QStringList{"box.zip"});
+
+        // Not from one archive into another.
+        QVERIFY(makeArchive(dir.path() + "/other.zip", "zip", {{"o.txt", "o"}}));
+        errors = runInto(FileOperation::Kind::Copy, {dir.path() + "/other.zip/o.txt"}, zip);
+        QCOMPARE(errors.size(), 1);
+    }
+
+    void archivesChangeEveryKind()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        write(dir.path() + "/added.txt", "added");
+        const QList<QPair<QString, const char *>> kinds = {
+            {"t.tar", nullptr}, {"t.tar.gz", "gzip"}, {"t.tar.xz", "xz"}, {"t.tar.zst", "zstd"}, {"t.7z", nullptr}};
+        for (const auto &kind : kinds) {
+            const QString path = dir.path() + '/' + kind.first;
+            QVERIFY(makeArchive(path, kind.first.endsWith(".7z") ? "7zip" : "pax",
+                                {{"a.txt", "aaa"}, {"link.txt", "symlink:a.txt"}}, kind.second));
+            QVERIFY(Archives::canChange(path));
+            const QStringList errors = runInto(FileOperation::Kind::Copy, {dir.path() + "/added.txt"}, path);
+            QVERIFY2(errors.isEmpty(), qPrintable(kind.first + ": " + errors.join('\n')));
+            QCOMPARE(namesIn(path), QStringList({"a.txt", "added.txt", "link.txt"}));
+            QCOMPARE(inside(path, "added.txt"), QByteArray("added"));
+            // Still compressed the same way, so its name stays true.
+            QVERIFY2(Archives::isArchive(path), qPrintable(kind.first));
+            const QString out = dir.path() + "/out-" + kind.first;
+            FileOperation extract(FileOperation::Kind::Extract, {path}, out);
+            extract.run();
+            QVERIFY(QFileInfo(out + "/link.txt").isSymLink());
+        }
+        // Hard links in a tar are kept, following a rename.
+        const QString tar = dir.path() + "/hard.tar";
+        QVERIFY(makeArchive(tar, "pax", {{"first.txt", "shared"}, {"second.txt", "hardlink:first.txt"}}));
+        FileOperation rename(FileOperation::Kind::RenameInArchive, {}, {});
+        rename.setArchiveRenames(tar, {{"first.txt", "one.txt"}});
+        rename.run();
+        QVERIFY2(rename.errors().isEmpty(), qPrintable(rename.errors().join('\n')));
+        const QString out = dir.path() + "/hard-out";
+        FileOperation extract(FileOperation::Kind::Extract, {tar}, out);
+        extract.run();
+        QCOMPARE(read(out + "/second.txt"), QByteArray("shared"));
+        QCOMPARE(read(out + "/one.txt"), QByteArray("shared"));
+
+        // What libarchive can't write is only read.
+        QVERIFY(makeArchive(dir.path() + "/old.cpio", "cpio", {{"c.txt", "c"}}));
+        QString why;
+        QVERIFY(!Archives::canChange(dir.path() + "/old.cpio", &why));
+        QVERIFY(why.contains("can only be read"));
+        QCOMPARE(runInto(FileOperation::Kind::Copy, {dir.path() + "/added.txt"}, dir.path() + "/old.cpio").size(), 1);
+    }
+
+    void archivesChangeProtectedZips()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QString zip = dir.path() + "/locked.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"secret.txt", "plans"}}, nullptr, "s3cret"));
+        write(dir.path() + "/more.txt", "more plans");
+        // Without the password, nothing changes.
+        QStringList errors = runInto(FileOperation::Kind::Copy, {dir.path() + "/more.txt"}, zip);
+        QCOMPARE(errors.size(), 1);
+        QVERIFY(errors.first().contains("password"));
+        // With it, the new file is protected too.
+        FileOperation op(FileOperation::Kind::Copy, {dir.path() + "/more.txt"}, zip);
+        op.setPasswordResolver([](const QString &archive) {
+            Archives::setPassword(archive, "s3cret");
+            return true;
+        });
+        op.run();
+        QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+        Archives::clearCache();
+        QVERIFY(Archives::needsPassword(zip));
+        QVERIFY(!read(zip).contains("more plans"));
+        Archives::setPassword(zip, "s3cret");
+        Archives::hold(zip);
+        QCOMPARE(inside(zip, "more.txt"), QByteArray("more plans"));
+        QCOMPARE(inside(zip, "secret.txt"), QByteArray("plans"));
+        Archives::release(zip);
+    }
+
+    void windowsChangeArchives()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QString zip = dir.path() + "/box.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"a.txt", "aaa"}, {"b.txt", "bbb"}, {"c.txt", "ccc"}}));
+        QVERIFY(makeArchive(dir.path() + "/old.cpio", "cpio", {{"d.txt", "d"}}));
+        write(dir.path() + "/new.txt", "new");
+        const QString root = canonical(dir.path());
+        MainWindow w(dir.path());
+        TabOptions options = w.tabOptions();
+        options.confirmDelete = false;
+        w.setTabOptions(options);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+
+        // Copied in from the disk, with Copy To… pointing inside it.
+        tab->selectNames({"new.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        OperationRunner *runner = w.copySelection(false, root + "/box.zip");
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy copied(runner, &OperationRunner::finished);
+        QVERIFY(copied.wait(5000));
+        QCOMPARE(namesIn(root + "/box.zip"), QStringList({"a.txt", "b.txt", "c.txt", "new.txt"}));
+
+        QVERIFY(tab->openPath(root + "/box.zip"));
+        QTRY_COMPARE(tab->itemCount(), 4);
+        // Renamed in place: the list follows, with the new name picked out.
+        QVERIFY(tab->renameItem("new.txt", "fresh.txt"));
+        QTRY_COMPARE(namesIn(root + "/box.zip"), QStringList({"a.txt", "b.txt", "c.txt", "fresh.txt"}));
+        QTRY_VERIFY(tab->selectedPaths().contains(root + "/box.zip/fresh.txt"));
+        // A taken name says so at once.
+        QVERIFY(!tab->renameItem("a.txt", "b.txt"));
+        QVERIFY(tab->statusText().contains("already exists"));
+        // Rename Several trades names all at once.
+        BatchRename::Item first;
+        first.oldName = "a.txt";
+        first.newName = "b.txt";
+        BatchRename::Item second;
+        second.oldName = "b.txt";
+        second.newName = "a.txt";
+        QVERIFY(tab->renameItems({first, second}));
+        QTRY_COMPARE(inside(root + "/box.zip", "a.txt"), QByteArray("bbb"));
+        // Deleted, for good: there's no trash in an archive.
+        tab->selectNames({"c.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        runner = w.deleteSelection(false);
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy deleted(runner, &OperationRunner::finished);
+        QVERIFY(deleted.wait(5000));
+        QTRY_COMPARE(tab->itemCount(), 3);
+        QVERIFY(!namesIn(root + "/box.zip").contains("c.txt"));
+
+        // Not yet: new folders, duplicates, cutting.
+        w.createFolder();
+        QVERIFY(tab->statusText().contains("New folders can't be made inside an archive"));
+        tab->selectNames({"a.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        w.copyToClipboard(true);
+        QVERIFY(tab->statusText().contains("can't be cut out of an archive"));
+
+        // A kind that can only be read says so.
+        QVERIFY(tab->openPath(root + "/old.cpio"));
+        QTRY_COMPARE(tab->itemCount(), 1);
+        tab->selectNames({"d.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        QVERIFY(!w.deleteSelection(false));
+        QVERIFY2(tab->statusText().contains("can only be read"), qPrintable(tab->statusText()));
+        QVERIFY(tab->refusesChanges());
     }
 
     void encryptedZipsAskForTheirPassword()

@@ -13,6 +13,21 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### ARC-03: changing archives (unreleased)
+
+- [ ] Drag a few files from the desktop's file manager into a zip open in
+      CargoHatch, then paste some in with Ctrl+V: they're added, and the
+      list shows them.
+- [ ] Rename a file and a folder inside a zip with F2, and delete one. Open
+      the zip afterwards in another program (the archive manager, 7-Zip, or
+      Windows Explorer): everything else is still there and opens.
+- [ ] Add a file to a large archive (a few hundred MB) on a USB stick, and
+      pull the stick out part way (or cancel): the archive is still the
+      old one, whole, when the stick goes back in.
+- [ ] Add a file to a password-protected zip you have: it asks for the
+      password, and the archive still asks for it in other programs.
+- [ ] Try a rar or ISO: changing it says it can only be read.
+
 ### ARC-12: parts and protected 7z (unreleased)
 
 - [ ] Make a 7z of a folder of a few GB, split into 700 MB parts, with a
