@@ -447,6 +447,8 @@ the selected items inside the archive you're in:
   it, named after it: `photos.zip` goes into `photos`. An archive that
   holds a single folder already isn't put in another one.
 - **To the Other Side** puts them in the other side's folder.
+- **To a Folder…** asks which folder, as **Copy To…** does; a folder that
+  isn't there yet is made.
 
 Opening a file inside an archive takes it out into a private folder and
 opens it in its application. That copy is read-only, as changes to it
@@ -491,6 +493,26 @@ is written beside its name and only takes it once it's whole, so one
 that's stopped or fails leaves nothing behind, and an archive it replaces
 is kept until then. A name already taken brings the usual choices. Files
 with several names (hard links) go in as separate copies.
+
+### The Archive menu
+
+Right-click the selection and choose **Archive** for the quick way to all
+of this:
+
+- **Add to "*name*.zip"** makes the archive straight away, without the
+  window, using the type and compression you chose last time and a name
+  that's free.
+- **Create Archive…** opens the window, for the other choices.
+- **Archive and Email** puts the selection in a zip and starts a new email
+  with it attached, in the email program the desktop uses for email links
+  (through `xdg-email`). The zip is made in a private folder and tidied
+  away after a day.
+- With archives selected: **Extract Here**, **Extract to "*name*/"** (or
+  **Extract Each to a Folder of Its Own**, for several), **Extract To…** and,
+  with two sides showing, **Extract to Other Side**.
+
+Inside an archive, the menu has only the Extract commands, for the items
+you've chosen.
 
 ## Favourites and folder aliases
 

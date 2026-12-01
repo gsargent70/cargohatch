@@ -13,6 +13,19 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### ARC-05, ARC-13: the Archive menu and Extract To… (unreleased)
+
+- [ ] Right-click a few files → **Archive → Add to "*name*.zip"**: the zip
+      appears straight away, without a window, and is picked out.
+- [ ] Right-click some files → **Archive → Archive and Email**: Thunderbird
+      opens a new message with the zip attached. Send it to yourself and
+      open the attachment.
+- [ ] Right-click a downloaded archive → **Archive → Extract To…**: the
+      folder window comes up, a new folder typed into it is made, and the
+      files land there.
+- [ ] Look at the Archive submenu on a plain file, on an archive, and inside
+      an archive: the right commands show, and nothing is cut off.
+
 ### ARC-02: making archives (unreleased)
 
 - [ ] **File → Create Archive…** on a few files and a folder: the window

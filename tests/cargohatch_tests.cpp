@@ -7175,6 +7175,121 @@ private slots:
         QVERIFY(!w.createArchive(&options));
     }
 
+    static QAction *menuEntry(QMenu *menu, const QString &text)
+    {
+        for (QAction *a : menu->actions()) {
+            if (a->text() == text)
+                return a;
+            if (a->menu())
+                if (QAction *inside = menuEntry(a->menu(), text))
+                    return inside;
+        }
+        return nullptr;
+    }
+
+    void windowsArchiveMenu()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QTemporaryDir cache;
+        const QByteArray before = qgetenv("XDG_CACHE_HOME");
+        qputenv("XDG_CACHE_HOME", cache.path().toUtf8());
+        QVERIFY(makeArchive(dir.path() + "/photos.zip", "zip", {{"a.txt", "a"}, {"2024/b.txt", "b"}}));
+        write(dir.path() + "/notes.txt", "n");
+        write(dir.path() + "/notes.zip", "taken");
+        const QString root = canonical(dir.path());
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+
+        // Add to a free name, with no window to fill in.
+        tab->selectNames({"notes.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        QMenu *menu = w.contextMenu(true);
+        QVERIFY(menuEntry(menu, "Create Archive…"));
+        QVERIFY(menuEntry(menu, "Archive and Email"));
+        QVERIFY(!menuEntry(menu, "Extract Here"));
+        QAction *add = menuEntry(menu, "Add to \"notes (2).zip\"");
+        QVERIFY(add);
+        add->trigger();
+        delete menu;
+        QTRY_VERIFY(QFileInfo::exists(root + "/notes (2).zip"));
+        QTRY_COMPARE(namesIn(root + "/notes (2).zip"), QStringList{"notes.txt"});
+
+        // An archive also gets the ways out.
+        tab->selectNames({"photos.zip"});
+        QTRY_COMPARE(tab->selectedPaths(), QStringList{root + "/photos.zip"});
+        menu = w.contextMenu(true);
+        QVERIFY(menuEntry(menu, "Extract Here"));
+        QVERIFY(menuEntry(menu, "Extract To…"));
+        QVERIFY(!menuEntry(menu, "Extract to Other Side"));
+        QAction *own = menuEntry(menu, "Extract to \"photos/\"");
+        QVERIFY(own);
+        own->trigger();
+        delete menu;
+        QTRY_COMPARE(read(root + "/photos/2024/b.txt"), QByteArray("b"));
+
+        // Extract To… a folder that isn't there yet.
+        tab->selectNames({"photos.zip"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        OperationRunner *runner = w.extractSelection(MainWindow::ExtractTo::Chosen, root + "/chosen/deep");
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy extracted(runner, &OperationRunner::finished);
+        QVERIFY(extracted.wait(5000));
+        QCOMPARE(read(root + "/chosen/deep/a.txt"), QByteArray("a"));
+        QVERIFY(!w.extractSelection(MainWindow::ExtractTo::Chosen, root + "/photos.zip/inside"));
+
+        // Archive and Email: a zip in a private folder, handed to the mailer.
+        QStringList mailed;
+        MainWindow::setMailer([&](const QStringList &files, QString *) {
+            mailed = files;
+            return true;
+        });
+        // photos.zip, notes.txt, notes.zip, notes (2).zip, photos, chosen.
+        QTRY_COMPARE(tab->itemCount(), 6);
+        tab->selectNames({"notes.txt", "photos"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 2);
+        runner = w.archiveAndEmail();
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy emailed(runner, &OperationRunner::finished);
+        QVERIFY(emailed.wait(5000));
+        QTRY_COMPARE(mailed.size(), 1);
+        QVERIFY(mailed.first().startsWith(Archives::privateFolderBase()));
+        QCOMPARE(QFileInfo(mailed.first()).fileName(), QFileInfo(root).fileName() + ".zip");
+        QVERIFY(namesIn(mailed.first()).contains("photos/2024/b.txt"));
+        // A mailer that fails says why.
+        MainWindow::setMailer([](const QStringList &, QString *error) {
+            *error = "No email program.";
+            return false;
+        });
+        tab->selectNames({"notes.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        runner = w.archiveAndEmail();
+        runner->setQuiet(true);
+        QSignalSpy failed(runner, &OperationRunner::finished);
+        QVERIFY(failed.wait(5000));
+        QTRY_VERIFY(tab->statusText().contains("No email program."));
+        MainWindow::setMailer({});
+
+        // Inside an archive: only the ways out, for the chosen items.
+        QVERIFY(tab->openPath(root + "/photos.zip"));
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->selectNames({"a.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 1);
+        menu = w.contextMenu(true);
+        QVERIFY(menuEntry(menu, "Extract Here"));
+        QVERIFY(menuEntry(menu, "Extract To…"));
+        QVERIFY(!menuEntry(menu, "Archive and Email"));
+        QVERIFY(!menuEntry(menu, "Create Archive…"));
+        delete menu;
+        QVERIFY(!w.archiveAndEmail());
+        qputenv("XDG_CACHE_HOME", before);
+    }
+
     void encryptedZipsAskForTheirPassword()
     {
         Archives::clearCache();

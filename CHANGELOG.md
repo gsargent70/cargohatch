@@ -8,6 +8,11 @@
   make one archive for each item, leave out a single folder, keep full
   paths, or date the archive as its newest file. The archive only takes
   its name once it's whole, so a stopped or failed one leaves nothing.
+- Right-click → Archive gathers the archive commands: Add to "*name*.zip"
+  in one click, Create Archive…, Archive and Email (a zip attached to a new
+  email, through `xdg-email`), and for archives Extract Here, Extract to
+  "*name*/", Extract To… and Extract to Other Side.
+- File → Extract → To a Folder… extracts into any folder you choose.
 
 ## 0.6.0 (2026-12-01)
 

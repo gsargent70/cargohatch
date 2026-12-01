@@ -36,8 +36,12 @@ class MainWindow : public QMainWindow, private FavoriteMenus::Receiver, public F
     Q_OBJECT
 
 public:
-    // Where Extract puts things (ARC-04).
-    enum class ExtractTo { Here, NewFolder, OtherSide };
+    // Where Extract puts things (ARC-04, ARC-13).
+    enum class ExtractTo { Here, NewFolder, OtherSide, Chosen };
+    // ARC-05: starts an email with these files attached; false if it
+    // couldn't, with `error` saying why. Replaceable for tests.
+    using Mailer = std::function<bool(const QStringList &files, QString *error)>;
+    static void setMailer(Mailer mailer);
 
     enum class Layout { SideBySide, Stacked };
     // LST-27: the parts of the window the keyboard can be put in.
@@ -192,8 +196,12 @@ public slots:
     OperationRunner *openFromArchive(FolderTab *tab, const QStringList &paths);
     // ARC-04: extracts the selected archives, or the selected items inside
     // one, into the folder the archive is in, into a new folder there named
-    // after the archive, or into the other side's folder.
-    OperationRunner *extractSelection(ExtractTo where);
+    // after the archive, into the other side's folder, or into a folder
+    // chosen in a window (ARC-13), or `folder` without asking.
+    OperationRunner *extractSelection(ExtractTo where, const QString &folder = {});
+    // ARC-05: zips the selection into a private folder and starts an email
+    // with the zip attached.
+    OperationRunner *archiveAndEmail();
     // ARC-02: makes an archive of the selection in its folder, with the
     // choices from the Create Archive window, or `chosen` without asking.
     OperationRunner *createArchive(const ArchiveOptions *chosen = nullptr);
@@ -287,6 +295,10 @@ public slots:
     // The right-click menu for the selection in the active tab, or for its
     // folder (CUST-15). It deletes itself once closed.
     QMenu *contextMenu(bool onItems);
+    // ARC-05: the right-click menu's Archive submenu, for `paths` in `tab`.
+    void addArchiveMenu(QMenu *menu, FolderTab *tab, const QStringList &paths);
+    // The Create Archive choices from last time.
+    ArchiveOptions lastArchiveOptions() const;
     // FILT-03.
     void editGlobalFilters();
     // TAB-03, shown in this window as the choices change.
@@ -463,6 +475,7 @@ private:
     QMenu *m_extractMenu = nullptr;
     QAction *m_extractHere, *m_extractToFolder, *m_extractToOther;
     QAction *m_createArchive = nullptr;
+    QAction *m_extractTo = nullptr;
     QMenu *m_renameSelectMenu, *m_deleteOptionsMenu;
     QList<QAction *> m_renameSelectActions;
     // Check boxes in the menus bound to a TabOptions field.

@@ -14,8 +14,10 @@
 #include <QLocale>
 #include <QMessageBox>
 #include <QMenuBar>
+#include <QProcess>
 #include <QPushButton>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QStorageInfo>
 #include <QSplitter>
 #include <QStatusBar>
@@ -647,6 +649,7 @@ void MainWindow::createActions() {
     m_extractHere = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::Here); });
     m_extractToFolder = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::NewFolder); });
     m_extractToOther = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::OtherSide); });
+    m_extractTo = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::Chosen); });
     m_createArchive = action(m_fileMenu, {}, [this] { createArchive(); });
     m_fileMenu->addSeparator();
     m_trash = action(m_fileMenu, {QKeySequence(Qt::Key_Delete)}, [this] { deleteSelection(false); });
@@ -2108,6 +2111,7 @@ void MainWindow::retranslate() {
     m_extractHere->setText(tr("Here"));
     m_extractToFolder->setText(tr("To a New Folder"));
     m_extractToOther->setText(tr("To the Other Side"));
+    m_extractTo->setText(tr("To a Folder…"));
     m_createArchive->setText(tr("Create Archive…"));
     m_newWindow->setText(tr("New Window"));
     m_closeWindow->setText(tr("Close Window"));
@@ -2746,7 +2750,7 @@ OperationRunner *MainWindow::openFromArchive(FolderTab *tab, const QStringList &
     return runner;
 }
 
-OperationRunner *MainWindow::extractSelection(ExtractTo where) {
+OperationRunner *MainWindow::extractSelection(ExtractTo where, const QString &chosenFolder) {
     FolderTab *tab = activeTab();
     const QStringList selected = tab->selectedPaths();
     QStringList sources;
@@ -2778,6 +2782,23 @@ OperationRunner *MainWindow::extractSelection(ExtractTo where) {
             return nullptr;
         }
         folder = destination->currentPath();
+    } else if (where == ExtractTo::Chosen) {
+        if (chosenFolder.isEmpty()) {
+            const FolderTab *destination = destinationTab();
+            ChooseFolderDialog dialog(tr("Extract To"),
+                                      destination && !destination->isInArchive() ? destination->currentPath() : folder,
+                                      folder, folderPicker(), this);
+            dialog.setCompletionOptions(m_options.completionOptions());
+            if (dialog.exec() != QDialog::Accepted)
+                return nullptr;
+            folder = dialog.folder();
+        } else {
+            folder = chosenFolder;
+        }
+        if (Archives::isInside(folder)) {
+            tab->showError(tr("Files can't be put into an archive yet."));
+            return nullptr;
+        }
     } else if (!tab->isInArchive() && tab->refuseIfReadOnly()) {
         return nullptr;
     }
@@ -2786,6 +2807,76 @@ OperationRunner *MainWindow::extractSelection(ExtractTo where) {
     OperationRunner *runner = startOperation(operation, tab);
     if (where != ExtractTo::OtherSide && !tab->isInArchive())
         selectCreated(runner, tab);
+    return runner;
+}
+
+namespace {
+
+MainWindow::Mailer s_mailer;
+
+// Asks the desktop's email program for a new message with `files`
+// attached, through xdg-email, which knows how each program takes them.
+bool sendByEmail(const QStringList &files, QString *error) {
+    const QString xdgEmail = QStandardPaths::findExecutable(QStringLiteral("xdg-email"));
+    if (xdgEmail.isEmpty()) {
+        *error = QCoreApplication::translate("MainWindow", "Emailing needs xdg-email, from the xdg-utils package.");
+        return false;
+    }
+    QStringList arguments;
+    for (const QString &file : files)
+        arguments << QStringLiteral("--attach") << file;
+    if (!QProcess::startDetached(xdgEmail, arguments)) {
+        *error = QCoreApplication::translate("MainWindow", "Couldn't start xdg-email.");
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+void MainWindow::setMailer(Mailer mailer) {
+    s_mailer = std::move(mailer);
+}
+
+OperationRunner *MainWindow::archiveAndEmail() {
+    FolderTab *tab = activeTab();
+    const QStringList items = tab->selectedPaths();
+    if (items.isEmpty()) {
+        tab->showError(tr("Select the items to email first."));
+        return nullptr;
+    }
+    if (tab->isInArchive()) {
+        tab->showError(tr("Archives can't be made from items inside an archive yet. Extract them first."));
+        return nullptr;
+    }
+    QString error;
+    // Private and tidied away after a day, like files opened from
+    // archives: the email program reads it when the message is sent.
+    const QString folder = Archives::privateFolder(&error);
+    if (folder.isEmpty()) {
+        tab->showError(error);
+        return nullptr;
+    }
+    // Always a zip, which anyone receiving it can open, at the usual
+    // compression.
+    ArchiveOptions options = lastArchiveOptions();
+    options.format = Archives::Format::Zip;
+    options.name = FileOperation::archiveNameFor(items);
+    options.password.clear();
+    options.eachItem = false;
+    options.fullPaths = false;
+    auto *operation = new FileOperation(FileOperation::Kind::Archive, items, folder);
+    operation->setArchiveOptions(options);
+    OperationRunner *runner = OperationRunner::start(operation, this);
+    QPointer<FolderTab> guard = tab;
+    connect(runner, &OperationRunner::finished, this, [guard](FileOperation *op) {
+        if (op->created().isEmpty())
+            return;
+        QString why;
+        const bool sent = s_mailer ? s_mailer(op->created(), &why) : sendByEmail(op->created(), &why);
+        if (!sent && guard)
+            guard->showError(why);
+    });
     return runner;
 }
 
@@ -2807,11 +2898,12 @@ OperationRunner *MainWindow::createArchive(const ArchiveOptions *chosen) {
     if (chosen) {
         options = *chosen;
     } else {
-        ArchiveDialog dialog(items, folder, ArchiveDialog::load(*m_settings), this);
+        ArchiveDialog dialog(items, folder, lastArchiveOptions(), this);
         if (dialog.exec() != QDialog::Accepted)
             return nullptr;
         options = dialog.options();
-        ArchiveDialog::save(*m_settings, options);
+        if (m_settings)
+            ArchiveDialog::save(*m_settings, options);
     }
     auto *operation = new FileOperation(FileOperation::Kind::Archive, items, folder);
     operation->setArchiveOptions(options);
@@ -3839,6 +3931,51 @@ void MainWindow::showShortcuts() {
     m_shortcutsDialog->activateWindow();
 }
 
+ArchiveOptions MainWindow::lastArchiveOptions() const {
+    return m_settings ? ArchiveDialog::load(*m_settings) : ArchiveOptions();
+}
+
+void MainWindow::addArchiveMenu(QMenu *menu, FolderTab *tab, const QStringList &paths) {
+    QStringList archives;
+    if (!tab->isInArchive())
+        for (const QString &path : paths)
+            if (QFileInfo(path).isFile() && Archives::isArchive(path))
+                archives << path;
+    QMenu *sub = menu->addMenu(tr("Archive"));
+    if (!tab->isInArchive()) {
+        // The type and compression chosen last time, under a free name.
+        ArchiveOptions quick = lastArchiveOptions();
+        const QString extension = Archives::extensionOf(quick.format);
+        quick.name = FileOperation::freeArchiveName(tab->currentPath(), FileOperation::archiveNameFor(paths), extension);
+        quick.eachItem = false;
+        quick.password.clear();
+        connect(sub->addAction(tr("Add to \"%1\"").arg(quick.name + extension)), &QAction::triggered, this,
+                [this, quick] { createArchive(&quick); });
+        sub->addAction(m_createArchive);
+        connect(sub->addAction(tr("Archive and Email")), &QAction::triggered, this, [this] { archiveAndEmail(); });
+    }
+    // Inside an archive, the chosen items come out; outside, the chosen
+    // archives do.
+    if (!archives.isEmpty() || tab->isInArchive()) {
+        if (!sub->isEmpty())
+            sub->addSeparator();
+        connect(sub->addAction(tr("Extract Here")), &QAction::triggered, this,
+                [this] { extractSelection(ExtractTo::Here); });
+        if (!tab->isInArchive()) {
+            const QString text = archives.size() == 1
+                                     ? tr("Extract to \"%1/\"").arg(FileOperation::folderNameFor(archives.first()))
+                                     : tr("Extract Each to a Folder of Its Own");
+            connect(sub->addAction(text), &QAction::triggered, this,
+                    [this] { extractSelection(ExtractTo::NewFolder); });
+        }
+        connect(sub->addAction(tr("Extract To…")), &QAction::triggered, this,
+                [this] { extractSelection(ExtractTo::Chosen); });
+        if (partnerTab())
+            connect(sub->addAction(tr("Extract to Other Side")), &QAction::triggered, this,
+                    [this] { extractSelection(ExtractTo::OtherSide); });
+    }
+}
+
 QMenu *MainWindow::contextMenu(bool onItems) {
     FolderTab *tab = activeTab();
     // The menu bar's own actions, which show their keys, wherever they act
@@ -3929,6 +4066,7 @@ QMenu *MainWindow::contextMenu(bool onItems) {
     transfer(tr("Copy To…"), m_copyTo, [this](FolderTab *t) { copySelectionTo(false, t); });
     transfer(tr("Move To…"), m_moveTo, [this](FolderTab *t) { copySelectionTo(true, t); });
     menu->addAction(m_duplicate);
+    addArchiveMenu(menu, tab, paths);
     menu->addSeparator();
     menu->addAction(one ? m_rename : m_renameSeveral);
     menu->addAction(m_trash);

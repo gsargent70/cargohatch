@@ -9,7 +9,8 @@ depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-multimedia' 'qt6-imagef
 optdepends=('poppler: previews of PDFs'
             'kimageformats: more picture formats, such as AVIF, HEIF, JPEG XL, PCX and Photoshop'
             'imagemagick: previews of pictures nothing else reads'
-            '7zip: opening encrypted 7z and rar archives')
+            '7zip: opening encrypted 7z and rar archives'
+            'xdg-utils: Archive and Email')
 makedepends=('gcc' 'make')
 source=()
 sha256sums=()
