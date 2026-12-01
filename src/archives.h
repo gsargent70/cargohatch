@@ -23,6 +23,9 @@ namespace Archives {
 bool isArchiveType(const QString &mimeName);
 // Whether `path` is an archive file, going by its name and its first bytes.
 bool isArchive(const QString &path);
+// ARC-14: whether `path` is the first of a set of parts, "photos.7z.001",
+// which 7-Zip reads as one archive.
+bool isFirstPart(const QString &path);
 
 // Whether `path` is an archive or somewhere inside one; if so, `archive`
 // gets the archive file's path and `inner` the rest, without a leading /

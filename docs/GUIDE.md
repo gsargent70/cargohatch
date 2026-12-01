@@ -484,6 +484,11 @@ window asks for:
   attachments. The parts are named `photos.7z.001`, `photos.7z.002` and so
   on; 7-Zip opens the set from the first. This needs 7-Zip too.
 
+A set of parts, made here or anywhere else, opens from its first part
+(`photos.7z.001`) like any archive, as long as the parts are together in
+one folder and 7-Zip is installed: browse it, preview what's in it, and
+extract from it. A set can only be read, not changed.
+
 And below them:
 
 - **One archive for each item, named after it**: `photos` becomes
@@ -513,6 +518,9 @@ of this:
   window, using the type and compression you chose last time and a name
   that's free.
 - **Create Archive…** opens the window, for the other choices.
+- **Send by Email**, beside the Archive menu, attaches the selected files
+  as they are to a new email. Folders can't be attached; use **Archive and
+  Email** for them.
 - **Archive and Email** puts the selection in a zip and starts a new email
   with it attached, in the email program the desktop uses for email links
   (through `xdg-email`). The zip is made in a private folder and tidied

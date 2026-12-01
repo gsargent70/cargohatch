@@ -17,6 +17,10 @@
   into them, rename inside them (F2 and Rename Several), and delete from
   them. Each change writes the archive again beside the old one and puts
   it in place once it's whole, so a stopped change leaves it as it was.
+- A set of parts (`photos.7z.001`, `photos.zip.001` and on) opens from its
+  first part as one archive, with 7-Zip installed.
+- Right-click → Send by Email attaches the selected files to a new email as
+  they are.
 - With 7-Zip installed, Create Archive can split a zip or 7z into parts
   of a size you choose (CD, FAT32, DVD and others offered), and give a 7z a
   password, hiding its names too if you like. 7z archives are made by

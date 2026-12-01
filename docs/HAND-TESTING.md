@@ -13,6 +13,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### ARC-14, COPY-17: sets of parts, Send by Email (unreleased)
+
+- [ ] Open the first part of a set someone else made (a `.7z.001` or
+      `.zip.001`, or a split rar if you have one), browse it and extract it.
+- [ ] Right-click two files → **Send by Email**: Thunderbird opens a new
+      message with both attached.
+
 ### ARC-03: changing archives (unreleased)
 
 - [ ] Drag a few files from the desktop's file manager into a zip open in

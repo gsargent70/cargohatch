@@ -2879,6 +2879,29 @@ OperationRunner *MainWindow::renameInArchive(FolderTab *tab, const QList<QPair<Q
     return runner;
 }
 
+bool MainWindow::emailSelection() {
+    FolderTab *tab = activeTab();
+    const QStringList items = tab->selectedPaths();
+    if (items.isEmpty()) {
+        tab->showError(tr("Select the files to email first."));
+        return false;
+    }
+    if (tab->isInArchive()) {
+        tab->showError(tr("Files in an archive can't be emailed from it yet. Extract them, or email the archive."));
+        return false;
+    }
+    for (const QString &item : items)
+        if (!QFileInfo(item).isFile()) {
+            tab->showError(tr("Folders can't be attached to an email. Use Archive and Email to send them in a zip."));
+            return false;
+        }
+    QString why;
+    const bool sent = s_mailer ? s_mailer(items, &why) : sendByEmail(items, &why);
+    if (!sent)
+        tab->showError(why);
+    return sent;
+}
+
 void MainWindow::setMailer(Mailer mailer) {
     s_mailer = std::move(mailer);
 }
@@ -4119,6 +4142,9 @@ QMenu *MainWindow::contextMenu(bool onItems) {
     transfer(tr("Move To…"), m_moveTo, [this](FolderTab *t) { copySelectionTo(true, t); });
     menu->addAction(m_duplicate);
     addArchiveMenu(menu, tab, paths);
+    // Files as they are; folders go through Archive and Email.
+    if (!tab->isInArchive() && std::all_of(paths.cbegin(), paths.cend(), [](const QString &p) { return QFileInfo(p).isFile(); }))
+        connect(menu->addAction(tr("Send by Email")), &QAction::triggered, this, [this] { emailSelection(); });
     menu->addSeparator();
     menu->addAction(one ? m_rename : m_renameSeveral);
     menu->addAction(m_trash);

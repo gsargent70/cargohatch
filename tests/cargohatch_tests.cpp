@@ -7740,6 +7740,104 @@ private slots:
         QVERIFY(tab->refusesChanges());
     }
 
+    void archivesOpenSetsOfParts()
+    {
+        if (Archives::sevenZip().isEmpty())
+            QSKIP("7-Zip isn't installed");
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/stuff/sub");
+        QByteArray noise(300000, 0);
+        for (int i = 0; i < noise.size(); ++i)
+            noise[i] = char((i * 7919 + i / 13) % 251);
+        write(dir.path() + "/stuff/sub/noise.bin", noise);
+        write(dir.path() + "/stuff/a.txt", "hello");
+        const QString out = dir.path() + "/out";
+        QDir().mkpath(out);
+        for (const auto format : {Archives::Format::SevenZip, Archives::Format::Zip}) {
+            ArchiveOptions options;
+            options.name = "set";
+            options.format = format;
+            options.level = 0;
+            options.splitBytes = 100 * 1024;
+            QStringList errors;
+            const QStringList made = makeArchives({dir.path() + "/stuff"}, out, options, &errors);
+            QVERIFY2(errors.isEmpty(), qPrintable(errors.join('\n')));
+            const QString first = made.first();
+            QVERIFY(first.endsWith(".001"));
+            QVERIFY(Archives::isFirstPart(first));
+            QVERIFY(Archives::isArchive(first));
+            // The whole set lists and reads as one.
+            QCOMPARE(Archives::list(first, "stuff").entries.size(), 2);
+            QString error;
+            QCOMPARE(Archives::read(first, "stuff/sub/noise.bin", 1 << 20, &error), noise);
+            QCOMPARE(FileOperation::folderNameFor(first), QString("set"));
+            // Extracted whole.
+            const QString back = dir.path() + "/back" + Archives::extensionOf(format);
+            FileOperation extract(FileOperation::Kind::Extract, {first}, back);
+            extract.run();
+            QVERIFY2(extract.errors().isEmpty(), qPrintable(extract.errors().join('\n')));
+            QCOMPARE(read(back + "/stuff/sub/noise.bin"), noise);
+            // Only read.
+            QVERIFY(!Archives::canChange(first, &error));
+            QVERIFY(error.contains("set of parts"));
+            for (const QString &part : made)
+                QFile::remove(part);
+        }
+        // Names hidden by a password: asked for, then listed.
+        ArchiveOptions locked;
+        locked.name = "locked";
+        locked.format = Archives::Format::SevenZip;
+        locked.password = "pw";
+        locked.hideNames = true;
+        locked.splitBytes = 100 * 1024;
+        const QString first = makeArchives({dir.path() + "/stuff"}, out, locked).first();
+        QVERIFY(Archives::needsPassword(first));
+        QString error;
+        QVERIFY(!Archives::checkPassword(first, "wrong", &error));
+        QVERIFY(Archives::checkPassword(first, "pw", &error));
+        Archives::setPassword(first, "pw");
+        Archives::hold(first);
+        QCOMPARE(Archives::list(first, "stuff/sub").entries.size(), 1);
+        Archives::release(first);
+    }
+
+    void windowsSendFilesByEmail()
+    {
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/folder");
+        write(dir.path() + "/a.txt", "a");
+        write(dir.path() + "/b.txt", "b");
+        const QString root = canonical(dir.path());
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+        QStringList mailed;
+        MainWindow::setMailer([&](const QStringList &files, QString *) {
+            mailed = files;
+            return true;
+        });
+        tab->selectNames({"a.txt", "b.txt"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 2);
+        QMenu *menu = w.contextMenu(true);
+        QAction *send = menuEntry(menu, "Send by Email");
+        QVERIFY(send);
+        send->trigger();
+        delete menu;
+        QCOMPARE(toSet(mailed), QSet<QString>({root + "/a.txt", root + "/b.txt"}));
+        // Folders go in a zip instead.
+        tab->selectNames({"a.txt", "folder"});
+        QTRY_COMPARE(tab->selectedPaths().size(), 2);
+        menu = w.contextMenu(true);
+        QVERIFY(!menuEntry(menu, "Send by Email"));
+        delete menu;
+        QVERIFY(!w.emailSelection());
+        QVERIFY(tab->statusText().contains("Archive and Email"));
+        MainWindow::setMailer({});
+    }
+
     void encryptedZipsAskForTheirPassword()
     {
         Archives::clearCache();

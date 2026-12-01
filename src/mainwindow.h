@@ -202,6 +202,9 @@ public slots:
     // ARC-05: zips the selection into a private folder and starts an email
     // with the zip attached.
     OperationRunner *archiveAndEmail();
+    // COPY-17: starts an email with the selected files attached as they
+    // are; false, saying why, when nothing can be sent.
+    bool emailSelection();
     // ARC-03: renames items, by name, in the archive folder `tab` shows.
     OperationRunner *renameInArchive(FolderTab *tab, const QList<QPair<QString, QString>> &names);
     // ARC-02: makes an archive of the selection in its folder, with the

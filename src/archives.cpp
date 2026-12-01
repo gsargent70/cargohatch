@@ -227,10 +227,27 @@ std::shared_ptr<const Index> build(const QString &path, const QFileInfo &info) {
     auto index = std::make_shared<Index>();
     index->modified = info.lastModified();
     index->size = info.size();
+    // ARC-14: libarchive would read only the first part of a set.
+    const bool parts = isFirstPart(path);
+    if (parts) {
+        index->viaSevenZip = true;
+        QString error;
+        if (sevenZip().isEmpty()) {
+            index->error = tr("%1 is the first of a set of parts, and opening the set needs 7-Zip, from the 7zip "
+                              "package.")
+                               .arg(QFileInfo(path).fileName());
+        } else if (!listWithSevenZip(path, passwordFor(path), *index, &error)) {
+            index->error = error;
+            // Names hidden by a password: asked for like any other.
+            index->headerEncrypted = error.contains(QLatin1String("password"));
+        }
+    }
     QMimeDatabase mimes;
     bool opened = false;
-    archive *a = openArchive(path, &opened);
+    archive *a = parts ? nullptr : openArchive(path, &opened);
     bool failed = !opened;
+    if (parts)
+        failed = true;
     archive_entry *e = nullptr;
     while (!failed) {
         const int status = archive_read_next_header(a, &e);
@@ -271,15 +288,16 @@ std::shared_ptr<const Index> build(const QString &path, const QFileInfo &info) {
         }
         archive_read_data_skip(a);
     }
-    const char *why = failed ? archive_error_string(a) : nullptr;
+    const char *why = failed && a ? archive_error_string(a) : nullptr;
     const bool headerEncrypted = why && QString::fromUtf8(why).contains(QLatin1String("encrypted"), Qt::CaseInsensitive);
-    if (failed)
+    if (failed && a)
         index->error = describe(a, path);
-    archive_read_free(a);
+    if (a)
+        archive_read_free(a);
 
     // ARC-11: libarchive decrypts zips, but not 7z or rar; 7-Zip does.
     const bool zip = QMimeDatabase().mimeTypeForFile(path).name() == QLatin1String("application/zip");
-    if (!zip && (headerEncrypted || !index->encrypted.isEmpty())) {
+    if (!parts && !zip && (headerEncrypted || !index->encrypted.isEmpty())) {
         index->viaSevenZip = true;
         index->headerEncrypted = headerEncrypted;
         if (sevenZip().isEmpty()) {
@@ -382,6 +400,10 @@ bool isArchiveType(const QString &mimeName) {
 
 bool isArchive(const QString &path) {
     return isArchiveType(QMimeDatabase().mimeTypeForFile(path).name());
+}
+
+bool isFirstPart(const QString &path) {
+    return path.endsWith(QLatin1String(".001")) && path.size() > 4 && !path.endsWith(QLatin1String("/.001"));
 }
 
 bool split(const QString &path, QString *archivePath, QString *inner) {
@@ -828,6 +850,8 @@ bool canChange(const QString &archivePath, QString *why, Format *format) {
             *why = reason;
         return false;
     };
+    if (isFirstPart(archivePath))
+        return refuse(tr("%1 is one of a set of parts, which can only be read.").arg(name));
     const auto kind = std::find_if(kinds.cbegin(), kinds.cend(), [&](const auto &k) { return lower.endsWith(k.first); });
     if (kind == kinds.cend())
         return refuse(tr("%1 can only be read: zip, 7z and tar archives can be changed.").arg(name));

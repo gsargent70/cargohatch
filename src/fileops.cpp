@@ -1253,6 +1253,9 @@ struct FileOperation::Planned {
 
 QString FileOperation::folderNameFor(const QString &archive) {
     QString name = QFileInfo(archive).fileName();
+    // The first of a set of parts stands for the set: "photos.7z.001".
+    if (Archives::isFirstPart(archive))
+        name.chop(4);
     // "photos.tar.gz" has one extension, "tar.gz".
     const QString suffix = QMimeDatabase().suffixForFileName(name);
     if (!suffix.isEmpty() && name.size() > suffix.size() + 1)
