@@ -17,6 +17,10 @@
   into them, rename inside them (F2 and Rename Several), and delete from
   them. Each change writes the archive again beside the old one and puts
   it in place once it's whole, so a stopped change leaves it as it was.
+- Phones, music players and cameras plugged in by USB show in the folder
+  tree with the drives, through gvfs (the optional `gvfs-mtp`,
+  `gvfs-gphoto2` and `gvfs-afc` packages): a click mounts one, and Eject
+  Drive unmounts it.
 - The folder tree shows the way into an archive you're in, and with
   Settings → Folder Tree Options → Archives, every archive, to open like a
   folder. The location bar's › menus list the folders inside an archive,

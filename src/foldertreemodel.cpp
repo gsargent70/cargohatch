@@ -2,6 +2,7 @@
 #include "mountwatcher.h"
 
 #include "archives.h"
+#include "devices.h"
 
 #include <QCollator>
 #include <QDir>
@@ -189,6 +190,10 @@ FolderTreeModel::FolderTreeModel(QObject *parent)
       m_root(new Node),
       m_folderIcon(QFileIconProvider().icon(QFileIconProvider::Folder)),
       m_archiveIcon(QIcon::fromTheme(QStringLiteral("package-x-generic"), m_folderIcon)) {
+    connect(Devices::Watcher::instance(), &Devices::Watcher::changed, this, [this] {
+        if (m_options.drives)
+            updateRoots();
+    });
     m_root->read = true;
     m_changedTimer.setSingleShot(true);
     m_changedTimer.setInterval(300);
@@ -263,7 +268,7 @@ void FolderTreeModel::forget(Node *n) {
 void FolderTreeModel::updateRoots() {
     struct Root {
         QString path, name;
-        const char *icon;
+        QString icon;
         bool drive = false;
     };
     // Home by its real path, since that is what tabs show.
@@ -276,6 +281,9 @@ void FolderTreeModel::updateRoots() {
         for (const QString &at : drivesFrom(m_mounts.readAll(), home))
             if (at != home && at != "/")
                 roots.append({at, QFileInfo(at).fileName(), "drive-removable-media", true});
+        // ARC-09: phones and cameras, mounted or waiting to be.
+        for (const Devices::Device &device : Devices::Watcher::instance()->devices())
+            roots.append({device.path, device.name, device.icon, true});
     }
     if (m_options.trash) {
         const QString trash =
@@ -448,6 +456,26 @@ void FolderTreeModel::read(const QModelIndex &index) {
 void FolderTreeModel::startRead(Node *n) {
     if (n->reading) {
         n->again = true;
+        return;
+    }
+    // ARC-09: a phone or camera is mounted the first time it's opened.
+    if (!Devices::Watcher::instance()->deviceFor(n->path).uri.isEmpty() && !QFileInfo(n->path).isDir()) {
+        n->reading = true;
+        const quint64 id = n->id;
+        Devices::Watcher::instance()->ensureMounted(n->path, this, [this, id](const QString &error) {
+            Node *waiting = m_nodes.value(id);
+            if (!waiting)
+                return;
+            waiting->reading = false;
+            if (error.isEmpty() && QFileInfo(waiting->path).isDir()) {
+                startRead(waiting);
+                return;
+            }
+            waiting->read = true;
+            waiting->folder.anyInside = waiting->folder.anyVisibleInside = false;
+            emit childrenRead(indexOf(waiting));
+            emit dataChanged(indexOf(waiting), indexOf(waiting));
+        });
         return;
     }
     n->reading = true;

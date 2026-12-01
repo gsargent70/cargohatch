@@ -42,6 +42,7 @@
 #include "archives.h"
 #include "archivedialog.h"
 #include "checkouts.h"
+#include "devices.h"
 #include "zipdirectory.h"
 #include "viewformat.h"
 #include "passwordprompt.h"
@@ -5334,6 +5335,73 @@ private slots:
         QVERIFY(!found["empty"].anyInside);
         QVERIFY(found["listed"].listed);
         QVERIFY(FolderTreeModel::readFolders(dir.path() + "/nothing").isEmpty());
+    }
+
+    void devicesComeFromGio()
+    {
+        // As `gio mount -li` lays it out: drives hold volumes hold mounts.
+        const QByteArray output =
+            "Drive(0): Samsung SSD\n"
+            "  Type: GProxyDrive (GProxyVolumeMonitorUDisks2)\n"
+            "  Volume(0): Data\n"
+            "    Type: GProxyVolume (GProxyVolumeMonitorUDisks2)\n"
+            "    activation_root=file:///run/media/me/Data\n"
+            "    Mount(0): Data -> file:///run/media/me/Data\n"
+            "      Type: GProxyMount (GProxyVolumeMonitorUDisks2)\n"
+            "Volume(0): Pixel 7\n"
+            "  Type: GProxyVolume (GProxyVolumeMonitorMTP)\n"
+            "  ids:\n"
+            "   unix-device: '/dev/bus/usb/003/012'\n"
+            "  activation_root=mtp://Google_Pixel_7_28011FDH/\n"
+            "  themed icons:  [phone]  [multimedia-player]\n"
+            "  can_mount=1\n"
+            "Volume(1): Canon EOS\n"
+            "  Type: GProxyVolume (GProxyVolumeMonitorGPhoto2)\n"
+            "  activation_root=gphoto2://%5Busb%3A001%2C005%5D/\n"
+            "  Mount(0): Canon EOS -> gphoto2://%5Busb%3A001%2C005%5D/\n"
+            "    Type: GProxyMount (GProxyVolumeMonitorGPhoto2)\n"
+            "    default_location=gphoto2://%5Busb%3A001%2C005%5D/\n"
+            "Volume(2): iPhone\n"
+            "  activation_root=afc://00008110-001A2B3C/\n";
+        const QList<Devices::Device> devices = Devices::parse(output);
+        QCOMPARE(devices.size(), 3);
+        QCOMPARE(devices[2].path, Devices::gvfsFolder() + "/afc:host=00008110-001A2B3C");
+        QCOMPARE(devices[0].name, QString("Pixel 7"));
+        QCOMPARE(devices[0].uri, QString("mtp://Google_Pixel_7_28011FDH/"));
+        QCOMPARE(devices[0].path, Devices::gvfsFolder() + "/mtp:host=Google_Pixel_7_28011FDH");
+        QVERIFY(!devices[0].mounted);
+        QCOMPARE(devices[0].icon, QString("phone"));
+        QCOMPARE(devices[1].name, QString("Canon EOS"));
+        QCOMPARE(devices[1].path, Devices::gvfsFolder() + "/gphoto2:host=%5Busb%3A001%2C005%5D");
+        QVERIFY(devices[1].mounted);
+        QCOMPARE(devices[1].icon, QString("camera-photo"));
+        QVERIFY(Devices::parse("").isEmpty());
+
+        // In the tree, with the drives, and opened like one.
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/phone/DCIM");
+        Devices::Device phone;
+        phone.name = "Test Phone";
+        phone.uri = "mtp://Test_Phone/";
+        phone.path = dir.path() + "/phone";
+        phone.icon = "phone";
+        phone.mounted = true;
+        Devices::Watcher::instance()->setDevices({phone});
+        QCOMPARE(Devices::Watcher::instance()->deviceFor(dir.path() + "/phone/DCIM").name, QString("Test Phone"));
+        QVERIFY(Devices::Watcher::instance()->deviceFor(dir.path()).uri.isEmpty());
+        bool mountedAlready = false;
+        Devices::Watcher::instance()->ensureMounted(dir.path() + "/phone", this,
+                                                    [&](const QString &error) { mountedAlready = error.isEmpty(); });
+        QVERIFY(mountedAlready);
+        FolderTreeModel model;
+        FolderTreeModel::Options options;
+        model.setOptions(options);
+        QTRY_VERIFY(model.rootFor(dir.path() + "/phone/DCIM").isValid());
+        const QModelIndex root = model.rootFor(dir.path() + "/phone/DCIM");
+        QCOMPARE(model.path(root), dir.path() + "/phone");
+        QCOMPARE(model.data(root).toString(), QString("Test Phone"));
+        Devices::Watcher::instance()->setDevices({});
+        QTRY_VERIFY(model.path(model.rootFor(dir.path() + "/phone")) != dir.path() + "/phone");
     }
 
     void treeShowsArchives()

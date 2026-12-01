@@ -637,6 +637,17 @@ open a terminal in them, and files can be dropped on them.
 - **Appearance**: arrows or plus and minus boxes, the indent, the row
   height, selecting the full row, and a heading.
 
+### Phones and cameras
+
+A phone, music player or camera plugged in by USB shows in the folder
+tree with the drives, as long as the `gvfs-mtp` package (phones and
+players), `gvfs-gphoto2` (cameras) or `gvfs-afc` (iPhones and iPads) is
+installed. A phone may first ask, on its own screen, whether to let the
+computer see its files: say yes, or choose **File transfer**. Click it, or
+expand it, to mount it and see its files; it then works like a drive, if a
+slow one. Right-click it and choose **Eject Drive**, or use **Go → Eject
+This Drive** from inside it, before unplugging it.
+
 ### Ejecting drives
 
 To take out a USB stick or another drive, right-click it in the folder

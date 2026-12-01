@@ -36,6 +36,7 @@
 
 #include "archivedialog.h"
 #include "checkouts.h"
+#include "devices.h"
 #include "zipdirectory.h"
 #include "aboutdialog.h"
 #include "shortcutsdialog.h"
@@ -1655,6 +1656,18 @@ void MainWindow::moveTabToOtherSide(int fromSide, int index) {
 }
 
 void MainWindow::ejectDrive(const QString &path) {
+    // ARC-09: a phone or camera goes through gvfs.
+    const Devices::Device phone = Devices::Watcher::instance()->deviceFor(path);
+    if (!phone.uri.isEmpty()) {
+        showBriefly(tr("Ejecting %1…").arg(phone.name));
+        Devices::Watcher::instance()->eject(path, this, [this, phone](const QString &error) {
+            if (error.isEmpty())
+                showBriefly(tr("%1 can be unplugged now.").arg(phone.name));
+            else
+                activeTab()->showError(error);
+        });
+        return;
+    }
     QString device;
     const QString mountPoint = Drives::ejectableMount(path, &device);
     if (mountPoint.isEmpty()) {
@@ -1912,7 +1925,8 @@ void MainWindow::updateChrome() {
         m_ejectCheckedFor = tab->currentPath();
         m_ejectMount = Drives::ejectableMount(m_ejectCheckedFor);
     }
-    m_ejectDrive->setEnabled(!m_ejectMount.isEmpty());
+    m_ejectDrive->setEnabled(!m_ejectMount.isEmpty() ||
+                             Devices::Watcher::instance()->deviceFor(tab->currentPath()).mounted);
     m_nextTab->setEnabled(display->tabCount() > 1);
     m_previousTab->setEnabled(display->tabCount() > 1);
     const int allTabs = display->tabCount() + (m_dual ? m_displays[1 - m_active]->tabCount() : 0);
@@ -3346,10 +3360,16 @@ void MainWindow::createTrees() {
         m_trees[t] = tree;
         tree->hide();
         connect(tree, &FolderTree::openRequested, this, [this, t](const QString &path) {
-            treeTab(t)->openPath(path);
-            // A locked tab opens it elsewhere, and some can't be opened; the
-            // tree goes back to where the tab is.
-            syncTrees();
+            // A phone or camera is mounted first (ARC-09).
+            Devices::Watcher::instance()->ensureMounted(path, this, [this, t, path](const QString &error) {
+                if (!error.isEmpty())
+                    treeTab(t)->showError(error);
+                else
+                    treeTab(t)->openPath(path);
+                // A locked tab opens it elsewhere, and some can't be
+                // opened; the tree goes back to where the tab is.
+                syncTrees();
+            });
         });
         connect(tree, &FolderTree::newTabRequested, this, [this, t](const QString &path) {
             const int side = t < 2 ? t : m_active;
@@ -4061,7 +4081,8 @@ QMenu *MainWindow::treeMenu(int t, const QString &path) {
     connect(menu->addAction(tr("Open in Terminal")), &QAction::triggered, this, [this, path] { openTerminal(path); });
     connect(menu->addAction(tr("Add to Favourites…")), &QAction::triggered, this, [this, path] { addFavorite(path); });
     menu->addSeparator();
-    if (!Drives::ejectableMount(path).isEmpty())
+    const Devices::Device phone = Devices::Watcher::instance()->deviceFor(path);
+    if (!Drives::ejectableMount(path).isEmpty() || (phone.mounted && phone.path == path))
         connect(menu->addAction(tr("Eject Drive")), &QAction::triggered, this, [this, path] { ejectDrive(path); });
     connect(menu->addAction(tr("Collapse All")), &QAction::triggered, tree, &FolderTree::collapseAll);
     menu->addAction(m_treeOptions);
