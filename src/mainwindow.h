@@ -230,6 +230,13 @@ public slots:
     OperationRunner *createArchive(const ArchiveOptions *chosen = nullptr);
     // FCMD-01.
     void createFolder();
+    // FCMD-02: makes a new file here, empty or a copy of `templateFile`,
+    // with a name that isn't taken, and starts renaming it. False, saying
+    // why, if it couldn't be made.
+    bool newFile(const QString &templateFile = {});
+    // FCMD-02: the user's templates folder, from the desktop's user-dirs
+    // file, or ~/Templates.
+    static QString templatesFolder();
     // REN-03..REN-10: Rename Several, for the selected names.
     void renameSeveral();
     // REN-09: puts back the names the last rename in this window changed,
@@ -372,7 +379,8 @@ private:
     OperationRunner *startPaste(FileOperation *operation, FolderTab *tab);
     // Selects what `runner` makes in `tab`'s folder, unless the user has
     // selected something else meanwhile.
-    void selectCreated(OperationRunner *runner, FolderTab *tab);
+    void fillNewFileMenu();
+    void selectCreated(OperationRunner *runner, FolderTab *tab, bool rename = false);
     // Asks, if the options say to, before the trash or a permanent delete.
     bool confirmRemoval(const QStringList &paths, bool permanently);
     // Shows `message` in the status bar for a few seconds.
@@ -500,6 +508,8 @@ private:
     QAction *m_createArchive = nullptr;
     QAction *m_properties = nullptr;
     QAction *m_checksums = nullptr;
+    QAction *m_newTextFile = nullptr;
+    QMenu *m_newFileMenu = nullptr;
     QAction *m_addUpFolders = nullptr;
     QAction *m_extractTo = nullptr;
     QPointer<OperationRunner> m_lastArchiveRemoval;

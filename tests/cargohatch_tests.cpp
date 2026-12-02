@@ -8359,6 +8359,89 @@ private slots:
         QTRY_VERIFY(!dialog);
     }
 
+    void windowsMakeNewFiles()
+    {
+        const FakeHome home;
+        write(home.path() + "/.config/user-dirs.dirs", "XDG_TEMPLATES_DIR=\"$HOME/Patterns\"\n");
+        QDir().mkpath(home.path() + "/Patterns/Office");
+        write(home.path() + "/Patterns/Letter.md", "# Dear");
+        write(home.path() + "/Patterns/Office/Sheet.csv", "a,b");
+        write(home.path() + "/Patterns/thing.desktop", "[Desktop Entry]");
+        QCOMPARE(MainWindow::templatesFolder(), home.path() + "/Patterns");
+        QTemporaryDir dir;
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 0);
+        // An empty text file, picked out and being renamed.
+        QVERIFY(w.newFile());
+        QTRY_VERIFY(tab->fileView()->findChild<QLineEdit *>());
+        QCOMPARE(QFileInfo(dir.path() + "/New Text File.txt").size(), 0);
+        QCOMPARE(tab->selectedPaths().size(), 1);
+        QTest::keyClick(tab->fileView()->findChild<QLineEdit *>(), Qt::Key_Escape);
+        QTRY_VERIFY(!tab->fileView()->findChild<QLineEdit *>() || !tab->fileView()->findChild<QLineEdit *>()->isVisible());
+        QVERIFY(w.newFile());
+        QTRY_VERIFY(QFileInfo::exists(dir.path() + "/New Text File (2).txt"));
+        // The templates are in the menu, folders as submenus, without
+        // .desktop files.
+        QMenu *menu = w.contextMenu(false);
+        QMenu *newFile = nullptr;
+        for (QAction *a : menu->actions())
+            if (a->menu() && a->text() == "New File")
+                newFile = a->menu();
+        QVERIFY(newFile);
+        emit newFile->aboutToShow();
+        QAction *letter = menuEntry(newFile, "Letter");
+        QVERIFY(letter);
+        QVERIFY(!menuEntry(newFile, "thing"));
+        QMenu *office = nullptr;
+        for (QAction *a : newFile->actions())
+            if (a->menu() && a->text() == "Office")
+                office = a->menu();
+        QVERIFY(office);
+        QVERIFY(menuEntry(office, "Sheet"));
+        QVERIFY(menuEntry(newFile, "Open the Templates Folder"));
+        letter->trigger();
+        delete menu;
+        QTRY_COMPARE(read(dir.path() + "/Letter.md"), QByteArray("# Dear"));
+        // A read-only folder says so.
+        QVERIFY(::chmod(QFile::encodeName(dir.path()).constData(), 0555) == 0);
+        QVERIFY(!w.newFile(home.path() + "/Patterns/Letter.md"));
+        QVERIFY(::chmod(QFile::encodeName(dir.path()).constData(), 0755) == 0);
+        // No templates folder: a hint.
+        QDir(home.path() + "/Patterns").removeRecursively();
+        menu = w.contextMenu(false);
+        for (QAction *a : menu->actions())
+            if (a->menu() && a->text() == "New File")
+                newFile = a->menu();
+        emit newFile->aboutToShow();
+        QVERIFY(menuEntry(newFile, "Files in Patterns show here"));
+        QVERIFY(!menuEntry(newFile, "Open the Templates Folder"));
+        delete menu;
+    }
+
+    void windowsMakeNewFilesInArchives()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        QTemporaryDir cache;
+        const QByteArray before = qgetenv("XDG_CACHE_HOME");
+        qputenv("XDG_CACHE_HOME", cache.path().toUtf8());
+        const QString zip = dir.path() + "/box.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"docs/a.txt", "a"}}));
+        MainWindow w(zip + "/docs");
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        QVERIFY(w.newFile());
+        QTRY_COMPARE(tab->itemCount(), 2);
+        QCOMPARE(namesIn(zip), QStringList({"docs/New Text File.txt", "docs/a.txt"}));
+        QTRY_VERIFY(tab->fileView()->findChild<QLineEdit *>());
+        qputenv("XDG_CACHE_HOME", before);
+    }
+
     void windowsSendFilesByEmail()
     {
         QTemporaryDir dir;

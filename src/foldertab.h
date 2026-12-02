@@ -203,7 +203,9 @@ public:
     void selectNames(const QStringList &names);
     // The same for items that were just made: reads the folder again first
     // and scrolls to them. Says so if they are hidden.
-    void selectNew(const QStringList &names);
+    // Selects `names` once they show; `rename` then starts renaming the
+    // first, as for a new file (FCMD-02).
+    void selectNew(const QStringList &names, bool rename = false);
     // Keeps the current selection for reselectPrevious(); the select
     // commands and file operations call this before changing it.
     void rememberSelection();
@@ -381,6 +383,7 @@ private:
     QString m_previousFolder;
     QStringList m_previousSelection;
     QStringList m_pendingSelection;
+    bool m_renamePending = false;
     int m_hidden = 0;
     int m_filteredOut = 0;
     FindBar *m_findBar;

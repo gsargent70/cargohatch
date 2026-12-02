@@ -600,14 +600,17 @@ void FolderTab::setGlobalFilter(const GlobalFilter &filter) {
     countItems();
 }
 
-void FolderTab::selectNew(const QStringList &names) {
+void FolderTab::selectNew(const QStringList &names, bool rename) {
     m_pendingSelection = names;
+    m_renamePending = rename;
     m_model->refresh();
 }
 
 void FolderTab::selectPending() {
     const QStringList names = m_pendingSelection;
+    const bool rename = m_renamePending;
     m_pendingSelection.clear();
+    m_renamePending = false;
     if (names.isEmpty())
         return;
     QStringList showing;
@@ -625,6 +628,8 @@ void FolderTab::selectPending() {
     if (!showing.isEmpty()) {
         selectNames(showing);
         fileView()->scrollTo(fileView()->currentIndex());
+        if (rename && showing.size() == 1)
+            startRename();
     } else if (hidden > 0) {
         setError(hidden == 1 ? why : tr("The new items are hidden or filtered out here."));
     }

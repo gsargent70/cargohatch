@@ -26,7 +26,7 @@ try things. This guide is under **Help → User Guide** (Shift+F1) as well.
 - [The clipboard](#the-clipboard)
 - [Deleting](#deleting)
 - [Renaming](#renaming)
-- [Creating folders and opening a terminal](#creating-folders-and-opening-a-terminal)
+- [Creating folders and files, and opening a terminal](#creating-folders-and-files-and-opening-a-terminal)
 - [Settings](#settings)
 - [Starting CargoHatch](#starting-cargohatch)
 
@@ -1179,7 +1179,7 @@ whether by F2 or Rename Several. Press it again to go one rename further
 back, up to twenty, in each window. If something else has taken one of the
 old names since, that item stays as it is and the status bar says why.
 
-## Creating folders and opening a terminal
+## Creating folders and files, and opening a terminal
 
 **File → Create Folder** (F7) asks for a name, with a free one such as "New
 Folder" already filled in.
@@ -1191,6 +1191,16 @@ Folder" already filled in.
   creates them.
 - **Then** chooses what happens next: **Select it**, **Open it**, **Open it
   in a new tab**, or **Open it on the other side**.
+
+**File → New File → Empty Text File** (Shift+F7) makes "New Text File.txt"
+here, picks it out and starts renaming it, so you can type its name straight
+away. The rest of the **New File** menu lists the files in your Templates
+folder (`~/Templates`, or wherever the desktop's user folders put it), with
+folders in it as submenus: choosing one makes a copy of it here, renamed the
+same way. Put a blank letter, a spreadsheet or a script you start from
+there, and it's a click away; **Open the Templates Folder** goes there. While
+it's empty the menu says "Files in Templates show here". New files work
+inside zip, 7z and tar archives too.
 
 **File → Open Terminal Here** (Shift+F4) opens your terminal in the current
 folder. Right-click a folder, in the list or the tree, to **Open in

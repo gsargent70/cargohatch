@@ -13,6 +13,15 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FCMD-02: new files (unreleased)
+
+- [ ] Shift+F7: a text file appears, picked out, with its name ready to
+      type over; Enter keeps the name you typed, and the file opens in your
+      editor.
+- [ ] Put a LibreOffice document and a folder with a script in
+      ~/Templates: they show under File → New File (the folder as a
+      submenu) with the right icons, and the copy opens in LibreOffice.
+
 ### FCMD-09: checksums (unreleased)
 
 - [ ] Download an ISO (Arch's, say) and its SHA256SUMS or the checksum on

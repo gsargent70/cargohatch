@@ -653,6 +653,10 @@ void MainWindow::createActions() {
     m_openTerminal = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F4)}, [this] { openTerminal(); });
     m_fileMenu->addSeparator();
     m_createFolder = action(m_fileMenu, {QKeySequence(Qt::Key_F7)}, [this] { createFolder(); });
+    // FCMD-02: an empty text file, and the files in the templates folder.
+    m_newFileMenu = m_fileMenu->addMenu(QString());
+    m_newTextFile = action(m_newFileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F7)}, [this] { newFile(); });
+    connect(m_newFileMenu, &QMenu::aboutToShow, this, &MainWindow::fillNewFileMenu);
     m_rename = action(m_fileMenu, {QKeySequence(Qt::Key_F2)}, [this] { activeTab()->startRename(); });
     m_renameSeveral = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F2)}, [this] { renameSeveral(); });
     m_duplicate = action(m_fileMenu, {QKeySequence(Qt::CTRL | Qt::Key_D)}, [this] { duplicateSelection(); });
@@ -2140,6 +2144,8 @@ void MainWindow::retranslate() {
     m_openInOtherSide->setText(tr("Open on Other Side"));
     m_openTerminal->setText(tr("Open Terminal Here"));
     m_createFolder->setText(tr("Create Folder…"));
+    m_newFileMenu->setTitle(tr("New File"));
+    m_newTextFile->setText(tr("Empty Text File"));
     m_rename->setText(tr("Rename"));
     m_renameSeveral->setText(tr("Rename Several…"));
     m_duplicate->setText(tr("Duplicate"));
@@ -2606,11 +2612,132 @@ OperationRunner *MainWindow::startPaste(FileOperation *operation, FolderTab *tab
     return runner;
 }
 
-void MainWindow::selectCreated(OperationRunner *runner, FolderTab *tab) {
+QString MainWindow::templatesFolder() {
+    for (const FolderAliases::Alias &alias : FolderAliases::all())
+        if (alias.name == QLatin1String("templates"))
+            return alias.path;
+    return QDir::homePath() + QStringLiteral("/Templates");
+}
+
+void MainWindow::fillNewFileMenu() {
+    // Everything after the text file is made afresh each time, so new
+    // templates show straight away.
+    const QList<QAction *> actions = m_newFileMenu->actions();
+    for (QAction *a : actions)
+        if (a != m_newTextFile) {
+            m_newFileMenu->removeAction(a);
+            if (a->menu())
+                a->menu()->deleteLater();
+            a->deleteLater();
+        }
+    const QString folder = templatesFolder();
+    const QMimeDatabase mimes;
+    // Templates in folders show as submenus, one level down.
+    std::function<void(QMenu *, const QString &, int)> add = [&](QMenu *menu, const QString &dir, int depth) {
+        const QFileInfoList items = QDir(dir).entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot | QDir::Readable,
+                                                            QDir::DirsFirst | QDir::Name | QDir::IgnoreCase | QDir::LocaleAware);
+        for (const QFileInfo &item : items) {
+            if (item.isDir()) {
+                if (depth > 0)
+                    continue;
+                QMenu *sub = menu->addMenu(QIcon::fromTheme(QStringLiteral("folder")), item.fileName().replace('&', "&&"));
+                add(sub, item.absoluteFilePath(), depth + 1);
+                if (sub->isEmpty())
+                    sub->menuAction()->setVisible(false);
+                continue;
+            }
+            // KDE's template descriptions aren't templates themselves.
+            if (item.suffix() == QLatin1String("desktop"))
+                continue;
+            const QMimeType mime = mimes.mimeTypeForFile(item);
+            QAction *a = menu->addAction(QIcon::fromTheme(mime.iconName(), QIcon::fromTheme(mime.genericIconName())),
+                                         item.completeBaseName().replace('&', "&&"));
+            a->setToolTip(item.absoluteFilePath());
+            const QString path = item.absoluteFilePath();
+            connect(a, &QAction::triggered, this, [this, path] { newFile(path); });
+        }
+    };
+    m_newFileMenu->addSeparator();
+    const int before = int(m_newFileMenu->actions().size());
+    if (QFileInfo(folder).isDir())
+        add(m_newFileMenu, folder, 0);
+    if (int(m_newFileMenu->actions().size()) == before)
+        m_newFileMenu->addAction(tr("Files in %1 show here").arg(QDir(folder).dirName()))->setEnabled(false);
+    m_newFileMenu->addSeparator();
+    if (QFileInfo(folder).isDir())
+        connect(m_newFileMenu->addAction(tr("Open the Templates Folder")), &QAction::triggered, this,
+                [this, folder] { m_displays[m_active]->openInNewTab(folder); });
+}
+
+bool MainWindow::newFile(const QString &templateFile) {
+    FolderTab *tab = activeTab();
+    if (tab->refuseIfReadOnly())
+        return false;
+    const QString folder = tab->currentPath();
+    const QString wanted = templateFile.isEmpty() ? tr("New Text File.txt") : QFileInfo(templateFile).fileName();
+    if (!templateFile.isEmpty() && !QFileInfo(templateFile).isReadable()) {
+        tab->showError(tr("The template %1 can't be read.").arg(templateFile));
+        return false;
+    }
+    if (tab->isInArchive()) {
+        // ARC-03: made in a private folder, then added like a copy.
+        QString archive, inner;
+        Archives::split(folder, &archive, &inner);
+        QString name = wanted;
+        bool found = true;
+        for (int n = 2; ; ++n) {
+            Archives::entry(archive, inner.isEmpty() ? name : inner + '/' + name, &found);
+            if (!found)
+                break;
+            const int dot = wanted.lastIndexOf('.');
+            name = dot > 0 ? QStringLiteral("%1 (%2)%3").arg(wanted.left(dot)).arg(n).arg(wanted.mid(dot))
+                           : QStringLiteral("%1 (%2)").arg(wanted).arg(n);
+        }
+        QString error;
+        const QString scratch = Archives::privateFolder(&error);
+        if (scratch.isEmpty()) {
+            tab->showError(error);
+            return false;
+        }
+        const QString made = scratch + '/' + name;
+        if (templateFile.isEmpty() ? !QFile(made).open(QIODevice::WriteOnly) : !QFile::copy(templateFile, made)) {
+            tab->showError(tr("%1 couldn't be made.").arg(name));
+            return false;
+        }
+        selectCreated(startOperation(new FileOperation(FileOperation::Kind::Copy, {made}, folder), tab), tab, true);
+        return true;
+    }
+    const QString name = QFileInfo::exists(folder + '/' + wanted) || QFileInfo(folder + '/' + wanted).isSymLink()
+                             ? FileOperation::freeName(folder, wanted)
+                             : wanted;
+    const QString path = folder + '/' + name;
+    QString error;
+    if (templateFile.isEmpty()) {
+        QFile file(path);
+        // NewOnly: never truncates something that appeared meanwhile.
+        if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+            error = file.errorString();
+    } else {
+        QFile source(templateFile);
+        if (!source.copy(path))
+            error = source.errorString();
+        else
+            // A template that's read-only would make a read-only file.
+            QFile::setPermissions(path, QFile::permissions(path) | QFile::WriteOwner | QFile::WriteUser);
+    }
+    if (!error.isEmpty()) {
+        tab->showError(tr("%1 couldn't be made: %2").arg(name, error));
+        return false;
+    }
+    tab->selectNew({name}, true);
+    return true;
+}
+
+void MainWindow::selectCreated(OperationRunner *runner, FolderTab *tab, bool rename) {
     const QString folder = tab->currentPath();
     const QStringList before = tab->selectedPaths();
     QPointer<FolderTab> guard = tab;
-    connect(runner, &OperationRunner::finished, tab, [guard, folder, before](FileOperation *op) {
+    connect(runner, &OperationRunner::finished, tab, [guard, folder, before, rename](FileOperation *op) {
         if (!guard || guard->currentPath() != folder)
             return;
         // Unless the user has picked something else in the meantime.
@@ -2622,7 +2749,7 @@ void MainWindow::selectCreated(OperationRunner *runner, FolderTab *tab) {
             if (QFileInfo(path).path() == folder)
                 names << QFileInfo(path).fileName();
         if (!names.isEmpty())
-            guard->selectNew(names);
+            guard->selectNew(names, rename);
     });
 }
 
@@ -4252,6 +4379,7 @@ QMenu *MainWindow::contextMenu(bool onItems) {
 
     if (!onItems) {
         menu->addAction(m_createFolder);
+        menu->addMenu(m_newFileMenu);
         menu->addSeparator();
         menu->addAction(m_paste);
         menu->addMenu(m_pasteLinkMenu);
