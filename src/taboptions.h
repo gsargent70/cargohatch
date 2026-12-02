@@ -205,6 +205,10 @@ struct TabOptions {
     bool selectArrivals = false;
     // SORT-06: new items go at the end of the list until it's sorted again.
     bool newAtEnd = false;
+    // CFG-13: a single click opens items; hovering over a name shows its
+    // details.
+    bool singleClickOpens = false;
+    bool detailTips = false;
     bool imageViewerEnlarge = false;
     // VWR-08: "extensions: command" lines, and whether ImageMagick reads
     // the pictures nothing else can.

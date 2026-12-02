@@ -9051,6 +9051,91 @@ private slots:
         w.setTabOptions(options);
     }
 
+    void listOpensOnASingleClick()
+    {
+        QTemporaryDir dir;
+        QDir(dir.path()).mkdir("inside");
+        write(dir.path() + "/inside/deeper.txt", "x");
+        write(dir.path() + "/a.txt", "a");
+        write(dir.path() + "/b.txt", "b");
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+        QAbstractItemView *view = tab->fileView();
+        view->setFocus();
+        auto nameOf = [&](const QString &name) {
+            auto *proxy = view->model();
+            for (int row = 0; row < proxy->rowCount(); ++row)
+                if (proxy->index(row, 0).data().toString() == name)
+                    return view->visualRect(proxy->index(row, 0)).center();
+            return QPoint();
+        };
+        QStringList opened;
+        FolderTab::setOpener([&](const QString &path) {
+            opened << path;
+            return true;
+        });
+        const int wait = QApplication::doubleClickInterval() + 100;
+        // Off at first: a click selects.
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, nameOf("a.txt"));
+        QTest::qWait(wait);
+        QVERIFY(opened.isEmpty());
+        QCOMPARE(tab->selectedPaths(), QStringList{dir.path() + "/a.txt"});
+
+        TabOptions options = w.tabOptions();
+        options.singleClickOpens = true;
+        w.setTabOptions(options);
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, nameOf("b.txt"));
+        QTRY_COMPARE(opened, QStringList{dir.path() + "/b.txt"});
+        // Ctrl still only selects.
+        QTest::qWait(wait);
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::ControlModifier, nameOf("a.txt"));
+        QTest::qWait(wait);
+        QCOMPARE(opened.size(), 1);
+        QCOMPARE(tab->selectedCount(), 2);
+        // A double-click out of habit opens the folder once, not what's
+        // under the pointer inside it as well. (A real double-click starts
+        // as a click.)
+        const QPoint inside = nameOf("inside");
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, inside);
+        QTest::mouseDClick(view->viewport(), Qt::LeftButton, {}, inside);
+        QTRY_COMPARE(tab->currentPath(), canonical(dir.path() + "/inside"));
+        QTest::qWait(wait);
+        QCOMPARE(tab->currentPath(), canonical(dir.path() + "/inside"));
+        QCOMPARE(opened.size(), 1);
+        FolderTab::setOpener({});
+        options.singleClickOpens = false;
+        w.setTabOptions(options);
+    }
+
+    void listShowsDetailsInToolTips()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/notes.txt", "hello");
+        QDir(dir.path()).mkdir("folder");
+        FileModel model;
+        model.setFolder(dir.path());
+        QTRY_COMPARE(model.rowCount(), 2);
+        auto tip = [&](const QString &name) {
+            for (int row = 0; row < model.rowCount(); ++row)
+                if (model.index(row, 0).data().toString() == name)
+                    return model.index(row, 0).data(Qt::ToolTipRole).toString();
+            return QString("missing");
+        };
+        // Off at first.
+        QVERIFY(tip("notes.txt").isEmpty());
+        FileModel::setDetailTips(true);
+        const QString text = tip("notes.txt");
+        FileModel::setDetailTips(false);
+        QVERIFY(text.startsWith("notes.txt\n"));
+        QVERIFY(text.contains(QMimeDatabase().mimeTypeForName("text/plain").comment()));
+        QVERIFY(text.contains(FileModel::sizeText(5)));
+        QVERIFY(text.contains("Modified: "));
+        QVERIFY(tip("folder").isEmpty());
+    }
+
     void renameGoesOnToTheNextItem()
     {
         QTemporaryDir dir;

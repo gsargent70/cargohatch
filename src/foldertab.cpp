@@ -48,6 +48,9 @@ namespace {
 // REN-12 and SEL-15, from the settings.
 bool clickToRename = false;
 bool selectFirst = false;
+// CFG-13: one click opens an item, as on some desktops; Ctrl and Shift
+// still select.
+bool singleClick = false;
 } // namespace
 
 namespace {
@@ -587,6 +590,10 @@ void FolderTab::setClickToRename(bool on) {
     clickToRename = on;
 }
 
+void FolderTab::setSingleClickOpens(bool on) {
+    singleClick = on;
+}
+
 void FolderTab::setBrowseArchives(bool browse) {
     browseArchives = browse;
 }
@@ -905,8 +912,32 @@ bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
         if (watched == view || watched == view->viewport())
             return showContextMenu(view, static_cast<QContextMenuEvent *>(event));
     }
+    // CFG-13: a click opens what it's on, once the view has selected it; a
+    // double-click would open it again, so it's dropped.
+    if ((watched == m_details->viewport() || watched == m_icons->viewport()) && singleClick) {
+        const auto type = event->type();
+        auto *mouse = static_cast<QMouseEvent *>(event);
+        if (type == QEvent::MouseButtonDblClick && mouse->button() == Qt::LeftButton)
+            return true;
+        if (type == QEvent::MouseButtonPress) {
+            const QModelIndex index = fileView()->indexAt(mouse->position().toPoint());
+            m_singleClicked = mouse->button() == Qt::LeftButton && mouse->modifiers() == Qt::NoModifier
+                                  ? QPersistentModelIndex(index) : QPersistentModelIndex();
+            m_singleClickAt = mouse->position().toPoint();
+        } else if (type == QEvent::MouseButtonRelease && m_singleClicked.isValid()) {
+            const QPersistentModelIndex index = m_singleClicked;
+            m_singleClicked = QPersistentModelIndex();
+            const bool still = (mouse->position().toPoint() - m_singleClickAt).manhattanLength() <
+                               QApplication::startDragDistance();
+            if (still && fileView()->indexAt(mouse->position().toPoint()) == QModelIndex(index))
+                QTimer::singleShot(0, this, [this, index] {
+                    if (index.isValid())
+                        activate(index);
+                });
+        }
+    }
     // REN-12: a slow second click on the one selected item's name.
-    if ((watched == m_details->viewport() || watched == m_icons->viewport()) && clickToRename) {
+    if ((watched == m_details->viewport() || watched == m_icons->viewport()) && clickToRename && !singleClick) {
         const auto type = event->type();
         if (type == QEvent::MouseButtonDblClick || type == QEvent::Wheel || type == QEvent::KeyPress) {
             m_clickRename->stop();

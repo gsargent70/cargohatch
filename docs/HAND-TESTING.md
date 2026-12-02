@@ -13,6 +13,15 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### CFG-13: single click and hover details (unreleased)
+
+- [ ] Preferences → Mouse and keyboard → A single click opens items: one
+      click on a folder goes into it, on a file opens it. A double-click out
+      of habit goes into a folder and stops there. Ctrl-click and
+      Shift-click select. Dragging still drags rather than opening.
+- [ ] Show details when hovering over a name: rest the pointer on a file
+      and a tip shows its type, size and date.
+
 ### TAB-22: tab colour rules (unreleased)
 
 - [ ] Settings → Tabs → Tab Colour Rules…: the rules made from tabs' Colour

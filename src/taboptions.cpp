@@ -128,6 +128,8 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.selectFirst = settings.value("select/first", o.selectFirst).toBool();
     o.selectArrivals = settings.value("select/arrivals", o.selectArrivals).toBool();
     o.newAtEnd = settings.value("sort/newAtEnd", o.newAtEnd).toBool();
+    o.singleClickOpens = settings.value("mouse/singleClick", o.singleClickOpens).toBool();
+    o.detailTips = settings.value("list/detailTips", o.detailTips).toBool();
     o.imageViewerEnlarge = settings.value("imageViewer/enlarge", o.imageViewerEnlarge).toBool();
     o.imageConverters = settings.value("viewer/converters").toStringList();
     o.useImageMagick = settings.value("viewer/imageMagick", o.useImageMagick).toBool();
@@ -264,6 +266,8 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("select/first", selectFirst);
     settings.setValue("select/arrivals", selectArrivals);
     settings.setValue("sort/newAtEnd", newAtEnd);
+    settings.setValue("mouse/singleClick", singleClickOpens);
+    settings.setValue("list/detailTips", detailTips);
     settings.setValue("imageViewer/enlarge", imageViewerEnlarge);
     settings.setValue("viewer/converters", imageConverters);
     settings.setValue("viewer/imageMagick", useImageMagick);

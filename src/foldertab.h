@@ -163,6 +163,8 @@ public:
     // REN-12: clicking the name of the one selected item, a moment after
     // it was selected, starts renaming it (off at first).
     static void setClickToRename(bool on);
+    // CFG-13: a single click opens an item (off at first).
+    static void setSingleClickOpens(bool on);
     // SEL-15: a folder opens with its first item selected (off at first).
     static void setSelectFirst(bool on);
     static bool browsesArchives();
@@ -407,6 +409,8 @@ private:
     // REN-12: the item pressed while it was the only one selected, and
     // the timer that renames it unless a double-click comes first.
     QPersistentModelIndex m_clickedSelected;
+    QPersistentModelIndex m_singleClicked;
+    QPoint m_singleClickAt;
     class QTimer *m_clickRename = nullptr;
     int m_hidden = 0;
     int m_filteredOut = 0;

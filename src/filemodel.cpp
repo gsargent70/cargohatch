@@ -81,6 +81,7 @@ QThreadPool *sizePool() {
 bool s_autoFolderSizes = false;
 bool s_showParent = false;
 bool s_newAtEnd = false;
+bool s_detailTips = false;
 
 QSet<FileModel *> &liveModels() {
     static QSet<FileModel *> models;
@@ -408,6 +409,10 @@ void FileModel::setShowParent(bool on) {
     for (FileModel *model : std::as_const(liveModels()))
         if (!model->m_folder.isEmpty())
             model->refresh();
+}
+
+void FileModel::setDetailTips(bool on) {
+    s_detailTips = on;
 }
 
 void FileModel::setNewAtEnd(bool on) {
@@ -769,8 +774,27 @@ QVariant FileModel::data(const QModelIndex &index, int role) const {
         return e.isDir;
     case CutRole:
         return FileClipboard::instance()->isCut(filePath(index.row()));
-    case Qt::ToolTipRole:
-        return column == Column::Name && e.isLink ? tr("Link to %1").arg(e.linkTarget) : QVariant();
+    case Qt::ToolTipRole: {
+        if (column != Column::Name || e.isParent)
+            return {};
+        QStringList lines;
+        if (s_detailTips) {
+            lines << e.name;
+            if (e.isDir) {
+                lines << tr("Folder");
+                if (const qint64 total = m_folderSizes.value(e.name, -1); total >= 0)
+                    lines << tr("Size: %1").arg(sizeText(total));
+            } else {
+                lines << tr("Type: %1").arg(QMimeDatabase().mimeTypeForName(e.mimeName).comment());
+                lines << tr("Size: %1").arg(sizeText(e.size));
+            }
+            if (e.modified.isValid())
+                lines << tr("Modified: %1").arg(QLocale().toString(e.modified, QLocale::ShortFormat));
+        }
+        if (e.isLink)
+            lines << tr("Link to %1").arg(e.linkTarget);
+        return lines.isEmpty() ? QVariant() : QVariant(lines.join('\n'));
+    }
     default:
         return {};
     }

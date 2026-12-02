@@ -134,6 +134,9 @@ public:
     // of the list, in the order they came, until it's sorted again or left
     // (off at first: they're sorted into place).
     static void setNewAtEnd(bool on);
+    // CFG-13: hovering over a name shows the item's type, size and date
+    // (off at first: only a link's target).
+    static void setDetailTips(bool on);
     static bool newAtEnd();
     // When the item in `row` arrived, counting from 1; 0 if it was there
     // when the folder was read.

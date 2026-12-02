@@ -1387,6 +1387,8 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     FolderTab::setClickToRename(options.clickToRename);
     FolderTab::setSelectFirst(options.selectFirst);
     FileModel::setNewAtEnd(options.newAtEnd);
+    FolderTab::setSingleClickOpens(options.singleClickOpens);
+    FileModel::setDetailTips(options.detailTips);
     updateQuickShowText();
     if (m_imageViewer)
         m_imageViewer->setEnlarge(options.imageViewerEnlarge);

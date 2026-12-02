@@ -275,8 +275,15 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
 
     d->addPage(tr("Mouse and keyboard"));
     d->addGroup(tr("Mouse"));
+    flag(tr("A single click opens items"), &TabOptions::singleClickOpens,
+         tr("Hold Ctrl or Shift to select without opening"));
+    d->addKeywords(tr("double-click"));
     flag(tr("Rename by clicking a selected name"), &TabOptions::clickToRename,
          tr("A slow second click, not a double-click"));
+    d->enableWhen([this] { return !m_options.singleClickOpens; });
+    flag(tr("Show details when hovering over a name"), &TabOptions::detailTips,
+         tr("Its type, size and date, in a tool tip"));
+    d->addKeywords(tr("tooltips"));
     flag(tr("Shift+mouse wheel goes back and forward"), &TabOptions::shiftWheelHistory);
     flag(tr("Double-clicking a tab closes it"), &TabOptions::doubleClickCloses);
     d->addGroup(tr("Keyboard"));

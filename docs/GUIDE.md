@@ -374,7 +374,9 @@ the command line, which suits one started from a key binding or a launcher.
 - **File → Open** (Enter) opens every selected item: files in the
   applications set up for them, folders in new tabs after the current one.
   It asks first if that's more than ten items. A double-click opens the item
-  you click. Files of one kind open together in one window of their
+  you click; with **A single click opens items** ticked in Preferences (Mouse
+  and keyboard), one click does, and Ctrl or Shift selects without opening.
+  Files of one kind open together in one window of their
   application when it takes several at once, so ten photos open in one
   image viewer rather than ten.
 - **Open With** on the right-click menu of files lists the applications
@@ -1298,7 +1300,9 @@ also has some that no menu holds, such as how the folder tree looks, whether
 the image viewer enlarges small pictures, and whether ImageMagick reads the
 pictures nothing else can. Type in the search field at the top to see only
 the settings that match, on the pages that have any: every word counts, so
-`trash ask` finds **Ask before moving to the trash**. The window stays open
+`trash ask` finds **Ask before moving to the trash**. **Show details when
+hovering over a name** (Mouse and keyboard) shows a file's type, size and
+date in a tool tip. The window stays open
 while you work, and a change applies at once, to every window.
 
 The Settings menu holds the choices you change most, and they're the same
