@@ -7,17 +7,20 @@
 #include "applications.h"
 #include "autostart.h"
 #include "instance.h"
+#include "filemodel.h"
 #include "fileops.h"
 #include "foldertab.h"
 #include "filedrag.h"
 #include "listermanager.h"
 #include "preferencesdialog.h"
+#include "thumbnails.h"
 #include "savedsets.h"
 #include "theme.h"
 
 #include <QCheckBox>
 #include <QFileInfo>
 #include <QLocale>
+#include <QMessageBox>
 #include <QPointer>
 #include <QSettings>
 
@@ -151,6 +154,27 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         renames.append({tr(renameParts[i]), TabOptions::renameSelectId(RenameDelegate::Selection(i))});
     pick(tr("Renaming starts with:"), &TabOptions::renameSelect, renames);
 
+    d->addGroup(tr("Thumbnails"));
+    flag(tr("Keep thumbnails in the shared cache"), &TabOptions::thumbnailCache,
+         tr("In ~/.cache/thumbnails, where other file managers and viewers find them too, so each is made once"));
+    d->addKeywords(tr("thumbnail cache pictures previews"));
+    flag(tr("Thumbnails of videos, PDFs and documents"), &TabOptions::thumbnailers,
+         tr("Made by the thumbnailers other programs install, such as ffmpegthumbnailer"));
+    d->addKeywords(tr("thumbnailer video pdf"));
+    d->addNote([] { return tr("The cache takes %1.").arg(FileModel::sizeText(Thumbnails::cacheSize())); },
+               tr("thumbnail cache size"));
+    d->addButton(tr("Clear the Thumbnail Cache…"), [this] {
+        if (QMessageBox::question(this, tr("Clear the Thumbnail Cache"),
+                                  tr("Delete every thumbnail in the cache? It's shared with other programs, and "
+                                     "they and CargoHatch make them again as they're needed.")) != QMessageBox::Yes)
+            return;
+        QString error;
+        if (!Thumbnails::clearCache(&error))
+            activeTab()->showError(error);
+        else
+            showBriefly(tr("The thumbnail cache is cleared."));
+        refreshPreferences();
+    });
     d->addPage(tr("Finding"));
     d->addGroup(tr("Find as you type"));
     flag(tr("Anywhere in the name"), &TabOptions::findAnywhere);

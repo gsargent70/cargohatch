@@ -1,4 +1,5 @@
 #include "filemodel.h"
+#include "thumbnails.h"
 
 #include <sys/stat.h>
 
@@ -12,6 +13,7 @@
 #include <QMimeDatabase>
 #include <QPainter>
 #include <QPointer>
+#include <QThread>
 #include <QThreadPool>
 #include <QtConcurrent/QtConcurrentRun>
 
@@ -71,6 +73,17 @@ namespace {
 
 // Folders are added up two at a time, so a list of big ones doesn't swamp
 // the drive, and previews and thumbnails still get a turn.
+// VIEW-10: thumbnails are made a few at a time, as a thumbnailer is a
+// program of its own and a folder of videos would start dozens.
+QThreadPool *thumbnailPool() {
+    static QThreadPool *pool = [] {
+        auto *p = new QThreadPool;
+        p->setMaxThreadCount(qBound(2, QThread::idealThreadCount() / 2, 4));
+        return p;
+    }();
+    return pool;
+}
+
 QThreadPool *sizePool() {
     static QThreadPool *pool = [] {
         auto *p = new QThreadPool;
@@ -594,7 +607,7 @@ void FileModel::requestThumbnail(int row) const {
         if (at >= 0)
             emit self->dataChanged(self->index(at, 0), self->index(at, 0), {Qt::DecorationRole});
     });
-    watcher->setFuture(QtConcurrent::run([path, mimeName, size] {
+    watcher->setFuture(QtConcurrent::run(thumbnailPool(), [path, mimeName, size] {
         // VWR-08: whatever the viewer can read, camera RAW files included;
         // inside an archive, what Qt reads from memory (ARC-01).
         QString archive, inner;
@@ -614,7 +627,8 @@ void FileModel::requestThumbnail(int row) const {
                 reader.setScaledSize(full.scaled(size, size, Qt::KeepAspectRatio));
             image = reader.read();
         } else {
-            image = ImageFormats::read(path, mimeName, size).image;
+            // VIEW-10: from the shared cache, or made and kept there.
+            image = Thumbnails::thumbnail(path, mimeName, size);
         }
         if (image.isNull())
             return image;
@@ -768,8 +782,8 @@ QVariant FileModel::data(const QModelIndex &index, int role) const {
     case Qt::DecorationRole:
         if (column != Column::Name)
             return {};
-        if (m_thumbnailSize > 0 && !m_noThumbnails &&
-            (e.mimeName.startsWith("image/") || ImageFormats::hasConverter(e.name))) {
+        if (m_thumbnailSize > 0 && !m_noThumbnails && !e.isDir &&
+            (ImageFormats::hasConverter(e.name) || Thumbnails::canMake(e.mimeName))) {
             auto it = m_thumbnails.constFind(e.name);
             if (it != m_thumbnails.constEnd())
                 return *it;

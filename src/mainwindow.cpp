@@ -84,6 +84,7 @@
 #include "logpanel.h"
 #include "jobsbar.h"
 #include "jobs.h"
+#include "thumbnails.h"
 #include "collections.h"
 #include "operationlog.h"
 
@@ -1439,6 +1440,8 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     FolderHistory::instance()->setOptions({options.historyRecord, options.historyArchives, options.historySkipTransit});
     OperationLog::instance()->setEnabled(options.logOperations);
     Jobs::instance()->setOnePerDrive(options.onePerDrive);
+    Thumbnails::setSaving(options.thumbnailCache);
+    Thumbnails::setThumbnailers(options.thumbnailers);
     Jobs::instance()->setProgressWindows(options.progressWindows);
     OperationLog::instance()->setLimit(options.logLimit);
     updateQuickShowText();

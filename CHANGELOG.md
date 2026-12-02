@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Thumbnails are kept in the cache other programs share, so each is made
+  once, and ones they made show straight away. Videos, PDFs and documents
+  get thumbnails too, through the thumbnailers other programs install
+  (such as ffmpegthumbnailer).
 - Jobs under way show in a bar along the bottom of the window, with Pause,
   Stop and Details (the progress window, which no longer opens by itself
   unless you ask for it in Preferences).

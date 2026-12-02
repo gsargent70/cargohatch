@@ -59,6 +59,8 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.askBeforeMerging = settings.value("files/askMerge", o.askBeforeMerging).toBool();
     o.skipIdentical = settings.value("files/skipIdentical", o.skipIdentical).toBool();
     o.onePerDrive = settings.value("files/onePerDrive", o.onePerDrive).toBool();
+    o.thumbnailCache = settings.value("thumbnails/cache", o.thumbnailCache).toBool();
+    o.thumbnailers = settings.value("thumbnails/thumbnailers", o.thumbnailers).toBool();
     o.progressWindows = settings.value("files/progressWindows", o.progressWindows).toBool();
     o.askBeforeReplacingReadOnly = settings.value("files/askReadOnly", o.askBeforeReplacingReadOnly).toBool();
     o.confirmTrash = settings.value("delete/confirmTrash", o.confirmTrash).toBool();
@@ -217,6 +219,8 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("files/askMerge", askBeforeMerging);
     settings.setValue("files/skipIdentical", skipIdentical);
     settings.setValue("files/onePerDrive", onePerDrive);
+    settings.setValue("thumbnails/cache", thumbnailCache);
+    settings.setValue("thumbnails/thumbnailers", thumbnailers);
     settings.setValue("files/progressWindows", progressWindows);
     settings.setValue("files/askReadOnly", askBeforeReplacingReadOnly);
     settings.setValue("delete/confirmTrash", confirmTrash);

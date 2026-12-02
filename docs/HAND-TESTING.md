@@ -13,6 +13,16 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### VIEW-10: thumbnails from the shared cache (unreleased)
+
+- [ ] Ctrl+6 in a big Pictures folder: the first time builds them, the next
+      time (even after a restart) they appear at once.
+- [ ] A folder of videos and one of PDFs show thumbnails (ffmpegthumbnailer
+      and evince or papers are installed here).
+- [ ] Thumbnails made in CargoHatch show in another program's file chooser,
+      and the other way round.
+- [ ] Edit a picture and save it: its thumbnail changes.
+
 ### COPY-07, LST-13: jobs taking turns, and the jobs bar (unreleased)
 
 - [ ] Start two big copies onto the same USB stick: the second waits in the

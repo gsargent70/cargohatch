@@ -797,6 +797,16 @@ tab:
 
 **Next View Mode** (Ctrl+Shift+V) steps through them.
 
+Thumbnails are kept in the cache your desktop's other programs share
+(`~/.cache/thumbnails`), so each is made once: one a file manager or image
+viewer made before shows here straight away, and one made here is there
+for them. A file that has changed since gets a new one. Pictures are drawn
+by CargoHatch; videos, PDFs and documents by the thumbnailers other
+programs install (ffmpegthumbnailer for videos, for example), when there
+are any. **Preferences → File lists → Thumbnails** can stop saving them in
+the cache, or stop using thumbnailers, and shows how much room the cache
+takes, with **Clear the Thumbnail Cache…**.
+
 ### Columns
 
 In Details and Power, **View → Columns** shows or hides each column:

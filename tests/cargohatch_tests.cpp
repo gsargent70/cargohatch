@@ -1,6 +1,8 @@
 #include <QDir>
 #include <QFile>
 #include <QImage>
+#include <QImageReader>
+#include <QCryptographicHash>
 #include <QListView>
 #include <QHeaderView>
 #include <QLabel>
@@ -112,6 +114,7 @@
 #include "logpanel.h"
 #include "jobs.h"
 #include "jobsbar.h"
+#include "thumbnails.h"
 #include "utilitypanel.h"
 #include "tabbar.h"
 #include "tabsizedialog.h"
@@ -288,6 +291,9 @@ private slots:
         Collections::setRoot(m_state.filePath("collections"));
         // Nor is the real operations log written to.
         OperationLog::setFile(m_state.filePath("operations.json"));
+        // Nor the real thumbnail cache, nor the system's thumbnailers.
+        Thumbnails::setCacheFolder(m_state.filePath("thumbnails"));
+        Thumbnails::setThumbnailerFolders({m_state.filePath("no-thumbnailers")});
     }
 
     // --- Theme and language --------------------------------------------
@@ -10370,6 +10376,85 @@ private slots:
         held->setPaused(false);
         QVERIFY(threeDone.wait(5000));
         QTRY_COMPARE(bar->count(), 0);
+    }
+
+    // --- The shared thumbnail cache (VIEW-10) ----------------------------
+
+    void thumbnailsAreSharedInTheCache()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        Thumbnails::setCacheFolder(d + "/cache");
+        auto restore = qScopeGuard([this] {
+            Thumbnails::setCacheFolder(m_state.filePath("thumbnails"));
+            Thumbnails::setThumbnailerFolders({m_state.filePath("no-thumbnailers")});
+            Thumbnails::setSaving(true);
+        });
+        QImage red(300, 200, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        const QString picture = d + "/a picture.png";
+        QVERIFY(red.save(picture));
+        // Named as every other program names it.
+        const QByteArray uri = "file://" + QFile::encodeName(d) + "/a%20picture.png";
+        QCOMPARE(Thumbnails::cacheName(picture),
+                 QString(QCryptographicHash::hash(uri, QCryptographicHash::Md5).toHex()) + ".png");
+        const QImage made = Thumbnails::thumbnail(picture, "image/png", 100);
+        QCOMPARE(made.width(), 100);
+        QCOMPARE(made.pixelColor(50, 30), QColor(Qt::red));
+        const QString cached = d + "/cache/normal/" + Thumbnails::cacheName(picture);
+        const QImage stored(cached);
+        QCOMPARE(stored.text("Thumb::URI").toUtf8(), uri);
+        QCOMPARE(stored.text("Thumb::MTime").toLongLong(), QFileInfo(picture).lastModified().toSecsSinceEpoch());
+        QCOMPARE(stored.size(), QSize(128, 85));
+        QCOMPARE(QFile::permissions(cached) & (QFile::ReadOther | QFile::ReadGroup), QFile::Permissions());
+        // One already there for the file as it is now is used...
+        QImage blue = stored;
+        blue.fill(Qt::blue);
+        blue.setText("Thumb::URI", QString::fromUtf8(uri));
+        blue.setText("Thumb::MTime", stored.text("Thumb::MTime"));
+        QVERIFY(blue.save(cached));
+        QCOMPARE(Thumbnails::thumbnail(picture, "image/png", 100).pixelColor(50, 30), QColor(Qt::blue));
+        // ...but not once the file has changed.
+        setDate(picture, QDateTime::currentDateTime().addDays(-1));
+        QCOMPARE(Thumbnails::thumbnail(picture, "image/png", 100).pixelColor(50, 30), QColor(Qt::red));
+        // A big size comes from a big thumbnail.
+        QCOMPARE(Thumbnails::thumbnail(picture, "image/png", 200).width(), 200);
+        QVERIFY(QFileInfo::exists(d + "/cache/large/" + Thumbnails::cacheName(picture)));
+        // Not saved, when that's off.
+        Thumbnails::setSaving(false);
+        const QString other = d + "/other.png";
+        QVERIFY(red.save(other));
+        QVERIFY(!Thumbnails::thumbnail(other, "image/png", 100).isNull());
+        QVERIFY(!QFileInfo::exists(d + "/cache/normal/" + Thumbnails::cacheName(other)));
+        Thumbnails::setSaving(true);
+
+        // A thumbnailer for a type Qt can't draw: run once, kept after.
+        QDir().mkpath(d + "/thumbnailers");
+        const QString made2 = d + "/made.png";
+        QVERIFY(red.save(made2));
+        write(d + "/thumb.sh", "#!/bin/sh\necho run >> \"" + QFile::encodeName(d) + "/runs\"\n"
+                               "case \"$1\" in *bad*) exit 1;; esac\ncp \"" + QFile::encodeName(made2) + "\" \"$2\"\n");
+        QFile::setPermissions(d + "/thumb.sh", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        write(d + "/thumbnailers/test.thumbnailer",
+              "[Thumbnailer Entry]\nExec=" + QFile::encodeName(d) + "/thumb.sh %i %o %s\nMimeType=text/x-cargohatch-test;\n");
+        Thumbnails::setThumbnailerFolders({d + "/thumbnailers"});
+        QVERIFY(Thumbnails::canMake("text/x-cargohatch-test"));
+        QVERIFY(!Thumbnails::canMake("text/x-something-else"));
+        write(d + "/good.dat", "g");
+        write(d + "/bad.dat", "b");
+        QCOMPARE(Thumbnails::thumbnail(d + "/good.dat", "text/x-cargohatch-test", 64).pixelColor(10, 10), QColor(Qt::red));
+        QVERIFY(Thumbnails::thumbnail(d + "/bad.dat", "text/x-cargohatch-test", 64).isNull());
+        QCOMPARE(read(d + "/runs").count('\n'), 2);
+        // Neither runs the thumbnailer again: one is kept, one failed.
+        QVERIFY(!Thumbnails::thumbnail(d + "/good.dat", "text/x-cargohatch-test", 64).isNull());
+        QVERIFY(Thumbnails::thumbnail(d + "/bad.dat", "text/x-cargohatch-test", 64).isNull());
+        QCOMPARE(read(d + "/runs").count('\n'), 2);
+        Thumbnails::setThumbnailers(false);
+        QVERIFY(!Thumbnails::canMake("text/x-cargohatch-test"));
+        Thumbnails::setThumbnailers(true);
+        QVERIFY(Thumbnails::cacheSize() > 0);
+        QVERIFY(Thumbnails::clearCache());
+        QVERIFY(!QFileInfo::exists(cached));
     }
 
     void preferencesWindowChangesSettings()
