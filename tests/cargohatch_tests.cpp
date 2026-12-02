@@ -104,6 +104,8 @@
 #include "listerstate.h"
 #include "savedsets.h"
 #include "mainwindow.h"
+#include "findpanel.h"
+#include "utilitypanel.h"
 #include "tabbar.h"
 #include "tabsizedialog.h"
 #include "mountwatcher.h"
@@ -129,6 +131,17 @@ using Role = FileDisplay::Role;
 
 // Writes an archive of `files` (a name ending in / is a folder) in the
 // given libarchive format, compressed by `filter` if given (ARC-01 tests).
+// The items a search finds in `folder`, by their paths inside it, sorted.
+static QStringList foundNames(FindQuery query, const QString &folder)
+{
+    query.folders = {folder};
+    QStringList names;
+    for (const FindResult &r : Finder::findAll(query))
+        names << r.path().mid(folder.size() + 1);
+    names.sort();
+    return names;
+}
+
 static bool makeArchive(const QString &path, const char *format, const QList<QPair<QString, QByteArray>> &files,
                         const char *filter = nullptr, const char *password = nullptr,
                         const char *encryption = "aes256")
@@ -9369,6 +9382,202 @@ private slots:
         QTRY_VERIFY(!QFileInfo::exists(base + "/doomed"));
         QVERIFY(!w.deletePaths({QDir::homePath()}, true));
         QVERIFY(!w.deletePaths({"/"}, true));
+    }
+
+    // --- Find (FIND-01, FIND-03, FIND-06, LST-11) -------------------------
+
+    void findFilesMatchesNames()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir(d).mkpath("Holiday Photos/beach");
+        QDir(d).mkpath("node_modules/photos");
+        QDir(d).mkpath(".cache/photos");
+        write(d + "/Holiday Photos/beach/photo 1.JPG", "x");
+        write(d + "/Résumé.txt", "x");
+        write(d + "/report 2024.pdf", "x");
+        write(d + "/2024 tax report.ods", "x");
+        write(d + "/node_modules/photos/a.js", "x");
+        FindQuery q;
+        // Every word, in any order, any case.
+        q.name = "report 2024";
+        QCOMPARE(foundNames(q, d), QStringList({"2024 tax report.ods", "report 2024.pdf"}));
+        q.nameMode = FindQuery::NameMode::AnyWord;
+        q.name = "tax résumé";
+        // Accents are ignored by default, in the name and in what's typed.
+        QCOMPARE(foundNames(q, d), QStringList({"2024 tax report.ods", "Résumé.txt"}));
+        q.ignoreAccents = false;
+        q.name = "resume";
+        QCOMPARE(foundNames(q, d), QStringList());
+        q = {};
+        q.nameMode = FindQuery::NameMode::Wildcards;
+        q.name = "*.jpg; *.pdf";
+        QCOMPARE(foundNames(q, d), QStringList({"Holiday Photos/beach/photo 1.JPG", "report 2024.pdf"}));
+        q.nameCase = true;
+        QCOMPARE(foundNames(q, d), QStringList({"report 2024.pdf"}));
+        q = {};
+        q.nameMode = FindQuery::NameMode::Regex;
+        q.name = "^\\d{4} ";
+        QCOMPARE(foundNames(q, d), QStringList({"2024 tax report.ods"}));
+        q.name = "([";
+        q.folders = {d};
+        QVERIFY(!q.error().isEmpty());
+        // Folders and files apart; names left out aren't gone into; hidden
+        // folders are left alone unless asked for.
+        q = {};
+        q.name = "photo";
+        QCOMPARE(foundNames(q, d), QStringList({"Holiday Photos", "Holiday Photos/beach/photo 1.JPG",
+                                                "node_modules/photos"}));
+        q.kind = FindQuery::Kind::Folders;
+        q.exclude = "node_modules; *.tmp";
+        QCOMPARE(foundNames(q, d), QStringList({"Holiday Photos"}));
+        q.hidden = true;
+        QCOMPARE(foundNames(q, d), QStringList({".cache/photos", "Holiday Photos"}));
+        q.kind = FindQuery::Kind::Files;
+        q.hidden = false;
+        QCOMPARE(foundNames(q, d), QStringList({"Holiday Photos/beach/photo 1.JPG"}));
+        q.subfolders = false;
+        QCOMPARE(foundNames(q, d), QStringList());
+        // An empty name finds everything there.
+        q = {};
+        q.subfolders = false;
+        QCOMPARE(foundNames(q, d).size(), 5);
+        q.folders = {};
+        QVERIFY(!q.error().isEmpty());
+    }
+
+    void findLooksInsideFiles()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        write(d + "/a.txt", "The quick brown fox");
+        write(d + "/b.txt", "quickly, a FOX");
+        write(d + "/c.md", "nothing here");
+        // Across the join between two pieces read.
+        QByteArray big((1 << 20) - 3, 'x');
+        big += "needle in the haystack";
+        write(d + "/big.log", big);
+        FindQuery q;
+        q.text = "quick";
+        QCOMPARE(foundNames(q, d), QStringList({"a.txt", "b.txt"}));
+        q.textWholeWords = true;
+        QCOMPARE(foundNames(q, d), QStringList({"a.txt"}));
+        q.textWholeWords = false;
+        q.text = "fox";
+        q.textCase = true;
+        QCOMPARE(foundNames(q, d), QStringList({"a.txt"}));
+        q.textCase = false;
+        q.text = "brown nothing";
+        QCOMPARE(foundNames(q, d), QStringList());
+        q.textAnyWord = true;
+        QCOMPARE(foundNames(q, d), QStringList({"a.txt", "c.md"}));
+        q = {};
+        q.text = "q[a-z]+ly";
+        q.textRegex = true;
+        QCOMPARE(foundNames(q, d), QStringList({"b.txt"}));
+        q = {};
+        q.text = "needle in the";
+        QCOMPARE(foundNames(q, d), QStringList({"big.log"}));
+        // With a name too.
+        q.text = "fox";
+        q.nameMode = FindQuery::NameMode::Wildcards;
+        q.name = "a*";
+        QCOMPARE(foundNames(q, d), QStringList({"a.txt"}));
+    }
+
+    void findLooksInsideArchives()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QVERIFY(makeArchive(d + "/box.zip", "zip",
+                            {{"docs/", {}}, {"docs/invoice.txt", "pay me"}, {"photos/invoice.jpg", "x"}}));
+        FindQuery q;
+        q.name = "invoice";
+        QCOMPARE(foundNames(q, d), QStringList());
+        q.archives = true;
+        QCOMPARE(foundNames(q, d), QStringList({"box.zip/docs/invoice.txt", "box.zip/photos/invoice.jpg"}));
+        q.text = "pay";
+        QCOMPARE(foundNames(q, d), QStringList({"box.zip/docs/invoice.txt"}));
+        // Starting inside one.
+        q = {};
+        q.name = "invoice";
+        QCOMPARE(foundNames(q, d + "/box.zip/docs"), QStringList({"invoice.txt"}));
+    }
+
+    void findPanelSearchesAndActs()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir(d).mkpath("sub");
+        write(d + "/sub/plan one.txt", "x");
+        write(d + "/plan two.txt", "x");
+        write(d + "/other.txt", "x");
+        QSettings settings(d + "/c.conf", QSettings::IniFormat);
+        MainWindow w(d, &settings);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QVERIFY(!w.isUtilityShown());
+        FindPanel *panel = w.findFiles();
+        QVERIFY(w.isUtilityShown());
+        QCOMPARE(panel->query().folders, QStringList({d}));
+        QTRY_VERIFY(panel->findChild<QComboBox *>("findName")->lineEdit()->hasFocus());
+        panel->findChild<QComboBox *>("findName")->setCurrentText("plan");
+        QSignalSpy done(panel, &FindPanel::searchFinished);
+        QVERIFY(panel->find());
+        QTRY_COMPARE(done.size(), 1);
+        QStringList found = panel->resultPaths();
+        found.sort();
+        QCOMPARE(found, QStringList({d + "/plan two.txt", d + "/sub/plan one.txt"}));
+        QVERIFY(panel->statusText().contains("2 found"));
+        // The name is remembered, and the search is there next time.
+        QCOMPARE(settings.value("find/names").toStringList(), QStringList({"plan"}));
+        {
+            FindPanel again(&settings);
+            QCOMPARE(again.query(), panel->query());
+        }
+        // Saved searches.
+        panel->savePreset("Plans");
+        panel->findChild<QComboBox *>("findName")->setCurrentText("other");
+        QCOMPARE(panel->presets(), QStringList({"Plans"}));
+        QVERIFY(panel->loadPreset("Plans"));
+        QCOMPARE(panel->query().name, QString("plan"));
+        panel->deletePreset("Plans");
+        QVERIFY(panel->presets().isEmpty());
+        // Errors say what's wrong.
+        panel->findChild<QLineEdit *>("findFolder")->setText(d + "/nowhere");
+        QVERIFY(!panel->find());
+        QVERIFY(panel->statusText().contains("nowhere"));
+        panel->setFolder(d);
+
+        // Enter on a folder goes there; Show in Folder picks the item out.
+        QTreeView *view = panel->resultsView();
+        auto selectRow = [&](const QString &path) {
+            const int row = int(panel->resultPaths().indexOf(path));
+            QVERIFY(row >= 0);
+            view->setCurrentIndex(view->model()->index(row, 0));
+            view->selectionModel()->select(view->model()->index(row, 0),
+                                           QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+        };
+        selectRow(d + "/sub/plan one.txt");
+        view->setFocus();
+        QTest::keyClick(view, Qt::Key_Return, Qt::ControlModifier);
+        QTRY_COMPARE(w.activeTab()->currentPath(), d + "/sub");
+        QTRY_COMPARE(w.activeTab()->selectedPaths(), QStringList({d + "/sub/plan one.txt"}));
+        // Delete in the list deletes the found item, not the tab's
+        // selection, and takes it off the list.
+        TabOptions options = w.tabOptions();
+        options.confirmDelete = false;
+        w.setTabOptions(options);
+        selectRow(d + "/plan two.txt");
+        QTest::keyClick(view, Qt::Key_Delete, Qt::ShiftModifier);
+        QTRY_VERIFY(!QFileInfo::exists(d + "/plan two.txt"));
+        QVERIFY(QFileInfo::exists(d + "/sub/plan one.txt"));
+        QTRY_COMPARE(panel->resultPaths(), QStringList({d + "/sub/plan one.txt"}));
+        // Closing the panel is remembered with the window.
+        QCOMPARE(w.state().utility.page, QString("find"));
+        QVERIFY(w.state().utility.shown);
+        w.setUtilityShown(false);
+        QVERIFY(!w.state().utility.shown);
     }
 
     void preferencesWindowChangesSettings()

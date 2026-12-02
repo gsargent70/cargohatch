@@ -77,6 +77,8 @@
 #include "theme.h"
 #include "renamedialog.h"
 #include "viewerpane.h"
+#include "utilitypanel.h"
+#include "findpanel.h"
 
 // Choices for switching to a tab files are dragged over (TAB-17), in
 // milliseconds.
@@ -122,7 +124,7 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
             updatePreview();
         updateChrome();
     });
-    setCentralWidget(m_viewSplit);
+    createUtilityPanel();
     createTrees();
     m_favoritesBar = new FavoritesBar(this, this);
     addToolBar(Qt::TopToolBarArea, m_favoritesBar);
@@ -296,6 +298,10 @@ void MainWindow::applyState(const ListerState &state) {
         setNavigationLock(true);
     placeViewer();
     setViewerShown(state.viewer.shown);
+    m_utilitySize = state.utility.size;
+    if (!state.utility.page.isEmpty())
+        m_utility->showPage(state.utility.page);
+    setUtilityShown(state.utility.shown);
 }
 
 ListerState MainWindow::state() const {
@@ -310,6 +316,9 @@ ListerState MainWindow::state() const {
     s.viewer.below = m_viewerBelow;
     s.viewer.size = m_viewerShown ? (m_viewerBelow ? m_viewer->height() : m_viewer->width()) : m_viewerSize;
     s.viewer.locked = m_viewer->isLocked();
+    s.utility.shown = m_utilityShown;
+    s.utility.size = m_utilityShown && m_utility->isVisible() ? m_utility->height() : m_utilitySize;
+    s.utility.page = m_utility->currentPage();
     s.layoutName = m_layoutName;
     s.navLock = m_navLock;
     for (int t = 0; t < 3; ++t) {
@@ -771,6 +780,8 @@ void MainWindow::createActions() {
     // SEL-11. Typing a name in the list starts it.
     m_findNext = action(m_editMenu, {QKeySequence(Qt::Key_F3)}, [this] { activeTab()->findStep(1); });
     m_findPrevious = action(m_editMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F3)}, [this] { activeTab()->findStep(-1); });
+    // FIND-01.
+    m_findFiles = action(m_editMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F)}, [this] { findFiles(); });
 
     // View: how the list looks, and how the window is laid out.
     // View modes (VIEW-01), Ctrl+1 to Ctrl+7 in menu order.
@@ -831,6 +842,8 @@ void MainWindow::createActions() {
     }
     m_showViewer = action(m_viewMenu, {QKeySequence(Qt::Key_F11)}, [this] { setViewerShown(!m_viewerShown); });
     m_showViewer->setCheckable(true);
+    m_showUtility = action(m_viewMenu, {}, [this] { setUtilityShown(!m_utilityShown); });
+    m_showUtility->setCheckable(true);
     m_viewerLayoutMenu = m_viewMenu->addMenu(QString());
     auto *viewerGroup = new QActionGroup(this);
     m_viewerBeside = action(m_viewerLayoutMenu, {}, [this] { setViewerBelow(false); });
@@ -1988,6 +2001,7 @@ void MainWindow::updateChrome() {
     syncTrees();
     m_showTree->setChecked(m_treeShown);
     m_showViewer->setChecked(m_viewerShown);
+    m_showUtility->setChecked(m_utilityShown);
     updatePreview();
     m_viewerBeside->setChecked(!m_viewerBelow);
     m_viewerBelowAction->setChecked(m_viewerBelow);
@@ -2286,6 +2300,8 @@ void MainWindow::retranslate() {
     m_reselect->setText(tr("Reselect Previous"));
     m_selectMatching->setText(tr("Select Matching…"));
     m_findNext->setText(tr("Find Next"));
+    m_findFiles->setText(tr("Find Files…"));
+    m_utility->setPageTitle(QStringLiteral("find"), tr("Find"));
     m_findPrevious->setText(tr("Find Previous"));
 
     m_viewMenu->setTitle(tr("&View"));
@@ -2304,6 +2320,7 @@ void MainWindow::retranslate() {
     m_showTree->setText(tr("Folder Tree"));
     m_tabBarMenu->setTitle(tr("Tab Position"));
     m_showViewer->setText(tr("Viewer Pane"));
+    m_showUtility->setText(tr("Utility Panel"));
     updateQuickShowText();
     m_viewerLayoutMenu->setTitle(tr("Viewer Pane Layout"));
     m_viewerBeside->setText(tr("Beside the Files"));
@@ -4115,6 +4132,132 @@ void MainWindow::setViewerShown(bool shown) {
         updatePreview();
     }
     updateChrome();
+}
+
+void MainWindow::createUtilityPanel() {
+    m_utilitySplit = new QSplitter(Qt::Vertical, this);
+    m_utilitySplit->setChildrenCollapsible(false);
+    m_utilitySplit->setHandleWidth(4);
+    m_utilitySplit->addWidget(m_viewSplit);
+    m_utility = new UtilityPanel(m_utilitySplit);
+    m_utilitySplit->addWidget(m_utility);
+    m_utilitySplit->setStretchFactor(0, 1);
+    m_utilitySplit->setStretchFactor(1, 0);
+    m_utility->hide();
+    setCentralWidget(m_utilitySplit);
+    connect(m_utility, &UtilityPanel::closeRequested, this, [this] { setUtilityShown(false); });
+
+    m_findPanel = new FindPanel(m_settings, m_utility);
+    m_utility->addPage(QStringLiteral("find"), m_findPanel);
+    connect(m_findPanel, &FindPanel::openRequested, this, &MainWindow::openFound);
+    connect(m_findPanel, &FindPanel::revealRequested, this, [this](const QString &path) {
+        if (FolderTab *tab = activeTab())
+            tab->reveal(path);
+    });
+    connect(m_findPanel, &FindPanel::copyRequested, this, [this](QStringList paths, bool cut) {
+        if (Archives::isInside(paths.first())) {
+            QString error;
+            QApplication::setOverrideCursor(Qt::WaitCursor);
+            paths = FileOperation::extractForHandOff(paths, FileOperation::kHandOffLimit, &error);
+            QApplication::restoreOverrideCursor();
+            if (!error.isEmpty() || paths.isEmpty()) {
+                activeTab()->showError(error.isEmpty() ? tr("Nothing could be taken out of the archive.") : error);
+                return;
+            }
+            cut = false;
+        }
+        FileClipboard::instance()->setFiles(paths, cut);
+        showBriefly(cut ? tr("Cut %n items: paste them in a folder to move them.", nullptr, int(paths.size()))
+                        : tr("Copied %n items.", nullptr, int(paths.size())));
+    });
+    connect(m_findPanel, &FindPanel::copyPathsRequested, this, [this](const QStringList &paths) {
+        FileClipboard::instance()->setText(paths.join('\n'));
+        showBriefly(tr("Copied the paths of %n items.", nullptr, int(paths.size())));
+    });
+    connect(m_findPanel, &FindPanel::propertiesRequested, this, [this](const QStringList &paths) { showProperties(paths); });
+    connect(m_findPanel, &FindPanel::deleteRequested, this, [this](const QStringList &paths, bool reverse) {
+        OperationRunner *runner = deletePaths(paths, reverse);
+        if (!runner)
+            return;
+        // What went is taken out of the list.
+        QPointer<FindPanel> panel = m_findPanel;
+        connect(runner, &OperationRunner::finished, this, [panel, paths] {
+            QStringList gone;
+            for (const QString &path : paths)
+                if (!QFileInfo::exists(path) && !QFileInfo(path).isSymLink())
+                    gone << path;
+            if (panel)
+                panel->forget(gone);
+        });
+    });
+}
+
+void MainWindow::setUtilityShown(bool shown) {
+    if (shown == m_utilityShown && m_utility->isHidden() == !shown)
+        return;
+    if (!shown) {
+        if (m_utility->isVisible())
+            m_utilitySize = m_utility->height();
+        if (m_utility->isAncestorOf(QApplication::focusWidget()))
+            activeTab()->setFocus();
+    }
+    m_utilityShown = shown;
+    m_utility->setVisible(shown);
+    if (shown) {
+        const int total = m_utilitySplit->height();
+        const int size = m_utilitySize > 0 ? m_utilitySize : qMax(fontMetrics().lineSpacing() * 15, total / 3);
+        if (total > 2 * size)
+            m_utilitySplit->setSizes({total - size, size});
+    }
+    updateChrome();
+}
+
+FindPanel *MainWindow::findFiles() {
+    if (FolderTab *tab = activeTab(); tab && !m_findPanel->isSearching())
+        m_findPanel->setFolder(tab->currentPath());
+    m_utility->showPage(QStringLiteral("find"));
+    setUtilityShown(true);
+    m_findPanel->focusName();
+    return m_findPanel;
+}
+
+void MainWindow::openFound(const QStringList &paths) {
+    FolderTab *tab = activeTab();
+    if (!tab || paths.isEmpty())
+        return;
+    QStringList files, inArchives;
+    QString folder;
+    for (const QString &path : paths) {
+        QString archive, inner;
+        const bool inside = Archives::split(path, &archive, &inner) && !inner.isEmpty();
+        bool isDir = false;
+        if (inside) {
+            bool found = false;
+            isDir = Archives::entry(archive, inner, &found).isDir;
+        } else {
+            isDir = QFileInfo(path).isDir();
+        }
+        if (isDir) {
+            if (folder.isEmpty())
+                folder = path;
+        } else if (inside) {
+            inArchives << path;
+        } else {
+            files << path;
+        }
+    }
+    if (files.size() + inArchives.size() > kOpenWithoutAsking &&
+        QMessageBox::question(this, tr("Open"), tr("Open %n items?", "", int(files.size() + inArchives.size()))) !=
+            QMessageBox::Yes)
+        return;
+    QStringList failed;
+    FolderTab::openFiles(files, &failed);
+    if (!failed.isEmpty())
+        tab->showError(tr("Couldn't open %1.").arg(failed.join(", ")));
+    if (!inArchives.isEmpty())
+        openFromArchive(tab, inArchives);
+    if (!folder.isEmpty())
+        tab->openPath(folder);
 }
 
 void MainWindow::setViewerBelow(bool below) {

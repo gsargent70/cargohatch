@@ -13,6 +13,24 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### LST-11, FIND-01, FIND-03, FIND-06: finding files (unreleased)
+
+- [ ] Ctrl+Shift+F in your home folder, look for a word you know is in some
+      file names: results appear while it searches, and Stop stops it.
+- [ ] Look for some text inside your documents (Containing), with and
+      without Whole Words Only: the files listed really have it.
+- [ ] Tick Inside archives and look for a file you know is in a zip in
+      Downloads; double-click it to open it.
+- [ ] Search your home folder with This drive only ticked: no network
+      drives or phones are gone into (it should stay quick).
+- [ ] Drag a few results into a folder on the other side, and into another
+      program (an email, say).
+- [ ] Ctrl+Enter on a result shows it in its folder; Delete on a result
+      moves it to the trash and takes it off the list, while the files in
+      the tab stay as they were.
+- [ ] Save a search, close CargoHatch, open it again and pick the saved
+      search; resize the panel and check its height comes back.
+
 ### FAV-02, FAV-03, FAV-04: recent and frequent folders (v0.8.0)
 
 - [ ] Work for a while, then open Go → Recent Folders: the folders you

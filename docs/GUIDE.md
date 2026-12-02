@@ -1073,6 +1073,45 @@ Extensions** and **Regular Expression**, and **Make These the Defaults**.
 when you press Enter), **Select the First Match**, and **Clear When Changing
 Folders**.
 
+### Finding files
+
+**Edit → Find Files…** (Ctrl+Shift+F) opens the Find page of the utility
+panel, along the bottom of the window, set to look in the folder you're
+in. **View → Utility Panel** shows or hides the panel, and it's remembered
+with the window.
+
+- **Name**: words that must all be in the name, in any order, whatever
+  their case and accents (`report 2024` finds "2024 tax report.ods"). The
+  list beside it can take **any of the words** instead, **wildcards** that
+  match the whole name (`*.jpg; *.png`), or a **regular expression**. Left
+  empty, any name will do. The names you looked for are in its list.
+- **Match case**, **Ignore accents**, and **Files only** or **Folders
+  only**.
+- **Containing**: text the file must have in it, read as UTF-8. Its
+  **Options** are **Regular Expression**, **Match Case**, **Whole Words
+  Only** and **Any of the Words**. Only files are searched for text.
+- **Look in**: a folder, typed (with completion) or chosen with
+  **Browse…**. It can be a folder inside an archive.
+- **Subfolders**, **Inside archives** (searching inside the zip, 7z and tar
+  archives it comes across), **Hidden items**, and **This drive only**,
+  which doesn't go into other drives mounted inside the folder, such as
+  network drives.
+- **Leave out**: names to skip, separated by `;`, like `node_modules;
+  *.tmp`. Folders with those names aren't gone into.
+
+Enter in any of the fields, or **Find**, starts the search; **Stop** ends
+it. The results list on the right as they're found, with their folder,
+size and date; click a heading to sort by it. Double-click or Enter opens
+an item (a folder opens in the active tab), and Ctrl+Enter shows it in its
+folder there. Right-click for **Copy**, **Cut** and **Copy Full Paths**
+(then paste anywhere), **Move to Trash**, **Delete Permanently…**,
+**Remove from the List** and **Properties**. Items can be dragged out of
+the list to a folder or another program.
+
+**Saved Searches** keeps a search under a name: **Save This Search…**, then
+pick it from the menu to fill in the page again, or **Delete** it. The
+last search is filled in each time the panel opens.
+
 ## Copying and moving
 
 ### To the other side, or anywhere

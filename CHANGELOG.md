@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Edit → Find Files… (Ctrl+Shift+F) looks for files and folders by name,
+  and by the text inside them, in the folder you're in and the folders
+  below it, inside archives too if you like. It opens in the new utility
+  panel along the bottom of the window (View → Utility Panel). The results
+  list as they're found: open them, show them in their folder, copy, cut,
+  delete or drag them out. Searches can be saved by name, and names to
+  leave out (like `node_modules`) skip whole folders.
+
 ## 0.8.0 (2026-12-02)
 
 Everyday file work and settings: a Properties window with permissions and

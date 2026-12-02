@@ -101,6 +101,9 @@ still change between versions.
   wildcards or a regular expression.
 - Select by pattern (Ctrl+S), invert the selection, or get back the selection
   from before the last command.
+- Find files (Ctrl+Shift+F) by name and by the text inside them, through
+  folders below and inside archives, in a panel along the bottom of the
+  window. Save searches you repeat.
 
 **Fits in**
 - Follows the Omarchy theme as it changes, and the theme's accent outlines
@@ -182,6 +185,7 @@ CargoHatch is written in C++17 with Qt 6 Widgets and built with qmake.
 | Ctrl+S | Select by pattern |
 | Typing in the list | Find a name; F3 and Shift+F3 for the next and previous match |
 | Ctrl+F | Filter bar |
+| Ctrl+Shift+F | Find files |
 | Ctrl+H | Show hidden files |
 | Ctrl+1 … Ctrl+7 | View modes |
 | Ctrl+T, Ctrl+W | New tab, close tab |

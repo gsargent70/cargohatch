@@ -52,6 +52,9 @@ void ListerState::save(QSettings &settings, const QString &group, bool tabsOnly)
         settings.setValue("viewer/below", viewer.below);
         settings.setValue("viewer/size", viewer.size);
         settings.setValue("viewer/locked", viewer.locked);
+        settings.setValue("utility/shown", utility.shown);
+        settings.setValue("utility/size", utility.size);
+        settings.setValue("utility/page", utility.page);
         if (layoutName.isEmpty())
             settings.remove("layoutName");
         else
@@ -106,6 +109,9 @@ ListerState ListerState::load(QSettings &settings, const QString &group) {
     state.viewer.below = settings.value("viewer/below", false).toBool();
     state.viewer.size = qMax(0, settings.value("viewer/size", 0).toInt());
     state.viewer.locked = settings.value("viewer/locked", false).toBool();
+    state.utility.shown = settings.value("utility/shown", false).toBool();
+    state.utility.size = qMax(0, settings.value("utility/size", 0).toInt());
+    state.utility.page = settings.value("utility/page").toString();
     state.layoutName = settings.value("layoutName").toString();
     state.navLock = settings.value("navLock", false).toBool();
     state.active = qBound(0, settings.value("active", 0).toInt(), 1);

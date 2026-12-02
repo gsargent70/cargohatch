@@ -19,6 +19,8 @@ class FolderPicker;
 class FolderTab;
 class FolderTree;
 class ViewerPane;
+class UtilityPanel;
+class FindPanel;
 class QuickShow;
 class ImageViewer;
 class ListerManager;
@@ -351,6 +353,14 @@ public slots:
     void showShortcuts();
     // CFG-17: the user guide, beside the window.
     void showGuide();
+    // LST-11: the panel along the bottom, for Find and the like.
+    bool isUtilityShown() const { return m_utilityShown; }
+    void setUtilityShown(bool shown);
+    UtilityPanel *utilityPanel() const { return m_utility; }
+    // FIND-01: the panel's Find page, set to look in the active folder,
+    // with the keyboard in the name.
+    FindPanel *findFiles();
+    FindPanel *findPanel() const { return m_findPanel; }
     // CFG-01: the preferences window, opened at `page` if given.
     void showPreferences(const QString &page = {});
     // FAV-04: forgetting what's been done. The folders visited (recent and
@@ -543,7 +553,17 @@ private:
     QPointer<ShortcutsDialog> m_shortcutsDialog;
     QAction *m_guide = nullptr;
     QPointer<GuideWindow> m_guideWindow;
-    QAction *m_filterBar, *m_findNext, *m_findPrevious;
+    QAction *m_filterBar, *m_findNext, *m_findPrevious, *m_findFiles, *m_showUtility;
+    // LST-11: the utility panel, below the files and the viewer pane.
+    QSplitter *m_utilitySplit;
+    UtilityPanel *m_utility;
+    FindPanel *m_findPanel;
+    bool m_utilityShown = false;
+    int m_utilitySize = 0;
+    void createUtilityPanel();
+    // Opens items found in the panel: files in their applications, a
+    // folder in the active tab.
+    void openFound(const QStringList &paths);
     QMenu *m_aliasMenu, *m_completionMenu;
     FolderPicker *folderPicker() const;
     void fillAliasMenu();

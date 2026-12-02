@@ -69,6 +69,14 @@ struct ListerState {
         bool locked = false;
     };
     Viewer viewer;
+    // LST-11: the utility panel below everything, its height (0 for the
+    // default), and the page it shows ("find").
+    struct Utility {
+        bool shown = false;
+        int size = 0;
+        QString page;
+    };
+    Utility utility;
 
     // The layout the window was opened from or saved in (LST-16), or empty.
     QString layoutName;
