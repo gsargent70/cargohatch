@@ -4,6 +4,7 @@
 
 #include <QFile>
 #include <QSet>
+#include <QStorageInfo>
 
 #include <cstring>
 #include <dirent.h>
@@ -29,7 +30,7 @@ void addArchive(const QString &archive, const QString &inner, bool isDir, Count 
         return;
     }
     for (const FileEntry &e : listing.entries) {
-        if (count.cancel)
+        if (count.stopped())
             return;
         if (e.isDir) {
             ++count.folders;
@@ -63,7 +64,7 @@ void addFolder(int fd, dev_t device, Walk &walk) {
         return;
     }
     while (dirent *d = readdir(dir)) {
-        if (walk.count.cancel)
+        if (walk.count.stopped())
             break;
         if (!strcmp(d->d_name, ".") || !strcmp(d->d_name, ".."))
             continue;
@@ -93,7 +94,7 @@ void addFolder(int fd, dev_t device, Walk &walk) {
 void add(const QStringList &paths, Count &count) {
     Walk walk{count, {}};
     for (const QString &path : paths) {
-        if (count.cancel)
+        if (count.stopped())
             break;
         QString archive, inner;
         if (Archives::split(path, &archive, &inner) && !inner.isEmpty()) {
@@ -128,6 +129,14 @@ void add(const QStringList &paths, Count &count) {
         addFolder(fd, st.st_dev, walk);
     }
     count.done = true;
+}
+
+bool isNetwork(const QString &folder) {
+    const QByteArray type = QStorageInfo(folder).fileSystemType().toLower();
+    for (const char *name : {"nfs", "cifs", "smb", "sshfs", "rclone", "davfs", "ceph", "9p", "afs", "gvfs", "glusterfs"})
+        if (type.contains(name))
+            return true;
+    return false;
 }
 
 } // namespace FolderSize

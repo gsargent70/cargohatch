@@ -9,6 +9,7 @@
 #include <QTimer>
 #include <QtConcurrent>
 
+#include "filemodel.h"
 #include "progresswindow.h"
 #include "replacedialog.h"
 
@@ -154,6 +155,14 @@ void OperationRunner::done() {
             box.setDetailedText(all.join('\n'));
         box.exec();
     }
+    // Folder sizes shown in lists that hold what changed are out of date
+    // (FCMD-10): the items themselves, and where they went.
+    QStringList touched = m_operation->sources();
+    const QString destination = m_operation->destination();
+    if (!destination.isEmpty())
+        for (const QString &source : m_operation->sources())
+            touched << destination + '/' + QFileInfo(source).fileName();
+    FileModel::noteChanged(touched);
     emit finished(m_operation);
     m_operation->deleteLater();
     deleteLater();

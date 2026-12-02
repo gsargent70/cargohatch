@@ -8063,6 +8063,102 @@ private slots:
         delete menu;
     }
 
+    void listAddsUpFolders()
+    {
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/big/inner");
+        QDir().mkpath(dir.path() + "/small");
+        write(dir.path() + "/big/inner/a.txt", QByteArray(3000, 'a'));
+        write(dir.path() + "/small/b.txt", "bb");
+        write(dir.path() + "/c.txt", "c");
+        FileModel model;
+        model.setFolder(dir.path());
+        QTRY_VERIFY(!model.isLoading());
+        const int big = model.rowOf("big"), small = model.rowOf("small");
+        QVERIFY(model.text(big, Column::Size).isEmpty());
+        QSignalSpy done(&model, &FileModel::foldersAddedUp);
+        model.addUpFolders({"small"});
+        QCOMPARE(model.text(small, Column::Size), QString("…"));
+        QVERIFY(done.wait());
+        QCOMPARE(model.text(small, Column::Size), QString("2 bytes"));
+        QCOMPARE(model.folderSize("small"), 2);
+        QVERIFY(model.text(big, Column::Size).isEmpty());
+        // Every folder, and they sort by size.
+        model.addUpFolders();
+        QTRY_VERIFY(!model.isAddingUp());
+        QCOMPARE(model.folderSize("big"), 3000);
+        QCOMPARE(model.entry(model.rowOf("big")).size, 3000);
+        FileSortProxy proxy(&model);
+        proxy.setFolderOrder(ViewFormat::FolderOrder::Mixed);
+        proxy.sort(int(Column::Size), Qt::DescendingOrder);
+        QCOMPARE(proxy.index(0, 0).data().toString(), QString("big"));
+        // A file added straight inside changes the folder's date, so reading
+        // the list again adds it up again.
+        write(dir.path() + "/small/more.txt", "12345");
+        model.refresh();
+        QTRY_COMPARE(model.folderSize("small"), 7);
+        // Deeper down it doesn't, so finished operations say so.
+        write(dir.path() + "/big/inner/more.txt", "12345");
+        QTest::qWait(500);
+        QCOMPARE(model.folderSize("big"), 3000);
+        FileModel::noteChanged({dir.path() + "/big/inner/more.txt"});
+        QTRY_COMPARE(model.folderSize("big"), 3005);
+        // Another folder forgets them.
+        model.setFolder(dir.path() + "/big");
+        QTRY_VERIFY(!model.isLoading());
+        QCOMPARE(model.folderSize("inner"), -1);
+    }
+
+    void listAddsUpFoldersAutomatically()
+    {
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/one");
+        write(dir.path() + "/one/a.txt", "abcd");
+        FileModel model;
+        FileModel::setAutoFolderSizes(true);
+        model.setFolder(dir.path());
+        QTRY_COMPARE(model.folderSize("one"), 4);
+        QDir().mkpath(dir.path() + "/two");
+        write(dir.path() + "/two/b.txt", "ab");
+        QTRY_COMPARE(model.folderSize("two"), 2);
+        FileModel::setAutoFolderSizes(false);
+        QDir().mkpath(dir.path() + "/three");
+        QTRY_VERIFY(model.rowOf("three") >= 0);
+        QTest::qWait(300);
+        QCOMPARE(model.folderSize("three"), -1);
+    }
+
+    void windowsAddUpFolders()
+    {
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/x");
+        QDir().mkpath(dir.path() + "/y");
+        write(dir.path() + "/x/a.txt", "aaa");
+        write(dir.path() + "/y/b.txt", "b");
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->selectNames({"x"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        w.addUpFolders();
+        QTRY_COMPARE(tab->model()->folderSize("x"), 3);
+        QCOMPARE(tab->model()->folderSize("y"), -1);
+        tab->selectNone();
+        w.addUpFolders();
+        QTRY_COMPARE(tab->model()->folderSize("y"), 1);
+        // Copying into a folder that has been added up adds it up again.
+        write(dir.path() + "/new.txt", "12345");
+        QTRY_COMPARE(tab->itemCount(), 3);
+        tab->selectNames({"new.txt"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        FileOperation *op = new FileOperation(FileOperation::Kind::Move, {dir.path() + "/new.txt"}, dir.path() + "/x");
+        OperationRunner *runner = OperationRunner::start(op, &w);
+        runner->setQuiet(true);
+        QTRY_COMPARE(tab->model()->folderSize("x"), 8);
+    }
+
     void windowsSendFilesByEmail()
     {
         QTemporaryDir dir;

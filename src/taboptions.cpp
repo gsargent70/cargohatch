@@ -121,6 +121,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.quickShowOnSpace = settings.value("viewer/quickShow", o.quickShowOnSpace).toBool();
     o.picturesInViewer = settings.value("imageViewer/openPictures", o.picturesInViewer).toBool();
     o.browseArchives = settings.value("archives/browse", o.browseArchives).toBool();
+    o.autoFolderSizes = settings.value("list/autoFolderSizes", o.autoFolderSizes).toBool();
     o.imageViewerEnlarge = settings.value("imageViewer/enlarge", o.imageViewerEnlarge).toBool();
     o.imageConverters = settings.value("viewer/converters").toStringList();
     o.useImageMagick = settings.value("viewer/imageMagick", o.useImageMagick).toBool();
@@ -250,6 +251,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("viewer/quickShow", quickShowOnSpace);
     settings.setValue("imageViewer/openPictures", picturesInViewer);
     settings.setValue("archives/browse", browseArchives);
+    settings.setValue("list/autoFolderSizes", autoFolderSizes);
     settings.setValue("imageViewer/enlarge", imageViewerEnlarge);
     settings.setValue("viewer/converters", imageConverters);
     settings.setValue("viewer/imageMagick", useImageMagick);

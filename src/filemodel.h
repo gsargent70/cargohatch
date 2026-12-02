@@ -10,6 +10,8 @@
 #include <QSet>
 #include <QTimer>
 
+#include <atomic>
+#include <memory>
 #include <optional>
 
 #include "viewformat.h"
@@ -68,6 +70,7 @@ public:
     static constexpr int FolderRole = Qt::UserRole + 2;
 
     explicit FileModel(QObject *parent = nullptr);
+    ~FileModel() override;
 
     QString folder() const { return m_folder; }
     // Clears the list and reads `path` in the background; loaded() follows.
@@ -102,6 +105,28 @@ public:
     // Image files show a preview this many pixels across; 0 for none.
     void setThumbnailSize(int size);
 
+    // FCMD-10: adds up the folders named, or every folder here if none are,
+    // on worker threads; each size shows in the Size column as it comes,
+    // and sorts. Sizes are kept until the folder changes or recount() says
+    // something inside changed.
+    void addUpFolders(const QStringList &names = {});
+    // Whether folders are still being added up.
+    bool isAddingUp() const { return !m_sizing.isEmpty(); }
+    // A folder's size here once added up, -1 before.
+    qint64 folderSize(const QString &name) const { return m_folderSizes.value(name, -1); }
+    // After files have changed at `paths`: adds up again the folders here
+    // that hold any of them and had been added up.
+    void recount(const QStringList &paths);
+    // Tells every list that files changed at `paths`, as a copy, move or
+    // delete finishes, so the folder sizes holding them are added up again.
+    static void noteChanged(const QStringList &paths);
+    // Whether every folder shown is added up without asking, except on
+    // network drives (off at first).
+    static void setAutoFolderSizes(bool on);
+    static bool autoFolderSizes();
+    // Adds up the folders not added up yet, if that's automatic.
+    void addUpIfAutomatic();
+
     // Reads `path` without touching the model; it runs on a worker thread.
     // A path inside an archive lists that folder of it (ARC-01); `error`, if
     // given, says why an archive couldn't be read.
@@ -133,6 +158,8 @@ signals:
     void loaded();
     // The list is up to date: nothing more is waiting to be read.
     void settled();
+    // Every folder asked for has been added up (FCMD-10).
+    void foldersAddedUp();
     // The folder couldn't be read: an archive that's damaged, say.
     void readFailed(const QString &message);
 
@@ -161,6 +188,10 @@ private:
     // Inside a compressed tar, each picture would mean reading the archive
     // from the start, so there are no thumbnails.
     bool m_noThumbnails = false;
+    // FCMD-10: added-up folder sizes by name, and the ones on their way.
+    QHash<QString, qint64> m_folderSizes;
+    QSet<QString> m_sizing;
+    std::shared_ptr<std::atomic<bool>> m_sizeCancel = std::make_shared<std::atomic<bool>>(false);
     QTimer m_refreshTimer;
     SortOptions m_sortOptions;
     QCollator m_collator;

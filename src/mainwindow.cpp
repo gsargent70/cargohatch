@@ -771,6 +771,7 @@ void MainWindow::createActions() {
         setTabOptions(options);
     });
     m_showHidden->setCheckable(true);
+    m_addUpFolders = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S)}, [this] { addUpFolders(); });
     m_filterBar = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_F)}, [this] { activeTab()->openFilterBar(); });
     m_viewMenu->addSeparator();
     m_showTree = action(m_viewMenu, {QKeySequence(Qt::Key_F9)}, [this] { setTreeShown(!m_treeShown); });
@@ -1104,6 +1105,7 @@ void MainWindow::createActions() {
     choice(m_completionMenu, &TabOptions::completePopup, QT_TR_NOOP("Show a List"));
     choice(m_completionMenu, &TabOptions::completeOnArrows, QT_TR_NOOP("Only When an Arrow Key Is Pressed"));
     choice(m_completionMenu, &TabOptions::completeLocalOnly, QT_TR_NOOP("Local Drives Only"));
+    choice(m_settingsMenu, &TabOptions::autoFolderSizes, QT_TR_NOOP("Add Up Folder Sizes Automatically"));
     m_settingsMenu->addSeparator();
     m_tabSettingsMenu = m_settingsMenu->addMenu(QString());
     m_optNewTabButton = option(m_tabSettingsMenu, &TabOptions::newTabButton);
@@ -1323,6 +1325,7 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     m_quickShow->pane()->setExclusions(options.viewerExclusions, options.viewerSkipNetwork);
     ImageFormats::setConverters(ImageFormats::parse(options.imageConverters), options.useImageMagick);
     FolderTab::setBrowseArchives(options.browseArchives);
+    FileModel::setAutoFolderSizes(options.autoFolderSizes);
     updateQuickShowText();
     if (m_imageViewer)
         m_imageViewer->setEnlarge(options.imageViewerEnlarge);
@@ -2184,6 +2187,7 @@ void MainWindow::retranslate() {
     m_saveFormat->setText(tr("Make This Format the Default"));
     m_resetFormat->setText(tr("Go Back to the Default Format"));
     m_showHidden->setText(tr("Show Hidden Files"));
+    m_addUpFolders->setText(tr("Add Up Folder Sizes"));
     m_filterBar->setText(tr("Filter Bar"));
     m_showTree->setText(tr("Folder Tree"));
     m_tabBarMenu->setTitle(tr("Tab Position"));
@@ -4263,6 +4267,7 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         menu->addSeparator();
         menu->addAction(m_filterBar);
         menu->addAction(m_showHidden);
+        menu->addAction(m_addUpFolders);
         menu->addSeparator();
         menu->addAction(m_addFavorite);
         connect(menu->addAction(tr("Folder Properties")), &QAction::triggered, this,
@@ -4342,6 +4347,20 @@ QMenu *MainWindow::contextMenu(bool onItems) {
     menu->addSeparator();
     connect(menu->addAction(m_properties->text()), &QAction::triggered, this, [this, paths] { showProperties(paths); });
     return menu;
+}
+
+void MainWindow::addUpFolders() {
+    FolderTab *tab = activeTab();
+    QStringList names;
+    FileModel *model = tab->model();
+    for (const QString &path : tab->selectedPaths()) {
+        const int row = model->rowOf(QFileInfo(path).fileName());
+        if (row >= 0 && model->entry(row).isDir)
+            names << model->entry(row).name;
+    }
+    model->addUpFolders(names);
+    if (!tab->model()->isAddingUp())
+        tab->showError(tr("There are no folders here to add up."));
 }
 
 PropertiesDialog *MainWindow::showProperties(QStringList paths) {

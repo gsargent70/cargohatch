@@ -190,6 +190,9 @@ struct TabOptions {
     bool picturesInViewer = false;
     // ARC-01: opening an archive goes into it, as a folder.
     bool browseArchives = true;
+    // FCMD-10: folders in the list are added up without asking (not on
+    // network drives).
+    bool autoFolderSizes = false;
     bool imageViewerEnlarge = false;
     // VWR-08: "extensions: command" lines, and whether ImageMagick reads
     // the pictures nothing else can.

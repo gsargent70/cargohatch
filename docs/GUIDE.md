@@ -734,6 +734,22 @@ patterns for files and for folders, such as `*.bak;*~` or
 `__pycache__;node_modules`, as wildcards or regular expressions. It also
 turns the hiding of dotfiles and `.hidden` names on and off.
 
+### Folder sizes
+
+The Size column leaves folders blank until they're added up, as that means
+reading everything inside them. **View → Add Up Folder Sizes**
+(Ctrl+Shift+S) adds up the selected folders, or every folder in the list
+when no folder is selected. Each shows "…" while it's counted and its size
+once done, and sorting by size then puts folders in order too, unless
+**View → Sort By → Keep Folders in Name Order** is on.
+
+**Settings → Add Up Folder Sizes Automatically** adds up every folder you
+see, as soon as the list is shown, except on network drives, where it would
+mean a long wait. Sizes stay while you're in the folder, and are added up
+again when a copy, move or delete changes what's in them, or when the list
+is reloaded and a folder has changed. They skip other drives mounted inside,
+as Properties does.
+
 ### Properties
 
 **File → Properties** (Alt+Enter), or **Properties** at the bottom of the

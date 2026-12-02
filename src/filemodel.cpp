@@ -9,10 +9,13 @@
 #include <QLocale>
 #include <QMimeDatabase>
 #include <QPainter>
+#include <QPointer>
+#include <QThreadPool>
 #include <QtConcurrent/QtConcurrentRun>
 
 #include "archives.h"
 #include "fileclipboard.h"
+#include "foldersize.h"
 #include "imageformats.h"
 
 #include <grp.h>
@@ -58,7 +61,30 @@ bool FileEntry::sameAs(const FileEntry &o) const {
            ownerId == o.ownerId && groupId == o.groupId && mimeName == o.mimeName && linkTarget == o.linkTarget;
 }
 
+namespace {
+
+// Folders are added up two at a time, so a list of big ones doesn't swamp
+// the drive, and previews and thumbnails still get a turn.
+QThreadPool *sizePool() {
+    static QThreadPool *pool = [] {
+        auto *p = new QThreadPool;
+        p->setMaxThreadCount(2);
+        return p;
+    }();
+    return pool;
+}
+
+bool s_autoFolderSizes = false;
+
+QSet<FileModel *> &liveModels() {
+    static QSet<FileModel *> models;
+    return models;
+}
+
+} // namespace
+
 FileModel::FileModel(QObject *parent) : QAbstractTableModel(parent) {
+    liveModels().insert(this);
     m_collator.setCaseSensitivity(Qt::CaseInsensitive);
     m_collator.setNumericMode(true);
     // Changes on disk often come in bursts (a copy, an unpack), so they are
@@ -190,6 +216,10 @@ void FileModel::setFolder(const QString &path) {
     m_thumbnails.clear();
     m_thumbnailsPending.clear();
     ++m_thumbnailGeneration;
+    *m_sizeCancel = true;
+    m_sizeCancel = std::make_shared<std::atomic<bool>>(false);
+    m_folderSizes.clear();
+    m_sizing.clear();
     endResetModel();
     ++m_generation;
     m_stale = false;
@@ -239,7 +269,22 @@ void FileModel::startRead(bool merge) {
     }));
 }
 
-void FileModel::apply(const QList<FileEntry> &fresh, bool merge) {
+void FileModel::apply(const QList<FileEntry> &read, bool merge) {
+    // Folders keep the sizes added up for them (FCMD-10), unless what's
+    // directly inside changed, which changes the folder's date.
+    QList<FileEntry> fresh = read;
+    QStringList changed;
+    for (FileEntry &e : fresh) {
+        if (!e.isDir || !m_folderSizes.contains(e.name))
+            continue;
+        const int row = m_rows.value(e.name, -1);
+        if (merge && row >= 0 && m_entries.at(row).modified != e.modified) {
+            m_folderSizes.remove(e.name);
+            changed << e.name;
+            continue;
+        }
+        e.size = m_folderSizes.value(e.name);
+    }
     if (!merge) {
         beginResetModel();
         m_entries = fresh;
@@ -248,6 +293,7 @@ void FileModel::apply(const QList<FileEntry> &fresh, bool merge) {
             m_rows.insert(m_entries.at(i).name, i);
         endResetModel();
         emit loaded();
+        addUpIfAutomatic();
         return;
     }
 
@@ -299,6 +345,100 @@ void FileModel::apply(const QList<FileEntry> &fresh, bool merge) {
     m_rows.clear();
     for (int i = 0; i < m_entries.size(); ++i)
         m_rows.insert(m_entries.at(i).name, i);
+
+    // Folders whose contents changed are added up again.
+    if (!changed.isEmpty())
+        addUpFolders(changed);
+    addUpIfAutomatic();
+}
+
+
+FileModel::~FileModel() {
+    *m_sizeCancel = true;
+    liveModels().remove(this);
+}
+
+void FileModel::noteChanged(const QStringList &paths) {
+    for (FileModel *model : std::as_const(liveModels()))
+        model->recount(paths);
+}
+
+void FileModel::setAutoFolderSizes(bool on) {
+    const bool was = s_autoFolderSizes;
+    s_autoFolderSizes = on;
+    if (on && !was)
+        for (FileModel *model : std::as_const(liveModels()))
+            model->addUpIfAutomatic();
+}
+
+bool FileModel::autoFolderSizes() {
+    return s_autoFolderSizes;
+}
+
+void FileModel::addUpIfAutomatic() {
+    if (!s_autoFolderSizes || m_folder.isEmpty() || FolderSize::isNetwork(m_folder))
+        return;
+    QStringList names;
+    for (const FileEntry &e : std::as_const(m_entries))
+        if (e.isDir && !m_folderSizes.contains(e.name) && !m_sizing.contains(e.name))
+            names << e.name;
+    if (!names.isEmpty())
+        addUpFolders(names);
+}
+
+void FileModel::addUpFolders(const QStringList &wanted) {
+    QStringList names = wanted;
+    if (names.isEmpty())
+        for (const FileEntry &e : std::as_const(m_entries))
+            if (e.isDir)
+                names << e.name;
+    const QString folder = m_folder.endsWith('/') ? m_folder : m_folder + '/';
+    QPointer<FileModel> self = this;
+    for (const QString &name : std::as_const(names)) {
+        const int row = m_rows.value(name, -1);
+        if (row < 0 || !m_entries.at(row).isDir || m_sizing.contains(name))
+            continue;
+        m_sizing.insert(name);
+        emit dataChanged(index(row, int(Column::Size)), index(row, int(Column::Size)));
+        sizePool()->start([self, cancel = m_sizeCancel, path = folder + name, name] {
+            if (*cancel)
+                return;
+            FolderSize::Count count;
+            // Stops part way when the list moves to another folder.
+            count.stop = cancel.get();
+            FolderSize::add({path}, count);
+            const qint64 bytes = count.bytes;
+            QMetaObject::invokeMethod(qApp, [self, cancel, name, bytes] {
+                if (!self || *cancel)
+                    return;
+                self->m_sizing.remove(name);
+                const int row = self->m_rows.value(name, -1);
+                if (row < 0 || !self->m_entries.at(row).isDir)
+                    return;
+                self->m_folderSizes.insert(name, bytes);
+                self->m_entries[row].size = bytes;
+                emit self->dataChanged(self->index(row, 0), self->index(row, self->columnCount() - 1));
+                if (self->m_sizing.isEmpty())
+                    emit self->foldersAddedUp();
+            }, Qt::QueuedConnection);
+        });
+    }
+}
+
+void FileModel::recount(const QStringList &paths) {
+    const QString folder = m_folder.endsWith('/') ? m_folder : m_folder + '/';
+    QStringList again;
+    for (const QString &path : paths) {
+        if (!path.startsWith(folder))
+            continue;
+        const QString name = path.mid(folder.size()).section('/', 0, 0);
+        if (path.mid(folder.size()).contains('/') && m_folderSizes.contains(name) && !again.contains(name))
+            again << name;
+    }
+    for (const QString &name : std::as_const(again))
+        m_folderSizes.remove(name);
+    if (!again.isEmpty())
+        addUpFolders(again);
 }
 
 QString FileModel::filePath(int row) const {
@@ -511,7 +651,12 @@ QString FileModel::text(int row, Column column) const {
     switch (column) {
     case Column::Name: return e.name;
     case Column::Extension: return e.extension();
-    case Column::Size: return e.isDir ? QString() : sizeText(e.size);
+    case Column::Size:
+        if (e.isDir)
+            return m_folderSizes.contains(e.name) ? sizeText(m_folderSizes.value(e.name))
+                   : m_sizing.contains(e.name)    ? QStringLiteral("…")
+                                                  : QString();
+        return sizeText(e.size);
     case Column::Type: return typeName(e);
     case Column::Modified: return dateText(e.modified);
     case Column::Created: return dateText(e.created);

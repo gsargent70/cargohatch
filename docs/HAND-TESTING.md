@@ -13,6 +13,19 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FCMD-10: folder sizes (unreleased)
+
+- [ ] In your home folder, Ctrl+Shift+S with nothing selected: each folder
+      shows … then its size, the list stays usable meanwhile, and sorting by
+      Size puts the biggest first (with Keep Folders in Name Order off).
+- [ ] Turn on Settings → Add Up Folder Sizes Automatically and move around
+      a few folders, including a big one like ~/.cache: it keeps up, and
+      going to another folder part way doesn't leave the drive busy.
+- [ ] Copy a big file into one of the added-up folders from the other side:
+      its size goes up when the copy finishes.
+- [ ] On a network share with the automatic setting on: folders stay blank,
+      and Ctrl+Shift+S still adds them up when asked.
+
 ### FCMD-13: Properties (unreleased)
 
 - [ ] Alt+Enter on your home folder: the size grows as it adds up and

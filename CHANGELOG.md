@@ -8,6 +8,11 @@
   can read, change and run it, in words. Folders are added up as you watch,
   with how many files and folders they hold. With nothing selected it shows
   the folder you're in.
+- View → Add Up Folder Sizes (Ctrl+Shift+S) shows folders' sizes in the
+  Size column, for the selected folders or all of them, and sorts by them.
+  Settings → Add Up Folder Sizes Automatically does it for every folder
+  you see, except on network drives. Sizes are added up again after a copy,
+  move or delete changes what's in them.
 
 ## 0.7.0 (2026-12-01)
 

@@ -17,6 +17,7 @@
 #include "breadcrumb.h"
 #include "filemodel.h"
 #include "folderaliases.h"
+#include "foldersize.h"
 #include "namematch.h"
 
 namespace {
@@ -24,14 +25,6 @@ namespace {
 // More than this would be scrolling, not completing.
 constexpr int kMaxOffered = 200;
 constexpr int kVisible = 12;
-
-bool isNetworkDrive(const QString &folder) {
-    const QByteArray type = QStorageInfo(folder).fileSystemType().toLower();
-    for (const char *name : {"nfs", "cifs", "smb", "sshfs", "rclone", "davfs", "ceph", "9p", "afs", "gvfs", "glusterfs"})
-        if (type.contains(name))
-            return true;
-    return false;
-}
 
 QString shortPath(const QString &path) {
     const QString home = QDir::homePath();
@@ -104,7 +97,7 @@ QString PathCompleter::rowText(int row) const {
 }
 
 QStringList PathCompleter::foldersIn(const QString &folder, bool localOnly) {
-    if (localOnly && isNetworkDrive(folder))
+    if (localOnly && FolderSize::isNetwork(folder))
         return {};
     return Breadcrumb::subfolders(folder);
 }

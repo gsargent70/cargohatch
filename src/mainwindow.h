@@ -208,6 +208,9 @@ public slots:
     // FCMD-13: opens a Properties window for `paths`, or for the selection
     // (the folder itself if nothing is selected).
     class PropertiesDialog *showProperties(QStringList paths = {});
+    // FCMD-10: adds up the selected folders, or every folder in the list
+    // when no folder is selected.
+    void addUpFolders();
     // ARC-06: shows the comment of the zip `zip` in a window to edit, or
     // sets it to `text` without asking. False if it couldn't be changed.
     bool editZipComment(const QString &zip, const QString *text = nullptr);
@@ -493,6 +496,7 @@ private:
     QAction *m_extractHere, *m_extractToFolder, *m_extractToOther;
     QAction *m_createArchive = nullptr;
     QAction *m_properties = nullptr;
+    QAction *m_addUpFolders = nullptr;
     QAction *m_extractTo = nullptr;
     QPointer<OperationRunner> m_lastArchiveRemoval;
     QMenu *m_renameSelectMenu, *m_deleteOptionsMenu;
