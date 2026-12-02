@@ -879,7 +879,9 @@ bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
             const QModelIndex index = fileView()->indexAt(mouse->position().toPoint());
             m_clickRename->stop();
             const bool onName = fileView() != m_details || index.column() == int(Column::Name);
-            const bool alone = selectedCount() == 1 && index.isValid() &&
+            // The click that brings the window or the list forward isn't one.
+            const bool alone = selectedCount() == 1 && index.isValid() && fileView()->hasFocus() &&
+                               isActiveWindow() &&
                                m_details->selectionModel()->isRowSelected(index.row(), QModelIndex());
             m_clickedSelected = mouse->button() == Qt::LeftButton && mouse->modifiers() == Qt::NoModifier && onName && alone
                                     ? QPersistentModelIndex(index) : QPersistentModelIndex();
