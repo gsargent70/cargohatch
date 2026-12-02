@@ -166,7 +166,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | SORT-03 | **Natural numeric** sort; **word sort** (special hyphen handling); sort name and extension separately | L | M | Done v0.2.0 |  |
 | SORT-04 | Ignore prefixes ("The ", "A ") when sorting | L | S | Idea |  |
 | SORT-05 | **Manual sort**: drag to reorder, with the order saved per folder | L (sidecar/xattr) | M | Idea |  |
-| SORT-06 | Sort newly created or copied files into place, or append them at the end | L | S | Idea |  |
+| SORT-06 | Sort newly created or copied files into place, or append them at the end | L | S | Done (unreleased) | View → Sort By → Put New Items at the End (off: new items sort into place, as before): items that appear while a folder is shown go after the rest in the order they came, whichever way it's sorted, until it's sorted again or left |
 | SORT-07 | Shortcuts to folders sort like folders | L (symlinks) | S | Idea |  |
 
 ## 6. Folder formats (FMT)
@@ -215,7 +215,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | SEL-12 | **Quick Keys** prefixes in the FAYT field: `>` command, `?` search, `/` go to alias, `\` filter, plus script-defined prefixes | L | M | Idea |  |
 | SEL-13 | Lasso, range select; Power-mode mouse button actions (select, toggle, drag, context menu) | L | M | Idea |  |
 | SEL-14 | Single-click mode (hover to select, underline on hover) | L | S | Idea |  |
-| SEL-15 | Auto-select first file in folder; auto-select next file after delete; auto-select newly copied files | L | S | Idea | Selecting the next item after a delete came with DEL-02; first file and newly copied files remain |
+| SEL-15 | Auto-select first file in folder; auto-select next file after delete; auto-select newly copied files | L | S | Done (unreleased) | Settings → Select the First Item in a Folder (off; skips the ".." item) and Select Items Copied or Moved Into a Folder (off: copies, moves, extractions and links are selected where they land, in every tab showing that folder). Selecting the next item after a delete came with DEL-02 |
 
 ## 9. Copy, move and file operations (COPY)
 

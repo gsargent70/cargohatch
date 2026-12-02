@@ -390,6 +390,11 @@ the command line, which suits one started from a key binding or a launcher.
   see where you were.
 - **Go → Root** (Ctrl+\\) goes to the top of the drive the folder is on, and
   from there to `/`.
+- **Settings → Select the First Item in a Folder** selects the first
+  item each time a folder opens, so the keyboard can act on it straight
+  away. **Settings → Select Items Copied or Moved Into a Folder** selects
+  them where they arrive, in every tab showing that folder, so you can see
+  what came in.
 - **Settings → Show .. at the Top of the List** adds a ".." item above
   everything else, whichever way the list is sorted. Double-click it, or
   press Enter on it, to go up. It's never selected, so Select All, copying
@@ -754,6 +759,10 @@ By** has the same choices for every view mode, plus:
 - **Ignore Hyphens and Apostrophes**: so `co-op` sorts with `coop`.
 - **Sort Names Before Extensions**: so `report.pdf` comes before
   `report-old.pdf`.
+- **Put New Items at the End**: items that appear while you're in a
+  folder, copied in or newly made, go at the end of the list in the order
+  they came, rather than jumping into their places. Sorting again, or
+  coming back to the folder, puts them in place.
 
 **View → Default Format → Make This Format the Default** makes the tab's
 view mode, columns and sort the ones new tabs start with, and **Go Back to

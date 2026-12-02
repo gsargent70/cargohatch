@@ -130,6 +130,16 @@ public:
     static bool autoFolderSizes();
     // Adds up the folders not added up yet, if that's automatic.
     void addUpIfAutomatic();
+    // SORT-06: items that arrive while the folder is shown go at the end
+    // of the list, in the order they came, until it's sorted again or left
+    // (off at first: they're sorted into place).
+    static void setNewAtEnd(bool on);
+    static bool newAtEnd();
+    // When the item in `row` arrived, counting from 1; 0 if it was there
+    // when the folder was read.
+    int arrival(int row) const { return m_arrivals.value(m_entries.at(row).name, 0); }
+    // Sorting again puts them in their places.
+    void forgetArrivals() { m_arrivals.clear(); }
     // NAV-09: whether lists start with a ".." item (off at first); lists
     // already showing are read again.
     static void setShowParent(bool on);
@@ -204,6 +214,8 @@ private:
     bool m_noThumbnails = false;
     // FCMD-10: added-up folder sizes by name, and the ones on their way.
     QHash<QString, qint64> m_folderSizes;
+    QHash<QString, int> m_arrivals;
+    int m_arrived = 0;
     QSet<QString> m_sizing;
     std::shared_ptr<std::atomic<bool>> m_sizeCancel = std::make_shared<std::atomic<bool>>(false);
     QTimer m_refreshTimer;

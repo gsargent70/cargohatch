@@ -13,6 +13,14 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### SEL-15, SORT-06: selection and new items (unreleased)
+
+- [ ] With Select Items Copied or Moved Into a Folder on, copy a few files
+      with F5 and drag some in from Nautilus: they're selected on arrival.
+- [ ] With Put New Items at the End on, download a file into an open
+      Downloads folder: it appears at the bottom, not in its place, until
+      you click a column heading.
+
 ### FAV-06: dragging to the favourites bar (unreleased)
 
 - [ ] Drag a folder from the list, and one from Nautilus, onto the bar: the

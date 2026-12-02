@@ -45,6 +45,12 @@
 #include "tiledelegate.h"
 
 namespace {
+// REN-12 and SEL-15, from the settings.
+bool clickToRename = false;
+bool selectFirst = false;
+} // namespace
+
+namespace {
 
 // Whether opening an archive goes into it (ARC-01).
 bool browseArchives = true;
@@ -273,6 +279,17 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
                 fileView()->scrollTo(index);
             }
             m_selectWhenLoaded.clear();
+        } else if (selectFirst && m_pendingSelection.isEmpty()) {
+            // SEL-15: the first item, past the ".." one (NAV-09).
+            for (int row = 0; row < m_proxy->rowCount(); ++row) {
+                const QModelIndex index = m_proxy->index(row, 0);
+                if (index.flags() & Qt::ItemIsSelectable) {
+                    fileView()->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect |
+                                                                             QItemSelectionModel::Rows);
+                    fileView()->scrollTo(index);
+                    break;
+                }
+            }
         }
         emit statusChanged();
         emit folderLoaded(m_itemCount);
@@ -562,9 +579,9 @@ void FolderTab::askForPassword() {
     });
 }
 
-namespace {
-bool clickToRename = false;
-} // namespace
+void FolderTab::setSelectFirst(bool on) {
+    selectFirst = on;
+}
 
 void FolderTab::setClickToRename(bool on) {
     clickToRename = on;
@@ -1097,6 +1114,8 @@ void FolderTab::setColumnVisible(Column column, bool visible) {
 }
 
 void FolderTab::sortBy(Column column, bool reverse) {
+    // SORT-06: sorting puts new items in their places.
+    m_model->forgetArrivals();
     m_format.sortColumn = column;
     m_format.reverse = reverse;
     const Qt::SortOrder order = reverse ? Qt::DescendingOrder : Qt::AscendingOrder;

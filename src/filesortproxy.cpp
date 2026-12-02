@@ -75,6 +75,14 @@ bool FileSortProxy::lessThan(const QModelIndex &left, const QModelIndex &right) 
     // NAV-09: ".." stays at the top whichever way the list is sorted.
     if (x.isParent != y.isParent)
         return descending ? y.isParent : x.isParent;
+    // SORT-06: items that have just arrived go after the rest, in order.
+    if (FileModel::newAtEnd()) {
+        const int ax = m_model->arrival(a), ay = m_model->arrival(b);
+        if (ax || ay) {
+            const bool xFirst = ax && ay ? ax < ay : !ax;
+            return descending ? !xFirst : xFirst;
+        }
+    }
 
     if (x.isDir != y.isDir && m_folderOrder != ViewFormat::FolderOrder::Mixed) {
         const bool xFirst = (m_folderOrder == ViewFormat::FolderOrder::FoldersFirst) == x.isDir;

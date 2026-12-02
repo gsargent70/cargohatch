@@ -41,6 +41,9 @@
   a renamed folder follow it.
 - Drag folders onto the favourites bar to add them, and drag its buttons
   to rearrange them.
+- New settings: select the first item when a folder opens, select items
+  where they're copied or moved to, and put new items at the end of the
+  list rather than in their places.
 - File → Checksums… works out SHA-256, MD5 and other checksums of the
   selected files. Paste the checksum a website gives to see whether your
   download matches it, or copy them as `sha256sum` lines.

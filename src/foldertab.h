@@ -163,6 +163,8 @@ public:
     // REN-12: clicking the name of the one selected item, a moment after
     // it was selected, starts renaming it (off at first).
     static void setClickToRename(bool on);
+    // SEL-15: a folder opens with its first item selected (off at first).
+    static void setSelectFirst(bool on);
     static bool browsesArchives();
     QString lockedPath() const { return m_lockedPath; }
     // Goes back to the folder the tab was locked on.

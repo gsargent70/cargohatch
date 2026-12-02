@@ -80,6 +80,7 @@ QThreadPool *sizePool() {
 
 bool s_autoFolderSizes = false;
 bool s_showParent = false;
+bool s_newAtEnd = false;
 
 QSet<FileModel *> &liveModels() {
     static QSet<FileModel *> models;
@@ -244,6 +245,7 @@ void FileModel::setFolder(const QString &path) {
     m_sizeCancel = std::make_shared<std::atomic<bool>>(false);
     m_folderSizes.clear();
     m_sizing.clear();
+    m_arrivals.clear();
     endResetModel();
     ++m_generation;
     m_stale = false;
@@ -369,6 +371,10 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
         if (!known.contains(e.name))
             added << e;
     if (!added.isEmpty()) {
+        if (s_newAtEnd)
+            for (const FileEntry &e : std::as_const(added))
+                if (!e.isParent)
+                    m_arrivals.insert(e.name, ++m_arrived);
         beginInsertRows({}, int(m_entries.size()), int(m_entries.size() + added.size() - 1));
         m_entries << added;
         endInsertRows();
@@ -402,6 +408,14 @@ void FileModel::setShowParent(bool on) {
     for (FileModel *model : std::as_const(liveModels()))
         if (!model->m_folder.isEmpty())
             model->refresh();
+}
+
+void FileModel::setNewAtEnd(bool on) {
+    s_newAtEnd = on;
+}
+
+bool FileModel::newAtEnd() {
+    return s_newAtEnd;
 }
 
 bool FileModel::showsParent() {

@@ -9217,6 +9217,79 @@ private slots:
         QVERIFY(!plain.isAccepted());
     }
 
+    void listSelectsFirstAndArrivals()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/from");
+        QDir().mkpath(base + "/to");
+        write(base + "/from/b.txt", "b");
+        write(base + "/from/a.txt", "a");
+        write(base + "/to/z.txt", "z");
+        MainWindow w(base);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        TabOptions options = w.tabOptions();
+        options.selectFirst = true;
+        options.selectArrivals = true;
+        w.setTabOptions(options);
+        // The first item, selected, when a folder opens.
+        tab->openPath(base + "/from");
+        QTRY_COMPARE(tab->selectedPaths(), QStringList({base + "/from/a.txt"}));
+        // Copied to the other side: selected there.
+        w.setDual(true);
+        FolderTab *other = w.display(1)->currentTab();
+        other->openPath(base + "/to");
+        QTRY_COMPARE(other->selectedPaths(), QStringList({base + "/to/z.txt"}));
+        w.activateSide(0);
+        tab->selectAll();
+        QTRY_COMPARE(tab->selectedCount(), 2);
+        OperationRunner *runner = w.copySelection(false);
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QTRY_COMPARE(toSet(other->selectedPaths()), QSet<QString>({base + "/to/a.txt", base + "/to/b.txt"}));
+        options.selectFirst = false;
+        options.selectArrivals = false;
+        w.setTabOptions(options);
+    }
+
+    void listPutsNewItemsAtTheEnd()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "a");
+        write(dir.path() + "/c.txt", "c");
+        FileModel model;
+        FileSortProxy proxy(&model);
+        proxy.sort(int(Column::Name), Qt::AscendingOrder);
+        model.setFolder(dir.path());
+        QTRY_VERIFY(!model.isLoading());
+        auto order = [&] {
+            QStringList names;
+            for (int row = 0; row < proxy.rowCount(); ++row)
+                names << proxy.index(row, 0).data().toString();
+            return names;
+        };
+        // Off: sorted into place.
+        write(dir.path() + "/b.txt", "b");
+        QTRY_COMPARE(order(), QStringList({"a.txt", "b.txt", "c.txt"}));
+        FileModel::setNewAtEnd(true);
+        write(dir.path() + "/0.txt", "0");
+        write(dir.path() + "/aa.txt", "a");
+        QTRY_COMPARE(order().size(), 5);
+        QCOMPARE(order().mid(0, 3), QStringList({"a.txt", "b.txt", "c.txt"}));
+        QCOMPARE(toSet(order().mid(3)), QSet<QString>({"0.txt", "aa.txt"}));
+        // Reversed, they're still last.
+        proxy.sort(int(Column::Name), Qt::DescendingOrder);
+        QCOMPARE(order().mid(0, 3), QStringList({"c.txt", "b.txt", "a.txt"}));
+        // Sorting again puts them in place.
+        model.forgetArrivals();
+        proxy.sort(int(Column::Name), Qt::AscendingOrder);
+        QCOMPARE(order(), QStringList({"0.txt", "a.txt", "aa.txt", "b.txt", "c.txt"}));
+        FileModel::setNewAtEnd(false);
+    }
+
     void windowsSendFilesByEmail()
     {
         QTemporaryDir dir;

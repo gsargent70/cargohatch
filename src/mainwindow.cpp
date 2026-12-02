@@ -500,6 +500,7 @@ void MainWindow::fillSortMenu() {
         {&TabOptions::naturalSort, tr("Sort Numbers by Value (2 before 10)")},
         {&TabOptions::wordSort, tr("Ignore Hyphens and Apostrophes")},
         {&TabOptions::extensionsSeparately, tr("Sort Names Before Extensions")},
+        {&TabOptions::newAtEnd, tr("Put New Items at the End")},
     };
     for (const auto &[field, text] : global) {
         QAction *a = m_sortMenu->addAction(text);
@@ -1117,6 +1118,8 @@ void MainWindow::createActions() {
         });
     }
     choice(m_settingsMenu, &TabOptions::clickToRename, QT_TR_NOOP("Rename by Clicking a Selected Name"));
+    choice(m_settingsMenu, &TabOptions::selectFirst, QT_TR_NOOP("Select the First Item in a Folder"));
+    choice(m_settingsMenu, &TabOptions::selectArrivals, QT_TR_NOOP("Select Items Copied or Moved Into a Folder"));
     m_settingsMenu->addSeparator();
     m_findMenu = m_settingsMenu->addMenu(QString());
     choice(m_findMenu, &TabOptions::findAnywhere, QT_TR_NOOP("Anywhere in the Name"));
@@ -1377,6 +1380,8 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     FileModel::setAutoFolderSizes(options.autoFolderSizes);
     FileModel::setShowParent(options.parentItem);
     FolderTab::setClickToRename(options.clickToRename);
+    FolderTab::setSelectFirst(options.selectFirst);
+    FileModel::setNewAtEnd(options.newAtEnd);
     updateQuickShowText();
     if (m_imageViewer)
         m_imageViewer->setEnlarge(options.imageViewerEnlarge);
@@ -2486,6 +2491,25 @@ OperationRunner *MainWindow::startOperation(FileOperation *operation, FolderTab 
                 if (!op->sources().contains(path))
                     keep << QFileInfo(path).fileName();
             tab->selectNames(keep);
+        });
+    }
+    // SEL-15: where they arrive, in every tab showing that folder.
+    const auto kind = operation->kind();
+    if (m_options.selectArrivals && !operation->destination().isEmpty() &&
+        (kind == FileOperation::Kind::Copy || kind == FileOperation::Kind::Move ||
+         kind == FileOperation::Kind::Extract || kind == FileOperation::Kind::Link)) {
+        const QString destination = QDir::cleanPath(operation->destination());
+        connect(runner, &OperationRunner::finished, this, [this, destination](FileOperation *op) {
+            QStringList names;
+            for (const QString &path : op->created())
+                if (QFileInfo(path).path() == destination)
+                    names << QFileInfo(path).fileName();
+            if (names.isEmpty())
+                return;
+            for (FileDisplay *display : m_displays)
+                for (int i = 0; i < display->tabCount(); ++i)
+                    if (display->tab(i)->currentPath() == destination)
+                        display->tab(i)->selectNew(names);
         });
     }
     return runner;

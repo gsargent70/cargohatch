@@ -125,6 +125,9 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.shiftWheelHistory = settings.value("list/shiftWheelHistory", o.shiftWheelHistory).toBool();
     o.parentItem = settings.value("list/parentItem", o.parentItem).toBool();
     o.clickToRename = settings.value("rename/onClick", o.clickToRename).toBool();
+    o.selectFirst = settings.value("select/first", o.selectFirst).toBool();
+    o.selectArrivals = settings.value("select/arrivals", o.selectArrivals).toBool();
+    o.newAtEnd = settings.value("sort/newAtEnd", o.newAtEnd).toBool();
     o.imageViewerEnlarge = settings.value("imageViewer/enlarge", o.imageViewerEnlarge).toBool();
     o.imageConverters = settings.value("viewer/converters").toStringList();
     o.useImageMagick = settings.value("viewer/imageMagick", o.useImageMagick).toBool();
@@ -258,6 +261,9 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("list/shiftWheelHistory", shiftWheelHistory);
     settings.setValue("list/parentItem", parentItem);
     settings.setValue("rename/onClick", clickToRename);
+    settings.setValue("select/first", selectFirst);
+    settings.setValue("select/arrivals", selectArrivals);
+    settings.setValue("sort/newAtEnd", newAtEnd);
     settings.setValue("imageViewer/enlarge", imageViewerEnlarge);
     settings.setValue("viewer/converters", imageConverters);
     settings.setValue("viewer/imageMagick", useImageMagick);

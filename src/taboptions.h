@@ -199,6 +199,12 @@ struct TabOptions {
     bool parentItem = false;
     // REN-12: a slow second click on a selected name renames it.
     bool clickToRename = false;
+    // SEL-15: a folder opens with its first item selected; items copied or
+    // moved into a folder shown in a tab are selected there.
+    bool selectFirst = false;
+    bool selectArrivals = false;
+    // SORT-06: new items go at the end of the list until it's sorted again.
+    bool newAtEnd = false;
     bool imageViewerEnlarge = false;
     // VWR-08: "extensions: command" lines, and whether ImageMagick reads
     // the pictures nothing else can.
