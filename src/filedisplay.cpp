@@ -806,14 +806,10 @@ void FileDisplay::fillColorMenu(QMenu *menu, FolderTab *target) {
     none->setCheckable(true);
     none->setChecked(target->colorName().isEmpty());
     connect(none, &QAction::triggered, this, [target] { target->setColorName({}); });
-    const QHash<QString, QString> hueLabels = {
-        {"red", tr("Red")},   {"orange", tr("Orange")}, {"yellow", tr("Yellow")},   {"green", tr("Green")},
-        {"cyan", tr("Cyan")}, {"blue", tr("Blue")},     {"magenta", tr("Magenta")},
-    };
     for (const QString &name : Theme::hueNames()) {
         QPixmap swatch(16, 16);
         swatch.fill(hue(name));
-        QAction *a = menu->addAction(QIcon(swatch), hueLabels.value(name, name));
+        QAction *a = menu->addAction(QIcon(swatch), Theme::hueLabel(name));
         a->setCheckable(true);
         a->setChecked(target->colorName() == name);
         connect(a, &QAction::triggered, this, [target, name] { target->setColorName(name); });

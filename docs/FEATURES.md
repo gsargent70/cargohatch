@@ -100,7 +100,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | TAB-19 | Tab list menu, tab switcher popup | L | M | Done v0.1.0 |  |
 | TAB-20 | Close tabs whose device is ejected | A (udisks) | S | Done v0.5.0 | Split from TAB-07. Settings → Tabs → Close Tabs When Their Drive Is Removed (on by default). Watches /proc/self/mounts (MountWatcher, no udisks needed); tabs in or under a mount point that goes close, locked ones too, onto the Reopen Closed Tab list; a side's only tab goes home instead |
 | TAB-21 | Drag the inner edge of tabs down the side to set their width | L | S | Done v0.5.0 | Split from TAB-03. Drag the handle between side tabs and the files: previews in that display, sets Tab Sizes' side Width for every window on release; double-click goes back to fitting names |
-| TAB-22 | An editor for folder tab-colour rules | L | S | Idea | Rules live in `cargohatch.conf` until there's a preferences window (CFG-01), so it comes with that. Was IDEA-01 |
+| TAB-22 | An editor for folder tab-colour rules | L | S | Done (unreleased) | Settings → Tabs → Tab Colour Rules… and the Tabs page of Preferences: the rules in order (first match wins, a tab's own colour first), with Add, Add Current Folder (written with ~), Remove, Move Up and Move Down; the folder is edited in place and the colour picked from the theme's hues beside it. Applied on OK. Was IDEA-01 |
 
 ## 3. Navigation and the path field (NAV)
 

@@ -128,6 +128,20 @@ QStringList Theme::hueNames() {
     return {"red", "orange", "yellow", "green", "cyan", "blue", "magenta"};
 }
 
+QString Theme::hueLabel(const QString &name) {
+    const QHash<QString, QString> labels = {
+        {"red", tr("Red")},   {"orange", tr("Orange")}, {"yellow", tr("Yellow")},   {"green", tr("Green")},
+        {"cyan", tr("Cyan")}, {"blue", tr("Blue")},     {"magenta", tr("Magenta")},
+    };
+    return labels.value(name, name);
+}
+
+QColor Theme::hueColor(const QString &name) {
+    if (s_app)
+        return s_app->color(name);
+    return fallbackColors().value(name, QColor("#808080"));
+}
+
 QHash<QString, QColor> Theme::readColors(const QString &path) {
     QHash<QString, QColor> colors;
     QFile file(path);

@@ -231,9 +231,16 @@ show the folder's name again. **Tabs → Colour** gives it one of the theme's
 colours (**No Colour**, **Red**, **Orange**, **Yellow**, **Green**, **Cyan**,
 **Blue** or **Magenta**). **Use This Colour for This Folder and Below**
 colours every tab that opens there or in a folder inside it, and **Forget
-the Colour for This Folder** removes that rule. The rules are kept in the
-settings file under `tabColorRules`, where they can be edited by hand, with
-`*` and `?` as wildcards.
+the Colour for This Folder** removes that rule.
+
+**Settings → Tabs → Tab Colour Rules…** (also on the Tabs page of
+Preferences) lists the rules, in order: the first one that matches a tab's
+folder gives it its colour, and a colour picked for one tab comes before
+them all. **Add** makes a new rule and **Add Current Folder** one for the
+folder you're in; double-click a folder to change it, using `*` and `?` as
+wildcards and `~` for your home folder, and pick its colour beside it.
+**Move Up** and **Move Down** change the order, and **Remove** takes a rule
+away. Nothing changes until you press OK.
 
 ### Locking tabs
 

@@ -48,6 +48,9 @@ public:
     static QString defaultDirectory();
     // The hues a tab can be coloured with, by their names in colors.toml.
     static QStringList hueNames();
+    // A hue's name in words, and its colour in the program's theme.
+    static QString hueLabel(const QString &name);
+    static QColor hueColor(const QString &name);
 
 signals:
     void changed();

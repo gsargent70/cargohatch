@@ -13,6 +13,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### TAB-22: tab colour rules (unreleased)
+
+- [ ] Settings → Tabs → Tab Colour Rules…: the rules made from tabs' Colour
+      menus are listed; add one for a folder you have a tab open in, OK, and
+      the tab takes the colour. Move it below a broader rule (say `~/*`) and
+      the broader one wins.
+
 ### CFG-01: the preferences window (unreleased)
 
 - [ ] Ctrl+, opens Preferences as a floating window beside the CargoHatch

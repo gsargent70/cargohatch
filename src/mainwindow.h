@@ -367,6 +367,8 @@ public slots:
     // TAB-03, shown in this window as the choices change.
     // `over` is the window the dialog opens over, if not this one.
     void editTabSizes(QWidget *over = nullptr);
+    // TAB-22.
+    void editTabColors(QWidget *over = nullptr);
     // VWR-12.
     // `over` is the window the dialog opens over, if not this one.
     void editViewerExclusions(QWidget *over = nullptr);
@@ -521,7 +523,7 @@ private:
     void showSide(int side, bool shown);
     QMenu *treeMenu(int t, const QString &path);
     QAction *m_showTree, *m_treeOptions, *m_focusTree;
-    QAction *m_preferences = nullptr;
+    QAction *m_preferences = nullptr, *m_tabColorRules = nullptr;
     void fillPreferences(PreferencesDialog *dialog);
     void refreshPreferences();
     QMenu *m_tabsMenu, *m_settingsMenu, *m_selectMenu, *m_defaultFormatMenu, *m_dualLayoutMenu;

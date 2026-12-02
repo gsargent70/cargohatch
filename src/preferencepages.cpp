@@ -187,6 +187,9 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
             change([&](TabOptions &o) { o.tabShortening = FolderTabBar::Shortening(v.toInt()); });
         });
     d->addButton(tr("Tab Sizes…"), [this, d] { editTabSizes(d); });
+    d->addGroup(tr("Colours"));
+    d->addButton(tr("Tab Colour Rules…"), [this, d] { editTabColors(d); },
+                 tr("Folders whose tabs take a colour, with everything inside them"));
     d->addGroup(tr("Opening and closing"));
     flag(tr("Open new tabs next to the current one"), &TabOptions::openNextToCurrent);
     flag(tr("Switch to an open tab instead of duplicating it"), &TabOptions::findExistingTab);

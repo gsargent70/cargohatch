@@ -67,6 +67,7 @@
 #include "nameformat.h"
 #include "savedsets.h"
 #include "tabsizedialog.h"
+#include "tabcolorsdialog.h"
 #include "viewerexclusions.h"
 #include "mountwatcher.h"
 #include "drives.h"
@@ -1175,6 +1176,7 @@ void MainWindow::createActions() {
     m_optSwitcher = option(m_tabSettingsMenu, &TabOptions::ctrlTabSwitcher);
     m_tabSettingsMenu->addSeparator();
     m_tabSizes = action(m_tabSettingsMenu, {}, [this] { editTabSizes(); });
+    m_tabColorRules = action(m_tabSettingsMenu, {}, [this] { editTabColors(); });
     m_optTabIcons = option(m_tabSettingsMenu, &TabOptions::tabFolderIcons);
     m_optTabNumbers = option(m_tabSettingsMenu, &TabOptions::tabNumbers);
     m_optTabDrives = option(m_tabSettingsMenu, &TabOptions::tabDriveNames);
@@ -2418,6 +2420,7 @@ void MainWindow::retranslate() {
                                      "Reopen Closed Tab brings them back."));
     m_optSwitcher->setText(tr("Ctrl+Tab Opens Switcher"));
     m_tabSizes->setText(tr("Tab Sizes…"));
+    m_tabColorRules->setText(tr("Tab Colour Rules…"));
     m_optTabIcons->setText(tr("Show Folder Icons on Tabs"));
     m_optTabNumbers->setText(tr("Number the Tabs"));
     m_optTabDrives->setText(tr("Show Drive Names on Tabs"));
@@ -4448,6 +4451,16 @@ void MainWindow::editTabSizes(QWidget *over) {
         return;
     TabOptions options = before;
     options.sizing = dialog.sizing();
+    setTabOptions(options);
+}
+
+void MainWindow::editTabColors(QWidget *over) {
+    TabColorsDialog dialog(m_options.colorRules, activeTab() ? activeTab()->currentPath() : QString(),
+                           over ? over : this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    TabOptions options = m_options;
+    options.colorRules = dialog.rules();
     setTabOptions(options);
 }
 

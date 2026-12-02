@@ -81,6 +81,7 @@
 #include "progresswindow.h"
 #include "propertiesdialog.h"
 #include "preferencesdialog.h"
+#include "tabcolorsdialog.h"
 #include "foldersize.h"
 #include "attributes.h"
 #include "checksumdialog.h"
@@ -9275,6 +9276,47 @@ private slots:
         QVERIFY(prefs->shownSettings().contains("Delete moves to the trash"));
         QVERIFY(prefs->shownSettings().contains("Ask about each file"));
         prefs->close();
+    }
+
+    void tabColorRulesCanBeEdited()
+    {
+        const QString home = QDir::homePath();
+        TabColorsDialog dialog({{"~/Work", "green"}, {"/mnt/*", "red"}}, home + "/Music");
+        QCOMPARE(dialog.rules().size(), 2);
+        QCOMPARE(dialog.rules().at(0).pattern, QString("~/Work"));
+        QCOMPARE(dialog.rules().at(1).color, QString("red"));
+
+        // The current folder is written with ~, once.
+        dialog.addCurrentFolder();
+        dialog.addCurrentFolder();
+        QCOMPARE(dialog.rules().size(), 3);
+        QCOMPARE(dialog.rules().at(2).pattern, QString("~/Music"));
+        QVERIFY(Theme::hueNames().contains(dialog.rules().at(2).color));
+
+        // Order matters: the first match wins.
+        dialog.moveSelected(-1);
+        dialog.moveSelected(-1);
+        dialog.moveSelected(-1); // already at the top
+        QCOMPARE(dialog.rules().at(0).pattern, QString("~/Music"));
+        QCOMPARE(dialog.rules().at(1).pattern, QString("~/Work"));
+        QCOMPARE(dialog.rules().at(1).color, QString("green")); // the colour moved with it
+        auto *colour = qobject_cast<QComboBox *>(dialog.list()->itemWidget(dialog.list()->topLevelItem(1), 1));
+        QVERIFY(colour);
+        colour->setCurrentIndex(colour->findData("blue"));
+        QCOMPARE(dialog.rules().at(1).color, QString("blue"));
+
+        dialog.list()->setCurrentItem(dialog.list()->topLevelItem(2));
+        dialog.removeSelected();
+        QCOMPARE(dialog.rules().size(), 2);
+        // A rule without a folder is left out.
+        dialog.addRule("  ");
+        QCOMPARE(dialog.rules().size(), 2);
+
+        TabOptions options;
+        options.colorRules = dialog.rules();
+        QCOMPARE(options.colorFor(home + "/Work/cargohatch"), QString("blue"));
+        QCOMPARE(options.colorFor(home + "/Music"), dialog.rules().at(0).color);
+        QVERIFY(options.colorFor("/mnt/usb").isEmpty());
     }
 
     void favoritesBarTakesDropsAndMoves()
