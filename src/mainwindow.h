@@ -247,7 +247,16 @@ public slots:
     // choices from the Create Archive window, or `chosen` without asking.
     OperationRunner *createArchive(const ArchiveOptions *chosen = nullptr);
     // FCMD-01.
-    void createFolder();
+    // FCMD-01; in `base`, or the active tab's folder (TREE-10).
+    void createFolder(const QString &base = {});
+    // TREE-10: renames the folder at `path`, asking for the new name, or
+    // to `newName` without asking. False, saying why, if it couldn't.
+    bool renameFolder(const QString &path, const QString *newName = nullptr);
+    // TREE-10: deletes `paths`, to the trash unless `reverse` turns the
+    // setting around, as Delete and Shift+Delete do for the selection.
+    OperationRunner *deletePaths(const QStringList &paths, bool reverse, FolderTab *tab = nullptr);
+    // Tabs in a folder that has been renamed follow it.
+    void followRename(const QString &oldPath, const QString &newPath);
     // FCMD-02: makes a new file here, empty or a copy of `templateFile`,
     // with a name that isn't taken, and starts renaming it. False, saying
     // why, if it couldn't be made.

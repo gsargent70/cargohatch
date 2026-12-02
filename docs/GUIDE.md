@@ -648,6 +648,14 @@ moment's pause, or straight away with Enter; Ctrl+Enter opens it in a new
 tab and Shift+Enter on the other side. Esc or Tab goes back to the files. Folders in the tree have a right-click menu too, which can
 open a terminal in them, and files can be dropped on them.
 
+The tree's own keys act on the folder highlighted in it, never on the files
+selected in the list: **F2** renames it, asking for the new name; **F7**
+makes a folder inside it; **Delete** moves it to the trash and
+**Shift+Delete** deletes it for good, asking first as in the list. The same
+commands are on its right-click menu. Drives, the home folder and `/` can't
+be renamed or deleted from there. Tabs showing a folder that's renamed,
+from the tree or the list, follow it to its new name.
+
 **Settings → Folder Tree Options** sets:
 
 - **Position**: one tree for both sides or one for each, on the left or

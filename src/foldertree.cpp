@@ -124,8 +124,16 @@ void FolderTreeView::keyPressEvent(QKeyEvent *event) {
         emit leaveRequested();
         return;
     case Qt::Key_Delete:
+        if (event->modifiers() & Qt::ShiftModifier)
+            emit deleteRequested(index);
+        else
+            emit trashRequested(index);
+        return;
     case Qt::Key_F2:
-        emit refused();
+        emit renameRequested(index);
+        return;
+    case Qt::Key_F7:
+        emit createFolderRequested(index);
         return;
     default:
         if (event->modifiers() == Qt::ControlModifier && (event->key() == Qt::Key_D || event->key() == Qt::Key_A)) {
@@ -274,6 +282,10 @@ FolderTree::FolderTree(QWidget *parent)
     pass(&FolderTreeView::cutRequested, &FolderTree::cutRequested);
     pass(&FolderTreeView::copyRequested, &FolderTree::copyRequested);
     pass(&FolderTreeView::pasteRequested, &FolderTree::pasteRequested);
+    pass(&FolderTreeView::renameRequested, &FolderTree::renameRequested);
+    pass(&FolderTreeView::createFolderRequested, &FolderTree::createFolderRequested);
+    pass(&FolderTreeView::trashRequested, &FolderTree::trashRequested);
+    pass(&FolderTreeView::deleteRequested, &FolderTree::deleteRequested);
     connect(m_view, &FolderTreeView::menuRequested, this, [this](const QModelIndex &index, const QPoint &position) {
         if (!m_model->path(index).isEmpty())
             emit menuRequested(m_model->path(index), position);

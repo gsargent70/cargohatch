@@ -13,6 +13,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### TREE-10: changing folders from the tree (unreleased)
+
+- [ ] F2 on a folder in the tree, while a tab is inside it: the tab follows
+      the new name, and Ctrl+Z puts the name back.
+- [ ] Delete on a folder in the tree: it goes to the trash, and the list's
+      selection is untouched.
+
 ### REN-12: rename with a slow click (unreleased)
 
 - [ ] Turn on Rename by Clicking a Selected Name. Click a file, wait, click

@@ -36,6 +36,9 @@
   name renames it.
 - While renaming with F2, Tab or Down renames and moves on to the next
   item, and Shift+Tab or Up to the one before.
+- In the folder tree, F2 renames a folder, F7 makes one inside it, and
+  Delete and Shift+Delete delete it, as on its right-click menu. Tabs inside
+  a renamed folder follow it.
 - File → Checksums… works out SHA-256, MD5 and other checksums of the
   selected files. Paste the checksum a website gives to see whether your
   download matches it, or copy them as `sha256sum` lines.

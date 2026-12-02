@@ -33,7 +33,12 @@ signals:
     void cutRequested(const QModelIndex &index);
     void copyRequested(const QModelIndex &index);
     void pasteRequested(const QModelIndex &index);
-    // Delete, F2 and such, which the tree doesn't do.
+    // TREE-10: F2, F7, Delete and Shift+Delete on a folder.
+    void renameRequested(const QModelIndex &index);
+    void createFolderRequested(const QModelIndex &index);
+    void trashRequested(const QModelIndex &index);
+    void deleteRequested(const QModelIndex &index);
+    // Ctrl+D and such, which the tree doesn't do.
     void refused();
     void menuRequested(const QModelIndex &index, const QPoint &position);
 
@@ -91,6 +96,10 @@ signals:
     void cutRequested(const QString &path);
     void copyRequested(const QString &path);
     void pasteRequested(const QString &path);
+    void renameRequested(const QString &path);
+    void createFolderRequested(const QString &path);
+    void trashRequested(const QString &path);
+    void deleteRequested(const QString &path);
     void refused();
     void menuRequested(const QString &path, const QPoint &position);
     void closeRequested();

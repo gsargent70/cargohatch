@@ -5661,13 +5661,18 @@ private slots:
         QTest::keyClick(view, Qt::Key_Up);
         QTRY_COMPARE(tab->currentPath(), h + "/a");
 
-        // File keys never act on the list's selection from here.
+        // File keys never act on the list's selection from here: F2 is for
+        // the tree's folder (TREE-10), Ctrl+D does nothing.
         QTRY_COMPARE(tab->itemCount(), 2);
         tab->selectAll();
         view->setFocus();
-        for (auto key : {Qt::Key_Delete, Qt::Key_F2})
-            QTest::keyClick(view, key);
-        QTest::keyClick(view, Qt::Key_Delete, Qt::ShiftModifier);
+        QTimer::singleShot(0, this, [] {
+            QWidget *modal = QApplication::activeModalWidget();
+            QVERIFY(modal);
+            QCOMPARE(modal->findChild<QLineEdit *>()->text(), QString("a"));
+            QMetaObject::invokeMethod(modal, "reject");
+        });
+        QTest::keyClick(view, Qt::Key_F2);
         QTest::keyClick(view, Qt::Key_D, Qt::ControlModifier);
         QTest::qWait(100);
         QCOMPARE(QDir(h + "/a").entryList(QDir::AllEntries | QDir::NoDotAndDotDot), QStringList({"b", "keep.txt"}));
@@ -5679,8 +5684,12 @@ private slots:
         FileClipboard::instance()->setFiles({h + "/c/other.txt"}, false);
         QTest::keyClick(view, Qt::Key_V, Qt::ControlModifier);
         QTRY_VERIFY(QFileInfo::exists(h + "/a/other.txt"));
+        // The rename window has been and gone; the window comes back first.
+        w.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        view->setFocus();
         QTest::keyClick(view, Qt::Key_Tab);
-        QVERIFY(tab->fileView()->hasFocus());
+        QTRY_VERIFY(tab->fileView()->hasFocus());
 
         // A locked tab stays where it is, and so does the tree.
         tab->setLock(FolderTab::Lock::Locked);
@@ -9092,6 +9101,65 @@ private slots:
         QTest::keyClick(editor(), Qt::Key_Escape);
         QTRY_VERIFY(!editor());
         QVERIFY(QFileInfo::exists(dir.path() + "/x2.txt"));
+    }
+
+    void treeRenamesDeletesAndCreatesFolders()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/old/inner");
+        QDir().mkpath(base + "/doomed");
+        MainWindow w(base + "/old/inner");
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->currentPath(), base + "/old/inner");
+        // Renamed: the tab inside follows it.
+        const QString name = "new";
+        QVERIFY(w.renameFolder(base + "/old", &name));
+        QVERIFY(QFileInfo(base + "/new/inner").isDir());
+        QTRY_COMPARE(tab->currentPath(), base + "/new/inner");
+        const QString taken = "doomed";
+        QVERIFY(!w.renameFolder(base + "/new", &taken));
+        QVERIFY(!w.renameFolder(QDir::homePath(), &taken));
+        // F2 in the tree asks for the name.
+        w.setTreeShown(true);
+        QTRY_COMPARE(w.windowTree()->currentPath(), base + "/new/inner");
+        FolderTreeView *view = w.windowTree()->view();
+        QTRY_VERIFY(view->currentIndex().isValid());
+        QTimer::singleShot(0, this, [] {
+            QWidget *modal = QApplication::activeModalWidget();
+            QVERIFY(modal);
+            auto *edit = modal->findChild<QLineEdit *>();
+            QCOMPARE(edit->selectedText(), QString("inner"));
+            edit->setText("renamed");
+            QMetaObject::invokeMethod(modal, "accept");
+        });
+        view->setFocus();
+        QTest::keyClick(view, Qt::Key_F2);
+        QTRY_VERIFY(QFileInfo(base + "/new/renamed").isDir());
+        QTRY_COMPARE(tab->currentPath(), base + "/new/renamed");
+        // F7 makes a folder inside the tree's folder, not the tab's.
+        tab->openPath(base);
+        QTRY_COMPARE(tab->currentPath(), base);
+        QTimer::singleShot(0, this, [] {
+            QWidget *modal = QApplication::activeModalWidget();
+            QVERIFY(modal);
+            modal->findChild<QLineEdit *>()->setText("made");
+            QMetaObject::invokeMethod(modal, "accept");
+        });
+        w.createFolder(base + "/new");
+        QVERIFY(QFileInfo(base + "/new/made").isDir());
+        // Deleting, without asking here.
+        TabOptions options = w.tabOptions();
+        options.confirmDelete = false;
+        w.setTabOptions(options);
+        OperationRunner *runner = w.deletePaths({base + "/doomed"}, true);
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QTRY_VERIFY(!QFileInfo::exists(base + "/doomed"));
+        QVERIFY(!w.deletePaths({QDir::homePath()}, true));
+        QVERIFY(!w.deletePaths({"/"}, true));
     }
 
     void windowsSendFilesByEmail()

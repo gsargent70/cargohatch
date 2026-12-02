@@ -197,6 +197,9 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         connect(display, &FileDisplay::tabStatusChanged, this, &MainWindow::updateChrome);
         connect(display, &FileDisplay::tabRenamed, this,
                 [this](const QString &folder, const QList<QPair<QString, QString>> &moves) {
+                    // Tabs inside a renamed folder go with it.
+                    for (const auto &[from, to] : moves)
+                        followRename(folder + '/' + from, folder + '/' + to);
                     if (m_undoingRename)
                         return;
                     m_renameHistory.append({folder, moves});
@@ -2628,6 +2631,23 @@ bool MainWindow::confirmRemoval(const QStringList &paths, bool permanently) {
     return true;
 }
 
+OperationRunner *MainWindow::deletePaths(const QStringList &paths, bool reverse, FolderTab *tab) {
+    if (paths.isEmpty())
+        return nullptr;
+    // Drives, the home folder and / stay, whatever the tree offers.
+    for (const QString &path : paths)
+        if (path == QLatin1String("/") || path == QDir::homePath() || QStorageInfo(path).rootPath() == path) {
+            activeTab()->showError(tr("%1 can't be deleted from here.").arg(path));
+            return nullptr;
+        }
+    const bool inArchive = Archives::isInside(paths.first());
+    const bool permanently = inArchive || m_options.useTrash == reverse;
+    if (!confirmRemoval(paths, permanently))
+        return nullptr;
+    const auto kind = permanently ? FileOperation::Kind::Delete : FileOperation::Kind::Trash;
+    return startOperation(new FileOperation(kind, paths), tab ? tab : activeTab());
+}
+
 OperationRunner *MainWindow::deleteSelection(bool reverse) {
     FolderTab *tab = activeTab();
     if (tab->refuseIfReadOnly())
@@ -3396,22 +3416,34 @@ void MainWindow::openTerminal(const QString &folder) {
     });
 }
 
-void MainWindow::createFolder() {
+void MainWindow::createFolder(const QString &where) {
     FolderTab *tab = activeTab();
-    if (tab->refuseIfReadOnly())
+    // TREE-10: somewhere else than the tab, from the folder tree.
+    const QString base = where.isEmpty() ? tab->currentPath() : where;
+    const bool here = base == tab->currentPath();
+    const bool baseInArchive = Archives::isInside(base);
+    if (here && tab->refuseIfReadOnly())
         return;
+    if (!here) {
+        QString archive, why;
+        if (baseInArchive ? (Archives::split(base, &archive) && !Archives::canChange(archive, &why))
+                          : !QFileInfo(base).isWritable()) {
+            tab->showError(why.isEmpty() ? tr("Nothing can be made in %1.").arg(base) : why);
+            return;
+        }
+    }
     CreateFolderDialog::Setup setup;
     // ARC-16: inside an archive the names are only gathered here, and an
     // operation writes the archive again with them afterwards.
     QStringList inArchive;
-    if (tab->isInArchive())
+    if (baseInArchive)
         setup.make = [&inArchive](const QString &, const QStringList &paths) {
             inArchive = paths;
             CreateFolder::Result result;
             result.created = paths;
             return result;
         };
-    setup.base = tab->currentPath();
+    setup.base = base;
     setup.several = m_options.createSeveral;
     setup.then = CreateFolder::thenFromId(m_options.createThen);
     // A folder named for what is selected, for today, or as before.
@@ -3423,12 +3455,15 @@ void MainWindow::createFolder() {
     if (dialog.exec() != QDialog::Accepted)
         return;
 
-    if (tab->isInArchive()) {
+    if (baseInArchive) {
         QStringList sources;
         for (const QString &path : std::as_const(inArchive))
-            sources << tab->currentPath() + '/' + path;
-        if (!sources.isEmpty())
-            selectCreated(startOperation(new FileOperation(FileOperation::Kind::NewFolderInArchive, sources), tab), tab);
+            sources << base + '/' + path;
+        if (!sources.isEmpty()) {
+            OperationRunner *runner = startOperation(new FileOperation(FileOperation::Kind::NewFolderInArchive, sources), tab);
+            if (here)
+                selectCreated(runner, tab);
+        }
         return;
     }
     const CreateFolder::Result &result = dialog.result();
@@ -3473,7 +3508,69 @@ void MainWindow::createFolder() {
     for (const QString &path : result.created)
         if (const QString name = path.section('/', 0, 0); !names.contains(name))
             names << name;
-    tab->selectNew(names);
+    if (here)
+        tab->selectNew(names);
+}
+
+bool MainWindow::renameFolder(const QString &path, const QString *given) {
+    const QFileInfo info(path);
+    const QString oldName = info.fileName();
+    const QString parent = info.path();
+    if (path == QLatin1String("/") || path == QDir::homePath() || QStorageInfo(path).rootPath() == path ||
+        Archives::isInside(path) || oldName.isEmpty()) {
+        activeTab()->showError(Archives::isInside(path) ? tr("Rename folders inside archives in the file list.")
+                                                        : tr("%1 can't be renamed from here.").arg(path));
+        return false;
+    }
+    QString newName;
+    if (given) {
+        newName = *given;
+    } else {
+        QDialog dialog(this);
+        dialog.setWindowTitle(tr("Rename Folder"));
+        auto *layout = new QVBoxLayout(&dialog);
+        layout->setSizeConstraint(QLayout::SetFixedSize); // see ChooseFolderDialog
+        auto *label = new QLabel(tr("New name for %1:").arg(oldName), &dialog);
+        label->setTextFormat(Qt::PlainText);
+        auto *edit = new QLineEdit(oldName, &dialog);
+        edit->setMinimumWidth(fontMetrics().averageCharWidth() * 44);
+        edit->selectAll();
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+        buttons->button(QDialogButtonBox::Ok)->setText(tr("Rename"));
+        connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        layout->addWidget(label);
+        layout->addWidget(edit);
+        layout->addWidget(buttons);
+        if (dialog.exec() != QDialog::Accepted)
+            return false;
+        newName = edit->text();
+    }
+    newName = newName.trimmed();
+    if (newName == oldName)
+        return true;
+    const QString error = FolderTab::renameOnDisk(parent, oldName, newName);
+    if (!error.isEmpty()) {
+        activeTab()->showError(error);
+        return false;
+    }
+    // Undo Rename takes it back, as for renames in the list.
+    m_renameHistory.append({parent, {qMakePair(oldName, newName)}});
+    while (m_renameHistory.size() > kMaxRenameHistory)
+        m_renameHistory.removeFirst();
+    updateUndoRename();
+    followRename(path, (parent == QLatin1String("/") ? QString() : parent) + '/' + newName);
+    return true;
+}
+
+void MainWindow::followRename(const QString &oldPath, const QString &newPath) {
+    for (FileDisplay *display : m_displays)
+        for (int i = 0; i < display->tabCount(); ++i) {
+            FolderTab *tab = display->tab(i);
+            const QString path = tab->currentPath();
+            if (path == oldPath || path.startsWith(oldPath + '/'))
+                tab->openPath(newPath + path.mid(oldPath.size()));
+        }
 }
 
 void MainWindow::addFavorite(const QString &path, bool onBar) {
@@ -3651,8 +3748,12 @@ void MainWindow::createTrees() {
             showBriefly(tr("%n items copied. Paste puts copies in a folder.", "", 1));
         });
         connect(tree, &FolderTree::pasteRequested, this, [this](const QString &path) { pasteFiles(path); });
-        connect(tree, &FolderTree::refused, this,
-                [this] { showBriefly(tr("Use the file list to rename, delete or duplicate folders.")); });
+        connect(tree, &FolderTree::refused, this, [this] { showBriefly(tr("Use the file list to duplicate or select.")); });
+        // TREE-10.
+        connect(tree, &FolderTree::renameRequested, this, [this](const QString &path) { renameFolder(path); });
+        connect(tree, &FolderTree::createFolderRequested, this, [this](const QString &path) { createFolder(path); });
+        connect(tree, &FolderTree::trashRequested, this, [this](const QString &path) { deletePaths({path}, false); });
+        connect(tree, &FolderTree::deleteRequested, this, [this](const QString &path) { deletePaths({path}, true); });
         connect(tree, &FolderTree::closeRequested, this, [this] { setTreeShown(false); });
         connect(tree, &FolderTree::menuRequested, this, [this, t](const QString &path, const QPoint &position) {
             treeMenu(t, path)->popup(position);
@@ -4338,6 +4439,17 @@ QMenu *MainWindow::treeMenu(int t, const QString &path) {
         FileClipboard::instance()->setText(path);
         showBriefly(tr("Copied: %1").arg(path));
     });
+    menu->addSeparator();
+    // TREE-10, with the keys that do it in the tree.
+    connect(menu->addAction(tr("Create Folder…") + QStringLiteral("\tF7")), &QAction::triggered, tree,
+            [tree, path] { emit tree->createFolderRequested(path); });
+    connect(menu->addAction(tr("Rename…") + QStringLiteral("\tF2")), &QAction::triggered, tree,
+            [tree, path] { emit tree->renameRequested(path); });
+    connect(menu->addAction(tr("Move to Trash") + QStringLiteral("\tDelete")), &QAction::triggered, tree,
+            [tree, path] { emit tree->trashRequested(path); });
+    connect(menu->addAction(tr("Delete Permanently") + QStringLiteral("\tShift+Delete")), &QAction::triggered, tree,
+            [tree, path] { emit tree->deleteRequested(path); });
+    menu->addSeparator();
     connect(menu->addAction(tr("Open in Terminal")), &QAction::triggered, this, [this, path] { openTerminal(path); });
     connect(menu->addAction(tr("Add to Favourites…")), &QAction::triggered, this, [this, path] { addFavorite(path); });
     menu->addSeparator();
