@@ -231,7 +231,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | COPY-08 | Progress dialogs: speed graph, percent in title, pause/resume/skip/abort, unattended mode, minimize to the jobs bar | L | L | Done v0.2.0 | No jobs bar yet (LST-13); delay, graph and title percentage are fixed, not options |
 | COPY-09 | Pre-count files before copy/delete (optionally via an index) | L | S | Idea |  |
 | COPY-10 | Error dialog: retry/skip/abort; "skip identical"; merge folders without asking; export error list | L | M | Idea |  |
-| COPY-11 | **Make links**: shortcut, symlink (absolute/relative), hard link, junction, auto | L (symlink/hardlink) | M | Idea | The engine makes links already (CLIP-01); this adds the copy commands |
+| COPY-11 | **Make links**: shortcut, symlink (absolute/relative), hard link, junction, auto | L (symlink/hardlink) | M | Done (unreleased) | Edit → Make Links: Symbolic, Relative Symbolic and Hard Links on the Other Side, and Symbolic Links To… (asks for the folder), from the source side through the copy engine (names taken, progress, errors as for copies). Paste as Link (CLIP-01) does the same from the clipboard. Junctions and Windows shortcuts don't apply here |
 | COPY-12 | Copy filtered (`FILTER`), skip folders, flatten Flat-View copies (single level / recreate / ask) | L | M | Idea |  |
 | COPY-13 | Move-when-same-filesystem shortcut; copy-with-Shift-moves | L | S | Idea |  |
 | COPY-14 | Non-buffered I/O threshold; buffer size | L (O_DIRECT) | S | Idea |  |

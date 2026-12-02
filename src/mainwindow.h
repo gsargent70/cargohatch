@@ -166,6 +166,10 @@ public slots:
     // With `from`, that tab's selection instead, to the side it isn't on.
     OperationRunner *copySelection(bool move, const QString &folder = {}, FolderTab *from = nullptr);
     // Asks for a folder, then copies or moves there.
+    // COPY-11: links to the selected items on the other side, or in
+    // `folder`; Links To… asks for the folder.
+    OperationRunner *linkSelection(FileOperation::LinkType type, const QString &folder = {});
+    void linkSelectionTo();
     void copySelectionTo(bool move, FolderTab *from = nullptr);
     // Copies the selection into its own folder under new names.
     OperationRunner *duplicateSelection();
@@ -517,6 +521,8 @@ private:
     QAction *m_properties = nullptr;
     QAction *m_checksums = nullptr;
     QAction *m_openWith = nullptr;
+    QMenu *m_makeLinkMenu = nullptr;
+    QAction *m_linkSymbolic = nullptr, *m_linkRelative = nullptr, *m_linkHard = nullptr, *m_linkTo = nullptr;
     QAction *m_newTextFile = nullptr;
     QMenu *m_newFileMenu = nullptr;
     QAction *m_addUpFolders = nullptr;

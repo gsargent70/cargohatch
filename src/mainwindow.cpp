@@ -723,6 +723,13 @@ void MainWindow::createActions() {
     m_moveToOther = action(m_editMenu, {QKeySequence(Qt::Key_F6)}, [this] { copySelection(true); });
     m_copyTo = action(m_editMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F5)}, [this] { copySelectionTo(false); });
     m_moveTo = action(m_editMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F6)}, [this] { copySelectionTo(true); });
+    // COPY-11.
+    m_makeLinkMenu = m_editMenu->addMenu(QString());
+    m_linkSymbolic = action(m_makeLinkMenu, {}, [this] { linkSelection(FileOperation::LinkType::Symbolic); });
+    m_linkRelative = action(m_makeLinkMenu, {}, [this] { linkSelection(FileOperation::LinkType::Relative); });
+    m_linkHard = action(m_makeLinkMenu, {}, [this] { linkSelection(FileOperation::LinkType::Hard); });
+    m_makeLinkMenu->addSeparator();
+    m_linkTo = action(m_makeLinkMenu, {}, [this] { linkSelectionTo(); });
     m_editMenu->addSeparator();
     m_selectAll = action(m_editMenu, {QKeySequence::SelectAll}, [this] { activeTab()->selectAll(); });
     m_selectMenu = m_editMenu->addMenu(QString());
@@ -2004,6 +2011,9 @@ void MainWindow::updateTransferActions() {
     FolderTab *source = sourceTab();
     for (QAction *a : {m_copyToOther, m_moveToOther, m_copyTo, m_moveTo})
         a->setEnabled(source && source->selectedCount() > 0);
+    m_makeLinkMenu->setEnabled(source && source->selectedCount() > 0 && !source->isInArchive());
+    for (QAction *a : {m_linkSymbolic, m_linkRelative, m_linkHard})
+        a->setEnabled(destinationTab());
     const bool here = source == activeTab();
     if (here) {
         m_copyToOther->setText(tr("Copy to Other Side"));
@@ -2174,6 +2184,11 @@ void MainWindow::retranslate() {
     m_pasteSymlink->setText(tr("Symbolic Link"));
     m_pasteRelative->setText(tr("Relative Symbolic Link"));
     m_pasteHardlink->setText(tr("Hard Link"));
+    m_makeLinkMenu->setTitle(tr("Make Links"));
+    m_linkSymbolic->setText(tr("Symbolic Links on the Other Side"));
+    m_linkRelative->setText(tr("Relative Symbolic Links on the Other Side"));
+    m_linkHard->setText(tr("Hard Links on the Other Side"));
+    m_linkTo->setText(tr("Symbolic Links To…"));
     m_copyNamesMenu->setTitle(tr("Copy Names"));
     for (int i = 0; i < m_copyNameActions.size(); ++i)
         m_copyNameActions.at(i)->setText(NameFormat::title(NameFormat::Style(i)));
@@ -2448,6 +2463,55 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
                       : source->isInArchive() ? FileOperation::Kind::Extract
                                               : FileOperation::Kind::Copy;
     return startOperation(new FileOperation(kind, paths, target), source);
+}
+
+OperationRunner *MainWindow::linkSelection(FileOperation::LinkType type, const QString &folder) {
+    FolderTab *source = sourceTab();
+    const QStringList paths = source->selectedPaths();
+    if (paths.isEmpty()) {
+        activeTab()->showError(tr("Select the items to link to first."));
+        return nullptr;
+    }
+    if (source->isInArchive()) {
+        activeTab()->showError(tr("Links can't point inside an archive. Extract the items first."));
+        return nullptr;
+    }
+    QString target = folder;
+    if (target.isEmpty()) {
+        FolderTab *destination = destinationTab();
+        if (!destination) {
+            activeTab()->showError(tr("There's no other side to make links on. Turn on Dual Display, or use Symbolic Links To…"));
+            return nullptr;
+        }
+        if (destination->refusesChanges()) {
+            activeTab()->showError(destination->isInArchive() ? tr("Links to files can't be made inside an archive.")
+                                                              : tr("The other side is read-only."));
+            return nullptr;
+        }
+        target = destination->currentPath();
+    }
+    if (Archives::isInside(target)) {
+        activeTab()->showError(tr("Links to files can't be made inside an archive."));
+        return nullptr;
+    }
+    auto *operation = new FileOperation(FileOperation::Kind::Link, paths, target);
+    operation->setLinkType(type);
+    return startOperation(operation, source);
+}
+
+void MainWindow::linkSelectionTo() {
+    FolderTab *source = sourceTab();
+    if (source->selectedPaths().isEmpty()) {
+        activeTab()->showError(tr("Select the items to link to first."));
+        return;
+    }
+    const FolderTab *destination = destinationTab();
+    ChooseFolderDialog dialog(tr("Make Symbolic Links In"),
+                              destination ? destination->currentPath() : source->currentPath(), source->currentPath(),
+                              folderPicker(), this);
+    dialog.setCompletionOptions(m_options.completionOptions());
+    if (dialog.exec() == QDialog::Accepted)
+        linkSelection(FileOperation::LinkType::Symbolic, dialog.folder());
 }
 
 void MainWindow::copySelectionTo(bool move, FolderTab *from) {

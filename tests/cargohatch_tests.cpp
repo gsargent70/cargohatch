@@ -8603,6 +8603,54 @@ private slots:
         QVERIFY(!w.chooseApplication([](OpenWithDialog *dialog) { dialog->reject(); }));
     }
 
+    void windowsMakeLinks()
+    {
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/from");
+        QDir().mkpath(dir.path() + "/to");
+        write(dir.path() + "/from/a.txt", "a");
+        write(dir.path() + "/from/b.txt", "b");
+        const QString base = canonical(dir.path());
+        MainWindow w(dir.path() + "/from");
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->selectNames({"a.txt"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        // No other side yet.
+        QVERIFY(!w.linkSelection(FileOperation::LinkType::Symbolic));
+        QVERIFY(tab->statusText().contains("no other side"));
+        w.setDual(true);
+        FolderTab *other = w.display(1)->currentTab();
+        other->openPath(dir.path() + "/to");
+        QTRY_COMPARE(other->currentPath(), base + "/to");
+        w.activateSide(0);
+        OperationRunner *runner = w.linkSelection(FileOperation::LinkType::Relative);
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QTRY_VERIFY(QFileInfo(base + "/to/a.txt").isSymLink());
+        QCOMPARE(QFile::symLinkTarget(base + "/to/a.txt"), base + "/from/a.txt");
+        QCOMPARE(QString::fromLocal8Bit(QFileInfo(base + "/to/a.txt").readSymLink().toLocal8Bit()), QString("../from/a.txt"));
+        tab->selectNames({"b.txt"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        runner = w.linkSelection(FileOperation::LinkType::Hard);
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QTRY_VERIFY(QFileInfo::exists(base + "/to/b.txt"));
+        QVERIFY(!QFileInfo(base + "/to/b.txt").isSymLink());
+        struct stat st;
+        QVERIFY(::stat(QFile::encodeName(base + "/from/b.txt").constData(), &st) == 0);
+        QCOMPARE(int(st.st_nlink), 2);
+        // Somewhere chosen.
+        QDir().mkpath(dir.path() + "/elsewhere");
+        runner = w.linkSelection(FileOperation::LinkType::Symbolic, dir.path() + "/elsewhere");
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QTRY_VERIFY(QFileInfo(dir.path() + "/elsewhere/b.txt").isSymLink());
+        QCOMPARE(QFileInfo(dir.path() + "/elsewhere/b.txt").readSymLink(), base + "/from/b.txt");
+    }
+
     void windowsSendFilesByEmail()
     {
         QTemporaryDir dir;

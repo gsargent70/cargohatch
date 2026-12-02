@@ -1008,6 +1008,12 @@ Folders**.
   folder that doesn't exist yet is created.
 - **File → Duplicate** (Ctrl+D) copies the selected items in the same
   folder, with "(2)" and so on added to their names.
+- **Edit → Make Links** makes links to the selected items instead of
+  copies: **Symbolic Links on the Other Side**, **Relative Symbolic Links
+  on the Other Side** (which keep working when both folders move together,
+  as on a USB stick), or **Hard Links on the Other Side** (a second name for
+  the same file, on the same drive). **Symbolic Links To…** asks where.
+  **Edit → Paste as Link** does the same with what's on the clipboard.
 
 ### When a name is taken
 

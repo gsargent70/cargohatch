@@ -13,6 +13,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### COPY-11: making links (unreleased)
+
+- [ ] Make relative links from a folder on a USB stick to another folder on
+      it, eject, plug it in elsewhere (or under another mount point): the
+      links still open.
+- [ ] Hard links across two drives: the error says why clearly.
+
 ### FCMD-19, FCMD-22: Open With, and several files in one window (unreleased)
 
 - [ ] Select ten photos and press Enter: they open in one image viewer
