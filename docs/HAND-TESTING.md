@@ -13,6 +13,14 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### NAV-10: folders that can't be read (unreleased)
+
+- [ ] Open /root: the panel says you don't have permission, Go Up works.
+- [ ] Browse a USB stick, pull it out without ejecting: the list says the
+      folder isn't there any more (or the tab closes, as before).
+- [ ] A network share that drops while shown: the panel, then Try Again
+      once it's back.
+
 ### NAV-09: the .. item (unreleased)
 
 - [ ] Turn on Show .. at the Top of the List, and in Details, List and

@@ -18,8 +18,12 @@
 #include "foldersize.h"
 #include "imageformats.h"
 
+#include <cerrno>
+#include <cstring>
+#include <dirent.h>
 #include <grp.h>
 #include <pwd.h>
+#include <unistd.h>
 
 namespace {
 
@@ -131,6 +135,23 @@ QList<FileEntry> FileModel::readFolder(const QString &path, QString *error) {
         if (error)
             *error = listing.error;
         return listing.entries;
+    }
+    // NAV-10: why a folder can't be read, said in the list.
+    if (error) {
+        error->clear();
+        const QByteArray name = QFile::encodeName(path);
+        DIR *dir = opendir(name.constData());
+        if (!dir) {
+            *error = errno == ENOENT || errno == ENOTDIR ? tr("This folder isn't there any more.")
+                     : errno == EACCES                    ? tr("You don't have permission to see what's in this folder.")
+                                                          : tr("This folder couldn't be read: %1").arg(QString::fromLocal8Bit(strerror(errno)));
+            return {};
+        }
+        closedir(dir);
+        if (access(name.constData(), X_OK) != 0) {
+            *error = tr("You don't have permission to open what's in this folder.");
+            return {};
+        }
     }
     QList<FileEntry> entries;
     QMimeDatabase mimes;

@@ -6790,9 +6790,9 @@ private slots:
         w.setViewerShown(true);
         QTRY_COMPARE(w.viewerPane()->contentText(), QString("a"));
 
-        // A damaged archive says so.
+        // A damaged archive says so, in the list (NAV-10).
         QVERIFY(tab->openPath(root + "/broken.zip"));
-        QTRY_VERIFY2(tab->statusText().contains("can't be read as an archive"), qPrintable(tab->statusText()));
+        QTRY_VERIFY2(tab->readError().contains("can't be read as an archive"), qPrintable(tab->readError()));
 
         // Turned off, an archive opens in its application.
         TabOptions options = w.tabOptions();
@@ -8945,6 +8945,40 @@ private slots:
         w.setTabOptions(options);
         QTRY_VERIFY(!tab->model()->hasParentItem());
         QTRY_COMPARE(tab->itemCount(), 2);
+    }
+
+    void listSaysWhyAFolderCantBeRead()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/shut");
+        QDir().mkpath(base + "/going");
+        write(base + "/shut/a.txt", "a");
+        QVERIFY(::chmod(QFile::encodeName(base + "/shut").constData(), 0) == 0);
+        MainWindow w(base);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        // Gone into, with the reason in the list.
+        QVERIFY(tab->openPath(base + "/shut"));
+        QTRY_COMPARE(tab->readError(), QString("You don't have permission to see what's in this folder."));
+        QCOMPARE(tab->currentPath(), base + "/shut");
+        // Sorted out, Try Again shows it.
+        QVERIFY(::chmod(QFile::encodeName(base + "/shut").constData(), 0755) == 0);
+        tab->retryRead();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        QVERIFY(tab->readError().isEmpty());
+        // A folder taken away while it's shown says so.
+        QVERIFY(tab->openPath(base + "/going"));
+        QTRY_COMPARE(tab->currentPath(), base + "/going");
+        QTRY_VERIFY(!tab->model()->isLoading());
+        QVERIFY(QDir(base + "/going").removeRecursively());
+        QTRY_COMPARE(tab->readError(), QString("This folder isn't there any more."));
+        // Go Up leaves it, and the panel with it.
+        tab->goUp();
+        QTRY_COMPARE(tab->currentPath(), base);
+        QVERIFY(tab->readError().isEmpty());
     }
 
     void windowsSendFilesByEmail()

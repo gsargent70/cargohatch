@@ -22,6 +22,9 @@
 #include <QListView>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QFrame>
+#include <QPushButton>
+#include <QLabel>
 #include <QStackedWidget>
 #include <QStorageInfo>
 #include <QTimer>
@@ -167,6 +170,30 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     nav->addSpacing(4);
     nav->addWidget(m_breadcrumb, 1);
 
+    // NAV-10: over the list when the folder can't be read, saying why.
+    m_readError = new QFrame(m_views);
+    m_readError->setFrameShape(QFrame::StyledPanel);
+    m_readError->setAutoFillBackground(true);
+    m_readErrorText = new QLabel(m_readError);
+    m_readErrorText->setWordWrap(true);
+    m_readErrorText->setAlignment(Qt::AlignCenter);
+    m_readErrorText->setTextFormat(Qt::PlainText);
+    auto *retry = new QPushButton(tr("Try Again"), m_readError);
+    auto *goUpButton = new QPushButton(tr("Go Up"), m_readError);
+    connect(retry, &QPushButton::clicked, this, &FolderTab::retryRead);
+    connect(goUpButton, &QPushButton::clicked, this, &FolderTab::goUp);
+    auto *errorButtons = new QHBoxLayout;
+    errorButtons->addStretch(1);
+    errorButtons->addWidget(retry);
+    errorButtons->addWidget(goUpButton);
+    errorButtons->addStretch(1);
+    auto *errorLayout = new QVBoxLayout(m_readError);
+    errorLayout->setContentsMargins(18, 14, 18, 14);
+    errorLayout->addWidget(m_readErrorText);
+    errorLayout->addLayout(errorButtons);
+    m_readError->hide();
+    m_views->installEventFilter(this);
+
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
@@ -230,7 +257,13 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
                     countItems();
             });
     connect(m_model, &FileModel::settled, this, &FolderTab::selectPending);
-    connect(m_model, &FileModel::readFailed, this, &FolderTab::setError);
+    // After every read, the panel shows whether the folder could be read.
+    connect(m_model, &FileModel::settled, this, [this] {
+        if (m_model->error().isEmpty())
+            m_readError->hide();
+        else
+            showReadError(m_model->error());
+    });
     connect(m_model, &FileModel::readFailed, this, &FolderTab::askForPassword);
     connect(m_model, &FileModel::loaded, this, &FolderTab::askForPassword);
     // Cut items are dimmed, here and in any other tab showing them.
@@ -274,8 +307,8 @@ QString FolderTab::checkFolder(const QString &rawPath, QString *error) {
         message = tr("%1 does not exist.").arg(path);
     else if (!info.isDir())
         message = tr("%1 is not a folder.").arg(path);
-    else if (!info.isReadable() || !info.isExecutable())
-        message = tr("You don't have permission to open %1.").arg(path);
+    // A folder that can't be read is still gone into (NAV-10): the list
+    // says why, with a way to try again once that's sorted out.
     if (error)
         *error = message;
     return message.isEmpty() ? info.canonicalFilePath() : QString();
@@ -358,6 +391,7 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
             Archives::hold(archive);
     }
     m_error.clear();
+    m_readError->hide();
     m_itemCount = -1;
     m_hidden = 0;
     m_filteredOut = 0;
@@ -748,7 +782,38 @@ void FolderTab::fillHistoryMenu(QToolButton *button, bool back) {
     }
 }
 
+void FolderTab::showReadError(const QString &message) {
+    m_readErrorText->setText(message);
+    m_readError->show();
+    m_readError->raise();
+    placeReadError();
+}
+
+void FolderTab::placeReadError() {
+    const int width = qMin(m_views->width() - 24, fontMetrics().averageCharWidth() * 56);
+    m_readError->setFixedWidth(qMax(width, 120));
+    m_readError->adjustSize();
+    m_readError->move((m_views->width() - m_readError->width()) / 2, qMin(m_views->height() / 4, 80));
+}
+
+QString FolderTab::readError() const {
+    return !m_readError->isHidden() ? m_readErrorText->text() : QString();
+}
+
+void FolderTab::retryRead() {
+    m_readError->hide();
+    // An archive that wants its password asks for it again.
+    if (m_inArchive && Archives::needsPassword(m_heldArchive)) {
+        m_askedArchive.clear();
+        askForPassword();
+        return;
+    }
+    m_model->refresh();
+}
+
 bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == m_views && event->type() == QEvent::Resize && !m_readError->isHidden())
+        placeReadError();
     // Escape in the file list clears the selection (SEL-01). It is handled
     // here rather than as a window shortcut, so it still closes menus and
     // cancels typing in the path field.

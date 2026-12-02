@@ -398,6 +398,15 @@ the command line, which suits one started from a key binding or a launcher.
   the folder of what the link points to and picks it out there, whether it's
   a file or a folder.
 
+### Folders that can't be read
+
+When a folder can't be read, the list says why in a panel of its own: you
+don't have permission to see inside it, it isn't there any more (deleted,
+or on a drive that's gone), or an archive is damaged. The panel stays until
+the folder can be read. **Try Again** reads it again once you've sorted it
+out, for example after changing its permissions or plugging the drive back
+in; **Go Up** goes to the folder above.
+
 ### The location bar
 
 The location bar shows the folder as a row of buttons, one per folder in the

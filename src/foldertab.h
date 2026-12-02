@@ -258,6 +258,10 @@ public slots:
     // NAV-13: goes to the folder `path` is in and picks it out, file or
     // folder.
     bool reveal(const QString &path);
+    // NAV-10: why the folder couldn't be read, while the list says so;
+    // empty otherwise. retryRead() reads it again.
+    QString readError() const;
+    void retryRead();
     bool goBack(int steps = 1);
     bool goForward(int steps = 1);
     void goUp();
@@ -390,6 +394,10 @@ private:
     QString m_previousFolder;
     QStringList m_previousSelection;
     QStringList m_pendingSelection;
+    class QFrame *m_readError = nullptr;
+    class QLabel *m_readErrorText = nullptr;
+    void showReadError(const QString &message);
+    void placeReadError();
     bool m_renamePending = false;
     int m_hidden = 0;
     int m_filteredOut = 0;
