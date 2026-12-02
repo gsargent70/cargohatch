@@ -11,6 +11,9 @@
 - Properties can change your own files and folders: tick who can read,
   write and run or open them, pick their group, set the modified date, and
   change everything inside folders too.
+- File → Checksums… works out SHA-256, MD5 and other checksums of the
+  selected files. Paste the checksum a website gives to see whether your
+  download matches it, or copy them as `sha256sum` lines.
 - View → Add Up Folder Sizes (Ctrl+Shift+S) shows folders' sizes in the
   Size column, for the selected folders or all of them, and sorts by them.
   Settings → Add Up Folder Sizes Automatically does it for every folder

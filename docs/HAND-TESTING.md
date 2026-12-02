@@ -13,6 +13,16 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FCMD-09: checksums (unreleased)
+
+- [ ] Download an ISO (Arch's, say) and its SHA256SUMS or the checksum on
+      its page. File → Checksums… on the ISO: the percentage moves, and
+      pasting the checksum says it matches. Compare against
+      `sha256sum` in a terminal.
+- [ ] Copy with several files, paste into a text file, and run
+      `sha256sum -c` on it in that folder: every file is OK.
+- [ ] Close the window half way through a big file: the drive goes quiet.
+
 ### FCMD-03: changing access, group and dates (unreleased)
 
 - [ ] Properties on a script you wrote: tick Run for the owner, Apply, and

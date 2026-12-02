@@ -734,6 +734,21 @@ patterns for files and for folders, such as `*.bak;*~` or
 `__pycache__;node_modules`, as wildcards or regular expressions. It also
 turns the hiding of dotfiles and `.hidden` names on and off.
 
+### Checksums
+
+**File → Checksums…**, also on the right-click menu of files, works out a
+checksum for each selected file: SHA-256 at first, or CRC32, MD5, SHA-1,
+SHA-512, SHA3-256 or BLAKE2b-512 from **Kind**. Big files show how far
+along they are, and the window stays out of the way of the list meanwhile.
+
+To check a download, paste the checksum its website gives into **Compare
+with**. A whole line from a `SHA256SUMS` file works too, and an MD5 or SHA-1
+switches the kind to match. The window says which file it matches, in bold,
+or that none does. **Copy** puts the checksums on the clipboard, one
+`checksum  name` line per file as `sha256sum` writes them, or just the
+checksum for one file. Folders are left out; files inside archives need
+extracting first.
+
 ### Folder sizes
 
 The Size column leaves folders blank until they're added up, as that means

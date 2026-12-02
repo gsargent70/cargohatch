@@ -57,6 +57,7 @@
 #include "folderpicker.h"
 #include "operationrunner.h"
 #include "propertiesdialog.h"
+#include "checksumdialog.h"
 #include "selectpattern.h"
 #include "foldertab.h"
 #include "foldertree.h"
@@ -665,6 +666,7 @@ void MainWindow::createActions() {
     // FCMD-13: the selection, or the folder itself when nothing is selected.
     m_properties = action(m_fileMenu, {QKeySequence(Qt::ALT | Qt::Key_Return), QKeySequence(Qt::ALT | Qt::Key_Enter)},
                           [this] { showProperties(); });
+    m_checksums = action(m_fileMenu, {}, [this] { showChecksums(); });
     m_fileMenu->addSeparator();
     m_trash = action(m_fileMenu, {QKeySequence(Qt::Key_Delete)}, [this] { deleteSelection(false); });
     m_deleteForever = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_Delete)}, [this] { deleteSelection(true); });
@@ -1951,6 +1953,7 @@ void MainWindow::updateChrome() {
         a->setEnabled(selected);
     m_extractMenu->setEnabled(selected);
     m_createArchive->setEnabled(selected && !tab->isInArchive());
+    m_checksums->setEnabled(selected && !tab->isInArchive());
     m_extractToOther->setEnabled(m_dual);
     updateTransferActions();
     m_rename->setEnabled(items);
@@ -2147,6 +2150,7 @@ void MainWindow::retranslate() {
     m_extractTo->setText(tr("To a Folder…"));
     m_createArchive->setText(tr("Create Archive…"));
     m_properties->setText(tr("Properties"));
+    m_checksums->setText(tr("Checksums…"));
     m_newWindow->setText(tr("New Window"));
     m_closeWindow->setText(tr("Close Window"));
     m_quit->setText(tr("Quit"));
@@ -4345,8 +4349,29 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         connect(menu->addAction(tr("Add to Favourites…")), &QAction::triggered, this, [this, path] { addFavorite(path); });
     }
     menu->addSeparator();
+    if (!tab->isInArchive() && std::any_of(paths.cbegin(), paths.cend(), [](const QString &p) { return QFileInfo(p).isFile(); }))
+        menu->addAction(m_checksums);
     connect(menu->addAction(m_properties->text()), &QAction::triggered, this, [this, paths] { showProperties(paths); });
     return menu;
+}
+
+ChecksumDialog *MainWindow::showChecksums() {
+    FolderTab *tab = activeTab();
+    if (tab->isInArchive()) {
+        tab->showError(tr("Checksums are worked out for files on the drive; extract them first."));
+        return nullptr;
+    }
+    QStringList files;
+    for (const QString &path : tab->selectedPaths())
+        if (QFileInfo(path).isFile())
+            files << path;
+    if (files.isEmpty()) {
+        tab->showError(tr("Select the files to work out checksums for."));
+        return nullptr;
+    }
+    auto *dialog = new ChecksumDialog(files, this);
+    dialog->show();
+    return dialog;
 }
 
 void MainWindow::addUpFolders() {

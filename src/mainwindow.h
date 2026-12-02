@@ -208,6 +208,9 @@ public slots:
     // FCMD-13: opens a Properties window for `paths`, or for the selection
     // (the folder itself if nothing is selected).
     class PropertiesDialog *showProperties(QStringList paths = {});
+    // FCMD-09: opens the Checksums window for the selected files; null,
+    // saying why, if there are none.
+    class ChecksumDialog *showChecksums();
     // FCMD-10: adds up the selected folders, or every folder in the list
     // when no folder is selected.
     void addUpFolders();
@@ -496,6 +499,7 @@ private:
     QAction *m_extractHere, *m_extractToFolder, *m_extractToOther;
     QAction *m_createArchive = nullptr;
     QAction *m_properties = nullptr;
+    QAction *m_checksums = nullptr;
     QAction *m_addUpFolders = nullptr;
     QAction *m_extractTo = nullptr;
     QPointer<OperationRunner> m_lastArchiveRemoval;

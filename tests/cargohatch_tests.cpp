@@ -82,6 +82,7 @@
 #include "propertiesdialog.h"
 #include "foldersize.h"
 #include "attributes.h"
+#include "checksumdialog.h"
 #include <QDateTimeEdit>
 #include "renamedelegate.h"
 #include "replacedialog.h"
@@ -8271,6 +8272,91 @@ private slots:
         OperationRunner *runner = OperationRunner::start(op, &w);
         runner->setQuiet(true);
         QTRY_COMPARE(tab->model()->folderSize("x"), 8);
+    }
+
+    void checksumsOfFiles()
+    {
+        using Checksums::Algorithm;
+        QCOMPARE(Checksums::ofData("abc", Algorithm::Crc32), QString("352441c2"));
+        QCOMPARE(Checksums::ofData("abc", Algorithm::Md5), QString("900150983cd24fb0d6963f7d28e17f72"));
+        QCOMPARE(Checksums::ofData("abc", Algorithm::Sha1), QString("a9993e364706816aba3e25717850c26c9cd0d89d"));
+        QCOMPARE(Checksums::ofData("abc", Algorithm::Sha256),
+                 QString("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+        QCOMPARE(Checksums::ofData("", Algorithm::Crc32), QString("00000000"));
+        QTemporaryDir dir;
+        // Bigger than one read, to cross the buffer's edge.
+        QByteArray big(3 * 1024 * 1024 + 7, 'x');
+        write(dir.path() + "/big.bin", big);
+        QString error;
+        QList<qint64> steps;
+        QCOMPARE(Checksums::ofFile(dir.path() + "/big.bin", Algorithm::Crc32, &error, nullptr,
+                                   [&](qint64 done) { steps << done; }),
+                 Checksums::ofData(big, Algorithm::Crc32));
+        QCOMPARE(steps.last(), qint64(big.size()));
+        QVERIFY(Checksums::ofFile(dir.path() + "/missing", Algorithm::Md5, &error).isEmpty());
+        QVERIFY(!error.isEmpty());
+        // What can be pasted.
+        QCOMPARE(Checksums::pasted("BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD  abc.txt"),
+                 QString("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
+        QCOMPARE(Checksums::pasted("MD5: 900150983cd24fb0d6963f7d28e17f72"), QString("900150983cd24fb0d6963f7d28e17f72"));
+        QVERIFY(Checksums::pasted("not one").isEmpty());
+        QCOMPARE(Checksums::guess(QString(40, 'a')), Algorithm::Sha1);
+        QCOMPARE(Checksums::fromId(Checksums::id(Algorithm::Blake2b512)), Algorithm::Blake2b512);
+    }
+
+    void checksumsWindowCompares()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "abc");
+        write(dir.path() + "/b.txt", "xyz");
+        ChecksumDialog dialog({dir.path() + "/a.txt", dir.path() + "/b.txt"});
+        dialog.setAlgorithm(Checksums::Algorithm::Sha256);
+        QTRY_VERIFY(!dialog.isWorking());
+        const QString abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        QCOMPARE(dialog.checksum(dir.path() + "/a.txt"), abc);
+        QCOMPARE(dialog.copyText(), abc + "  a.txt\n" + Checksums::ofData("xyz", Checksums::Algorithm::Sha256) + "  b.txt\n");
+        dialog.compareWith(abc.toUpper() + " *a.txt");
+        QCOMPARE(dialog.comparison(), QString("✔ Matches a.txt."));
+        dialog.compareWith(QString(64, 'f'));
+        QCOMPARE(dialog.comparison(), QString("✘ Doesn't match any of these files."));
+        dialog.compareWith("rubbish");
+        QCOMPARE(dialog.comparison(), QString("That doesn't look like a checksum."));
+        // An MD5 pasted: worked out again as MD5.
+        dialog.compareWith("d16fb36f0911f878998c136191af705e");
+        QCOMPARE(dialog.algorithm(), Checksums::Algorithm::Md5);
+        QTRY_COMPARE(dialog.comparison(), QString("✔ Matches b.txt."));
+        QCOMPARE(ChecksumDialog::lastAlgorithm(), Checksums::Algorithm::Md5);
+        dialog.setAlgorithm(Checksums::Algorithm::Sha256);
+    }
+
+    void windowsShowChecksums()
+    {
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/folder");
+        write(dir.path() + "/a.txt", "abc");
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->selectNames({"folder"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        QVERIFY(!w.showChecksums());
+        QMenu *menu = w.contextMenu(true);
+        QVERIFY(!menuEntry(menu, "Checksums…"));
+        delete menu;
+        tab->selectNames({"folder", "a.txt"});
+        QTRY_COMPARE(tab->selectedCount(), 2);
+        menu = w.contextMenu(true);
+        QVERIFY(menuEntry(menu, "Checksums…"));
+        delete menu;
+        QPointer<ChecksumDialog> dialog = w.showChecksums();
+        QVERIFY(dialog);
+        QTRY_VERIFY(!dialog->isWorking());
+        // Only the file; the folder is left out.
+        QCOMPARE(dialog->copyText().size(), Checksums::ofData("abc", dialog->algorithm()).size());
+        dialog->close();
+        QTRY_VERIFY(!dialog);
     }
 
     void windowsSendFilesByEmail()
