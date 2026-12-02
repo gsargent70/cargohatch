@@ -13,6 +13,12 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### COPY-23: the folder chooser over its window (unreleased)
+
+- [ ] Shift+F5 → Browse: the chooser opens over the Copy To window, on the
+      same workspace, and stays above it. Try it with the CargoHatch window
+      tiled and floating.
+
 ### SEL-15, SORT-06: selection and new items (unreleased)
 
 - [ ] With Select Items Copied or Moved Into a Folder on, copy a few files
@@ -343,8 +349,7 @@ The tests only see made-up `gio` output, so these matter most.
       Thunar, both ways (CLIP-07): copies stay copies, and cut-and-paste
       moves.
 - [ ] **Copy To…** (Shift+F5) → Browse opens the desktop's folder chooser,
-      and the folder chosen is used. Note whether the chooser opens on top of
-      the CargoHatch window (COPY-23).
+      and the folder chosen is used.
 - [ ] Shift+F4 opens your terminal in the folder you're in.
 - [ ] Opening files with Enter uses the same applications as the rest of the
       desktop.

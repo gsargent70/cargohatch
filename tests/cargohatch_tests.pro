@@ -1,4 +1,4 @@
-QT += core gui widgets concurrent dbus multimedia multimediawidgets qml testlib
+QT += core gui widgets concurrent dbus multimedia multimediawidgets qml testlib gui-private
 CONFIG += c++17 testcase
 TARGET = cargohatch_tests
 TEMPLATE = app

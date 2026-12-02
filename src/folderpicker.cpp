@@ -18,6 +18,14 @@
 
 #include "folderaliases.h"
 
+// COPY-23: Qt says how to name a window to the portal only in its private
+// API, so it's used only with the very Qt CargoHatch was built against.
+#include <QGuiApplication>
+#include <QtGui/private/qdesktopunixservices_p.h>
+#include <QtGui/qpa/qplatformintegration.h>
+
+#include <dlfcn.h>
+
 namespace {
 
 // Receives the portal's answer, which arrives as a signal on a request
@@ -40,7 +48,29 @@ public slots:
 
 } // namespace
 
-QString PortalFolderPicker::pickFolder(QWidget *, const QString &title, const QString &start, QString *error) {
+QString PortalFolderPicker::windowIdentifier(QWidget *widget) {
+    // Only with the very Qt it was built against, whose classes are laid
+    // out as compiled here, and only where the platform's services are
+    // the desktop kind.
+    if (!widget || QString::fromLatin1(qVersion()) != QLatin1String(QT_VERSION_STR))
+        return {};
+    const QString platform = QGuiApplication::platformName();
+    if (platform != QLatin1String("wayland") && platform != QLatin1String("xcb"))
+        return {};
+    QWindow *window = widget->window()->windowHandle();
+    if (!window)
+        return {};
+    // Looked up as the program runs, not linked: if a later Qt renames it,
+    // CargoHatch still starts, and the chooser just isn't placed.
+    static auto *integration = reinterpret_cast<QPlatformIntegration **>(
+        dlsym(RTLD_DEFAULT, "_ZN22QGuiApplicationPrivate20platform_integrationE"));
+    if (!integration || !*integration)
+        return {};
+    auto *services = static_cast<QDesktopUnixServices *>((*integration)->services());
+    return services ? services->portalWindowIdentifier(window) : QString();
+}
+
+QString PortalFolderPicker::pickFolder(QWidget *parent, const QString &title, const QString &start, QString *error) {
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected()) {
         if (error)
@@ -64,7 +94,7 @@ QString PortalFolderPicker::pickFolder(QWidget *, const QString &title, const QS
         options["current_folder"] = QByteArray(QFile::encodeName(start) + '\0');
     QDBusMessage call = QDBusMessage::createMethodCall("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
                                                        "org.freedesktop.portal.FileChooser", "OpenFile");
-    call << QString() << title << options;
+    call << windowIdentifier(parent) << title << options;
     const QDBusReply<QDBusObjectPath> reply = bus.call(call);
     if (!reply.isValid()) {
         if (error)

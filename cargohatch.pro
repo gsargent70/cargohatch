@@ -1,4 +1,4 @@
-QT += core gui widgets concurrent dbus multimedia multimediawidgets qml
+QT += core gui widgets concurrent dbus multimedia multimediawidgets qml gui-private
 
 CONFIG += c++17 release
 TARGET = cargohatch

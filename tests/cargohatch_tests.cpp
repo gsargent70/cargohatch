@@ -9290,6 +9290,17 @@ private slots:
         FileModel::setNewAtEnd(false);
     }
 
+    void folderChooserNamesItsWindow()
+    {
+        // Offscreen there's no desktop to name the window to; it says
+        // nothing rather than guessing (COPY-23).
+        QVERIFY(PortalFolderPicker::windowIdentifier(nullptr).isEmpty());
+        QWidget window;
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QVERIFY(PortalFolderPicker::windowIdentifier(&window).isEmpty());
+    }
+
     void windowsSendFilesByEmail()
     {
         QTemporaryDir dir;

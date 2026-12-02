@@ -23,6 +23,10 @@ public:
 class PortalFolderPicker : public FolderPicker {
 public:
     QString pickFolder(QWidget *parent, const QString &title, const QString &start, QString *error) override;
+    // COPY-23: how the portal is told which window the chooser belongs
+    // over ("wayland:…"), so it opens on top of it; empty if that can't be
+    // said.
+    static QString windowIdentifier(QWidget *widget);
 };
 
 // Asks where to copy or move to (COPY-01): a path that can be typed, with
