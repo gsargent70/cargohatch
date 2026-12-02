@@ -170,6 +170,17 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     nav->addSpacing(4);
     nav->addWidget(m_breadcrumb, 1);
 
+    m_clickRename = new QTimer(this);
+    m_clickRename->setSingleShot(true);
+    connect(m_clickRename, &QTimer::timeout, this, [this] {
+        // Still the one selected item, and the window still in front.
+        if (m_clickedSelected.isValid() && selectedCount() == 1 && fileView()->hasFocus() &&
+            m_details->selectionModel()->isRowSelected(m_clickedSelected.row(), QModelIndex())) {
+            fileView()->setCurrentIndex(m_clickedSelected);
+            startRename();
+        }
+        m_clickedSelected = QPersistentModelIndex();
+    });
     // NAV-10: over the list when the folder can't be read, saying why.
     m_readError = new QFrame(m_views);
     m_readError->setFrameShape(QFrame::StyledPanel);
@@ -531,6 +542,14 @@ void FolderTab::askForPassword() {
     });
 }
 
+namespace {
+bool clickToRename = false;
+} // namespace
+
+void FolderTab::setClickToRename(bool on) {
+    clickToRename = on;
+}
+
 void FolderTab::setBrowseArchives(bool browse) {
     browseArchives = browse;
 }
@@ -848,6 +867,29 @@ bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
         auto *view = fileView();
         if (watched == view || watched == view->viewport())
             return showContextMenu(view, static_cast<QContextMenuEvent *>(event));
+    }
+    // REN-12: a slow second click on the one selected item's name.
+    if ((watched == m_details->viewport() || watched == m_icons->viewport()) && clickToRename) {
+        const auto type = event->type();
+        if (type == QEvent::MouseButtonDblClick || type == QEvent::Wheel || type == QEvent::KeyPress) {
+            m_clickRename->stop();
+            m_clickedSelected = QPersistentModelIndex();
+        } else if (type == QEvent::MouseButtonPress) {
+            auto *mouse = static_cast<QMouseEvent *>(event);
+            const QModelIndex index = fileView()->indexAt(mouse->position().toPoint());
+            m_clickRename->stop();
+            const bool onName = fileView() != m_details || index.column() == int(Column::Name);
+            const bool alone = selectedCount() == 1 && index.isValid() &&
+                               m_details->selectionModel()->isRowSelected(index.row(), QModelIndex());
+            m_clickedSelected = mouse->button() == Qt::LeftButton && mouse->modifiers() == Qt::NoModifier && onName && alone
+                                    ? QPersistentModelIndex(index) : QPersistentModelIndex();
+        } else if (type == QEvent::MouseButtonRelease && m_clickedSelected.isValid()) {
+            auto *mouse = static_cast<QMouseEvent *>(event);
+            if (fileView()->indexAt(mouse->position().toPoint()) == QModelIndex(m_clickedSelected))
+                m_clickRename->start(QApplication::doubleClickInterval() + 50);
+            else
+                m_clickedSelected = QPersistentModelIndex();
+        }
     }
     // The mouse's back and forward side buttons move through the history.
     if ((watched == m_details->viewport() || watched == m_icons->viewport()) &&

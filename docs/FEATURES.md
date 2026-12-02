@@ -272,7 +272,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | REN-09 | Presets (save/load/history); Undo rename; paste names from clipboard (one per line) | L | M | Done v0.4.0 | Presets menu in Rename Several: saved presets, the last ten choices, save and delete. Edit → Undo Rename (Ctrl+Z) for F2 and Rename Several, 20 deep per window. "List of names" mode, one per line, with Paste Names and Copy Current Names |
 | REN-10 | Ignore extension, case-sensitive match, apply even if no match | L | S | Done v0.3.0 | In Rename Several: match case, leave extensions out, change capitalisation where Find doesn't match |
 | REN-11 | Macros: several rename steps recorded and run in one go | L | M | Idea | Split from REN-06 |
-| REN-12 | Start renaming by clicking the name of an already selected item (slow double-click) | L | S | Idea | Other file managers offer it as an option; REN-01 has F2 only. Was IDEA-05 |
+| REN-12 | Start renaming by clicking the name of an already selected item (slow double-click) | L | S | Done (unreleased) | Settings → Rename by Clicking a Selected Name (off): a second, slow click on the name of the only selected item starts renaming after the double-click time; a double-click, a wheel turn, a key or another item cancels it. In Details only on the Name column; in the icon modes on the item |
 | REN-13 | Configurable rename control keys, each selecting a part of the name or applying a preset | L | M | Idea | A common option for heavy renamers; fits with the hotkey editor (CUST-08). Was IDEA-06 |
 
 ## 12. Other file commands (FCMD)

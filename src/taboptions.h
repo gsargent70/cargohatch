@@ -197,6 +197,8 @@ struct TabOptions {
     bool shiftWheelHistory = false;
     // NAV-09: lists start with a ".." item that goes up.
     bool parentItem = false;
+    // REN-12: a slow second click on a selected name renames it.
+    bool clickToRename = false;
     bool imageViewerEnlarge = false;
     // VWR-08: "extensions: command" lines, and whether ImageMagick reads
     // the pictures nothing else can.

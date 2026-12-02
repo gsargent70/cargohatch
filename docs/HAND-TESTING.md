@@ -13,6 +13,12 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### REN-12: rename with a slow click (unreleased)
+
+- [ ] Turn on Rename by Clicking a Selected Name. Click a file, wait, click
+      its name: renaming starts. A quick double-click still opens it, and
+      clicking to focus the window doesn't start a rename.
+
 ### NAV-10: folders that can't be read (unreleased)
 
 - [ ] Open /root: the panel says you don't have permission, Go Up works.

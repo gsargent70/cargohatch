@@ -32,6 +32,8 @@
 - Settings → Show .. at the Top of the List adds a ".." item to go up.
 - A folder that can't be read says why in the list, with Try Again and Go
   Up, instead of a message that disappears.
+- Settings → Rename by Clicking a Selected Name: a slow second click on a
+  name renames it.
 - File → Checksums… works out SHA-256, MD5 and other checksums of the
   selected files. Paste the checksum a website gives to see whether your
   download matches it, or copy them as `sha256sum` lines.

@@ -160,6 +160,9 @@ public:
     bool isInArchive() const { return m_inArchive; }
     // Whether opening an archive goes into it, as a folder (on by default).
     static void setBrowseArchives(bool browse);
+    // REN-12: clicking the name of the one selected item, a moment after
+    // it was selected, starts renaming it (off at first).
+    static void setClickToRename(bool on);
     static bool browsesArchives();
     QString lockedPath() const { return m_lockedPath; }
     // Goes back to the folder the tab was locked on.
@@ -399,6 +402,10 @@ private:
     void showReadError(const QString &message);
     void placeReadError();
     bool m_renamePending = false;
+    // REN-12: the item pressed while it was the only one selected, and
+    // the timer that renames it unless a double-click comes first.
+    QPersistentModelIndex m_clickedSelected;
+    class QTimer *m_clickRename = nullptr;
     int m_hidden = 0;
     int m_filteredOut = 0;
     FindBar *m_findBar;

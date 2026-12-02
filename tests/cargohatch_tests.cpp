@@ -8981,6 +8981,65 @@ private slots:
         QVERIFY(tab->readError().isEmpty());
     }
 
+    void listRenamesOnASlowSecondClick()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "a");
+        write(dir.path() + "/b.txt", "b");
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        QAbstractItemView *view = tab->fileView();
+        view->setFocus();
+        auto nameOf = [&](const QString &name) {
+            auto *proxy = view->model();
+            for (int row = 0; row < proxy->rowCount(); ++row)
+                if (proxy->index(row, 0).data().toString() == name)
+                    return view->visualRect(proxy->index(row, 0)).center();
+            return QPoint();
+        };
+        auto editing = [&] { return view->findChild<QLineEdit *>() && view->findChild<QLineEdit *>()->isVisible(); };
+        const int wait = QApplication::doubleClickInterval() + 300;
+        // Off at first: clicking a selected name does nothing more.
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, nameOf("a.txt"));
+        QTest::qWait(wait);
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, nameOf("a.txt"));
+        QTest::qWait(wait);
+        QVERIFY(!editing());
+        TabOptions options = w.tabOptions();
+        options.clickToRename = true;
+        w.setTabOptions(options);
+        // On: the second, slow click renames.
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, nameOf("b.txt"));
+        QTest::qWait(wait);
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, nameOf("b.txt"));
+        QTRY_VERIFY(editing());
+        QTest::keyClick(view->findChild<QLineEdit *>(), Qt::Key_Escape);
+        QTRY_VERIFY(!editing());
+        // A double-click opens rather than renames.
+        QStringList opened;
+        FolderTab::setOpener([&](const QString &path) {
+            opened << path;
+            return true;
+        });
+        QTest::qWait(wait);
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, nameOf("b.txt"));
+        QTest::mouseDClick(view->viewport(), Qt::LeftButton, {}, nameOf("b.txt"));
+        QTest::qWait(wait);
+        QVERIFY(!editing());
+        QCOMPARE(opened.size(), 1);
+        FolderTab::setOpener({});
+        // Clicking another item only selects it.
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, nameOf("a.txt"));
+        QTest::qWait(wait);
+        QVERIFY(!editing());
+        QCOMPARE(tab->selectedCount(), 1);
+        options.clickToRename = false;
+        w.setTabOptions(options);
+    }
+
     void windowsSendFilesByEmail()
     {
         QTemporaryDir dir;

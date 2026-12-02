@@ -1101,6 +1101,7 @@ void MainWindow::createActions() {
             setTabOptions(options);
         });
     }
+    choice(m_settingsMenu, &TabOptions::clickToRename, QT_TR_NOOP("Rename by Clicking a Selected Name"));
     m_settingsMenu->addSeparator();
     m_findMenu = m_settingsMenu->addMenu(QString());
     choice(m_findMenu, &TabOptions::findAnywhere, QT_TR_NOOP("Anywhere in the Name"));
@@ -1360,6 +1361,7 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     FolderTab::setBrowseArchives(options.browseArchives);
     FileModel::setAutoFolderSizes(options.autoFolderSizes);
     FileModel::setShowParent(options.parentItem);
+    FolderTab::setClickToRename(options.clickToRename);
     updateQuickShowText();
     if (m_imageViewer)
         m_imageViewer->setEnlarge(options.imageViewerEnlarge);

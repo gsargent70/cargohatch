@@ -1147,6 +1147,10 @@ whole name, and again for just the extension. Enter renames, Esc doesn't.
 Without Extension Selected**, **The Whole Name Selected**, **The Extension
 Selected**, **The Cursor at the Start**, or **The Cursor at the End**.
 
+With **Settings → Rename by Clicking a Selected Name** on, clicking the
+name of an item that's already selected, and only that one, starts renaming
+it after a moment, as in other file managers. A double-click still opens it.
+
 CargoHatch never renames over another item: if the name is taken, it says
 so and leaves both alone.
 
