@@ -9,6 +9,8 @@
 #include <QSettings>
 #include <QStyleFactory>
 
+#include <memory>
+
 #include "archives.h"
 #include "folderaliases.h"
 #include "instance.h"
@@ -45,14 +47,6 @@ int main(int argc, char *argv[]) {
         QApplication::installTranslator(&translator);
     });
 
-    // ~/.config/cargohatch/cargohatch.conf
-    QSettings settings(QSettings::IniFormat, QSettings::UserScope, "cargohatch", "cargohatch");
-    Theme theme;
-    Theme::setApp(&theme);
-    theme.setAppearance(Theme::appearanceFromId(TabOptions::load(settings).appearance));
-    QApplication::setPalette(theme.palette());
-    QObject::connect(&theme, &Theme::changed, &app, [&] { QApplication::setPalette(theme.palette()); });
-
     QCommandLineParser parser;
     parser.setApplicationDescription(QApplication::translate("main", "A power-user file manager."));
     parser.addHelpOption();
@@ -65,7 +59,31 @@ int main(int argc, char *argv[]) {
     const QCommandLineOption separateOption(
         "separate", QApplication::translate("main", "Run on its own, even if CargoHatch is already running."));
     parser.addOption(separateOption);
+    const QCommandLineOption configOption(
+        "config",
+        QApplication::translate("main", "Keep the settings in <file>, which can be shared with other people or "
+                                        "computers, instead of ~/.config/cargohatch/cargohatch.ini."),
+        "file");
+    parser.addOption(configOption);
     parser.process(app);
+
+    // ~/.config/cargohatch/cargohatch.ini, with /etc/xdg/cargohatch/
+    // cargohatch.ini giving the starting settings for every user; or a
+    // file chosen to be shared (CFG-07).
+    QString configFile = parser.value(configOption);
+    if (configFile.isEmpty())
+        configFile = qEnvironmentVariable("CARGOHATCH_CONFIG");
+    if (!configFile.isEmpty())
+        configFile = QFileInfo(FolderAliases::expand(configFile, QDir::currentPath())).absoluteFilePath();
+    std::unique_ptr<QSettings> settingsFile =
+        configFile.isEmpty() ? std::make_unique<QSettings>(QSettings::IniFormat, QSettings::UserScope, "cargohatch", "cargohatch")
+                             : std::make_unique<QSettings>(configFile, QSettings::IniFormat);
+    QSettings &settings = *settingsFile;
+    Theme theme;
+    Theme::setApp(&theme);
+    theme.setAppearance(Theme::appearanceFromId(TabOptions::load(settings).appearance));
+    QApplication::setPalette(theme.palette());
+    QObject::connect(&theme, &Theme::changed, &app, [&] { QApplication::setPalette(theme.palette()); });
 
     // NAV-16: paths as the running CargoHatch would see them, then handed
     // to it if there is one.
@@ -73,13 +91,14 @@ int main(int argc, char *argv[]) {
     for (const QString &arg : parser.positionalArguments())
         args << Instance::pathOf(arg, QDir::currentPath());
     const bool separate = parser.isSet(separateOption) || parser.isSet(layoutOption);
-    if (!separate && Instance::forward(args))
+    if (!separate && Instance::forward(args, settings.fileName()))
         return 0;
     FolderAliases::setUser(TabOptions::load(settings).aliases);
     // Files taken out of archives to be opened, from earlier days (ARC-10).
     Archives::tidyPrivateFolders();
     ListerManager listers(&settings);
     Instance instance(&listers);
+    instance.setConfigFile(settings.fileName());
     if (!separate)
         instance.serve();
     // The remembered window comes back as it was; a folder given on the

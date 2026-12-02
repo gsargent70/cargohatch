@@ -1307,7 +1307,7 @@ while you work, and a change applies at once, to every window.
 
 The Settings menu holds the choices you change most, and they're the same
 settings: ticking one in the menu ticks it in the window. Every change is
-saved in `~/.config/cargohatch/cargohatch.conf`. The menu's choices are
+saved in `~/.config/cargohatch/cargohatch.ini`. The menu's choices are
 described with the features they belong to above:
 
 - **When Names Are Taken** and **When Dropping Files**: under Copying and
@@ -1340,11 +1340,29 @@ Start it from the app launcher, or from a terminal:
   opens its folder with the file selected.
 - `cargohatch ~/Pictures ~/Music` opens a window for each.
 - `cargohatch --layout Work` opens a saved layout.
+- `cargohatch --config FILE` keeps the settings in another file (see
+  [Sharing settings](#sharing-settings)).
 
 Only one CargoHatch runs at a time: starting it again, from a terminal or
 the launcher, opens a new window in the one that's running, which keeps the
 settings and the list of closed windows in one place. `--separate` starts
 one of its own instead.
+
+### Sharing settings
+
+`cargohatch --config ~/Sync/cargohatch.ini` keeps the settings in a file of
+your choosing instead of `~/.config/cargohatch/cargohatch.ini`: one in a
+folder that's synced between computers, say, or one that several people
+use. Setting `CARGOHATCH_CONFIG` to the file's path does the same for every
+start. A CargoHatch already running with other settings is left alone, and
+the new one runs on its own. Whichever file is in use, CargoHatch notices
+when something else changes it (another computer syncing it, another
+CargoHatch using it, a text editor) and takes up the new settings at once;
+Preferences → Desktop says which file it is.
+
+For everyone on a computer, an administrator can put starting settings in
+`/etc/xdg/cargohatch/cargohatch.ini`, in the same form. Each person's
+CargoHatch begins with them, and keeps its own once they change something.
 
 **Settings → Open Folders from Other Programs Here** makes CargoHatch the
 desktop's file manager: folders opened from other programs, such as a

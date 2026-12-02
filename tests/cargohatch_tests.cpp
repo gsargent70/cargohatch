@@ -9363,6 +9363,73 @@ private slots:
         prefs->close();
     }
 
+    void sharedSettingsFileIsFollowed()
+    {
+        // Two CargoHatches with one settings file, as two people (or two
+        // computers, through a synced folder) would have.
+        QTemporaryDir dir;
+        const QString file = dir.path() + "/shared/cargohatch.conf";
+        QSettings mine(file, QSettings::IniFormat);
+        QSettings theirs(file, QSettings::IniFormat);
+        ListerManager first(&mine);
+        ListerManager second(&theirs);
+        MainWindow *window = second.openDefault(dir.path());
+        TabOptions options = first.tabOptions();
+        QVERIFY(!options.parentItem);
+        options.parentItem = true;
+        options.colorRules = {{"~/Shared", "green"}};
+        first.setTabOptions(options);
+        QTRY_VERIFY_WITH_TIMEOUT(second.tabOptions().parentItem, 5000);
+        QVERIFY(window->tabOptions().parentItem);
+        QCOMPARE(window->tabOptions().colorRules.size(), 1);
+        // A change made by hand is picked up too.
+        {
+            QSettings editor(file, QSettings::IniFormat);
+            editor.setValue("tabs/position", "bottom");
+        }
+        QTRY_COMPARE_WITH_TIMEOUT(window->tabOptions().position, TabOptions::Position::Bottom, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(first.tabOptions().position, TabOptions::Position::Bottom, 5000);
+        // Its own changes don't make it apply the options again.
+        QVERIFY(second.tabOptions().parentItem);
+    }
+
+    void systemSettingsAreTheStartingPoint()
+    {
+        // /etc/xdg/cargohatch/cargohatch.ini gives every user's settings
+        // until they change them.
+        QTemporaryDir dir;
+        QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, dir.path() + "/etc");
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path() + "/home");
+        {
+            QSettings system(QSettings::IniFormat, QSettings::SystemScope, "cargohatch", "cargohatch");
+            QCOMPARE(system.fileName(), dir.path() + "/etc/cargohatch/cargohatch.ini");
+            system.setValue("tabs/position", "left");
+            system.setValue("list/parentItem", true);
+        }
+        TabOptions options;
+        QString userFile;
+        {
+            QSettings settings(QSettings::IniFormat, QSettings::UserScope, "cargohatch", "cargohatch");
+            userFile = settings.fileName();
+            options = TabOptions::load(settings);
+            QCOMPARE(options.position, TabOptions::Position::Left);
+            QVERIFY(options.parentItem);
+            options.parentItem = false;
+            options.save(settings);
+        }
+        {
+            QSettings settings(QSettings::IniFormat, QSettings::UserScope, "cargohatch", "cargohatch");
+            QVERIFY(!TabOptions::load(settings).parentItem);
+            QCOMPARE(TabOptions::load(settings).position, TabOptions::Position::Left);
+        }
+        QVERIFY(userFile.startsWith(dir.path() + "/home/"));
+        QCOMPARE(Instance::defaultConfigFile(), userFile);
+        // Back as the other tests expect.
+        QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, "/etc/xdg");
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope,
+                           QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
+    }
+
     void tabColorRulesCanBeEdited()
     {
         const QString home = QDir::homePath();

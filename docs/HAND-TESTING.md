@@ -13,6 +13,16 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### CFG-07: shared settings (unreleased)
+
+- [ ] Run `cargohatch --config ~/cargohatch-test.ini` while your usual
+      CargoHatch is open: a second, separate CargoHatch starts, with
+      starting settings. Change one in it, and the file appears. Quit it and
+      delete the file afterwards.
+- [ ] With CargoHatch open, change a setting by hand in
+      `~/.config/cargohatch/cargohatch.ini` (say `parentItem=true` under
+      `[list]`) and save: the open windows follow within a second.
+
 ### CFG-13: single click and hover details (unreleased)
 
 - [ ] Preferences → Mouse and keyboard → A single click opens items: one

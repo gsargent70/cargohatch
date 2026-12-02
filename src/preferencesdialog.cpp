@@ -184,6 +184,16 @@ QSpinBox *PreferencesDialog::addNumber(const QString &text, int min, int max, co
     return box;
 }
 
+QLabel *PreferencesDialog::addNote(std::function<QString()> text, const QString &words) {
+    auto *label = new QLabel;
+    label->setWordWrap(true);
+    label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    Row &row = addRow(label, label, text(), {});
+    row.words += ' ' + simplified(words);
+    row.read = [label, text] { label->setText(text()); };
+    return label;
+}
+
 QPushButton *PreferencesDialog::addButton(const QString &text, std::function<void()> run, const QString &tip) {
     auto *widget = new QWidget;
     auto *line = new QHBoxLayout(widget);

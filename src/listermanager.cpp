@@ -1,6 +1,12 @@
 #include "listermanager.h"
 
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QSettings>
+#include <QTemporaryDir>
+#include <QTimer>
 
 #include "mainwindow.h"
 #include "savedsets.h"
@@ -12,7 +18,66 @@ ListerManager::ListerManager(QSettings *settings, QObject *parent) : QObject(par
         m_tabOptions = TabOptions::load(*m_settings);
         m_rememberOnClose = m_settings->value("listers/rememberOnClose", true).toBool();
         m_pairWindows = m_settings->value("listers/pairWindows", true).toBool();
+        watchSettingsFile();
     }
+}
+
+namespace {
+
+// The options as the settings file would hold them, to tell whether a
+// change to the file changed them.
+QByteArray fingerprint(const TabOptions &options) {
+    QTemporaryDir dir;
+    const QString path = dir.filePath(QStringLiteral("o.conf"));
+    {
+        QSettings settings(path, QSettings::IniFormat);
+        options.save(settings);
+    }
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+}
+
+} // namespace
+
+void ListerManager::watchSettingsFile() {
+    const QString path = m_settings->fileName();
+    if (path.isEmpty())
+        return;
+    m_watcher = new QFileSystemWatcher(this);
+    m_reload = new QTimer(this);
+    m_reload->setSingleShot(true);
+    m_reload->setInterval(300);
+    connect(m_reload, &QTimer::timeout, this, &ListerManager::reloadSettings);
+    // The file is replaced rather than written over, which the watcher on
+    // the file loses track of; the folder's watcher sees it come back.
+    auto rewatch = [this, path] {
+        if (!m_watcher->files().contains(path) && QFileInfo::exists(path))
+            m_watcher->addPath(path);
+        m_reload->start();
+    };
+    connect(m_watcher, &QFileSystemWatcher::fileChanged, this, rewatch);
+    connect(m_watcher, &QFileSystemWatcher::directoryChanged, this, rewatch);
+    const QString folder = QFileInfo(path).absolutePath();
+    QDir().mkpath(folder);
+    m_watcher->addPath(folder);
+    if (QFileInfo::exists(path))
+        m_watcher->addPath(path);
+}
+
+void ListerManager::reloadSettings() {
+    if (!m_settings)
+        return;
+    m_settings->sync();
+    const TabOptions options = TabOptions::load(*m_settings);
+    // Most changes to the file are this program's own.
+    if (fingerprint(options) == fingerprint(m_tabOptions))
+        return;
+    m_tabOptions = options;
+    m_rememberOnClose = m_settings->value("listers/rememberOnClose", m_rememberOnClose).toBool();
+    m_pairWindows = m_settings->value("listers/pairWindows", m_pairWindows).toBool();
+    for (MainWindow *window : windows())
+        window->applyTabOptions(options);
+    updateRoles();
 }
 
 ListerManager::~ListerManager() {

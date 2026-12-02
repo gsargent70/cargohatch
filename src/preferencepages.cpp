@@ -13,6 +13,7 @@
 #include "theme.h"
 
 #include <QCheckBox>
+#include <QFileInfo>
 #include <QLocale>
 #include <QPointer>
 #include <QSettings>
@@ -378,4 +379,19 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         return Applications::defaultFor(QStringLiteral("inode/directory")).id != QLatin1String("cargohatch.desktop");
     });
     d->addKeywords(tr("default file manager"));
+    if (m_settings) {
+        d->addGroup(tr("The settings file"));
+        d->addNote(
+            [this] {
+                return tr("Settings are kept in %1. Start CargoHatch with --config and another file to share "
+                          "one with other people or computers; a change made there shows here at once.")
+                    .arg(m_settings->fileName());
+            },
+            tr("config shared sync"));
+        d->addButton(tr("Show the Settings File"), [this] {
+            if (m_manager)
+                m_manager->openDefault(m_settings->fileName());
+        });
+        d->enableWhen([this] { return m_manager && QFileInfo::exists(m_settings->fileName()); });
+    }
 }

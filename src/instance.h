@@ -19,8 +19,14 @@ public:
     explicit Instance(ListerManager *listers, QObject *parent = nullptr);
 
     // Hands `paths` (absolute, or file:// URLs) to a CargoHatch already
-    // running; true if one took them.
-    static bool forward(const QStringList &paths);
+    // running with the settings file `configFile`; true if one took them.
+    // One using another settings file (CFG-07) is left alone.
+    static bool forward(const QStringList &paths, const QString &configFile = {});
+    // The settings file this one uses, which forward() compares.
+    void setConfigFile(const QString &path) { m_configFile = path; }
+    QString configFile() const { return m_configFile; }
+    // The settings file used when none is chosen.
+    static QString defaultConfigFile();
     // Takes the bus names, so later starts come here. False without a
     // session bus, or if another CargoHatch has the name.
     bool serve();
@@ -38,4 +44,5 @@ public:
 
 private:
     ListerManager *m_listers;
+    QString m_configFile;
 };

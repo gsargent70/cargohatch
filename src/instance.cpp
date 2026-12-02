@@ -11,6 +11,7 @@
 #include <QDBusReply>
 #include <QDir>
 #include <QFileInfo>
+#include <QSettings>
 #include <QUrl>
 
 namespace {
@@ -37,6 +38,7 @@ public:
 
 public slots:
     void Open(const QStringList &paths) { m_instance->open(paths); }
+    QString ConfigFile() { return m_instance->configFile(); }
 
 private:
     Instance *m_instance;
@@ -71,9 +73,21 @@ QString Instance::pathOf(const QString &argument, const QString &base) {
     return QDir::cleanPath(QDir(base).absoluteFilePath(expanded));
 }
 
-bool Instance::forward(const QStringList &paths) {
+QString Instance::defaultConfigFile() {
+    return QSettings(QSettings::IniFormat, QSettings::UserScope, "cargohatch", "cargohatch").fileName();
+}
+
+bool Instance::forward(const QStringList &paths, const QString &configFile) {
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected() || !bus.interface() || !bus.interface()->isServiceRegistered(QString::fromLatin1(kService)))
+        return false;
+    // One started before CFG-07 can't say, and uses the usual file.
+    const QDBusMessage ask = QDBusMessage::createMethodCall(QString::fromLatin1(kService), QString::fromLatin1(kPath),
+                                                            QString::fromLatin1(kInterface), QStringLiteral("ConfigFile"));
+    const QDBusReply<QString> theirs = bus.call(ask, QDBus::Block, 5000);
+    const QString running = theirs.isValid() && !theirs.value().isEmpty() ? theirs.value() : defaultConfigFile();
+    const QString ours = configFile.isEmpty() ? defaultConfigFile() : configFile;
+    if (QFileInfo(running).absoluteFilePath() != QFileInfo(ours).absoluteFilePath())
         return false;
     QDBusMessage call = QDBusMessage::createMethodCall(QString::fromLatin1(kService), QString::fromLatin1(kPath),
                                                        QString::fromLatin1(kInterface), QStringLiteral("Open"));

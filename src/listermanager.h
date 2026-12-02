@@ -8,7 +8,9 @@
 #include "taboptions.h"
 
 class MainWindow;
+class QFileSystemWatcher;
 class QSettings;
+class QTimer;
 
 // Keeps track of every Lister window (LST-01): opening new ones from the
 // remembered default (LST-20), reopening closed ones (LST-21), sharing the
@@ -58,6 +60,10 @@ public:
 
     const TabOptions &tabOptions() const { return m_tabOptions; }
     void setTabOptions(const TabOptions &options);
+    // CFG-07: reads the options from the settings file again, when another
+    // program (another CargoHatch sharing the file, a sync tool, a text
+    // editor) has changed them. Done by itself when the file changes.
+    void reloadSettings();
 
     // Called by the windows.
     void windowActivated(MainWindow *window);
@@ -73,6 +79,7 @@ signals:
 
 private:
     QList<MainWindow *> singleWindows() const;
+    void watchSettingsFile();
     void updateRoles();
 
     QSettings *m_settings;
@@ -85,4 +92,6 @@ private:
     bool m_rememberOnClose = true;
     bool m_pairWindows = true;
     bool m_quitting = false;
+    QFileSystemWatcher *m_watcher = nullptr;
+    QTimer *m_reload = nullptr;
 };
