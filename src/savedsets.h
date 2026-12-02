@@ -18,6 +18,11 @@ void saveTabGroup(QSettings &settings, const QString &name, const ListerState &t
 ListerState loadTabGroup(QSettings &settings, const QString &name);
 void removeTabGroup(QSettings &settings, const QString &name);
 
+// A set of windows kept under `group`: a layout's, or the windows open
+// when the program last ended, or those closed recently (CFG-03, LST-36).
+void saveWindows(QSettings &settings, const QString &group, const QList<ListerState> &windows);
+QList<ListerState> loadWindows(QSettings &settings, const QString &group);
+
 QStringList layoutNames(QSettings &settings);
 bool hasLayout(QSettings &settings, const QString &name);
 void saveLayout(QSettings &settings, const QString &name, const QList<ListerState> &windows);

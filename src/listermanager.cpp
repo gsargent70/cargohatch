@@ -18,7 +18,15 @@ ListerManager::ListerManager(QSettings *settings, QObject *parent) : QObject(par
         m_tabOptions = TabOptions::load(*m_settings);
         m_rememberOnClose = m_settings->value("listers/rememberOnClose", true).toBool();
         m_pairWindows = m_settings->value("listers/pairWindows", true).toBool();
+        // LST-36: the windows closed before the last restart.
+        m_closed = SavedSets::loadWindows(*m_settings, QStringLiteral("closedWindows"));
+        while (m_closed.size() > kMaxClosedWindows)
+            m_closed.removeLast();
         watchSettingsFile();
+        m_sessionTimer = new QTimer(this);
+        m_sessionTimer->setInterval(kSessionSaveMs);
+        connect(m_sessionTimer, &QTimer::timeout, this, &ListerManager::saveSession);
+        m_sessionTimer->start();
     }
 }
 
@@ -124,10 +132,50 @@ MainWindow *ListerManager::duplicateWindow(MainWindow *window) {
     return openWindow(window->state());
 }
 
+QList<MainWindow *> ListerManager::openAtStart() {
+    QList<MainWindow *> opened;
+    if (m_settings && m_tabOptions.startupOpens == QLatin1String("all")) {
+        for (const ListerState &state : SavedSets::loadWindows(*m_settings, QStringLiteral("session")))
+            opened << openWindow(state);
+    } else if (m_tabOptions.startupOpens == QLatin1String("layout") && openLayout(m_tabOptions.startupLayout)) {
+        opened = windows();
+    }
+    if (opened.isEmpty())
+        opened << openDefault();
+    return opened;
+}
+
+void ListerManager::saveSessionOf(const QList<ListerState> &states) {
+    if (m_settings && !states.isEmpty())
+        SavedSets::saveWindows(*m_settings, QStringLiteral("session"), states);
+}
+
+void ListerManager::saveSession() {
+    QList<ListerState> states;
+    for (MainWindow *window : windows())
+        states << window->state();
+    saveSessionOf(states);
+}
+
+void ListerManager::endSession() {
+    if (m_quitting)
+        return;
+    MainWindow *active = m_lastActive && windows().contains(m_lastActive) ? m_lastActive.data()
+                         : windows().isEmpty()                             ? nullptr
+                                                                           : windows().constLast();
+    quit(active);
+}
+
+void ListerManager::saveClosed() {
+    if (m_settings)
+        SavedSets::saveWindows(*m_settings, QStringLiteral("closedWindows"), m_closed);
+}
+
 MainWindow *ListerManager::reopenClosedWindow(int i) {
     if (i < 0 || i >= m_closed.size())
         return nullptr;
     const ListerState state = m_closed.takeAt(i);
+    saveClosed();
     emit windowsChanged();
     return openWindow(state);
 }
@@ -215,6 +263,8 @@ QList<MainWindow *> ListerManager::singleWindows() const {
 }
 
 void ListerManager::windowActivated(MainWindow *window) {
+    if (window)
+        m_lastActive = window;
     if (!window || window->isDual() || !windows().contains(window)) {
         updateRoles();
         return;
@@ -310,6 +360,10 @@ void ListerManager::windowClosing(MainWindow *window) {
         m_closed.prepend(state);
         while (m_closed.size() > kMaxClosedWindows)
             m_closed.removeLast();
+        saveClosed();
+    } else {
+        // The last window: what's open when the program ends.
+        saveSessionOf({state});
     }
     m_locks.remove(window);
     updateRoles();
@@ -318,6 +372,7 @@ void ListerManager::windowClosing(MainWindow *window) {
 void ListerManager::quit(MainWindow *from) {
     if (m_rememberOnClose && from)
         saveAsDefault(from);
+    saveSession();
     m_quitting = true;
     for (MainWindow *window : windows())
         window->close();

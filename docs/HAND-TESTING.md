@@ -13,6 +13,16 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### CFG-03, LST-36, LST-37: starting and ending (unreleased)
+
+- [ ] Preferences → Desktop → Start CargoHatch when you log in, then log
+      out and in: CargoHatch opens. Untick it and it doesn't next time.
+- [ ] Choose **Every window open when it last ended**, open two windows,
+      then log out (or reboot) without quitting CargoHatch: both come back
+      at the next start, in their folders.
+- [ ] Close a window, quit, start again: Window → Recently Closed Windows
+      still lists it.
+
 ### CFG-07: shared settings (unreleased)
 
 - [ ] Run `cargohatch --config ~/cargohatch-test.ini` while your usual

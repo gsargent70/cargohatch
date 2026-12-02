@@ -130,6 +130,10 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.newAtEnd = settings.value("sort/newAtEnd", o.newAtEnd).toBool();
     o.singleClickOpens = settings.value("mouse/singleClick", o.singleClickOpens).toBool();
     o.detailTips = settings.value("list/detailTips", o.detailTips).toBool();
+    o.startupOpens = settings.value("startup/opens", o.startupOpens).toString();
+    if (o.startupOpens != "all" && o.startupOpens != "layout")
+        o.startupOpens = QStringLiteral("last");
+    o.startupLayout = settings.value("startup/layout").toString();
     o.imageViewerEnlarge = settings.value("imageViewer/enlarge", o.imageViewerEnlarge).toBool();
     o.imageConverters = settings.value("viewer/converters").toStringList();
     o.useImageMagick = settings.value("viewer/imageMagick", o.useImageMagick).toBool();
@@ -268,6 +272,8 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("sort/newAtEnd", newAtEnd);
     settings.setValue("mouse/singleClick", singleClickOpens);
     settings.setValue("list/detailTips", detailTips);
+    settings.setValue("startup/opens", startupOpens);
+    settings.setValue("startup/layout", startupLayout);
     settings.setValue("imageViewer/enlarge", imageViewerEnlarge);
     settings.setValue("viewer/converters", imageConverters);
     settings.setValue("viewer/imageMagick", useImageMagick);

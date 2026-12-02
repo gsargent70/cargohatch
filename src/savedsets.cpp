@@ -59,21 +59,15 @@ bool hasLayout(QSettings &settings, const QString &name) {
     return layoutNames(settings).contains(name);
 }
 
-void saveLayout(QSettings &settings, const QString &name, const QList<ListerState> &windows) {
-    const QString group = key("layouts", name);
-    // Saving over a layout keeps it hidden if it was.
-    const bool hidden = isLayoutHidden(settings, name);
+void saveWindows(QSettings &settings, const QString &group, const QList<ListerState> &windows) {
     settings.remove(group);
     settings.setValue(group + "/windows", int(windows.size()));
-    if (hidden)
-        settings.setValue(group + "/hidden", true);
     for (int i = 0; i < windows.size(); ++i)
         windows.at(i).save(settings, QString("%1/window%2").arg(group, QString::number(i)));
     settings.sync();
 }
 
-QList<ListerState> loadLayout(QSettings &settings, const QString &name) {
-    const QString group = key("layouts", name);
+QList<ListerState> loadWindows(QSettings &settings, const QString &group) {
     QList<ListerState> windows;
     const int count = settings.value(group + "/windows", 0).toInt();
     for (int i = 0; i < count; ++i) {
@@ -82,6 +76,21 @@ QList<ListerState> loadLayout(QSettings &settings, const QString &name) {
             windows << state;
     }
     return windows;
+}
+
+void saveLayout(QSettings &settings, const QString &name, const QList<ListerState> &windows) {
+    const QString group = key("layouts", name);
+    // Saving over a layout keeps it hidden if it was.
+    const bool hidden = isLayoutHidden(settings, name);
+    saveWindows(settings, group, windows);
+    if (hidden) {
+        settings.setValue(group + "/hidden", true);
+        settings.sync();
+    }
+}
+
+QList<ListerState> loadLayout(QSettings &settings, const QString &name) {
+    return loadWindows(settings, key("layouts", name));
 }
 
 void removeLayout(QSettings &settings, const QString &name) {

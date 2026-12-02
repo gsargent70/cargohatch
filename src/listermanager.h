@@ -45,6 +45,18 @@ public:
     void saveLayout(const QString &name);
     bool openLayout(const QString &name);
 
+    // CFG-03: the windows the program opens when started without a folder
+    // or a layout to open: the last one closed, every one open when it last
+    // ended, or a layout, as the options say.
+    QList<MainWindow *> openAtStart();
+    // The windows open now, kept for openAtStart(). Done every few minutes,
+    // so that a crash loses little, on quitting and at endSession().
+    void saveSession();
+    // LST-37: the session is ending (logout, or SIGTERM): saves what quitting
+    // would, then closes every window.
+    void endSession();
+    static constexpr int kSessionSaveMs = 2 * 60 * 1000;
+
     ListerState defaultState() const;
     void saveAsDefault(MainWindow *window);
     bool remembersOnClose() const { return m_rememberOnClose; }
@@ -80,6 +92,8 @@ signals:
 private:
     QList<MainWindow *> singleWindows() const;
     void watchSettingsFile();
+    void saveClosed();
+    void saveSessionOf(const QList<ListerState> &states);
     void updateRoles();
 
     QSettings *m_settings;
@@ -94,4 +108,6 @@ private:
     bool m_quitting = false;
     QFileSystemWatcher *m_watcher = nullptr;
     QTimer *m_reload = nullptr;
+    QTimer *m_sessionTimer = nullptr;
+    QPointer<MainWindow> m_lastActive;
 };

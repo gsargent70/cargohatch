@@ -72,8 +72,8 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | LST-33 | Tab key moves focus between UI elements or swaps source and destination | L | S | Done v0.5.0 | Settings → Windows → Tab Key: Switches Between the Sides, or Moves Through the Window (Tab and Shift+Tab go round the same parts as Ctrl+F6). Split from LST-26; worth it once there's a tree or more panes |
 | LST-34 | Errors in the status bar clear on the next key or click, or by themselves after 8 seconds | L | S | Done v0.2.0 | Was IDEA-08. Being sent home from a folder that did not open stays until a key or click |
 | LST-35 | A single window locked as the destination copies and moves from its paired source window, and says so | L | S | Done v0.2.0 | Was IDEA-17. Its menu says "Copy from Source Window" |
-| LST-36 | Keep the recently closed windows list across restarts | L | S | Idea | Today only the last closed window survives a restart. Was IDEA-02 |
-| LST-37 | Save window state when the session ends (SIGTERM, logout), not only on close | L | S | Idea | Found while doing LST-20. Was IDEA-03 |
+| LST-36 | Keep the recently closed windows list across restarts | L | S | Done (unreleased) | The Recently Closed windows list is saved as it changes and read at start, up to ten. Was IDEA-02 |
+| LST-37 | Save window state when the session ends (SIGTERM, logout), not only on close | L | S | Done (unreleased) | SIGTERM (logout under uwsm), SIGHUP and SIGINT are caught through a pipe; CargoHatch then saves the default window (the one last active), the open windows and the closed list, as quitting does, and ends. Was IDEA-03 |
 
 ## 2. Folder tabs (TAB)
 
@@ -497,7 +497,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 |---|---|---|---|---|---|
 | CFG-01 | Preferences dialog with search; several hundred pages (all of the above) | L | L | Done (unreleased) | Settings → Preferences… (Ctrl+,): a window with every setting, in pages (Copying and moving, Deleting, File lists, Finding, Tabs, Windows, Mouse and keyboard, Folder tree, Viewer, Favourites, Desktop), each change applying at once to every window and saved. A search field narrows the pages, groups and settings to those whose text, tool tip, group or page matches every word typed (case and accents ignored). It also holds settings no menu had (folder tree look, enlarging small pictures, ImageMagick); settings that depend on another are greyed out while it's off; the window stays open and follows changes made from the menus. The Settings menu stays, for the choices changed most. CargoHatch has about a hundred settings; later features add theirs here |
 | CFG-02 | **Backup/restore configuration** (selective, encrypted, with description); **export to USB** (portable install) | L | L | Idea |  |
-| CFG-03 | Startup: launch on login; reopen last Listers or a layout; periodic auto-backup of open Listers; startup delay | A (XDG autostart) | M | Idea |  |
+| CFG-03 | Startup: launch on login; reopen last Listers or a layout; periodic auto-backup of open Listers; startup delay | A (XDG autostart) | M | Done (unreleased) | Preferences → Desktop: Start CargoHatch when you log in (an entry in ~/.config/autostart, with --config when the settings are elsewhere; uwsm runs these under Omarchy), and When CargoHatch starts, open: the window last closed, every window open when it last ended, or a layout. The open windows are saved every two minutes, on quitting and at logout (LST-37). A startup delay is left out: systemd's autostart has none, and a file manager doesn't need one. |
 | CFG-04 | Tray icon with configurable double-click and menu | A | S | Idea |  |
 | CFG-05 | Global hotkey to open a Lister (Win+E replacement) | A | S | Idea |  |
 | CFG-06 | Desktop double-click and desktop context-menu integration | W/A | M | Idea |  |

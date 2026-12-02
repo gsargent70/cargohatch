@@ -81,6 +81,7 @@
 #include "progresswindow.h"
 #include "propertiesdialog.h"
 #include "preferencesdialog.h"
+#include "autostart.h"
 #include "tabcolorsdialog.h"
 #include "foldersize.h"
 #include "attributes.h"
@@ -2278,6 +2279,119 @@ private slots:
         MainWindow w(state);
         QCOMPARE(w.display(0)->tabCount(), 1);
         QCOMPARE(w.activeTab()->currentPath(), canonical(QDir::homePath()));
+    }
+
+    void windowsComeBackAfterARestart()
+    {
+        QTemporaryDir dir;
+        for (const char *n : {"a", "b", "c"})
+            QDir(dir.path()).mkdir(n);
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        {
+            ListerManager manager(&settings);
+            manager.openDefault(dir.path() + "/a");
+            manager.openDefault(dir.path() + "/b");
+            MainWindow *third = manager.openDefault(dir.path() + "/c");
+            third->close();
+            QCOMPARE(manager.closedWindows().size(), 1);
+            manager.quit(manager.windows().constFirst());
+        }
+        // LST-36: the closed list is kept.
+        {
+            ListerManager manager(&settings);
+            QCOMPARE(manager.closedWindows().size(), 1);
+            QCOMPARE(manager.closedWindows().first().sides[0].tabs.first().path, canonical(dir.path() + "/c"));
+            // At first, a start opens the one window last closed.
+            QCOMPARE(manager.openAtStart().size(), 1);
+            QCOMPARE(manager.windows().size(), 1);
+            // CFG-03: or every window open when it last ended.
+            TabOptions options = manager.tabOptions();
+            options.startupOpens = "all";
+            manager.setTabOptions(options);
+            // Gone with the manager, without being remembered.
+        }
+        {
+            ListerManager manager(&settings);
+            const QList<MainWindow *> opened = manager.openAtStart();
+            QCOMPARE(opened.size(), 2);
+            QStringList paths;
+            for (MainWindow *w : opened)
+                paths << w->activeTab()->currentPath();
+            QCOMPARE(paths, QStringList({canonical(dir.path() + "/a"), canonical(dir.path() + "/b")}));
+            // Or a layout.
+            manager.saveLayout("Work");
+            TabOptions options = manager.tabOptions();
+            options.startupOpens = "layout";
+            options.startupLayout = "Work";
+            manager.setTabOptions(options);
+            manager.quit(nullptr);
+            QVERIFY(manager.windows().isEmpty());
+            QCOMPARE(manager.openAtStart().size(), 2);
+            QCOMPARE(manager.windows().constFirst()->layoutName(), QString("Work"));
+            // One that's gone opens the last window closed instead.
+            manager.quit(nullptr);
+            options.startupLayout = "Gone";
+            manager.setTabOptions(options);
+            QCOMPARE(manager.openAtStart().size(), 1);
+        }
+    }
+
+    void endingTheSessionSavesTheWindows()
+    {
+        // LST-37: logging out (SIGTERM) saves what quitting would.
+        QTemporaryDir dir;
+        for (const char *n : {"a", "b"})
+            QDir(dir.path()).mkdir(n);
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        ListerManager manager(&settings);
+        TabOptions options = manager.tabOptions();
+        options.startupOpens = "all";
+        manager.setTabOptions(options);
+        manager.openDefault(dir.path() + "/a");
+        MainWindow *b = manager.openDefault(dir.path() + "/b");
+        manager.windowActivated(b);
+        manager.endSession();
+        QTRY_VERIFY(manager.windows().isEmpty());
+        QCOMPARE(SavedSets::loadWindows(settings, "session").size(), 2);
+        // The active one is the default for new windows.
+        QCOMPARE(manager.defaultState().sides[0].tabs.first().path, canonical(dir.path() + "/b"));
+        // The last window closing by itself leaves just that one.
+        MainWindow *only = manager.openDefault(dir.path() + "/a");
+        only->close();
+        QTRY_VERIFY(manager.windows().isEmpty());
+        QCOMPARE(SavedSets::loadWindows(settings, "session").size(), 1);
+        // And every few minutes, in case of a crash.
+        QVERIFY(ListerManager::kSessionSaveMs <= 5 * 60 * 1000);
+        manager.openDefault(dir.path() + "/a");
+        manager.openDefault(dir.path() + "/b");
+        manager.saveSession();
+        QCOMPARE(SavedSets::loadWindows(settings, "session").size(), 2);
+    }
+
+    void startsAtLogin()
+    {
+        FakeHome home;
+        const QString file = home.path() + "/.config/autostart/cargohatch.desktop";
+        QCOMPARE(Autostart::file(), file);
+        QVERIFY(!Autostart::isOn());
+        QVERIFY(Autostart::setOn(true, {"--config", "/my files/c.ini"}));
+        QVERIFY(Autostart::isOn());
+        const QByteArray entry = read(file);
+        QVERIFY(entry.startsWith("[Desktop Entry]\n"));
+        QVERIFY(entry.contains("\nExec=cargohatch --config \"/my files/c.ini\"\n"));
+        QVERIFY(entry.contains("\nType=Application\n"));
+        // Turned off elsewhere (Hidden=true), it counts as off.
+        {
+            QFile f(file);
+            QVERIFY(f.open(QIODevice::Append));
+            f.write("Hidden=true\n");
+        }
+        QVERIFY(!Autostart::isOn());
+        QVERIFY(Autostart::setOn(true));
+        QVERIFY(read(file).contains("\nExec=cargohatch\n"));
+        QVERIFY(Autostart::setOn(false));
+        QVERIFY(!QFile::exists(file));
+        QVERIFY(Autostart::setOn(false)); // nothing to do
     }
 
     void managerOpensAndReopensWindows()

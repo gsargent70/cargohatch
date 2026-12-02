@@ -1348,6 +1348,20 @@ the launcher, opens a new window in the one that's running, which keeps the
 settings and the list of closed windows in one place. `--separate` starts
 one of its own instead.
 
+### Starting at login, and what opens
+
+**Start CargoHatch when you log in**, in Preferences → Desktop, adds an
+entry to `~/.config/autostart`, which Omarchy (and most desktops) run at
+login. **When CargoHatch starts, open** chooses what a plain start brings
+back: **The window last closed** (as it always has), **Every window open
+when it last ended**, or one of your layouts. Starting it with a folder, or
+with `--layout`, opens that instead.
+
+CargoHatch keeps note of its open windows every two minutes, when you quit,
+and when you log out or shut down (it saves them on the way out, as quitting
+does), so they come back even after a crash. The **Window → Recently
+Closed Windows** list is kept between starts too.
+
 ### Sharing settings
 
 `cargohatch --config ~/Sync/cargohatch.ini` keeps the settings in a file of

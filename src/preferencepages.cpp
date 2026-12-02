@@ -5,7 +5,10 @@
 #include "mainwindow.h"
 
 #include "applications.h"
+#include "autostart.h"
+#include "instance.h"
 #include "fileops.h"
+#include "foldertab.h"
 #include "filedrag.h"
 #include "listermanager.h"
 #include "preferencesdialog.h"
@@ -372,6 +375,49 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->addKeywords(tr("clipboard"));
 
     d->addPage(tr("Desktop"));
+    d->addGroup(tr("Starting"));
+    d->addCheck(
+        tr("Start CargoHatch when you log in"), [] { return Autostart::isOn(); },
+        [this](bool on) {
+            // With settings of its own, it starts with them.
+            QStringList arguments;
+            if (m_settings && QFileInfo(m_settings->fileName()).absoluteFilePath() !=
+                                  QFileInfo(Instance::defaultConfigFile()).absoluteFilePath())
+                arguments << QStringLiteral("--config") << m_settings->fileName();
+            QString error;
+            if (!Autostart::setOn(on, arguments, &error))
+                activeTab()->showError(error);
+        },
+        tr("Through an entry in ~/.config/autostart"));
+    d->addKeywords(tr("login autostart startup"));
+    if (m_manager && m_settings) {
+        d->addChoice(
+            tr("When CargoHatch starts, open:"),
+            [this] {
+                PreferencesDialog::Items items{{tr("The window last closed"), QStringLiteral("last")},
+                                               {tr("Every window open when it last ended"), QStringLiteral("all")}};
+                for (const QString &name : SavedSets::layoutNames(*m_settings))
+                    items.append({tr("The layout %1").arg(name), QStringLiteral("layout:") + name});
+                return items;
+            },
+            [this] {
+                return m_options.startupOpens == QLatin1String("layout") ? QStringLiteral("layout:") + m_options.startupLayout
+                                                                         : m_options.startupOpens;
+            },
+            [change](const QVariant &v) {
+                const QString id = v.toString();
+                change([&](TabOptions &o) {
+                    if (id.startsWith(QLatin1String("layout:"))) {
+                        o.startupOpens = QStringLiteral("layout");
+                        o.startupLayout = id.mid(7);
+                    } else {
+                        o.startupOpens = id;
+                    }
+                });
+            },
+            tr("Starting it with a folder or --layout opens that instead"));
+        d->addKeywords(tr("session restore reopen"));
+    }
     d->addGroup(tr("Other programs"));
     d->addButton(tr("Open Folders from Other Programs Here"), [this] { m_makeDefaultManager->trigger(); },
                  tr("Folders opened in a browser's downloads, or from a terminal with xdg-open, open in CargoHatch"));

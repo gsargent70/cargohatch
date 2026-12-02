@@ -209,6 +209,11 @@ struct TabOptions {
     // details.
     bool singleClickOpens = false;
     bool detailTips = false;
+    // CFG-03: what opens when the program starts without being told:
+    // the last window closed ("last"), every window open when it last
+    // ended ("all"), or the layout `startupLayout` ("layout").
+    QString startupOpens = QStringLiteral("last");
+    QString startupLayout;
     bool imageViewerEnlarge = false;
     // VWR-08: "extensions: command" lines, and whether ImageMagick reads
     // the pictures nothing else can.

@@ -7,9 +7,13 @@
 #include <QFileInfo>
 #include <QIcon>
 #include <QSettings>
+#include <QSocketNotifier>
 #include <QStyleFactory>
 
+#include <csignal>
 #include <memory>
+#include <sys/socket.h>
+#include <unistd.h>
 
 #include "archives.h"
 #include "folderaliases.h"
@@ -113,10 +117,37 @@ int main(int argc, char *argv[]) {
     if (layout.isEmpty() || !listers.openLayout(layout)) {
         if (!layout.isEmpty())
             qWarning().noquote() << QApplication::translate("main", "There is no layout called “%1”.").arg(layout);
-        listers.openDefault(folder);
+        if (folder.isEmpty() && layout.isEmpty())
+            listers.openAtStart(); // CFG-03
+        else
+            listers.openDefault(folder);
     }
     for (int i = 1; i < args.size(); ++i)
         listers.openDefault(args.at(i));
+
+    // LST-37: logging out ends the program with SIGTERM (SIGHUP from a
+    // closing terminal, SIGINT from Ctrl+C); it saves its windows first, as
+    // quitting does. The handler only writes to a pipe, which the event
+    // loop reads.
+    static int pipe[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, pipe) == 0) {
+        auto *notifier = new QSocketNotifier(pipe[1], QSocketNotifier::Read, &app);
+        QObject::connect(notifier, &QSocketNotifier::activated, &app, [&] {
+            char byte;
+            [[maybe_unused]] const auto n = ::read(pipe[1], &byte, 1);
+            listers.endSession();
+            QApplication::quit();
+        });
+        struct sigaction action = {};
+        action.sa_handler = [](int) {
+            const char byte = 1;
+            [[maybe_unused]] const auto n = ::write(pipe[0], &byte, 1);
+        };
+        sigemptyset(&action.sa_mask);
+        action.sa_flags = SA_RESTART;
+        for (int signal : {SIGTERM, SIGHUP, SIGINT})
+            sigaction(signal, &action, nullptr);
+    }
 
     return app.exec();
 }
