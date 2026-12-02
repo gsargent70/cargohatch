@@ -89,7 +89,8 @@ still change between versions.
   wildcards or a regular expression, work out the names with a short
   script or paste a list of them, number them and change their
   capitalisation, previewed before anything changes, with presets.
-  Ctrl+Z undoes a rename.
+  Ctrl+Z undoes the last copy, move, rename or trip to the trash, and
+  Ctrl+Shift+Z redoes it.
 - Create a folder, a path of folders, or many at once (`Disc {01..12}`).
 - Enter opens every selected item: files in their applications, folders in
   new tabs. Shift+F4 opens a terminal here.
@@ -184,7 +185,7 @@ CargoHatch is written in C++17 with Qt 6 Widgets and built with qmake.
 | Shift+F5, Shift+F6 | Copy, move the selection to a folder you choose |
 | Ctrl+X, Ctrl+C, Ctrl+V | Cut, copy, paste |
 | F2, Shift+F2 | Rename, rename several |
-| Ctrl+Z | Undo the last rename |
+| Ctrl+Z, Ctrl+Shift+Z | Undo and redo the last file operation |
 | F7 | Create a folder |
 | Delete, Shift+Delete | Move to the trash, delete for good |
 | Ctrl+A, Esc | Select all, select none |

@@ -139,6 +139,8 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.historyArchives = settings.value("history/archives", o.historyArchives).toBool();
     o.historySkipTransit = settings.value("history/skipTransit", o.historySkipTransit).toBool();
     o.recentSize = qBound(1, settings.value("history/recentSize", o.recentSize).toInt(), 100);
+    o.logOperations = settings.value("log/operations", o.logOperations).toBool();
+    o.logLimit = qBound(10, settings.value("log/limit", o.logLimit).toInt(), 100000);
     o.frequentShow = settings.value("history/frequent", o.frequentShow).toBool();
     o.frequentMinimum = qBound(1, settings.value("history/frequentMinimum", o.frequentMinimum).toInt(), 100);
     o.frequentExclusions = settings.value("history/frequentExclusions").toStringList();
@@ -287,6 +289,8 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("history/archives", historyArchives);
     settings.setValue("history/skipTransit", historySkipTransit);
     settings.setValue("history/recentSize", recentSize);
+    settings.setValue("log/operations", logOperations);
+    settings.setValue("log/limit", logLimit);
     settings.setValue("history/frequent", frequentShow);
     settings.setValue("history/frequentMinimum", frequentMinimum);
     settings.setValue("history/frequentExclusions", frequentExclusions);

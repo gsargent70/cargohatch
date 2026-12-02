@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Edit → Undo (Ctrl+Z) now undoes any file operation since CargoHatch
+  started, not just renames: copies go to the trash (unless you've changed
+  them since), moves and renames go back, the trash gives back, and new
+  folders and files go away. Edit → Redo (Ctrl+Shift+Z) does it again. A
+  file written over or deleted for good can't come back, and Undo says so.
+- Edit → Operations Log shows what every operation did, step by step, in
+  the utility panel, kept between runs.
 - When a file can't be copied, moved or deleted (a full drive, a folder
   that can't be written to, a drive pulled out), the work waits and asks:
   Try Again once it's sorted, Skip, Skip All or Stop. The list of problems

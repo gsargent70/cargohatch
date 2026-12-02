@@ -13,6 +13,17 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FCMD-15, FCMD-16: undo and the log (unreleased)
+
+- [ ] Copy a folder to the other side, Ctrl+Z: it goes to the trash (look in
+      Go → Trash…); Ctrl+Shift+Z: it's back.
+- [ ] Move some files to a USB stick, Ctrl+Z: they come back, and are
+      picked out in the tab.
+- [ ] Delete to the trash, then Ctrl+Z; delete for good (Shift+Delete), and
+      the Edit menu says Can't Undo Delete.
+- [ ] Edit → Operations Log after a while of normal use: what's listed
+      matches what you did, and still shows after restarting.
+
 ### COPY-10: when copying goes wrong (unreleased)
 
 - [ ] Copy a big folder to a USB stick and pull the stick out part way:

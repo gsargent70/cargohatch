@@ -3,6 +3,9 @@
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QObject>
+#include <QSet>
+
+#include "operationlog.h"
 #include <QHash>
 #include <QSet>
 #include <QStringList>
@@ -253,6 +256,8 @@ public:
     // Items left alone without the user choosing to, because the operation
     // was unattended or the file was skipped from the progress window.
     QStringList skipped() const { return m_skipped; }
+    // FCMD-15, FCMD-16: what was done, step by step, to log and undo.
+    QList<LoggedStep> steps() const { return m_steps; }
 
     // A name like `name` that isn't taken in `folder`: "photo (2).jpg".
     static QString freeName(const QString &folder, const QString &name);
@@ -317,6 +322,9 @@ private:
 
     Kind m_kind;
     QStringList m_sources;
+    QList<LoggedStep> m_steps;
+    // Folders this operation made: what goes into them needs no steps of its own.
+    QSet<QString> m_newFolders;
     ErrorResolver m_errorResolver;
     bool m_skipIdentical = false;
     bool m_skipAllErrors = false;

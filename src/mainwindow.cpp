@@ -81,7 +81,9 @@
 #include "findpanel.h"
 #include "duplicatespanel.h"
 #include "syncpanel.h"
+#include "logpanel.h"
 #include "collections.h"
+#include "operationlog.h"
 
 // Choices for switching to a tab files are dragged over (TAB-17), in
 // milliseconds.
@@ -221,12 +223,10 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
                     // Tabs inside a renamed folder go with it.
                     for (const auto &[from, to] : moves)
                         followRename(folder + '/' + from, folder + '/' + to);
-                    if (m_undoingRename)
-                        return;
-                    m_renameHistory.append({folder, moves});
-                    while (m_renameHistory.size() > kMaxRenameHistory)
-                        m_renameHistory.removeFirst();
-                    updateUndoRename();
+                    // FCMD-15: Undo puts the names back.
+                    OperationLog::instance()->record(
+                        moves.size() > 1 ? tr("Rename of %n Items", "", int(moves.size())) : tr("Rename"),
+                        {LoggedStep::renamed(folder, moves)});
                 });
         connect(display, &FileDisplay::tabPreviewChanged, this, [this](FolderTab *tab) {
             if (tab == activeTab() && m_quickShow->isVisible() && !tab->previewPath().isEmpty())
@@ -727,7 +727,9 @@ void MainWindow::createActions() {
     // Edit: the clipboard, copying and moving, selecting and finding.
     // Text fields take the clipboard keys first, so typing a path or a name
     // copies and pastes text as usual.
-    m_undoRename = action(m_editMenu, {QKeySequence::Undo}, [this] { undoRename(); });
+    m_undo = action(m_editMenu, {QKeySequence::Undo}, [this] { undo(); });
+    m_redo = action(m_editMenu, {QKeySequence::Redo, QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z)}, [this] { redo(); });
+    connect(OperationLog::instance(), &OperationLog::changed, this, &MainWindow::updateUndo);
     m_editMenu->addSeparator();
     m_cut = action(m_editMenu, {QKeySequence::Cut}, [this] { copyToClipboard(true); });
     m_copy = action(m_editMenu, {QKeySequence::Copy}, [this] { copyToClipboard(false); });
@@ -797,6 +799,7 @@ void MainWindow::createActions() {
     m_findFiles = action(m_editMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F)}, [this] { findFiles(); });
     m_findDuplicates = action(m_editMenu, {}, [this] { findDuplicates(); });
     m_synchronise = action(m_editMenu, {}, [this] { synchroniseFolders(); });
+    m_showLog = action(m_editMenu, {}, [this] { showLog(); });
 
     // View: how the list looks, and how the window is laid out.
     // View modes (VIEW-01), Ctrl+1 to Ctrl+7 in menu order.
@@ -1432,6 +1435,8 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     FolderTab::setSingleClickOpens(options.singleClickOpens);
     FileModel::setDetailTips(options.detailTips);
     FolderHistory::instance()->setOptions({options.historyRecord, options.historyArchives, options.historySkipTransit});
+    OperationLog::instance()->setEnabled(options.logOperations);
+    OperationLog::instance()->setLimit(options.logLimit);
     updateQuickShowText();
     if (m_imageViewer)
         m_imageViewer->setEnlarge(options.imageViewerEnlarge);
@@ -2295,7 +2300,7 @@ void MainWindow::retranslate() {
     m_quit->setText(tr("Quit"));
 
     m_editMenu->setTitle(tr("&Edit"));
-    updateUndoRename();
+    updateUndo();
     m_cut->setText(tr("Cut"));
     m_copy->setText(tr("Copy"));
     m_paste->setText(tr("Paste"));
@@ -2326,6 +2331,8 @@ void MainWindow::retranslate() {
     m_findFiles->setText(tr("Find Files…"));
     m_findDuplicates->setText(tr("Find Duplicates…"));
     m_synchronise->setText(tr("Synchronise Folders…"));
+    m_showLog->setText(tr("Operations Log"));
+    m_utility->setPageTitle(QStringLiteral("log"), tr("Log"));
     m_utility->setPageTitle(QStringLiteral("sync"), tr("Synchronise"));
     m_selectMissing->setText(tr("Not on the Other Side"));
     m_selectShared->setText(tr("Also on the Other Side"));
@@ -3000,6 +3007,7 @@ bool MainWindow::newFile(const QString &templateFile) {
         tab->showError(tr("%1 couldn't be made: %2").arg(name, error));
         return false;
     }
+    OperationLog::instance()->record(tr("New File"), {LoggedStep::created(path)});
     tab->selectNew({name}, true);
     return true;
 }
@@ -3632,6 +3640,10 @@ void MainWindow::createFolder(const QString &where) {
     }
     if (result.created.isEmpty())
         return;
+    QList<LoggedStep> made;
+    for (const QString &path : result.created)
+        made << LoggedStep::created(setup.base == "/" ? '/' + path : setup.base + '/' + path);
+    OperationLog::instance()->record(made.size() > 1 ? tr("New Folders") : tr("New Folder"), made);
     const QString first = setup.base == "/" ? '/' + result.created.first() : setup.base + '/' + result.created.first();
     switch (dialog.then()) {
     case CreateFolder::Then::Open:
@@ -3698,11 +3710,8 @@ bool MainWindow::renameFolder(const QString &path, const QString *given) {
         activeTab()->showError(error);
         return false;
     }
-    // Undo Rename takes it back, as for renames in the list.
-    m_renameHistory.append({parent, {qMakePair(oldName, newName)}});
-    while (m_renameHistory.size() > kMaxRenameHistory)
-        m_renameHistory.removeFirst();
-    updateUndoRename();
+    // Undo takes it back, as for renames in the list.
+    OperationLog::instance()->record(tr("Rename"), {LoggedStep::renamed(parent, {qMakePair(oldName, newName)})});
     followRename(path, (parent == QLatin1String("/") ? QString() : parent) + '/' + newName);
     return true;
 }
@@ -4145,43 +4154,103 @@ void MainWindow::renameSeveral() {
     tab->renameItems(chosen.plan(items, now));
 }
 
-void MainWindow::undoRename() {
-    if (m_renameHistory.isEmpty())
-        return;
-    const RenameRecord last = m_renameHistory.takeLast();
-    QList<BatchRename::Item> items;
-    for (const auto &[from, to] : last.moves) {
-        BatchRename::Item item;
-        item.oldName = to;
-        item.newName = from;
-        item.matched = true;
-        items << item;
-    }
-    // A tab showing the folder selects the names it gets back.
-    FolderTab *shown = nullptr;
-    for (FolderTab *tab : tabsByRecentUse())
-        if (tab->currentPath() == last.folder) {
-            shown = tab;
-            break;
-        }
-    m_undoingRename = true;
-    if (shown) {
-        shown->renameItems(items);
-    } else {
-        const QStringList errors = BatchRename::perform(last.folder, items);
-        if (!errors.isEmpty())
-            activeTab()->showError(errors.first());
-    }
-    m_undoingRename = false;
-    updateUndoRename();
+namespace {
+// One undo or redo at a time, for every window, as they share the log.
+bool s_turning = false;
+} // namespace
+
+bool MainWindow::isTurning() {
+    return s_turning;
 }
 
-void MainWindow::updateUndoRename() {
-    if (!m_undoRename)
+bool MainWindow::undo() {
+    return turn(true);
+}
+
+bool MainWindow::redo() {
+    return turn(false);
+}
+
+bool MainWindow::turn(bool undoing) {
+    OperationLog *log = OperationLog::instance();
+    const LoggedOperation *next = undoing ? log->nextUndo() : log->nextRedo();
+    if (s_turning) {
+        showBriefly(tr("Wait for the last undo to finish."));
+        return false;
+    }
+    if (!next) {
+        showBriefly(undoing ? tr("There's nothing to undo.") : tr("There's nothing to redo."));
+        return false;
+    }
+    if (!next->canBeUndone()) {
+        activeTab()->showError(tr("%1 can't be undone, nor anything before it.").arg(next->title));
+        return false;
+    }
+    const qint64 id = next->id;
+    const QString title = next->title;
+    const QList<LoggedStep> steps = next->steps;
+    s_turning = true;
+    updateUndo();
+    showBriefly(undoing ? tr("Undoing %1…").arg(title) : tr("Redoing %1…").arg(title));
+    struct Outcome {
+        QList<LoggedStep> inverse;
+        QStringList problems;
+    };
+    // Moving back across drives can take a while.
+    auto *watcher = new QFutureWatcher<Outcome>(this);
+    QPointer<MainWindow> self = this;
+    connect(watcher, &QFutureWatcher<Outcome>::finished, this, [self, watcher, id, title, undoing] {
+        const Outcome out = watcher->result();
+        watcher->deleteLater();
+        s_turning = false;
+        OperationLog::instance()->turned(id, out.inverse, undoing);
+        if (!self)
+            return;
+        // What came back is picked out wherever its folder shows.
+        QHash<QString, QStringList> back;
+        for (const LoggedStep &s : out.inverse) {
+            if (s.kind == LoggedStep::Kind::Renamed)
+                for (const auto &pair : s.names)
+                    back[s.from] << pair.second;
+            else if (s.kind == LoggedStep::Kind::Moved || s.kind == LoggedStep::Kind::Created)
+                back[QFileInfo(s.to).path()] << QFileInfo(s.to).fileName();
+        }
+        for (FolderTab *tab : self->tabsByRecentUse())
+            if (back.contains(tab->currentPath()))
+                tab->selectNew(back.value(tab->currentPath()));
+        QStringList touched;
+        for (const LoggedStep &s : out.inverse)
+            touched << s.from << s.to;
+        FileModel::noteChanged(touched);
+        if (!out.problems.isEmpty())
+            self->activeTab()->showError(out.problems.size() == 1
+                                             ? out.problems.first()
+                                             : tr("%1 (and %n more)", "", int(out.problems.size() - 1))
+                                                   .arg(out.problems.first()));
+        else
+            self->showBriefly(undoing ? tr("Undid %1.").arg(title) : tr("Redid %1.").arg(title));
+        self->updateUndo();
+    });
+    watcher->setFuture(QtConcurrent::run([steps] {
+        Outcome out;
+        OperationLog::invert(steps, &out.inverse, &out.problems);
+        return out;
+    }));
+    return true;
+}
+
+void MainWindow::updateUndo() {
+    if (!m_undo)
         return;
-    const int count = m_renameHistory.isEmpty() ? 0 : int(m_renameHistory.last().moves.size());
-    m_undoRename->setText(count > 1 ? tr("Undo Rename of %n Items", "", count) : tr("Undo Rename"));
-    m_undoRename->setEnabled(count > 0);
+    const OperationLog *log = OperationLog::instance();
+    const LoggedOperation *undo = log->nextUndo();
+    const LoggedOperation *redo = log->nextRedo();
+    m_undo->setText(!undo                 ? tr("Undo")
+                    : undo->canBeUndone() ? tr("Undo %1").arg(undo->title)
+                                          : tr("Can't Undo %1").arg(undo->title));
+    m_redo->setText(redo ? tr("Redo %1").arg(redo->title) : tr("Redo"));
+    m_undo->setEnabled(undo && undo->canBeUndone() && !s_turning);
+    m_redo->setEnabled(redo && !s_turning);
 }
 
 void MainWindow::setViewerShown(bool shown) {
@@ -4269,6 +4338,16 @@ void MainWindow::createUtilityPanel() {
     });
     createDuplicatesPage();
     createSyncPage();
+    m_logPanel = new LogPanel(m_utility);
+    m_utility->addPage(QStringLiteral("log"), m_logPanel);
+    connect(m_logPanel, &LogPanel::undoRequested, this, &MainWindow::undo);
+    connect(m_logPanel, &LogPanel::redoRequested, this, &MainWindow::redo);
+}
+
+LogPanel *MainWindow::showLog() {
+    m_utility->showPage(QStringLiteral("log"));
+    setUtilityShown(true);
+    return m_logPanel;
 }
 
 void MainWindow::createSyncPage() {

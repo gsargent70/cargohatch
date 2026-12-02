@@ -33,6 +33,8 @@ public:
     static FileOperation::DeleteAnswer askDelete(const FileOperation::DeleteQuestion &question, QWidget *parent);
     // COPY-10: asks what to do about an item that failed.
     static FileOperation::ErrorAnswer askError(const QString &message, QWidget *parent);
+    // FCMD-16: what an operation is called in the log and the Edit menu.
+    static QString title(const FileOperation *operation);
 
 signals:
     // After the errors (if any) have been shown.

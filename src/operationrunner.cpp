@@ -11,6 +11,7 @@
 #include <QtConcurrent>
 
 #include "filemodel.h"
+#include "operationlog.h"
 #include "progresswindow.h"
 #include "replacedialog.h"
 
@@ -57,6 +58,31 @@ FileOperation::DeleteAnswer OperationRunner::askDelete(const FileOperation::Dele
     if (box.clickedButton() == skip)
         return FileOperation::DeleteAnswer::Skip;
     return FileOperation::DeleteAnswer::Cancel;
+}
+
+QString OperationRunner::title(const FileOperation *op) {
+    const int n = int(op->sources().size());
+    switch (op->kind()) {
+    case FileOperation::Kind::Copy:
+        return n > 1 ? tr("Copy of %n Items", "", n) : tr("Copy");
+    case FileOperation::Kind::Move:
+        return n > 1 ? tr("Move of %n Items", "", n) : tr("Move");
+    case FileOperation::Kind::Trash:
+        return n > 1 ? tr("Move of %n Items to the Trash", "", n) : tr("Move to the Trash");
+    case FileOperation::Kind::Delete:
+        return n > 1 ? tr("Deletion of %n Items", "", n) : tr("Delete");
+    case FileOperation::Kind::Link:
+        return n > 1 ? tr("%n Links", "", n) : tr("Link");
+    case FileOperation::Kind::Extract:
+        return tr("Extract");
+    case FileOperation::Kind::Archive:
+        return tr("Create Archive");
+    case FileOperation::Kind::RenameInArchive:
+    case FileOperation::Kind::NewFolderInArchive:
+    case FileOperation::Kind::DuplicateInArchive:
+        return tr("Change to an Archive");
+    }
+    return {};
 }
 
 FileOperation::ErrorAnswer OperationRunner::askError(const QString &message, QWidget *parent) {
@@ -196,6 +222,8 @@ void OperationRunner::done() {
         for (const QString &source : m_operation->sources())
             touched << destination + '/' + QFileInfo(source).fileName();
     FileModel::noteChanged(touched);
+    // FCMD-16: kept in the log, and Undo can turn it round (FCMD-15).
+    OperationLog::instance()->record(title(m_operation), m_operation->steps(), errors, m_operation->isCancelled());
     emit finished(m_operation);
     m_operation->deleteLater();
     deleteLater();

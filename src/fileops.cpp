@@ -242,6 +242,8 @@ void FileOperation::run() {
     m_errors.clear();
     m_created.clear();
     m_skipped.clear();
+    m_steps.clear();
+    m_newFolders.clear();
     m_done = 0;
     m_total = 0;
     m_fileNumber = 0;
@@ -332,8 +334,11 @@ void FileOperation::run() {
                 // A failed trash is reported, never quietly turned into a
                 // permanent delete.
                 attempt([&] {
-                    if (QFile::moveToTrash(source))
+                    QString inTrash;
+                    if (QFile::moveToTrash(source, &inTrash)) {
+                        m_steps << LoggedStep::trashed(source, inTrash);
                         return true;
+                    }
                     fail(tr("Couldn't move %1 to the trash. The trash may not be available on this drive.")
                              .arg(name));
                     return false;
@@ -341,6 +346,8 @@ void FileOperation::run() {
                 advance(1, name);
             } else {
                 removeTree(source);
+                if (!statOf(source).ok)
+                    m_steps << LoggedStep::deleted(source);
             }
         }
         emit progress(m_done, m_total, 0, 0, {});
@@ -535,14 +542,18 @@ bool FileOperation::resolve(const Incoming &in, QString *target, bool *append) {
             fail(tr("Couldn't rename %1 out of the way: %2").arg(*target, systemError()));
             return false;
         }
+        m_steps << LoggedStep::moved(*target, moved);
         return true;
     }
-    case WhenExists::TrashOld:
-        if (!QFile::moveToTrash(*target)) {
+    case WhenExists::TrashOld: {
+        QString inTrash;
+        if (!QFile::moveToTrash(*target, &inTrash)) {
             fail(tr("Couldn't move %1 to the trash.").arg(*target));
             return false;
         }
+        m_steps << LoggedStep::trashed(*target, inTrash);
         return true;
+    }
     case WhenExists::Resume:
         if (folders) {
             *append = true;
@@ -1056,6 +1067,10 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         }
     }
 
+    // What was there is written over (logged, as it can't come back); and
+    // inside a folder this made, nothing needs logging (FCMD-16).
+    const bool existed = statOf(target).ok;
+    const bool logged = !m_newFolders.contains(folder);
     if (!s.isDir())
         startFile(source, size);
     // Within one filesystem a move is just a rename.
@@ -1070,6 +1085,11 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
             return false;
         });
         if (renamed) {
+            if (logged) {
+                if (existed)
+                    m_steps << LoggedStep::replaced(target);
+                m_steps << LoggedStep::moved(source, target);
+            }
             // A whole folder moves at once; count its files as done.
             if (s.isDir())
                 m_fileNumber += filesIn(target);
@@ -1089,8 +1109,11 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         ok = copyLink(source, target);
         advance(0, name);
     } else if (s.isDir()) {
+        bool fresh = false;
         const bool made = attempt([&] {
-            if (::mkdir(QFile::encodeName(target).constData(), 0700) == 0 || errno == EEXIST)
+            if (::mkdir(QFile::encodeName(target).constData(), 0700) == 0)
+                return fresh = true;
+            if (errno == EEXIST)
                 return true;
             fail(tr("Couldn't create the folder %1: %2").arg(target, systemError()));
             return false;
@@ -1098,6 +1121,11 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         if (!made) {
             advance(sizeOf(source), name);
             return;
+        }
+        if (fresh) {
+            m_newFolders.insert(target);
+            if (logged && m_kind == Kind::Copy)
+                m_steps << LoggedStep::created(target);
         }
         const int failuresBefore = int(m_errors.size());
         for (const QString &child : entriesOf(source))
@@ -1108,6 +1136,9 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
             fail(tr("Couldn't remove %1 after moving it: %2").arg(source, systemError()));
             ok = false;
         }
+        // Moved whole to another drive: one step for the folder.
+        if (ok && m_kind == Kind::Move && fresh && logged)
+            m_steps << LoggedStep::moved(source, target);
         if (topLevel && statOf(target).ok)
             m_created << target;
         return;
@@ -1119,10 +1150,17 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         return;
     }
 
+    if (ok && logged && (existed || append))
+        m_steps << LoggedStep::replaced(target);
+    if (ok && logged && m_kind == Kind::Copy && !existed && !append)
+        m_steps << LoggedStep::created(target);
     if (ok && m_kind == Kind::Move)
         attempt([&] {
-            if (::unlink(QFile::encodeName(source).constData()) == 0)
+            if (::unlink(QFile::encodeName(source).constData()) == 0) {
+                if (logged)
+                    m_steps << LoggedStep::moved(source, target);
                 return true;
+            }
             fail(tr("Couldn't remove %1 after moving it: %2").arg(source, systemError()));
             return false;
         });
@@ -1274,9 +1312,10 @@ void FileOperation::makeLink(const QString &source, const QString &folder) {
         break;
     }
     const int error = errno;
-    if (result == 0)
+    if (result == 0) {
+        m_steps << LoggedStep::created(to + '/' + linkName);
         m_created << to + '/' + linkName;
-    else if (m_linkType == LinkType::Hard && error == EXDEV)
+    } else if (m_linkType == LinkType::Hard && error == EXDEV)
         fail(tr("%1 is on another drive, so it can't have a hard link here.").arg(name));
     else
         fail(tr("Couldn't create a link to %1: %2").arg(name, QString::fromLocal8Bit(std::strerror(error))));

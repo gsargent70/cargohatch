@@ -108,6 +108,8 @@
 #include "duplicatespanel.h"
 #include "syncpanel.h"
 #include "collections.h"
+#include "operationlog.h"
+#include "logpanel.h"
 #include "utilitypanel.h"
 #include "tabbar.h"
 #include "tabsizedialog.h"
@@ -282,6 +284,8 @@ private slots:
         FolderHistory::setFile(m_state.filePath("folders.json"));
         // Nor are collections made among the real ones.
         Collections::setRoot(m_state.filePath("collections"));
+        // Nor is the real operations log written to.
+        OperationLog::setFile(m_state.filePath("operations.json"));
     }
 
     // --- Theme and language --------------------------------------------
@@ -10173,6 +10177,118 @@ private slots:
         QCOMPARE(read(d + "/to/changed.txt"), QByteArray("new"));
     }
 
+    // --- The operations log and Undo (FCMD-15, FCMD-16) -------------------
+
+    void operationsCanBeUndone()
+    {
+        const FakeHome home;
+        QDir().mkpath(home.path() + "/.local/share");
+        const QString a = home.path() + "/a", b = home.path() + "/b";
+        QDir().mkpath(a + "/sub");
+        QDir().mkpath(b);
+        write(a + "/one.txt", "1");
+        write(a + "/two.txt", "2");
+        write(a + "/sub/x.txt", "x");
+        write(b + "/taken.txt", "old");
+        write(a + "/taken.txt", "new");
+        OperationLog::instance()->clear();
+        MainWindow w(a);
+        w.setDual(true);
+        w.display(1)->currentTab()->openPath(b);
+        QTRY_COMPARE(w.display(1)->currentTab()->currentPath(), b);
+        w.activateSide(0);
+        FolderTab *tab = w.display(0)->currentTab();
+        QTRY_VERIFY(tab->model()->rowOf("two.txt") >= 0);
+        auto run = [&](OperationRunner *runner) {
+            QVERIFY(runner);
+            runner->setQuiet(true);
+            QSignalSpy done(runner, &OperationRunner::finished);
+            QVERIFY(done.wait(5000));
+        };
+        auto undoTitle = [] {
+            const LoggedOperation *op = OperationLog::instance()->nextUndo();
+            return op ? op->title : QString();
+        };
+        auto redoTitle = [] {
+            const LoggedOperation *op = OperationLog::instance()->nextRedo();
+            return op ? op->title : QString();
+        };
+        auto turn = [&](bool undoing) {
+            QVERIFY(undoing ? w.undo() : w.redo());
+            QTRY_VERIFY(!MainWindow::isTurning());
+        };
+
+        // A copy: undone, its copies go to the trash; redone, they're back.
+        tab->selectNames({"one.txt", "sub"});
+        run(w.copySelection(false));
+        QCOMPARE(undoTitle(), QString("Copy of 2 Items"));
+        turn(true);
+        QVERIFY(!QFileInfo::exists(b + "/one.txt") && !QFileInfo::exists(b + "/sub"));
+        QVERIFY(QFileInfo::exists(home.path() + "/.local/share/Trash/files/sub/x.txt"));
+        QCOMPARE(redoTitle(), QString("Copy of 2 Items"));
+        turn(false);
+        QCOMPARE(read(b + "/sub/x.txt"), QByteArray("x"));
+        // Changed since, a copy is somebody's work: it stays.
+        write(b + "/one.txt", "changed");
+        turn(true);
+        QCOMPARE(read(b + "/one.txt"), QByteArray("changed"));
+        QVERIFY(!QFileInfo::exists(b + "/sub"));
+        QTRY_VERIFY(w.activeTab()->statusText().contains("changed since"));
+
+        // A move goes back; the trash gives back what went in.
+        tab->selectNames({"two.txt"});
+        run(w.copySelection(true));
+        QVERIFY(QFileInfo::exists(b + "/two.txt"));
+        turn(true);
+        QCOMPARE(read(a + "/two.txt"), QByteArray("2"));
+        QVERIFY(!QFileInfo::exists(b + "/two.txt"));
+        tab->selectNames({"one.txt"});
+        run(w.deleteSelection(false));
+        QVERIFY(!QFileInfo::exists(a + "/one.txt"));
+        turn(true);
+        QCOMPARE(read(a + "/one.txt"), QByteArray("1"));
+
+        // Written over can't come back, and says so.
+        TabOptions options = w.tabOptions();
+        options.whenExists = WhenExistsNames::id(WhenExists::Replace);
+        options.confirmDelete = false;
+        w.setTabOptions(options);
+        tab->selectNames({"taken.txt"});
+        run(w.copySelection(false));
+        QCOMPARE(read(b + "/taken.txt"), QByteArray("new"));
+        QCOMPARE(undoTitle(), QString("Copy"));
+        turn(true);
+        QTRY_VERIFY(w.activeTab()->statusText().contains("written over"));
+        // A permanent delete can't be undone, and Undo stops there rather
+        // than undoing something older by surprise.
+        write(a + "/doomed.txt", "d");
+        QTRY_VERIFY(tab->model()->rowOf("doomed.txt") >= 0);
+        tab->selectNames({"doomed.txt"});
+        run(w.deleteSelection(true));
+        QAction *undo = menuEntry(w, {"Edit", "Can't Undo Delete"});
+        QVERIFY(undo && !undo->isEnabled());
+        QVERIFY(!w.undo());
+
+        // All of it is in the log, newest first.
+        LogPanel *log = w.showLog();
+        QCOMPARE(log->listed().mid(0, 2), QStringList({"Delete: Done", "Copy: Undone"}));
+        QVERIFY(log->listed().contains("Move to the Trash: Undone"));
+        // Kept in its file, but what came before this run can't be undone.
+        OperationLog::setFile(OperationLog::file());
+        QVERIFY(OperationLog::instance()->entries().size() >= 5);
+        QVERIFY(!OperationLog::instance()->nextUndo());
+        // Off, nothing more is noted.
+        options.logOperations = false;
+        w.setTabOptions(options);
+        const qsizetype before = OperationLog::instance()->entries().size();
+        tab->selectNames({"one.txt"});
+        run(w.copySelection(false));
+        QCOMPARE(OperationLog::instance()->entries().size(), before);
+        options.logOperations = true;
+        w.setTabOptions(options);
+        OperationLog::instance()->clear();
+    }
+
     void preferencesWindowChangesSettings()
     {
         QTemporaryDir dir;
@@ -11938,7 +12054,8 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(&w));
         FolderTab *tab = w.activeTab();
         QTRY_COMPARE(tab->itemCount(), 3);
-        QAction *undo = menuEntry(w, {"Edit", "Undo Rename"});
+        OperationLog::instance()->clear();
+        QAction *undo = menuEntry(w, {"Edit", "Undo"});
         QVERIFY(undo);
         QCOMPARE(undo->shortcut(), QKeySequence(QKeySequence::Undo));
         QVERIFY(!undo->isEnabled());
@@ -11951,26 +12068,24 @@ private slots:
         QVERIFY(tab->renameItems({a, b}));
         QCOMPARE(read(d + "/a.txt"), QByteArray("b"));
         QCOMPARE(undo->text(), QString("Undo Rename of 2 Items"));
-        QCOMPARE(w.renameHistory().size(), 2);
 
         // Each undo goes one rename back, and isn't itself kept to undo.
         undo->trigger();
-        QCOMPARE(read(d + "/a.txt"), QByteArray("a"));
+        QTRY_COMPARE(read(d + "/a.txt"), QByteArray("a"));
         QCOMPARE(read(d + "/b.txt"), QByteArray("b"));
-        QCOMPARE(undo->text(), QString("Undo Rename"));
-        QCOMPARE(w.renameHistory().size(), 1);
+        QTRY_COMPARE(undo->text(), QString("Undo Rename"));
         undo->trigger();
-        QVERIFY(QFile::exists(d + "/c.txt"));
-        QVERIFY(!undo->isEnabled());
+        QTRY_VERIFY(QFile::exists(d + "/c.txt"));
+        QTRY_VERIFY(!undo->isEnabled());
         QTRY_COMPARE(tab->selectedPaths(), QStringList({canonical(d) + "/c.txt"}));
 
         // A name taken since stops that one, and says so.
         QVERIFY(tab->renameItem("c.txt", "d.txt"));
         write(d + "/c.txt", "new");
         undo->trigger();
+        QTRY_VERIFY(tab->statusText().contains("c.txt"));
         QVERIFY(QFile::exists(d + "/d.txt"));
         QCOMPARE(read(d + "/c.txt"), QByteArray("new"));
-        QVERIFY(tab->statusText().contains("c.txt"));
     }
 
     static QAction *menuEntry(QMainWindow &w, const QStringList &path)

@@ -26,6 +26,7 @@ try things. This guide is under **Help → User Guide** (Shift+F1) as well.
 - [The clipboard](#the-clipboard)
 - [Deleting](#deleting)
 - [Renaming](#renaming)
+- [Undo and the log](#undo-and-the-log)
 - [Creating folders and files, and opening a terminal](#creating-folders-and-files-and-opening-a-terminal)
 - [Settings](#settings)
 - [Starting CargoHatch](#starting-cargohatch)
@@ -1454,10 +1455,40 @@ you open the dialog, apart from Find and Replace with.
 
 ### Undo
 
-**Edit → Undo Rename** (Ctrl+Z) puts back the names the last rename changed,
-whether by F2 or Rename Several. Press it again to go one rename further
-back, up to twenty, in each window. If something else has taken one of the
-old names since, that item stays as it is and the status bar says why.
+Ctrl+Z puts back the names the last rename changed, whether by F2 or Rename
+Several, like any other operation: see [Undo and the log](#undo-and-the-log).
+
+## Undo and the log
+
+**Edit → Undo** (Ctrl+Z) undoes the last file operation, and says which:
+**Undo Copy of 3 Items**, **Undo Rename**, **Undo Move to the Trash**. Press
+it again to go further back. **Edit → Redo** (Ctrl+Shift+Z) does
+it again. Undo works for everything since CargoHatch started, in every
+window:
+
+- A **copy** is undone by moving its copies to the trash, and redone by
+  bringing them back. A copy changed since it was made is left alone, as
+  it's somebody's work by then.
+- A **move** or **rename** goes back where it was, if the old place is free.
+- **Moved to the trash** comes back out of the trash.
+- A **new folder** or **new file** goes to the trash.
+- A file **written over** (Replace when a name was taken) can't come back;
+  undoing that copy says so. Setting **Move the Existing Item to Trash**
+  instead keeps the old one, and Undo brings it back.
+- A **permanent delete** can't be undone. Undo stops there (**Can't Undo
+  Delete**) rather than reaching past it to something older.
+
+What came back is picked out in any tab showing its folder, and anything
+that couldn't is said in the status bar.
+
+**Edit → Operations Log** opens the Log page of the utility panel: every
+operation, newest first, with when it ran, how it went, and each step it
+took (open it with the arrow), with **Undo**, **Redo** and **Clear the
+Log**. The log is kept between runs in `~/.local/state/cargohatch/`, but
+only what was done since CargoHatch started can be undone, as the files may
+have changed since. **Preferences → Favourites and history → File
+operations** turns the log off (Undo needs it) and sets how many
+operations it keeps.
 
 ## Creating folders and files, and opening a terminal
 

@@ -405,6 +405,14 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         },
         tr("Folders, with what's inside them, separated by ;. * and ? stand for any characters"));
     d->enableWhen([this] { return m_options.historyRecord && m_options.frequentShow; });
+    d->addGroup(tr("File operations"));
+    flag(tr("Keep a log of file operations"), &TabOptions::logOperations,
+         tr("What copies, moves, renames and deletes did, on the panel's Log page. Undo needs it"));
+    d->addKeywords(tr("log undo history operations"));
+    d->addNumber(tr("Operations kept:"), 10, 100000, QString(), [this] { return m_options.logLimit; },
+                 [change](int v) { change([&](TabOptions &o) { o.logLimit = v; }); });
+    d->enableWhen([this] { return m_options.logOperations; });
+    d->addButton(tr("Show the Log"), [this] { showLog(); });
     d->addGroup(tr("Forgetting"));
     d->addButton(tr("Clear Folders Visited"), [this] {
         clearFoldersVisited();

@@ -224,6 +224,10 @@ struct TabOptions {
     bool historyArchives = false;
     bool historySkipTransit = true;
     int recentSize = 20;
+    // FCMD-16: whether file operations are logged (which Undo needs), and
+    // how many are kept.
+    bool logOperations = true;
+    int logLimit = 1000;
     bool frequentShow = true;
     int frequentMinimum = 4;
     QStringList frequentExclusions;
