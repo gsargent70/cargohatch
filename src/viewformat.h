@@ -24,6 +24,9 @@ enum class Column {
     Ratio,
     Checksum,
     Method,
+    // COLL-01: when a link was made, which for a collection's member is
+    // when it was added.
+    Added,
     Count
 };
 

@@ -107,6 +107,7 @@
 #include "findpanel.h"
 #include "duplicatespanel.h"
 #include "syncpanel.h"
+#include "collections.h"
 #include "utilitypanel.h"
 #include "tabbar.h"
 #include "tabsizedialog.h"
@@ -279,6 +280,8 @@ private slots:
         // Folders visited are never recorded in the real history.
         QVERIFY(m_state.isValid());
         FolderHistory::setFile(m_state.filePath("folders.json"));
+        // Nor are collections made among the real ones.
+        Collections::setRoot(m_state.filePath("collections"));
     }
 
     // --- Theme and language --------------------------------------------
@@ -9949,6 +9952,125 @@ private slots:
         left->model()->refresh();
         QTRY_VERIFY(w.selectAgainstOtherSide(MainWindow::Against::Newer));
         QCOMPARE(left->selectedPaths(), QStringList({l + "/keep.txt"}));
+    }
+
+    // --- Collections (COLL-01, COLL-02, COPY-16, FIND-04) ----------------
+
+    void collectionsHoldLinks()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        Collections::setRoot(d + "/collections");
+        QDir().mkpath(d + "/a");
+        QDir().mkpath(d + "/b");
+        write(d + "/a/photo.jpg", "a");
+        write(d + "/b/photo.jpg", "b");
+        QDir().mkpath(d + "/folder");
+        QVERIFY(!Collections::create(""));
+        QVERIFY(!Collections::create("../escape"));
+        QVERIFY(Collections::create("Trip"));
+        QCOMPARE(Collections::names(), QStringList({"Trip"}));
+        const QString trip = Collections::folderOf("Trip");
+        // Same names get free ones; what's in already isn't added twice.
+        QCOMPARE(Collections::add(trip, {d + "/a/photo.jpg", d + "/b/photo.jpg", d + "/folder"}),
+                 QStringList({trip + "/photo.jpg", trip + "/photo (2).jpg", trip + "/folder"}));
+        QCOMPARE(Collections::add(trip, {d + "/a/photo.jpg"}), QStringList());
+        QVERIFY(Collections::isMember(trip + "/photo (2).jpg"));
+        QVERIFY(!Collections::isMember(d + "/a/photo.jpg"));
+        QCOMPARE(Collections::resolve({trip + "/photo (2).jpg", d + "/x"}), QStringList({d + "/b/photo.jpg", d + "/x"}));
+        // A member of one collection added to another stands for its file.
+        QVERIFY(Collections::create("Trip/Best"));
+        QCOMPARE(Collections::add(trip + "/Best", {trip + "/photo.jpg"}), QStringList({trip + "/Best/photo.jpg"}));
+        QCOMPARE(QFileInfo(trip + "/Best/photo.jpg").symLinkTarget(), d + "/a/photo.jpg");
+        // Taking out only takes out: the files stay.
+        QCOMPARE(Collections::remove({trip + "/photo.jpg", trip + "/Best"}), 2);
+        QVERIFY(QFileInfo::exists(d + "/a/photo.jpg"));
+        QVERIFY(!QFileInfo::exists(trip + "/Best"));
+        // Something real in a collection's folder is never removed with it.
+        QDir().mkpath(trip + "/odd");
+        write(trip + "/odd/real.txt", "r");
+        QCOMPARE(Collections::remove({trip + "/odd"}), 0);
+        QVERIFY(QFileInfo::exists(trip + "/odd/real.txt"));
+        QCOMPARE(Collections::remove({d + "/a/photo.jpg"}), 0);
+        QVERIFY(QFileInfo::exists(d + "/a/photo.jpg"));
+        // Members whose files have gone are pruned.
+        QFile::remove(d + "/b/photo.jpg");
+        QCOMPARE(Collections::prune(trip), 1);
+        QCOMPARE(Collections::fill(trip, {d + "/a/photo.jpg"}), QStringList({trip + "/photo.jpg"}));
+        QVERIFY(!QFileInfo::exists(trip + "/folder"));
+        QVERIFY(Collections::isInside(trip + "/photo.jpg"));
+        QVERIFY(!Collections::isInside(d + "/a"));
+        QCOMPARE(FolderAliases::expand("~collections"), Collections::root());
+        Collections::setRoot(m_state.filePath("collections"));
+    }
+
+    void collectionsWorkInTheWindow()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        Collections::setRoot(d + "/collections");
+        QDir().mkpath(d + "/files");
+        QDir().mkpath(d + "/out");
+        write(d + "/files/one.txt", "1");
+        write(d + "/files/two.txt", "2");
+        MainWindow w(d + "/files");
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_VERIFY(tab->model()->rowOf("two.txt") >= 0);
+        const QString name = "Keep";
+        const QString keep = w.newCollection(&name);
+        QCOMPARE(keep, Collections::folderOf("Keep"));
+        tab->selectNames({"one.txt"});
+        QVERIFY(w.addToCollection(keep));
+        // The message saying so isn't drawn over the bar's own text.
+        QTRY_VERIFY(!w.statusBar()->currentMessage().isEmpty());
+        for (const QLabel *label : w.statusBar()->findChildren<QLabel *>())
+            QVERIFY(!label->isVisible());
+        w.statusBar()->clearMessage();
+        QVERIFY(std::any_of(w.statusBar()->findChildren<QLabel *>().cbegin(),
+                            w.statusBar()->findChildren<QLabel *>().cend(),
+                            [](const QLabel *label) { return label->isVisible(); }));
+        // Copying onto a collection on the other side adds to it too.
+        w.setDual(true);
+        w.display(1)->currentTab()->openPath(keep);
+        QTRY_COMPARE(w.display(1)->currentTab()->currentPath(), keep);
+        w.activateSide(0);
+        tab->selectNames({"two.txt"});
+        QVERIFY(!w.copySelection(false));
+        QVERIFY(QFileInfo(keep + "/two.txt").isSymLink());
+        QCOMPARE(read(d + "/files/two.txt"), QByteArray("2"));
+        // From the collection, a copy is of the file itself.
+        FolderTab *coll = w.display(1)->currentTab();
+        QTRY_COMPARE(coll->model()->rowCount(), 2);
+        // Date Added is the link's own date.
+        QVERIFY(!coll->model()->text(coll->model()->rowOf("one.txt"), Column::Added).isEmpty());
+        QVERIFY(tab->model()->text(tab->model()->rowOf("one.txt"), Column::Added).isEmpty());
+        tab->openPath(d + "/out");
+        QTRY_COMPARE(tab->currentPath(), d + "/out");
+        w.activateSide(1);
+        coll->selectNames({"one.txt"});
+        OperationRunner *runner = w.copySelection(false);
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QTRY_VERIFY(QFileInfo::exists(d + "/out/one.txt"));
+        QVERIFY(!QFileInfo(d + "/out/one.txt").isSymLink());
+        // Delete there takes it out of the collection, and nothing else.
+        coll->selectNames({"one.txt"});
+        QVERIFY(!w.deleteSelection(false));
+        QVERIFY(!QFileInfo(keep + "/one.txt").isSymLink());
+        QVERIFY(QFileInfo::exists(d + "/files/one.txt"));
+        QVERIFY(!w.newFile());
+        // FIND-04: results in a tab of their own, the same one each time.
+        const int tabs = w.display(1)->tabCount();
+        FolderTab *found = w.showFoundInTab({d + "/files/one.txt", d + "/files/two.txt"});
+        QVERIFY(found);
+        QTRY_COMPARE(found->model()->rowCount(), 2);
+        QCOMPARE(w.display(1)->tabCount(), tabs + 1);
+        QCOMPARE(w.showFoundInTab({d + "/files/two.txt"}), found);
+        QTRY_COMPARE(found->model()->rowCount(), 1);
+        QCOMPARE(w.display(1)->tabCount(), tabs + 1);
+        Collections::setRoot(m_state.filePath("collections"));
     }
 
     void preferencesWindowChangesSettings()

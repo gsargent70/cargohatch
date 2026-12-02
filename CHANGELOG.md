@@ -23,6 +23,17 @@
   trash. Dates an hour apart can count as the same, for memory cards.
 - Edit → Select → Not on the Other Side, Also on the Other Side and Newer
   Than on the Other Side.
+- Collections: lists of files and folders from anywhere, kept by name.
+  Edit → Add to Collection (also on the right-click menu), Go →
+  Collections, and Collections in the folder tree. A collection opens in a
+  tab like a folder; what you do with its items happens to the files, but
+  Delete only takes them out of it. Copying or dragging onto a collection
+  adds to it.
+- Find's Results button shows what was found in a tab of its own, or adds
+  it to a collection.
+- View → Columns → Date Added: when a link was made, which in a collection
+  is when an item was added.
+- A message in the status bar is no longer drawn over the bar's own text.
 - Find can look for empty folders, or folders holding nothing but empty
   files and folders, and Edit → Select → Empty Folders selects the empty
   folders in the list.

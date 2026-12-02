@@ -1,5 +1,7 @@
 #include "folderaliases.h"
 
+#include "collections.h"
+
 #include <QCollator>
 #include <QCoreApplication>
 #include <QDir>
@@ -115,6 +117,7 @@ QList<FolderAliases::Alias> FolderAliases::builtIn() {
         {"data", data},
         {"cache", P::writableLocation(P::GenericCacheLocation)},
         {"trash", data + "/Trash/files"},
+        {"collections", Collections::root()},
         {"temp", P::writableLocation(P::TempLocation)},
         {"media", "/run/media/" + qEnvironmentVariable("USER")},
     };

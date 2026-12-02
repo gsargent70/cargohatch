@@ -31,6 +31,8 @@ struct TreeOptions {
     bool drives = true;
     bool favorites = true;
     bool trash = true;
+    // COLL-02: the collections, as a root of their own.
+    bool collections = true;
     // TREE-09: archive files, which open like folders.
     bool archives = false;
     // Folders shown only because they were opened go away again after.
@@ -66,7 +68,7 @@ private:
     QCheckBox *m_secondOnRight;
     QSpinBox *m_indent, *m_extraHeight;
     QCheckBox *m_fullRow, *m_separateRoots, *m_header;
-    QCheckBox *m_hidden, *m_system, *m_favorites, *m_drives, *m_trash, *m_archives, *m_removeDynamic;
+    QCheckBox *m_hidden, *m_system, *m_favorites, *m_drives, *m_trash, *m_collections, *m_archives, *m_removeDynamic;
     QCheckBox *m_autoExpand, *m_expandSelected, *m_collapseOthers, *m_collapseUnlessOpen;
     QCheckBox *m_remember, *m_rememberTabs;
 };

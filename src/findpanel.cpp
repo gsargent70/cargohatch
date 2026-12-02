@@ -1,6 +1,7 @@
 #include "findpanel.h"
 
 #include "archives.h"
+#include "collections.h"
 #include "folderpicker.h"
 #include "pathcompleter.h"
 
@@ -200,7 +201,8 @@ FindPanel::FindPanel(QSettings *settings, QWidget *parent)
       m_nameMode(new QComboBox(this)), m_kind(new QComboBox(this)), m_nameCase(new QCheckBox(this)),
       m_ignoreAccents(new QCheckBox(this)), m_text(new QLineEdit(this)), m_folder(new QLineEdit(this)),
       m_exclude(new QLineEdit(this)), m_textOptions(new QToolButton(this)), m_browse(new QPushButton(this)),
-      m_findButton(new QPushButton(this)), m_presets(new QToolButton(this)), m_presetsMenu(new QMenu(this)),
+      m_findButton(new QPushButton(this)), m_presets(new QToolButton(this)), m_send(new QToolButton(this)),
+      m_presetsMenu(new QMenu(this)),
       m_subfolders(new QCheckBox(this)), m_archives(new QCheckBox(this)), m_hidden(new QCheckBox(this)),
       m_oneDrive(new QCheckBox(this)), m_useIndex(new QCheckBox(this)), m_results(new QTreeView(this)), m_status(new QLabel(this)),
       m_statusTimer(new QTimer(this)) {
@@ -306,7 +308,14 @@ FindPanel::FindPanel(QSettings *settings, QWidget *parent)
     auto *rightLayout = new QVBoxLayout(right);
     rightLayout->setContentsMargins(0, 4, 6, 4);
     rightLayout->addWidget(m_results, 1);
-    rightLayout->addWidget(m_status);
+    auto *bottom = new QHBoxLayout;
+    bottom->addWidget(m_status, 1);
+    bottom->addWidget(m_send);
+    rightLayout->addLayout(bottom);
+    auto *sendMenu = new QMenu(this);
+    m_send->setMenu(sendMenu);
+    m_send->setPopupMode(QToolButton::InstantPopup);
+    connect(sendMenu, &QMenu::aboutToShow, this, [this, sendMenu] { fillSendMenu(sendMenu); });
 
     auto *split = new QSplitter(Qt::Horizontal, this);
     split->addWidget(form);
@@ -409,6 +418,8 @@ void FindPanel::retranslate() {
                                : tr("Needs the plocate package, which keeps an index of the disk"));
     m_exclude->setPlaceholderText(tr("Names to skip, like node_modules; *.tmp"));
     m_presets->setText(tr("Saved Searches"));
+    m_send->setText(tr("Results"));
+    m_send->setToolTip(tr("Show the results in a tab, or add them to a collection"));
     m_findButton->setText(isSearching() ? tr("Stop") : tr("Find"));
     updateStatus();
 }
@@ -653,6 +664,31 @@ void FindPanel::showResultsMenu(const QPoint &position) {
     menu->addAction(tr("Properties"), this, [this, paths] { emit propertiesRequested(paths); })
         ->setShortcut(QKeySequence(Qt::ALT | Qt::Key_Return));
     menu->popup(m_results->viewport()->mapToGlobal(position));
+}
+
+QStringList FindPanel::chosenPaths() const {
+    const QStringList selected = selectedPaths();
+    return selected.isEmpty() ? resultPaths() : selected;
+}
+
+void FindPanel::fillSendMenu(QMenu *menu) {
+    menu->clear();
+    // Collections hold files on the disk, not things inside archives.
+    QStringList paths;
+    for (const QString &path : chosenPaths())
+        if (!Archives::isInside(path))
+            paths << path;
+    const bool any = !paths.isEmpty();
+    menu->addAction(tr("Show in a Tab"), this, [this, paths] { emit showInTabRequested(paths); })->setEnabled(any);
+    QMenu *add = menu->addMenu(tr("Add to Collection"));
+    add->setEnabled(any);
+    for (const QString &name : Collections::names()) {
+        QString text = name;
+        add->addAction(text.replace('&', "&&"), this,
+                       [this, name, paths] { emit addToCollectionRequested(Collections::folderOf(name), paths); });
+    }
+    add->addSeparator();
+    add->addAction(tr("New Collection…"), this, [this, paths] { emit addToCollectionRequested({}, paths); });
 }
 
 // --- Saved searches (FIND-06) ----------------------------------------------

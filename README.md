@@ -108,6 +108,8 @@ still change between versions.
   always keeping one.
 - Synchronise two folders one way or both, seeing every change before it
   happens.
+- Collections: lists of files from anywhere, kept by name, that open in a
+  tab like a folder; Find's results can go into one.
 
 **Fits in**
 - Follows the Omarchy theme as it changes, and the theme's accent outlines

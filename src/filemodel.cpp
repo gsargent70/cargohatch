@@ -1,5 +1,7 @@
 #include "filemodel.h"
 
+#include <sys/stat.h>
+
 #include <QBuffer>
 #include <QDir>
 #include <QFileIconProvider>
@@ -61,7 +63,7 @@ QString FileEntry::baseName() const {
 bool FileEntry::sameAs(const FileEntry &o) const {
     return name == o.name && isDir == o.isDir && isLink == o.isLink &&
            isListedHidden == o.isListedHidden && size == o.size && modified == o.modified &&
-           created == o.created && accessed == o.accessed && permissions == o.permissions &&
+           created == o.created && accessed == o.accessed && added == o.added && permissions == o.permissions &&
            ownerId == o.ownerId && groupId == o.groupId && mimeName == o.mimeName && linkTarget == o.linkTarget;
 }
 
@@ -202,6 +204,11 @@ FileEntry FileModel::readEntry(const QFileInfo &info, const QMimeDatabase &mimes
         e.ownerId = info.ownerId();
         e.groupId = info.groupId();
         e.linkTarget = e.isLink ? info.symLinkTarget() : QString();
+        if (e.isLink) {
+            struct stat st;
+            if (::lstat(QFile::encodeName(info.filePath()).constData(), &st) == 0)
+                e.added = QDateTime::fromSecsSinceEpoch(st.st_mtim.tv_sec).addMSecs(st.st_mtim.tv_nsec / 1000000);
+        }
         e.mimeName = e.isDir ? QStringLiteral("inode/directory")
                              : mimes.mimeTypeForFile(info, QMimeDatabase::MatchExtension).name();
         return e;
@@ -742,6 +749,7 @@ QString FileModel::text(int row, Column column) const {
         return QStringLiteral("%1%").arg(qRound(100.0 * double(e.packedSize) / double(e.size)));
     case Column::Checksum: return e.checksum;
     case Column::Method: return e.method;
+    case Column::Added: return dateText(e.added);
     case Column::Count: break;
     }
     return {};

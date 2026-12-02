@@ -30,6 +30,9 @@ struct FileEntry {
     QDateTime modified;
     QDateTime created;
     QDateTime accessed;
+    // A link's own date, when it was made (COLL-01); empty for anything
+    // that isn't a link.
+    QDateTime added;
     QFile::Permissions permissions;
     uint ownerId = 0;
     uint groupId = 0;

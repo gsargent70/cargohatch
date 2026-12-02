@@ -28,6 +28,7 @@ const std::pair<const char *, bool TreeOptions::*> kFlags[] = {
     {"drives", &TreeOptions::drives},
     {"favorites", &TreeOptions::favorites},
     {"trash", &TreeOptions::trash},
+    {"collections", &TreeOptions::collections},
     {"archives", &TreeOptions::archives},
     {"removeDynamic", &TreeOptions::removeDynamic},
     {"autoExpand", &TreeOptions::autoExpand},
@@ -88,6 +89,7 @@ TreeOptionsDialog::TreeOptionsDialog(const TreeOptions &o, QWidget *parent)
       m_favorites(new QCheckBox(tr("Favourites"), this)),
       m_drives(new QCheckBox(tr("Drives and network mounts"), this)),
       m_trash(new QCheckBox(tr("Trash"), this)),
+      m_collections(new QCheckBox(tr("Collections"), this)),
       m_archives(new QCheckBox(tr("Archives"), this)),
       m_removeDynamic(new QCheckBox(tr("Remove other folders shown only\nwhile they were open"), this)),
       m_autoExpand(new QCheckBox(tr("Expand to the current folder"), this)),
@@ -118,6 +120,7 @@ TreeOptionsDialog::TreeOptionsDialog(const TreeOptions &o, QWidget *parent)
     m_favorites->setChecked(o.favorites);
     m_drives->setChecked(o.drives);
     m_trash->setChecked(o.trash);
+    m_collections->setChecked(o.collections);
     m_archives->setChecked(o.archives);
     m_archives->setToolTip(tr("Zip, 7z, tar and other archives, which open like folders"));
     m_removeDynamic->setChecked(o.removeDynamic);
@@ -157,7 +160,7 @@ TreeOptionsDialog::TreeOptionsDialog(const TreeOptions &o, QWidget *parent)
     auto *grid = new QGridLayout;
     grid->addWidget(group(tr("Position"), {m_secondOnRight}, place), 0, 0);
     grid->addWidget(group(tr("Appearance"), {m_fullRow, m_separateRoots, m_header}, look), 1, 0);
-    grid->addWidget(group(tr("Contents"), {m_favorites, m_hidden, m_system, m_drives, m_trash, m_archives, m_removeDynamic}), 0, 1);
+    grid->addWidget(group(tr("Contents"), {m_favorites, m_hidden, m_system, m_drives, m_trash, m_collections, m_archives, m_removeDynamic}), 0, 1);
     grid->addWidget(group(tr("Following"), {m_autoExpand, m_expandSelected, m_collapseOthers,
                                             indented(m_collapseUnlessOpen), m_remember, m_rememberTabs}), 1, 1);
 
@@ -196,6 +199,7 @@ TreeOptions TreeOptionsDialog::options() const {
     o.favorites = m_favorites->isChecked();
     o.drives = m_drives->isChecked();
     o.trash = m_trash->isChecked();
+    o.collections = m_collections->isChecked();
     o.archives = m_archives->isChecked();
     o.removeDynamic = m_removeDynamic->isChecked();
     o.autoExpand = m_autoExpand->isChecked();

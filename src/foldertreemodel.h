@@ -35,6 +35,7 @@ public:
         bool system = false;
         bool drives = true;
         bool trash = true;
+        bool collections = true;
         // TREE-09: archive files, to open like folders.
         bool archives = false;
         GlobalFilter filter;

@@ -13,6 +13,23 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### COLL-01, COLL-02, COPY-16, FIND-04: collections (unreleased)
+
+- [ ] Select some photos from two folders → right-click → Add to Collection
+      → New Collection…; Go → Collections opens it, and it's in the folder
+      tree under Collections.
+- [ ] In the collection: double-click opens the photo, F5 to the other side
+      copies the real photo (not a link), Delete takes it out of the
+      collection and the photo is still in its folder.
+- [ ] Drag files from another folder onto the collection's tab: they're
+      added, not copied (the folder's size in the data folder stays tiny).
+- [ ] Find something, then Results → Show in a Tab; search again and Show
+      in a Tab: the same tab, with the new results.
+- [ ] Drag a member of a collection into another program (an email or an
+      image editor): it gets the real file.
+- [ ] A short message (copying names, say) no longer overlaps the item
+      count in the status bar.
+
 ### FIND-09, SEL-05: synchronising folders (unreleased)
 
 - [ ] Copy a project folder to a USB stick, change a few files on each

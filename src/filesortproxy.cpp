@@ -109,6 +109,9 @@ bool FileSortProxy::lessThan(const QModelIndex &left, const QModelIndex &right) 
     case Column::Accessed:
         result = x.accessed < y.accessed ? -1 : x.accessed > y.accessed ? 1 : 0;
         break;
+    case Column::Added:
+        result = x.added < y.added ? -1 : x.added > y.added ? 1 : 0;
+        break;
     case Column::Permissions:
         result = int(x.permissions.toInt()) - int(y.permissions.toInt());
         break;

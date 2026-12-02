@@ -95,6 +95,10 @@ signals:
     void propertiesRequested(const QStringList &paths);
     // `reverse` is Shift held: for good rather than to the trash.
     void deleteRequested(const QStringList &paths, bool reverse);
+    // FIND-04: the results (or the selected ones) to show in a tab, or to
+    // add to the collection folder `folder`, a new one if empty.
+    void showInTabRequested(const QStringList &paths);
+    void addToCollectionRequested(const QString &folder, const QStringList &paths);
     void searchFinished();
 
 protected:
@@ -105,6 +109,9 @@ private:
     void retranslate();
     void updateStatus();
     void showResultsMenu(const QPoint &position);
+    void fillSendMenu(QMenu *menu);
+    // The selected results, or all of them when none are selected.
+    QStringList chosenPaths() const;
     void fillPresetsMenu();
     void rememberName(const QString &name);
     void browse();
@@ -122,6 +129,7 @@ private:
     QAction *m_textRegex, *m_textCase, *m_textWholeWords, *m_textAnyWord;
     QPushButton *m_browse, *m_findButton;
     QToolButton *m_presets;
+    QToolButton *m_send;
     QMenu *m_presetsMenu;
     QCheckBox *m_subfolders, *m_archives, *m_hidden, *m_oneDrive, *m_useIndex;
     QTreeView *m_results;

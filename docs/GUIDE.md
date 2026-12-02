@@ -662,6 +662,32 @@ you've done: **Clear Folders Visited**, **Clear Closed Tabs and Windows**,
 and Names** (those offered again when selecting by pattern, renaming
 several or creating folders).
 
+### Collections
+
+A collection is a list of files and folders from anywhere, kept under a
+name: the photos for a project, the documents for this year's taxes. The
+files stay where they are; the collection points to them.
+
+- **Edit → Add to Collection**, also on the right-click menu, adds the
+  selected items to a collection, or to a **New Collection…**.
+- **Go → Collections** opens one in a new tab, or **All Collections** (it
+  says **No collections yet** until you make one). They
+  are also in the folder tree, under **Collections**, and at
+  `~collections`.
+- In a collection, F7 makes a sub-collection. Copying, moving, pasting or
+  dragging items onto a collection adds them to it; it never makes copies.
+- What you do with an item in a collection happens to the file itself:
+  opening, copying it elsewhere, renaming. Moving it away takes it out of
+  the collection.
+- **Delete** in a collection only takes items out of it, and deleting a
+  whole collection leaves its files where they are.
+- A collection is a folder of symbolic links in
+  `~/.local/share/cargohatch/collections`, so other programs can open it
+  too.
+
+Find can put what it found in a collection, or in a tab of its own (see
+[Finding files](#finding-files)).
+
 ### Folder aliases
 
 A folder alias is a short name for a folder, typed with a `~` in front
@@ -674,6 +700,7 @@ which follow your system's folder settings:
 | `~desktop`, `~documents`, `~downloads`, `~music`, `~pictures`, `~videos` | Those folders in your home folder |
 | `~config`, `~data`, `~cache` | Where programs keep settings, data and caches |
 | `~trash` | The trash |
+| `~collections` | Your collections |
 | `~media` | Where removable drives appear |
 | `~temp` | The folder for temporary files |
 
@@ -687,7 +714,7 @@ also lists every alias, to go straight there.
 
 **View → Folder Tree** (F9) shows a tree of folders beside the files, with
 your home folder, the whole file system, drives and network mounts, your
-favourites and the trash. It follows the folder you're in, and clicking a
+favourites, the trash and your collections. It follows the folder you're in, and clicking a
 folder in it opens that folder. **Go → Move the Keyboard To → Folder Tree** (Ctrl+Shift+E) moves the
 keyboard into it. Moving with the arrow keys opens each folder after a
 moment's pause, or straight away with Enter; Ctrl+Enter opens it in a new
@@ -774,7 +801,8 @@ tab:
 In Details and Power, **View → Columns** shows or hides each column:
 **Name**, **Extension**, **Size**, **Type**, **Modified**, **Created**,
 **Accessed**, **Permissions**, **Owner**, **Group**, **Link Target** (where a
-symbolic link points) and **Full Path**. Inside archives four more say how
+symbolic link points), **Full Path** and **Date Added** (when a link was
+made, which in a collection is when an item was added to it). Inside archives four more say how
 each file was packed: **Packed Size**, **Ratio** (the packed size as a share
 of the full size, so 30% is small), **CRC** (the checksum stored with it)
 and **Method** (such as Deflate, or AES-256 Deflate for a protected file).
@@ -1120,6 +1148,12 @@ folder there. Right-click for **Copy**, **Cut** and **Copy Full Paths**
 (then paste anywhere), **Move to Trash**, **Delete Permanently…**,
 **Remove from the List** and **Properties**. Items can be dragged out of
 the list to a folder or another program.
+
+**Results** under the list puts the results (the selected ones, or all of
+them) in a tab of their own with **Show in a Tab**, as the **Find Results**
+collection, which the next search there replaces; or adds them to a
+collection with **Add to Collection**. Search a collection by typing its
+folder in **Look in**, to narrow the results down further.
 
 **Saved Searches** keeps a search under a name: **Save This Search…**, then
 pick it from the menu to fill in the page again, or **Delete** it. The

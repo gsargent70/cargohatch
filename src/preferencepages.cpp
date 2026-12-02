@@ -337,6 +337,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     treeFlag(tr("System folders (/proc, /sys, /dev…)"), &TreeOptions::system);
     treeFlag(tr("Drives and network mounts"), &TreeOptions::drives);
     treeFlag(tr("Trash"), &TreeOptions::trash);
+    treeFlag(tr("Collections"), &TreeOptions::collections);
     treeFlag(tr("Archives"), &TreeOptions::archives, tr("Zip, 7z, tar and other archives, which open like folders"));
     treeFlag(tr("Remove other folders shown only while they were open"), &TreeOptions::removeDynamic);
     d->addGroup(tr("Following"));

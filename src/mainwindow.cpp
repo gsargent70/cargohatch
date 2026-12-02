@@ -81,6 +81,7 @@
 #include "findpanel.h"
 #include "duplicatespanel.h"
 #include "syncpanel.h"
+#include "collections.h"
 
 // Choices for switching to a tab files are dragged over (TAB-17), in
 // milliseconds.
@@ -763,6 +764,11 @@ void MainWindow::createActions() {
     m_linkHard = action(m_makeLinkMenu, {}, [this] { linkSelection(FileOperation::LinkType::Hard); });
     m_makeLinkMenu->addSeparator();
     m_linkTo = action(m_makeLinkMenu, {}, [this] { linkSelectionTo(); });
+    // COLL-01, COPY-16.
+    m_addToCollectionMenu = m_editMenu->addMenu(QString());
+    connect(m_addToCollectionMenu, &QMenu::aboutToShow, this, [this] {
+        fillCollectionMenu(m_addToCollectionMenu, [this](const QString &folder) { addToCollection(folder); }, false);
+    });
     m_editMenu->addSeparator();
     m_selectAll = action(m_editMenu, {QKeySequence::SelectAll}, [this] { activeTab()->selectAll(); });
     m_selectMenu = m_editMenu->addMenu(QString());
@@ -946,6 +952,10 @@ void MainWindow::createActions() {
     m_recentMenu = m_goMenu->addMenu(QString());
     m_recentMenu->setToolTipsVisible(true);
     connect(m_recentMenu, &QMenu::aboutToShow, this, &MainWindow::fillRecentMenu);
+    m_collectionsMenu = m_goMenu->addMenu(QString());
+    connect(m_collectionsMenu, &QMenu::aboutToShow, this, [this] {
+        fillCollectionMenu(m_collectionsMenu, [this](const QString &folder) { openCollection(folder); }, true);
+    });
     m_goMenu->addSeparator();
     // Plain Tab is handled in eventFilter so it only switches sides from the
     // file list; this entry shows the key in the menu.
@@ -2439,6 +2449,8 @@ void MainWindow::retranslate() {
     m_settingsMenu->setTitle(tr("&Settings"));
     m_preferences->setText(tr("Preferences…"));
     m_recentMenu->setTitle(tr("Recent Folders"));
+    m_collectionsMenu->setTitle(tr("Collections"));
+    m_addToCollectionMenu->setTitle(tr("Add to Collection"));
     m_frequentMenu->setTitle(tr("Frequent Folders"));
     m_whenExistsMenu->setTitle(tr("When Names Are Taken"));
     for (int i = 0; i < m_whenExistsActions.size(); ++i)
@@ -2575,7 +2587,9 @@ OperationRunner *MainWindow::startOperation(FileOperation *operation, FolderTab 
 
 OperationRunner *MainWindow::copySelection(bool move, const QString &folder, FolderTab *from) {
     FolderTab *source = from ? from : sourceTab();
-    const QStringList paths = source->selectedPaths();
+    // A collection's members stand for their files (COLL-01).
+    const bool fromCollection = Collections::isInside(source->currentPath());
+    const QStringList paths = Collections::resolve(source->selectedPaths());
     // Errors go where the user is, as the source can be the other side.
     if (paths.isEmpty()) {
         activeTab()->showError(tr("Select the items to copy or move first."));
@@ -2599,6 +2613,11 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
         }
         target = destination->currentPath();
     }
+    // COPY-16: into a collection, they're added to it, never copied.
+    if (Collections::isInside(target)) {
+        addToCollection(target, paths);
+        return nullptr;
+    }
     if (source->isInArchive() && Archives::isInside(target)) {
         activeTab()->showError(tr("Items can't go straight from one archive into another yet. Copy them out first."));
         return nullptr;
@@ -2608,7 +2627,13 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
     const auto kind = move                    ? FileOperation::Kind::Move
                       : source->isInArchive() ? FileOperation::Kind::Extract
                                               : FileOperation::Kind::Copy;
-    return startOperation(new FileOperation(kind, paths, target), source);
+    OperationRunner *runner = startOperation(new FileOperation(kind, paths, target), source);
+    // Files moved away from a collection leave it.
+    if (move && fromCollection) {
+        const QString collection = source->currentPath();
+        connect(runner, &OperationRunner::finished, this, [collection] { Collections::prune(collection); });
+    }
+    return runner;
 }
 
 OperationRunner *MainWindow::linkSelection(FileOperation::LinkType type, const QString &folder) {
@@ -2734,6 +2759,10 @@ OperationRunner *MainWindow::deletePaths(const QStringList &paths, bool reverse,
             activeTab()->showError(tr("%1 can't be deleted from here.").arg(path));
             return nullptr;
         }
+    if (std::all_of(paths.cbegin(), paths.cend(), [](const QString &p) { return Collections::isInside(p); })) {
+        removeFromCollections(paths);
+        return nullptr;
+    }
     const bool inArchive = Archives::isInside(paths.first());
     const bool permanently = inArchive || m_options.useTrash == reverse;
     if (!confirmRemoval(paths, permanently))
@@ -2749,6 +2778,11 @@ OperationRunner *MainWindow::deleteSelection(bool reverse) {
     const QStringList paths = tab->selectedPaths();
     if (paths.isEmpty())
         return nullptr;
+    // In a collection, Delete takes items out of it (COLL-01).
+    if (Collections::isInside(tab->currentPath())) {
+        removeFromCollections(paths);
+        return nullptr;
+    }
     // Nothing inside an archive can go to the trash (ARC-03).
     const bool permanently = tab->isInArchive() || m_options.useTrash == reverse;
     if (!confirmRemoval(paths, permanently))
@@ -2810,7 +2844,7 @@ void MainWindow::copyToClipboard(bool cut) {
     // Cut files are moved by the paste.
     if (cut && activeTab()->refuseIfReadOnly())
         return;
-    QStringList paths = activeTab()->selectedPaths();
+    QStringList paths = Collections::resolve(activeTab()->selectedPaths());
     if (paths.isEmpty())
         return;
     if (activeTab()->isInArchive()) {
@@ -2905,6 +2939,10 @@ bool MainWindow::newFile(const QString &templateFile) {
     if (tab->refuseIfReadOnly())
         return false;
     const QString folder = tab->currentPath();
+    if (Collections::isInside(folder)) {
+        tab->showError(tr("A collection only holds what's added to it. Make the file in a folder, then add it."));
+        return false;
+    }
     const QString wanted = templateFile.isEmpty() ? tr("New Text File.txt") : QFileInfo(templateFile).fileName();
     if (!templateFile.isEmpty() && !QFileInfo(templateFile).isReadable()) {
         tab->showError(tr("The template %1 can't be read.").arg(templateFile));
@@ -2992,6 +3030,10 @@ OperationRunner *MainWindow::pasteFiles(const QString &folder) {
     if (files.paths.isEmpty()) {
         showBriefly(files.remote ? tr("Only files on this computer can be pasted for now.")
                                  : tr("There are no files on the clipboard."));
+        return nullptr;
+    }
+    if (Collections::isInside(folder.isEmpty() ? tab->currentPath() : folder)) {
+        addToCollection(folder.isEmpty() ? tab->currentPath() : folder, files.paths);
         return nullptr;
     }
     auto *operation = new FileOperation(files.cut ? FileOperation::Kind::Move : FileOperation::Kind::Copy, files.paths,
@@ -3086,10 +3128,16 @@ OperationRunner *MainWindow::performDrop(const FileDrag::Drop &drop) {
             return nullptr;
         return startOperation(new FileOperation(FileOperation::Kind::Trash, drop.paths), source);
     }
+    // COPY-16: dropped on a collection, they join it.
+    if (Collections::isInside(drop.folder)) {
+        addToCollection(drop.folder, drop.paths);
+        return nullptr;
+    }
     const auto kind = drop.action == FileDrag::Action::Move   ? FileOperation::Kind::Move
                       : drop.action == FileDrag::Action::Link ? FileOperation::Kind::Link
                                                               : FileOperation::Kind::Copy;
-    auto *operation = new FileOperation(kind, drop.paths, drop.folder);
+    // Dragged out of a collection, its members stand for their files.
+    auto *operation = new FileOperation(kind, Collections::resolve(drop.paths), drop.folder);
     operation->setCopyOntoItself(true);
     OperationRunner *runner = startOperation(operation, source);
     if (to && to->currentPath() == drop.folder)
@@ -4194,6 +4242,14 @@ void MainWindow::createUtilityPanel() {
         showBriefly(tr("Copied the paths of %n items.", nullptr, int(paths.size())));
     });
     connect(m_findPanel, &FindPanel::propertiesRequested, this, [this](const QStringList &paths) { showProperties(paths); });
+    // FIND-04.
+    connect(m_findPanel, &FindPanel::showInTabRequested, this, [this](const QStringList &paths) { showFoundInTab(paths); });
+    connect(m_findPanel, &FindPanel::addToCollectionRequested, this, [this](QString folder, const QStringList &paths) {
+        if (folder.isEmpty())
+            folder = newCollection();
+        if (!folder.isEmpty())
+            addToCollection(folder, paths);
+    });
     connect(m_findPanel, &FindPanel::deleteRequested, this, [this](const QStringList &paths, bool reverse) {
         OperationRunner *runner = deletePaths(paths, reverse);
         if (!runner)
@@ -4276,6 +4332,124 @@ SyncPanel *MainWindow::synchroniseFolders() {
     setUtilityShown(true);
     m_syncPanel->focusFolders();
     return m_syncPanel;
+}
+
+void MainWindow::fillCollectionMenu(QMenu *menu, const std::function<void(const QString &)> &chosen,
+                                    bool everything) {
+    menu->clear();
+    if (everything) {
+        menu->addAction(tr("All Collections"), this, [chosen] {
+            QDir().mkpath(Collections::root());
+            chosen(Collections::root());
+        });
+        menu->addSeparator();
+    }
+    const QStringList names = Collections::names();
+    for (const QString &name : names) {
+        QString text = name;
+        menu->addAction(QIcon::fromTheme(QStringLiteral("folder-bookmark")), text.replace('&', "&&"), this,
+                        [chosen, name] { chosen(Collections::folderOf(name)); });
+    }
+    if (names.isEmpty())
+        menu->addAction(tr("No collections yet"))->setEnabled(false);
+    menu->addSeparator();
+    menu->addAction(tr("New Collection…"), this, [this, chosen] {
+        const QString folder = newCollection();
+        if (!folder.isEmpty())
+            chosen(folder);
+    });
+}
+
+bool MainWindow::removeFromCollections(const QStringList &paths) {
+    FolderTab *tab = activeTab();
+    // Whole collections (or sub-collections) are asked about; members just go.
+    QStringList collections;
+    for (const QString &path : paths)
+        if (!QFileInfo(path).isSymLink() && QFileInfo(path).isDir())
+            collections << QFileInfo(path).fileName();
+    if (!collections.isEmpty() &&
+        QMessageBox::question(this, tr("Delete Collections"),
+                              tr("Delete %1? The files in it stay where they are.", nullptr, int(collections.size()))
+                                  .arg(collections.join(QStringLiteral(", ")))) != QMessageBox::Yes)
+        return false;
+    QString error;
+    const int removed = Collections::remove(paths, &error);
+    if (!error.isEmpty())
+        tab->showError(error);
+    if (removed > 0)
+        showBriefly(tr("Took %n items out of the collection. The files are where they were.", nullptr, removed));
+    return removed > 0;
+}
+
+QString MainWindow::newCollection(const QString *given) {
+    QString name;
+    if (given) {
+        name = *given;
+    } else {
+        bool ok = false;
+        name = QInputDialog::getText(this, tr("New Collection"), tr("Name:"), QLineEdit::Normal, QString(), &ok);
+        if (!ok)
+            return {};
+    }
+    QString error;
+    if (!Collections::create(name, &error)) {
+        activeTab()->showError(error);
+        return {};
+    }
+    return Collections::folderOf(name.trimmed());
+}
+
+bool MainWindow::addToCollection(const QString &folder, QStringList paths) {
+    FolderTab *tab = activeTab();
+    if (paths.isEmpty() && tab)
+        paths = tab->selectedPaths();
+    if (paths.isEmpty()) {
+        tab->showError(tr("Select the items to add first."));
+        return false;
+    }
+    if (std::any_of(paths.cbegin(), paths.cend(), [](const QString &p) { return Archives::isInside(p); })) {
+        tab->showError(tr("Items inside an archive can't be added to a collection. Extract them first."));
+        return false;
+    }
+    QString error;
+    const QStringList added = Collections::add(folder, paths, &error);
+    if (!error.isEmpty())
+        tab->showError(error);
+    const QString name = QFileInfo(folder).fileName();
+    if (added.isEmpty()) {
+        if (error.isEmpty())
+            showBriefly(tr("Already in %1.").arg(name));
+        return false;
+    }
+    showBriefly(tr("Added %n items to %1.", nullptr, int(added.size())).arg(name));
+    return true;
+}
+
+FolderTab *MainWindow::openCollection(const QString &folder) {
+    FileDisplay *display = m_displays[m_active];
+    FolderTab *tab = display->addTab(folder);
+    display->setCurrentIndex(display->indexOf(tab));
+    tab->setFocus();
+    return tab;
+}
+
+FolderTab *MainWindow::showFoundInTab(const QStringList &paths) {
+    QString error;
+    Collections::fill(Collections::findResults(), paths, &error);
+    if (!error.isEmpty())
+        activeTab()->showError(error);
+    // A tab already showing them is read again rather than another made.
+    for (int i = 0; i < m_displays[m_active]->tabCount(); ++i) {
+        FolderTab *tab = m_displays[m_active]->tab(i);
+        if (Collections::isInside(tab->currentPath()) &&
+            QFileInfo(tab->currentPath()).canonicalFilePath() ==
+                QFileInfo(Collections::findResults()).canonicalFilePath()) {
+            m_displays[m_active]->setCurrentIndex(i);
+            tab->model()->refresh();
+            return tab;
+        }
+    }
+    return openCollection(Collections::findResults());
 }
 
 bool MainWindow::selectAgainstOtherSide(Against against) {
@@ -4565,7 +4739,9 @@ void MainWindow::updateStatusBars() {
     const FolderTab *tab = activeTab();
     const bool error = tab && tab->errorId() && tab->errorId() == m_shownError;
     const bool message = !statusBar()->currentMessage().isEmpty();
-    m_status->setVisible(!sides && (!off || error));
+    // A message takes the bar's place while it shows; the bar hides its
+    // text for it, so it mustn't be shown again here.
+    m_status->setVisible(!message && !sides && (!off || error));
     statusBar()->setVisible(!(sides || off) || message || (off && error));
 }
 
@@ -5213,6 +5389,8 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         connect(menu->addAction(tr("Paste Into Folder")), &QAction::triggered, this, [this, path] { pasteFiles(path); });
     }
     menu->addMenu(m_copyNamesMenu);
+    if (!activeTab()->isInArchive())
+        menu->addMenu(m_addToCollectionMenu);
     menu->addSeparator();
     // F5 and F6 copy from the source side, which a lock can make the other
     // one; here it is always what was clicked.

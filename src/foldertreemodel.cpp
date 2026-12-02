@@ -1,4 +1,6 @@
 #include "foldertreemodel.h"
+
+#include "collections.h"
 #include "mountwatcher.h"
 
 #include "archives.h"
@@ -224,7 +226,8 @@ FolderTreeModel::FolderTreeModel(QObject *parent)
 FolderTreeModel::~FolderTreeModel() = default;
 
 void FolderTreeModel::setOptions(const Options &options) {
-    const bool roots = options.drives != m_options.drives || options.trash != m_options.trash;
+    const bool roots = options.drives != m_options.drives || options.trash != m_options.trash ||
+                       options.collections != m_options.collections;
     const bool reread = options.archives != m_options.archives;
     const bool contents =
         options.hidden != m_options.hidden || options.system != m_options.system || options.filter != m_options.filter;
@@ -291,6 +294,12 @@ void FolderTreeModel::updateRoots() {
         const QString real = QFileInfo(trash).canonicalFilePath();
         if (!real.isEmpty())
             roots.append({real, tr("Trash"), "user-trash"});
+    }
+    // COLL-02, made when first shown so it's there to open.
+    if (m_options.collections && QDir().mkpath(Collections::root())) {
+        const QString real = QFileInfo(Collections::root()).canonicalFilePath();
+        if (!real.isEmpty())
+            roots.append({real, tr("Collections"), "folder-bookmark"});
     }
 
     auto wanted = [&roots](const QString &path) {

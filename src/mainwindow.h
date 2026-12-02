@@ -380,6 +380,19 @@ public slots:
     // has too, hasn't, or has an older file of; false, saying why, if
     // there's no other side or nothing to select.
     bool selectAgainstOtherSide(Against against);
+    // COLL-01, COPY-16: adds `paths` (or the selection) to the collection
+    // folder `folder`, saying so; false, saying why, if nothing was added.
+    bool addToCollection(const QString &folder, QStringList paths = {});
+    // Makes a collection called `name`, asking for the name if not given;
+    // its folder, or empty if none was made.
+    QString newCollection(const QString *name = nullptr);
+    // Takes `paths` out of their collections, asking first about whole
+    // collections; the files stay where they are.
+    bool removeFromCollections(const QStringList &paths);
+    // Opens a collection (or the collections) in a new tab on this side.
+    FolderTab *openCollection(const QString &folder);
+    // FIND-04: the items found, in the Find Results collection, in a new tab.
+    FolderTab *showFoundInTab(const QStringList &paths);
     // CFG-01: the preferences window, opened at `page` if given.
     void showPreferences(const QString &page = {});
     // FAV-04: forgetting what's been done. The folders visited (recent and
@@ -584,6 +597,9 @@ private:
     QAction *m_findDuplicates;
     SyncPanel *m_syncPanel;
     QAction *m_synchronise, *m_selectMissing, *m_selectShared, *m_selectNewer;
+    QMenu *m_addToCollectionMenu, *m_collectionsMenu;
+    // Fills `menu` with the collections; `chosen` hears the folder picked.
+    void fillCollectionMenu(QMenu *menu, const std::function<void(const QString &)> &chosen, bool everything);
     QPointer<OperationRunner> m_lastSync;
     bool m_utilityShown = false;
     int m_utilitySize = 0;
