@@ -365,11 +365,63 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
          tr("Those nothing else can read, when ImageMagick is installed"));
     d->addButton(tr("Image Converters…"), [this, d] { editImageConverters(d); });
 
-    d->addPage(tr("Favourites"));
+    d->addPage(tr("Favourites and history"));
     d->addGroup(tr("Favourites"));
     flag(tr("Show the favourites bar"), &TabOptions::favoritesBar);
     flag(tr("Keep favourites in name order"), &TabOptions::favoritesAutoSort);
     d->addButton(tr("Edit Favourites…"), [this, d] { editFavorites(d); });
+    d->addGroup(tr("Folders visited"));
+    flag(tr("Remember the folders you visit"), &TabOptions::historyRecord,
+         tr("For Go → Recent Folders and Favourites → Frequent Folders"));
+    d->addKeywords(tr("privacy history recent"));
+    flag(tr("Leave out folders only passed through"), &TabOptions::historySkipTransit,
+         tr("Those left again within two seconds"));
+    d->enableWhen([this] { return m_options.historyRecord; });
+    flag(tr("Include folders inside archives"), &TabOptions::historyArchives);
+    d->enableWhen([this] { return m_options.historyRecord; });
+    d->addNumber(tr("Recent folders listed:"), 1, 100, QString(), [this] { return m_options.recentSize; },
+                 [change](int v) { change([&](TabOptions &o) { o.recentSize = v; }); });
+    d->enableWhen([this] { return m_options.historyRecord; });
+    flag(tr("Suggest the folders you open most"), &TabOptions::frequentShow,
+         tr("In Favourites → Frequent Folders, leaving out those that are favourites already"));
+    d->addKeywords(tr("smart frequent learned"));
+    d->enableWhen([this] { return m_options.historyRecord; });
+    d->addNumber(tr("Visits before a folder is suggested:"), 1, 100, QString(),
+                 [this] { return m_options.frequentMinimum; },
+                 [change](int v) { change([&](TabOptions &o) { o.frequentMinimum = v; }); });
+    d->enableWhen([this] { return m_options.historyRecord && m_options.frequentShow; });
+    d->addText(
+        tr("Never suggest:"), [this] { return m_options.frequentExclusions.join(QStringLiteral("; ")); },
+        [change](const QString &text) {
+            QStringList patterns;
+            for (const QString &part : text.split(';'))
+                if (!part.trimmed().isEmpty())
+                    patterns << part.trimmed();
+            change([&](TabOptions &o) { o.frequentExclusions = patterns; });
+        },
+        tr("Folders, with what's inside them, separated by ;. * and ? stand for any characters"));
+    d->enableWhen([this] { return m_options.historyRecord && m_options.frequentShow; });
+    d->addGroup(tr("Forgetting"));
+    d->addButton(tr("Clear Folders Visited"), [this] {
+        clearFoldersVisited();
+        showBriefly(tr("Recent and frequent folders cleared."));
+    });
+    d->addKeywords(tr("privacy history recent frequent"));
+    d->addButton(tr("Clear Closed Tabs and Windows"), [this] {
+        clearClosed();
+        showBriefly(tr("Closed tabs and windows forgotten."));
+    });
+    d->addKeywords(tr("privacy history reopen"));
+    d->addButton(tr("Clear Back and Forward History"), [this] {
+        clearBackAndForward();
+        showBriefly(tr("Every tab's back and forward history cleared."));
+    });
+    d->addKeywords(tr("privacy history"));
+    d->addButton(tr("Clear Typed Patterns and Names"), [this] {
+        clearTyped();
+        showBriefly(tr("Patterns and names typed before cleared."));
+    });
+    d->addKeywords(tr("privacy history select rename create"));
     d->addGroup(tr("Copying names"));
     flag(tr("Copy several names on one line"), &TabOptions::copyNamesOneLine);
     d->addKeywords(tr("clipboard"));

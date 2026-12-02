@@ -166,6 +166,12 @@ void ListerManager::endSession() {
     quit(active);
 }
 
+void ListerManager::clearClosedWindows() {
+    m_closed.clear();
+    saveClosed();
+    emit windowsChanged();
+}
+
 void ListerManager::saveClosed() {
     if (m_settings)
         SavedSets::saveWindows(*m_settings, QStringLiteral("closedWindows"), m_closed);

@@ -68,6 +68,7 @@
 #include "savedsets.h"
 #include "tabsizedialog.h"
 #include "tabcolorsdialog.h"
+#include "folderhistory.h"
 #include "viewerexclusions.h"
 #include "mountwatcher.h"
 #include "drives.h"
@@ -207,6 +208,8 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         connect(display, &FileDisplay::tabPathChanged, this,
                 [this, side](FolderTab *tab) { sidePathChanged(side, tab); });
         connect(display, &FileDisplay::tabPathChanged, this, &MainWindow::updateChrome);
+        connect(display, &FileDisplay::tabPathChanged, this,
+                [](FolderTab *tab) { FolderHistory::instance()->visit(tab, tab->currentPath()); });
         connect(display, &FileDisplay::tabStatusChanged, this, &MainWindow::updateChrome);
         connect(display, &FileDisplay::tabRenamed, this,
                 [this](const QString &folder, const QList<QPair<QString, QString>> &moves) {
@@ -918,6 +921,9 @@ void MainWindow::createActions() {
     m_editPath = action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::Key_L), QKeySequence(Qt::ALT | Qt::Key_D)},
                         [this] { activeTab()->editPath(); });
     m_goToTarget = action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_G)}, [this] { goToLinkTarget(); });
+    m_recentMenu = m_goMenu->addMenu(QString());
+    m_recentMenu->setToolTipsVisible(true);
+    connect(m_recentMenu, &QMenu::aboutToShow, this, &MainWindow::fillRecentMenu);
     m_goMenu->addSeparator();
     // Plain Tab is handled in eventFilter so it only switches sides from the
     // file list; this entry shows the key in the menu.
@@ -1029,6 +1035,9 @@ void MainWindow::createActions() {
         setTabOptions(options);
     });
     m_showFavoritesBar->setCheckable(true);
+    m_frequentMenu = m_favoritesMenu->addMenu(QString());
+    m_frequentMenu->setToolTipsVisible(true);
+    connect(m_frequentMenu, &QMenu::aboutToShow, this, &MainWindow::fillFrequentMenu);
     // Aliases are saved places too, reached by typing them (NAV-07).
     m_favoritesMenu->addSeparator();
     m_aliasMenu = m_favoritesMenu->addMenu(QString());
@@ -1389,6 +1398,7 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     FileModel::setNewAtEnd(options.newAtEnd);
     FolderTab::setSingleClickOpens(options.singleClickOpens);
     FileModel::setDetailTips(options.detailTips);
+    FolderHistory::instance()->setOptions({options.historyRecord, options.historyArchives, options.historySkipTransit});
     updateQuickShowText();
     if (m_imageViewer)
         m_imageViewer->setEnlarge(options.imageViewerEnlarge);
@@ -2392,6 +2402,8 @@ void MainWindow::retranslate() {
 
     m_settingsMenu->setTitle(tr("&Settings"));
     m_preferences->setText(tr("Preferences…"));
+    m_recentMenu->setTitle(tr("Recent Folders"));
+    m_frequentMenu->setTitle(tr("Frequent Folders"));
     m_whenExistsMenu->setTitle(tr("When Names Are Taken"));
     for (int i = 0; i < m_whenExistsActions.size(); ++i)
         m_whenExistsActions.at(i)->setText(WhenExistsNames::title(WhenExists(i)));
@@ -3649,6 +3661,112 @@ void MainWindow::editFavorites(QWidget *over) {
     TabOptions options = m_options;
     options.favorites = dialog.list();
     options.favoritesAutoSort = dialog.autoSort();
+    setTabOptions(options);
+}
+
+namespace {
+
+// "~/Work" for a folder in the home folder.
+QString homeShortened(const QString &path) {
+    const QString home = QDir::homePath();
+    return path == home ? QStringLiteral("~") : path.startsWith(home + '/') ? '~' + path.mid(home.size()) : path;
+}
+
+void collectFolders(const QList<Favorite> &list, QStringList *paths) {
+    for (const Favorite &f : list) {
+        if (f.type == Favorite::Type::Folder)
+            *paths << f.realPath();
+        collectFolders(f.children, paths);
+    }
+}
+
+} // namespace
+
+void MainWindow::fillRecentMenu() {
+    m_recentMenu->clear();
+    const QString here = activeTab() ? activeTab()->currentPath() : QString();
+    int shown = 0;
+    if (m_options.historyRecord)
+        for (const FolderHistory::Visit &v : FolderHistory::instance()->recent(m_options.recentSize + 1)) {
+            if (v.path == here || shown >= m_options.recentSize)
+                continue;
+            if (!Archives::isInside(v.path) && !QFileInfo(v.path).isDir())
+                continue;
+            QAction *a = m_recentMenu->addAction(homeShortened(v.path).replace('&', "&&"));
+            a->setToolTip(v.path);
+            const QString path = v.path;
+            connect(a, &QAction::triggered, this, [this, path] { activeTab()->openPath(path); });
+            ++shown;
+        }
+    if (shown == 0)
+        m_recentMenu->addAction(m_options.historyRecord ? tr("No folders yet") : tr("Turned off in Preferences"))
+            ->setEnabled(false);
+    m_recentMenu->addSeparator();
+    m_recentMenu->addAction(tr("Clear Recent Folders"), this, &MainWindow::clearFoldersVisited)->setEnabled(shown);
+}
+
+void MainWindow::fillFrequentMenu() {
+    m_frequentMenu->clear();
+    QStringList favorites;
+    collectFolders(m_options.favorites.items, &favorites);
+    collectFolders(m_options.favorites.bar, &favorites);
+    int shown = 0;
+    if (m_options.historyRecord && m_options.frequentShow)
+        for (const FolderHistory::Visit &v :
+             FolderHistory::instance()->frequent(10, m_options.frequentMinimum, m_options.frequentExclusions, favorites)) {
+            if (!Archives::isInside(v.path) && !QFileInfo(v.path).isDir())
+                continue;
+            QAction *a = m_frequentMenu->addAction(homeShortened(v.path).replace('&', "&&"));
+            a->setToolTip(tr("%1, visited %n times", "", v.count).arg(v.path));
+            const QString path = v.path;
+            connect(a, &QAction::triggered, this, [this, path] { activeTab()->openPath(path); });
+            ++shown;
+        }
+    if (shown == 0)
+        m_frequentMenu->addAction(m_options.historyRecord && m_options.frequentShow ? tr("None yet")
+                                                                                     : tr("Turned off in Preferences"))
+            ->setEnabled(false);
+    m_frequentMenu->addSeparator();
+    const QString here = activeTab() ? activeTab()->currentPath() : QString();
+    QAction *stop = m_frequentMenu->addAction(tr("Never Suggest This Folder"), this, [this, here] {
+        TabOptions options = m_options;
+        options.frequentExclusions << homeShortened(here);
+        setTabOptions(options);
+    });
+    stop->setEnabled(!here.isEmpty() && !m_options.frequentExclusions.contains(homeShortened(here)));
+}
+
+void MainWindow::clearFoldersVisited() {
+    FolderHistory::instance()->clear();
+}
+
+void MainWindow::clearClosed() {
+    if (m_manager) {
+        m_manager->clearClosedWindows();
+        for (MainWindow *window : m_manager->windows())
+            window->m_closedTabs.clear();
+    } else {
+        m_closedTabs.clear();
+    }
+    updateChrome();
+}
+
+void MainWindow::clearBackAndForward() {
+    const QList<MainWindow *> windows = m_manager ? m_manager->windows() : QList<MainWindow *>{this};
+    for (MainWindow *window : windows)
+        for (FileDisplay *display : window->m_displays)
+            for (int i = 0; i < display->tabCount(); ++i) {
+                FolderTab *tab = display->tab(i);
+                tab->setHistory(History::fromEntries({tab->currentPath()}, 0));
+            }
+    updateChrome();
+}
+
+void MainWindow::clearTyped() {
+    TabOptions options = m_options;
+    options.selectPatterns.clear();
+    options.renameRecent.clear();
+    options.createNames.clear();
     setTabOptions(options);
 }
 

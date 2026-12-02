@@ -633,6 +633,35 @@ program, to add them where you drop them; a thin line shows where they'll
 go. Drag a button along the bar to move it. While the favourites are kept in
 name order, the bar says so instead of moving them.
 
+### Recent and frequent folders
+
+**Go → Recent Folders** lists the folders you've been in lately, newest
+first, leaving out the one you're in; pick one to go back to it. It says **No
+folders yet** at first. **Clear Recent Folders** at its foot forgets them all.
+
+**Favourites → Frequent Folders** suggests the folders you open most, once
+you've been in one four times, leaving out those that are favourites
+already. A visit counts for less as the weeks go by, so it follows what
+you're working on now. It says **None yet** until there are some. **Never
+Suggest This Folder** keeps the folder you're in, and what's inside it, off
+the list. To keep a folder for good, make it a favourite with **Favourites →
+Add to Favourites…**.
+
+Folders you only pass through, leaving them again within two seconds, don't
+count, and neither do folders inside archives. Preferences → Favourites and
+history changes all of this: how many recent folders are listed, how many
+visits make a folder frequent, which folders are never suggested, and
+whether folders are remembered at all (with it off, both menus say **Turned
+off in Preferences**). The record is kept in
+`~/.local/state/cargohatch/folders.json`, not with the settings, so a
+shared settings file doesn't carry it.
+
+The **Forgetting** buttons there clear what CargoHatch remembers of what
+you've done: **Clear Folders Visited**, **Clear Closed Tabs and Windows**,
+**Clear Back and Forward History** (every tab's) and **Clear Typed Patterns
+and Names** (those offered again when selecting by pattern, renaming
+several or creating folders).
+
 ### Folder aliases
 
 A folder alias is a short name for a folder, typed with a `~` in front
@@ -1295,7 +1324,8 @@ Terminal** there. CargoHatch starts the terminal through
 
 **Settings → Preferences…** (Ctrl+,) opens a window with every setting in
 it, in pages: Copying and moving, Deleting, File lists, Finding, Tabs,
-Windows, Mouse and keyboard, Folder tree, Viewer, Favourites and Desktop. It
+Windows, Mouse and keyboard, Folder tree, Viewer, Favourites and history,
+and Desktop. It
 also has some that no menu holds, such as how the folder tree looks, whether
 the image viewer enlarges small pictures, and whether ImageMagick reads the
 pictures nothing else can. Type in the search field at the top to see only

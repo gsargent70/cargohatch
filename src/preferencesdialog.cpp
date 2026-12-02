@@ -184,6 +184,29 @@ QSpinBox *PreferencesDialog::addNumber(const QString &text, int min, int max, co
     return box;
 }
 
+QLineEdit *PreferencesDialog::addText(const QString &text, std::function<QString()> get,
+                                      std::function<void(const QString &)> set, const QString &tip) {
+    auto *widget = new QWidget;
+    auto *line = new QHBoxLayout(widget);
+    line->setContentsMargins(0, 0, 0, 0);
+    auto *label = new QLabel(text);
+    auto *field = new QLineEdit;
+    label->setBuddy(field);
+    line->addWidget(label);
+    line->addWidget(field, 1);
+    Row &row = addRow(widget, field, text, tip);
+    // Not while it's being typed in.
+    row.read = [field, get] {
+        if (!field->hasFocus())
+            field->setText(get());
+    };
+    connect(field, &QLineEdit::editingFinished, this, [this, field, set] {
+        if (!m_reading)
+            set(field->text());
+    });
+    return field;
+}
+
 QLabel *PreferencesDialog::addNote(std::function<QString()> text, const QString &words) {
     auto *label = new QLabel;
     label->setWordWrap(true);

@@ -39,6 +39,7 @@ public:
     // quits, and it is what the next start opens.
     const QList<ListerState> &closedWindows() const { return m_closed; }
     static constexpr int kMaxClosedWindows = 10;
+    void clearClosedWindows();
 
     // Layouts (LST-19): every open window, saved under a name. Opening one
     // replaces the open windows, which can be reopened from the closed list.

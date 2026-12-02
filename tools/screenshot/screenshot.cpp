@@ -33,6 +33,7 @@ int main(int argc, char **argv) {
     options.favoritesBar = true;
     options.tree.drives = false; // the real machine's mounts would show
     options.tree.favorites = false;
+    options.historyRecord = false; // nothing visited is kept
     options.favorites.bar = {Favorite::folder(home + "/Projects"), Favorite::folder(home + "/Photos"),
                              Favorite::folder(home + "/Documents"), Favorite::folder(home + "/Downloads"),
                              Favorite::folder(home + "/Music")};

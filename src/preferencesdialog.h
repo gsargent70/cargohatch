@@ -44,6 +44,9 @@ public:
                          std::function<void(const QVariant &)> set, const QString &tip = {});
     QSpinBox *addNumber(const QString &text, int min, int max, const QString &suffix, std::function<int()> get,
                         std::function<void(int)> set);
+    // A text field; `set` hears the text when editing finishes.
+    QLineEdit *addText(const QString &text, std::function<QString()> get, std::function<void(const QString &)> set,
+                       const QString &tip = {});
     // A line of text, read again on each refresh.
     QLabel *addNote(std::function<QString()> text, const QString &words = {});
     QPushButton *addButton(const QString &text, std::function<void()> run, const QString &tip = {});

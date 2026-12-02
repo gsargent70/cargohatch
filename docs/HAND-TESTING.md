@@ -13,6 +13,17 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FAV-02, FAV-03, FAV-04: recent and frequent folders (unreleased)
+
+- [ ] Work for a while, then open Go → Recent Folders: the folders you
+      stayed in are there, newest first, without the ones you only clicked
+      through on the way.
+- [ ] After a few days, Favourites → Frequent Folders suggests the folders
+      you use most; Never Suggest This Folder takes one off.
+- [ ] Preferences → Favourites and history → Clear Folders Visited empties
+      both menus; with Remember the folders you visit off, nothing new
+      appears.
+
 ### CFG-03, LST-36, LST-37: starting and ending (unreleased)
 
 - [ ] Preferences → Desktop → Start CargoHatch when you log in, then log

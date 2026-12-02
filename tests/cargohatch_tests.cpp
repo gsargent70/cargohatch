@@ -82,6 +82,7 @@
 #include "propertiesdialog.h"
 #include "preferencesdialog.h"
 #include "autostart.h"
+#include "folderhistory.h"
 #include "tabcolorsdialog.h"
 #include "foldersize.h"
 #include "attributes.h"
@@ -237,6 +238,13 @@ class CargoHatchTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase()
+    {
+        // Folders visited are never recorded in the real history.
+        QVERIFY(m_state.isValid());
+        FolderHistory::setFile(m_state.filePath("folders.json"));
+    }
+
     // --- Theme and language --------------------------------------------
 
     void themeFallsBack()
@@ -9378,7 +9386,7 @@ private slots:
         QCOMPARE(second->preferences(), prefs);
         const QStringList pages = prefs->pages();
         for (const char *page : {"Copying and moving", "Deleting", "File lists", "Finding", "Tabs", "Windows",
-                                 "Mouse and keyboard", "Folder tree", "Viewer", "Favourites", "Desktop"})
+                                 "Mouse and keyboard", "Folder tree", "Viewer", "Favourites and history", "Desktop"})
             QVERIFY2(pages.contains(page), page);
 
         // A tick applies at once, to every window, and is saved.
@@ -9542,6 +9550,130 @@ private slots:
         QSettings::setPath(QSettings::IniFormat, QSettings::SystemScope, "/etc/xdg");
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope,
                            QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation));
+    }
+
+    void foldersVisitedAreRemembered()
+    {
+        QTemporaryDir dir;
+        const QString file = dir.filePath("history/folders.json");
+        FolderHistory::setFile(file);
+        FolderHistory *history = FolderHistory::instance();
+        FolderHistory::setTransitMs(0);
+        history->setOptions({});
+        int who = 0;
+        for (const char *path : {"/a", "/b", "/a", "/c", "/a", "/b"})
+            history->visit(&who, path);
+        QList<FolderHistory::Visit> recent = history->recent(10);
+        QCOMPARE(recent.size(), 3);
+        QCOMPARE(recent.at(0).path, QString("/b"));
+        QCOMPARE(history->recent(1).size(), 1);
+        // Frequent: often enough, and not excluded or skipped.
+        QList<FolderHistory::Visit> often = history->frequent(10, 2, {});
+        QCOMPARE(often.size(), 2);
+        QCOMPARE(often.at(0).path, QString("/a"));
+        QCOMPARE(often.at(0).count, 3);
+        QCOMPARE(history->frequent(10, 3, {}).size(), 1);
+        QVERIFY(history->frequent(10, 2, {"/a"}).at(0).path == "/b");
+        QCOMPARE(history->frequent(10, 2, {}, {"/a", "/b"}).size(), 0);
+        // Inside archives only when asked.
+        write(dir.path() + "/x.zip", "not really");
+        history->visit(&who, dir.path() + "/x.zip/inner");
+        QCOMPARE(history->recent(10).size(), 3);
+        // Kept, and read back.
+        history->save();
+        QVERIFY(QFile::exists(file));
+        FolderHistory::setFile(file);
+        QCOMPARE(history->recent(10).size(), 3);
+        // FAV-04: off, nothing is recorded.
+        history->setOptions({false, false, true});
+        history->visit(&who, "/d");
+        QCOMPARE(history->recent(10).size(), 3);
+        history->setOptions({});
+        history->clear();
+        QVERIFY(history->recent(10).isEmpty());
+
+        // A folder left at once was only passed through.
+        FolderHistory::setTransitMs(300);
+        history->visit(&who, "/through");
+        history->visit(&who, "/stayed");
+        int other = 0;
+        history->visit(&other, "/elsewhere");
+        QTRY_COMPARE(history->recent(10).size(), 2);
+        QTest::qWait(700);
+        QStringList paths;
+        for (const FolderHistory::Visit &v : history->recent(10))
+            paths << v.path;
+        QVERIFY(paths.contains("/stayed"));
+        QVERIFY(paths.contains("/elsewhere"));
+        QVERIFY(!paths.contains("/through"));
+        FolderHistory::setTransitMs(2000);
+        FolderHistory::setFile(m_state.filePath("folders.json"));
+    }
+
+    void historyMenusAndForgetting()
+    {
+        QTemporaryDir dir;
+        for (const char *n : {"one", "two", "three"})
+            QDir(dir.path()).mkdir(n);
+        const QString root = canonical(dir.path());
+        FolderHistory::setFile(dir.filePath("folders.json"));
+        FolderHistory::setTransitMs(0);
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        ListerManager manager(&settings);
+        MainWindow *w = manager.openDefault(root);
+        FolderTab *tab = w->activeTab();
+        for (const char *n : {"one", "two", "one", "three", "one", "two", "one"})
+            QVERIFY(tab->openPath(root + "/" + n));
+
+        // Go → Recent Folders: newest first, not the one shown.
+        QMenu *recent = menuEntry(w->menuBar()->actions().at(3)->menu(), "Recent Folders")->menu();
+        emit recent->aboutToShow();
+        QCOMPARE(recent->actions().at(0)->toolTip(), root + "/two");
+        QCOMPARE(recent->actions().at(1)->toolTip(), root + "/three");
+        recent->actions().at(1)->trigger();
+        QCOMPARE(tab->currentPath(), root + "/three");
+
+        // Favourites → Frequent Folders: four visits make one.
+        QAction *frequentEntry = nullptr;
+        for (QAction *a : w->menuBar()->actions())
+            if (a->menu() && !frequentEntry)
+                frequentEntry = menuEntry(a->menu(), "Frequent Folders");
+        QVERIFY(frequentEntry);
+        QMenu *frequent = frequentEntry->menu();
+        emit frequent->aboutToShow();
+        QCOMPARE(frequent->actions().at(0)->toolTip().section(',', 0, 0), root + "/one");
+        QVERIFY(!frequent->actions().at(1)->isEnabled() || frequent->actions().at(1)->isSeparator());
+        // Never suggest one.
+        QVERIFY(tab->openPath(root + "/one"));
+        emit frequent->aboutToShow();
+        menuEntry(frequent, "Never Suggest This Folder")->trigger();
+        QCOMPARE(w->tabOptions().frequentExclusions, QStringList{root + "/one"});
+        emit frequent->aboutToShow();
+        QVERIFY(!frequent->actions().at(0)->isEnabled()); // "None yet"
+
+        // FAV-04: forgetting.
+        QVERIFY(tab->history().canGoBack());
+        w->clearBackAndForward();
+        QVERIFY(!tab->history().canGoBack());
+        QCOMPARE(tab->currentPath(), root + "/one");
+        TabOptions options = w->tabOptions();
+        options.selectPatterns = {"*.txt"};
+        options.createNames = {"New"};
+        w->setTabOptions(options);
+        w->clearTyped();
+        QVERIFY(w->tabOptions().selectPatterns.isEmpty());
+        QVERIFY(w->tabOptions().createNames.isEmpty());
+        w->display(0)->addTab(root);
+        w->display(0)->closeTab(1);
+        QCOMPARE(w->closedTabs().size(), 1);
+        w->clearClosed();
+        QVERIFY(w->closedTabs().isEmpty());
+        w->clearFoldersVisited();
+        emit recent->aboutToShow();
+        QVERIFY(!recent->actions().at(0)->isEnabled()); // "No folders yet"
+
+        FolderHistory::setTransitMs(2000);
+        FolderHistory::setFile(m_state.filePath("folders.json"));
     }
 
     void tabColorRulesCanBeEdited()
@@ -11599,6 +11731,8 @@ private slots:
     }
 
 private:
+    QTemporaryDir m_state;
+
     // A home folder of its own for as long as it lives.
     class FakeHome {
     public:

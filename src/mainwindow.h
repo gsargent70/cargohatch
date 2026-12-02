@@ -353,6 +353,13 @@ public slots:
     void showGuide();
     // CFG-01: the preferences window, opened at `page` if given.
     void showPreferences(const QString &page = {});
+    // FAV-04: forgetting what's been done. The folders visited (recent and
+    // frequent), the closed tabs and windows, every tab's back and forward
+    // history, and the patterns and names typed before.
+    void clearFoldersVisited();
+    void clearClosed();
+    void clearBackAndForward();
+    void clearTyped();
     PreferencesDialog *preferences() const;
     // The right-click menu for the selection in the active tab, or for its
     // folder (CUST-15). It deletes itself once closed.
@@ -524,6 +531,10 @@ private:
     QMenu *treeMenu(int t, const QString &path);
     QAction *m_showTree, *m_treeOptions, *m_focusTree;
     QAction *m_preferences = nullptr, *m_tabColorRules = nullptr;
+    // FAV-03, FAV-02.
+    QMenu *m_recentMenu = nullptr, *m_frequentMenu = nullptr;
+    void fillRecentMenu();
+    void fillFrequentMenu();
     void fillPreferences(PreferencesDialog *dialog);
     void refreshPreferences();
     QMenu *m_tabsMenu, *m_settingsMenu, *m_selectMenu, *m_defaultFormatMenu, *m_dualLayoutMenu;

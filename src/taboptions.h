@@ -214,6 +214,17 @@ struct TabOptions {
     // ended ("all"), or the layout `startupLayout` ("layout").
     QString startupOpens = QStringLiteral("last");
     QString startupLayout;
+    // FAV-03, FAV-02, FAV-04: recording the folders visited (not those
+    // only passed through, nor inside archives unless asked), the Recent
+    // Folders menu's length, and the frequent folders suggested: how many
+    // visits make one, and folders never suggested.
+    bool historyRecord = true;
+    bool historyArchives = false;
+    bool historySkipTransit = true;
+    int recentSize = 20;
+    bool frequentShow = true;
+    int frequentMinimum = 4;
+    QStringList frequentExclusions;
     bool imageViewerEnlarge = false;
     // VWR-08: "extensions: command" lines, and whether ImageMagick reads
     // the pictures nothing else can.

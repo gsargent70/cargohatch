@@ -134,6 +134,13 @@ TabOptions TabOptions::load(QSettings &settings) {
     if (o.startupOpens != "all" && o.startupOpens != "layout")
         o.startupOpens = QStringLiteral("last");
     o.startupLayout = settings.value("startup/layout").toString();
+    o.historyRecord = settings.value("history/record", o.historyRecord).toBool();
+    o.historyArchives = settings.value("history/archives", o.historyArchives).toBool();
+    o.historySkipTransit = settings.value("history/skipTransit", o.historySkipTransit).toBool();
+    o.recentSize = qBound(1, settings.value("history/recentSize", o.recentSize).toInt(), 100);
+    o.frequentShow = settings.value("history/frequent", o.frequentShow).toBool();
+    o.frequentMinimum = qBound(1, settings.value("history/frequentMinimum", o.frequentMinimum).toInt(), 100);
+    o.frequentExclusions = settings.value("history/frequentExclusions").toStringList();
     o.imageViewerEnlarge = settings.value("imageViewer/enlarge", o.imageViewerEnlarge).toBool();
     o.imageConverters = settings.value("viewer/converters").toStringList();
     o.useImageMagick = settings.value("viewer/imageMagick", o.useImageMagick).toBool();
@@ -274,6 +281,13 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("list/detailTips", detailTips);
     settings.setValue("startup/opens", startupOpens);
     settings.setValue("startup/layout", startupLayout);
+    settings.setValue("history/record", historyRecord);
+    settings.setValue("history/archives", historyArchives);
+    settings.setValue("history/skipTransit", historySkipTransit);
+    settings.setValue("history/recentSize", recentSize);
+    settings.setValue("history/frequent", frequentShow);
+    settings.setValue("history/frequentMinimum", frequentMinimum);
+    settings.setValue("history/frequentExclusions", frequentExclusions);
     settings.setValue("imageViewer/enlarge", imageViewerEnlarge);
     settings.setValue("viewer/converters", imageConverters);
     settings.setValue("viewer/imageMagick", useImageMagick);
