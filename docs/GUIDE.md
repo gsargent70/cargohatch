@@ -614,7 +614,10 @@ delete them. Deleting a favourite never touches the folder itself.
 **Favourites → Show Favourites Bar** (Ctrl+Shift+B) shows them as a bar of
 buttons across the top of the window. A branch on the bar opens as a menu
 that can also open all its folders in tabs. Right-click the bar to add the
-current folder.
+current folder. Drag folders or files onto the bar, from the list or another
+program, to add them where you drop them; a thin line shows where they'll
+go. Drag a button along the bar to move it. While the favourites are kept in
+name order, the bar says so instead of moving them.
 
 ### Folder aliases
 

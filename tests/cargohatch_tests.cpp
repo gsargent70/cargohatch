@@ -9162,6 +9162,61 @@ private slots:
         QVERIFY(!w.deletePaths({"/"}, true));
     }
 
+    void favoritesBarTakesDropsAndMoves()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        for (const char *n : {"one", "two", "three"})
+            QDir().mkpath(base + "/" + n);
+        write(base + "/note.txt", "n");
+        MainWindow w(base);
+        TabOptions options = w.tabOptions();
+        options.favoritesBar = true;
+        options.favoritesAutoSort = false;
+        options.favorites.bar = {Favorite::folder(base + "/one"), Favorite::folder(base + "/two")};
+        w.setTabOptions(options);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FavoritesBar *bar = w.favoritesBar();
+        QTRY_VERIFY(bar->isVisible());
+        auto paths = [&] {
+            QStringList list;
+            for (const Favorite &f : w.tabOptions().favorites.bar)
+                list << QFileInfo(f.path).fileName();
+            return list;
+        };
+        // Dropped at the far end: added last; at the start: first.
+        QVERIFY(drop(bar, QPoint(bar->width() - 5, bar->height() / 2), {base + "/three"}));
+        QTRY_COMPARE(paths(), QStringList({"one", "two", "three"}));
+        QVERIFY(drop(bar, QPoint(1, bar->height() / 2), {base + "/note.txt"}));
+        QTRY_COMPARE(paths(), QStringList({"note.txt", "one", "two", "three"}));
+        QCOMPARE(w.tabOptions().favorites.bar.first().type, Favorite::Type::File);
+        // A favourite dragged along the bar: "three" to the front.
+        QMimeData move;
+        move.setData("application/x-cargohatch-favorite-index", "3");
+        const QPoint front(1, bar->height() / 2);
+        QDragEnterEvent enter(front, Qt::MoveAction, &move, Qt::LeftButton, {});
+        QApplication::sendEvent(bar, &enter);
+        QDropEvent dropped(front, Qt::MoveAction, &move, Qt::LeftButton, {});
+        QApplication::sendEvent(bar, &dropped);
+        QTRY_COMPARE(paths(), QStringList({"three", "note.txt", "one", "two"}));
+        // Kept in name order, it says so rather than moving.
+        options = w.tabOptions();
+        options.favoritesAutoSort = true;
+        w.setTabOptions(options);
+        move.setData("application/x-cargohatch-favorite-index", "0");
+        QApplication::sendEvent(bar, &enter);
+        QDropEvent again(QPoint(bar->width() - 5, bar->height() / 2), Qt::MoveAction, &move, Qt::LeftButton, {});
+        QApplication::sendEvent(bar, &again);
+        QTRY_VERIFY(w.statusBar()->currentMessage().contains("name order"));
+        // Text that isn't files is turned away.
+        QMimeData text;
+        text.setText("hello");
+        QDragEnterEvent plain(front, Qt::CopyAction, &text, Qt::LeftButton, {});
+        QApplication::sendEvent(bar, &plain);
+        QVERIFY(!plain.isAccepted());
+    }
+
     void windowsSendFilesByEmail()
     {
         QTemporaryDir dir;

@@ -125,6 +125,18 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
     m_favoritesBar = new FavoritesBar(this, this);
     addToolBar(Qt::TopToolBarArea, m_favoritesBar);
     connect(m_favoritesBar, &FavoritesBar::menuRequested, this, &MainWindow::showFavoriteMenu);
+    // FAV-06: drops on the bar, and favourites dragged along it.
+    connect(m_favoritesBar, &FavoritesBar::changed, this, [this](const QList<Favorite> &list) {
+        TabOptions options = m_options;
+        const bool added = list.size() > options.favorites.bar.size();
+        options.favorites.bar = list;
+        if (options.favoritesAutoSort) {
+            FavoriteList::sort(&options.favorites.bar);
+            if (!added)
+                showBriefly(tr("The bar keeps itself in name order. Turn that off to arrange it by hand."));
+        }
+        setTabOptions(options);
+    });
     // Not Qt's own menu of tool bars.
     setContextMenuPolicy(Qt::NoContextMenu);
     statusBar()->addWidget(m_status, 1);

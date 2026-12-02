@@ -33,11 +33,21 @@ public:
     FavoritesBar(FavoriteMenus::Receiver *receiver, QWidget *parent = nullptr);
     void setFavorites(const QList<Favorite> &list);
 
+    // FAV-06: where an item dropped at `x` goes in the list.
+    int insertIndexAt(int x) const;
+
 signals:
     // A right click on the favourite at `index`, or beside them all (-1).
     void menuRequested(int index, const QPoint &position);
+    // FAV-06: folders dropped on the bar, or a favourite dragged to
+    // another place on it; `list` is the bar as it should be now.
+    void changed(const QList<Favorite> &list);
 
 protected:
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dragMoveEvent(QDragMoveEvent *event) override;
+    void dragLeaveEvent(QDragLeaveEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
     void contextMenuEvent(QContextMenuEvent *event) override;
     void changeEvent(QEvent *event) override;
@@ -49,4 +59,11 @@ private:
     FavoriteMenus::Receiver *m_receiver;
     QList<Favorite> m_list;
     bool m_built = false;
+    // The button for each favourite, separators too.
+    QList<QWidget *> m_buttons;
+    // A press on a favourite, which becomes a drag once the mouse moves.
+    int m_pressed = -1;
+    QPoint m_pressAt;
+    class QFrame *m_marker = nullptr;
+    void showMarker(int index);
 };

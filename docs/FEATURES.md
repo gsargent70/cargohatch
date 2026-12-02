@@ -462,7 +462,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | FAV-03 | Recent folders list (size, include virtual, ignore transit folders) | L | M | Idea |  |
 | FAV-04 | Privacy: disable or clear history categories | L | S | Idea |  |
 | FAV-05 | Jump list / tray menu (recent and favourite items) | A (StatusNotifierItem) | M | Idea |  |
-| FAV-06 | Drag folders onto the favourites bar, and drag its items to reorder them | L | S | Idea | Came up with FAV-01; drag and drop in general is COPY-20. Was IDEA-14 |
+| FAV-06 | Drag folders onto the favourites bar, and drag its items to reorder them | L | S | Done (unreleased) | Folders and files dragged onto the favourites bar (from the list or another program) are added where they're dropped, with a line marking the place; a button dragged along the bar moves (branches open their menu instead). With the favourites kept in name order, it says so rather than moving |
 
 ## 23. Folder tree (TREE)
 

@@ -2,6 +2,12 @@
 
 #include <QApplication>
 #include <QContextMenuEvent>
+#include <QDrag>
+#include <QDragEnterEvent>
+#include <QFileInfo>
+#include <QFrame>
+#include <QMimeData>
+#include <QUrl>
 #include <QFileIconProvider>
 #include <QLabel>
 #include <QMenu>
@@ -13,6 +19,26 @@
 namespace {
 
 const char *const kIndex = "cargohatchFavorite";
+// A favourite being moved along the bar, by its place in the list.
+const char *const kMoveMime = "application/x-cargohatch-favorite-index";
+
+// The local folders and files in a drop, as favourites.
+QList<Favorite> favoritesIn(const QMimeData *mime) {
+    QList<Favorite> found;
+    if (!mime || !mime->hasUrls())
+        return found;
+    for (const QUrl &url : mime->urls()) {
+        if (!url.isLocalFile())
+            continue;
+        const QString path = QFileInfo(url.toLocalFile()).absoluteFilePath();
+        Favorite f = Favorite::folder(path);
+        if (!QFileInfo(path).isDir())
+            f.type = Favorite::Type::File;
+        f.name = f.title();
+        found << f;
+    }
+    return found;
+}
 
 QString escaped(const QString &text) {
     return QString(text).replace('&', "&&");
@@ -79,6 +105,12 @@ FavoritesBar::FavoritesBar(FavoriteMenus::Receiver *receiver, QWidget *parent) :
     setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     setIconSize(QSize(16, 16));
     setFocusPolicy(Qt::NoFocus);
+    setAcceptDrops(true);
+    m_marker = new QFrame(this);
+    m_marker->setFixedWidth(2);
+    m_marker->setAutoFillBackground(true);
+    m_marker->setBackgroundRole(QPalette::Highlight);
+    m_marker->hide();
 }
 
 void FavoritesBar::setFavorites(const QList<Favorite> &list) {
@@ -93,6 +125,7 @@ void FavoritesBar::build() {
     for (QMenu *menu : findChildren<QMenu *>("branch", Qt::FindDirectChildrenOnly))
         menu->deleteLater();
     clear();
+    m_buttons.clear();
     if (m_list.isEmpty()) {
         auto *hint = new QLabel(tr("Right-click here to add the current folder."), this);
         hint->setForegroundRole(QPalette::PlaceholderText);
@@ -104,7 +137,7 @@ void FavoritesBar::build() {
     for (int i = 0; i < m_list.size(); ++i) {
         const Favorite &f = m_list.at(i);
         if (f.type == Favorite::Type::Separator) {
-            addSeparator();
+            m_buttons << widgetForAction(addSeparator());
             continue;
         }
         const QString title = fontMetrics().elidedText(f.title(), Qt::ElideMiddle, fontMetrics().averageCharWidth() * 24);
@@ -131,6 +164,7 @@ void FavoritesBar::build() {
             button->setProperty(kIndex, i);
             button->installEventFilter(this);
         }
+        m_buttons << widgetForAction(a);
     }
 }
 
@@ -138,6 +172,28 @@ bool FavoritesBar::eventFilter(QObject *watched, QEvent *event) {
     const QVariant index = watched->property(kIndex);
     if (index.isValid() && index.toInt() < m_list.size()) {
         const Favorite f = m_list.at(index.toInt());
+        // FAV-06: dragging a favourite moves it along the bar.
+        if (event->type() == QEvent::MouseButtonPress && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
+            m_pressed = index.toInt();
+            m_pressAt = static_cast<QMouseEvent *>(event)->globalPosition().toPoint();
+        } else if (event->type() == QEvent::MouseMove && m_pressed == index.toInt() &&
+                   (static_cast<QMouseEvent *>(event)->buttons() & Qt::LeftButton) &&
+                   (static_cast<QMouseEvent *>(event)->globalPosition().toPoint() - m_pressAt).manhattanLength() >=
+                       QApplication::startDragDistance()) {
+            auto *drag = new QDrag(this);
+            auto *mime = new QMimeData;
+            mime->setData(QString::fromLatin1(kMoveMime), QByteArray::number(m_pressed));
+            drag->setMimeData(mime);
+            if (auto *button = qobject_cast<QWidget *>(watched))
+                drag->setPixmap(button->grab());
+            m_pressed = -1;
+            if (auto *button = qobject_cast<QToolButton *>(watched))
+                button->setDown(false);
+            drag->exec(Qt::MoveAction);
+            return true;
+        } else if (event->type() == QEvent::MouseButtonRelease) {
+            m_pressed = -1;
+        }
         if (event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonRelease) {
             if (static_cast<QMouseEvent *>(event)->button() == Qt::MiddleButton) {
                 if (event->type() == QEvent::MouseButtonRelease && f.type != Favorite::Type::Branch)
@@ -166,4 +222,65 @@ void FavoritesBar::changeEvent(QEvent *event) {
     if ((event->type() == QEvent::LanguageChange || event->type() == QEvent::PaletteChange) && m_built)
         build();
     QToolBar::changeEvent(event);
+}
+
+int FavoritesBar::insertIndexAt(int x) const {
+    for (int i = 0; i < m_buttons.size(); ++i)
+        if (m_buttons.at(i) && x < m_buttons.at(i)->geometry().center().x())
+            return i;
+    return int(m_list.size());
+}
+
+void FavoritesBar::showMarker(int index) {
+    int x = 4;
+    if (index < m_buttons.size() && m_buttons.at(index))
+        x = m_buttons.at(index)->geometry().left() - 1;
+    else if (!m_buttons.isEmpty() && m_buttons.last())
+        x = m_buttons.last()->geometry().right() + 1;
+    m_marker->setGeometry(x, 2, 2, height() - 4);
+    m_marker->show();
+    m_marker->raise();
+}
+
+void FavoritesBar::dragEnterEvent(QDragEnterEvent *event) {
+    if (event->mimeData()->hasFormat(QString::fromLatin1(kMoveMime)) || !favoritesIn(event->mimeData()).isEmpty()) {
+        event->acceptProposedAction();
+        showMarker(insertIndexAt(event->position().toPoint().x()));
+    }
+}
+
+void FavoritesBar::dragMoveEvent(QDragMoveEvent *event) {
+    if (event->mimeData()->hasFormat(QString::fromLatin1(kMoveMime)) || !favoritesIn(event->mimeData()).isEmpty()) {
+        event->acceptProposedAction();
+        showMarker(insertIndexAt(event->position().toPoint().x()));
+    }
+}
+
+void FavoritesBar::dragLeaveEvent(QDragLeaveEvent *) {
+    m_marker->hide();
+}
+
+void FavoritesBar::dropEvent(QDropEvent *event) {
+    m_marker->hide();
+    int at = insertIndexAt(event->position().toPoint().x());
+    QList<Favorite> list = m_list;
+    const QMimeData *mime = event->mimeData();
+    if (mime->hasFormat(QString::fromLatin1(kMoveMime))) {
+        const int from = mime->data(QString::fromLatin1(kMoveMime)).toInt();
+        if (from < 0 || from >= list.size())
+            return;
+        const Favorite moved = list.takeAt(from);
+        if (at > from)
+            --at;
+        list.insert(qBound(0, at, int(list.size())), moved);
+    } else {
+        const QList<Favorite> dropped = favoritesIn(mime);
+        if (dropped.isEmpty())
+            return;
+        for (int i = 0; i < dropped.size(); ++i)
+            list.insert(qBound(0, at + i, int(list.size())), dropped.at(i));
+    }
+    event->acceptProposedAction();
+    if (list != m_list)
+        emit changed(list);
 }

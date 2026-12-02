@@ -13,6 +13,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FAV-06: dragging to the favourites bar (unreleased)
+
+- [ ] Drag a folder from the list, and one from Nautilus, onto the bar: the
+      line shows where it'll go, and it lands there.
+- [ ] Drag a button along the bar: it moves, and a click without moving
+      still opens it.
+
 ### TREE-10: changing folders from the tree (unreleased)
 
 - [ ] F2 on a folder in the tree, while a tab is inside it: the tab follows
