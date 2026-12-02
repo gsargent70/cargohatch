@@ -113,6 +113,8 @@ struct TabOptions {
     // read-only file even when the policy says replace.
     bool askBeforeMerging = false;
     bool askBeforeReplacingReadOnly = true;
+    // COPY-10: a file already there, the same size and date, is skipped.
+    bool skipIdentical = false;
     // DEL-02.
     bool confirmTrash = false;
     bool confirmDelete = true;

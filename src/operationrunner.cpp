@@ -2,6 +2,7 @@
 #include "passwordprompt.h"
 
 #include <QApplication>
+#include <QClipboard>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QMessageBox>
@@ -58,6 +59,26 @@ FileOperation::DeleteAnswer OperationRunner::askDelete(const FileOperation::Dele
     return FileOperation::DeleteAnswer::Cancel;
 }
 
+FileOperation::ErrorAnswer OperationRunner::askError(const QString &message, QWidget *parent) {
+    QMessageBox box(QMessageBox::Warning, tr("Something Went Wrong"), message, QMessageBox::NoButton, parent);
+    box.setInformativeText(tr("Fix it (free some room, or plug the drive back in) and try again, or leave it."));
+    QPushButton *retry = box.addButton(tr("Try Again"), QMessageBox::AcceptRole);
+    QPushButton *skip = box.addButton(tr("Skip"), QMessageBox::RejectRole);
+    QPushButton *all = box.addButton(tr("Skip All"), QMessageBox::RejectRole);
+    all->setToolTip(tr("Leave this and any more that go wrong without asking"));
+    QPushButton *stop = box.addButton(tr("Stop"), QMessageBox::DestructiveRole);
+    box.setDefaultButton(retry);
+    box.setEscapeButton(skip);
+    box.exec();
+    if (box.clickedButton() == retry)
+        return FileOperation::ErrorAnswer::Retry;
+    if (box.clickedButton() == all)
+        return FileOperation::ErrorAnswer::SkipAll;
+    if (box.clickedButton() == stop)
+        return FileOperation::ErrorAnswer::Stop;
+    return FileOperation::ErrorAnswer::Skip;
+}
+
 OperationRunner::OperationRunner(FileOperation *operation, QWidget *window)
     : QObject(nullptr), m_operation(operation), m_parent(window) {
     operation->setParent(nullptr);
@@ -76,6 +97,14 @@ OperationRunner::OperationRunner(FileOperation *operation, QWidget *window)
         if (!m_operation->isCancelled())
             QMetaObject::invokeMethod(
                 this, [this, &a, &q] { a = askDelete(q, m_window ? m_window.data() : m_parent.data()); },
+                Qt::BlockingQueuedConnection);
+        return a;
+    });
+    operation->setErrorResolver([this](const QString &message) {
+        FileOperation::ErrorAnswer a = FileOperation::ErrorAnswer::Stop;
+        if (!m_operation->isCancelled())
+            QMetaObject::invokeMethod(
+                this, [this, &a, &message] { a = askError(message, m_window ? m_window.data() : m_parent.data()); },
                 Qt::BlockingQueuedConnection);
         return a;
     });
@@ -153,7 +182,11 @@ void OperationRunner::done() {
         box.setInformativeText(all.first());
         if (all.size() > 1)
             box.setDetailedText(all.join('\n'));
+        // To keep, or to send to whoever can sort it out.
+        QPushButton *copy = box.addButton(tr("Copy the List"), QMessageBox::ActionRole);
         box.exec();
+        if (box.clickedButton() == copy)
+            QGuiApplication::clipboard()->setText(all.join('\n'));
     }
     // Folder sizes shown in lists that hold what changed are out of date
     // (FCMD-10): the items themselves, and where they went.

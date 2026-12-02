@@ -10073,6 +10073,106 @@ private slots:
         Collections::setRoot(m_state.filePath("collections"));
     }
 
+    // --- When things go wrong (COPY-10) ---------------------------------
+
+    void failedItemsCanBeRetried()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir().mkpath(d + "/from");
+        QDir().mkpath(d + "/to");
+        for (const char *name : {"a.txt", "b.txt", "c.txt"})
+            write(d + "/from/" + name, name);
+        const QStringList files{d + "/from/a.txt", d + "/from/b.txt", d + "/from/c.txt"};
+        auto lock = [&](bool locked) {
+            QFile::setPermissions(d + "/to", locked ? QFile::ReadOwner | QFile::ExeOwner
+                                                    : QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        };
+        // Freed up and tried again, it works and leaves no error.
+        lock(true);
+        int asked = 0;
+        {
+            FileOperation op(FileOperation::Kind::Copy, files, d + "/to");
+            op.setErrorResolver([&](const QString &message) {
+                ++asked;
+                [&] { QVERIFY(message.contains("a.txt")); }();
+                lock(false);
+                return FileOperation::ErrorAnswer::Retry;
+            });
+            op.run();
+            QCOMPARE(asked, 1);
+            QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+            QCOMPARE(read(d + "/to/c.txt"), QByteArray("c.txt"));
+        }
+        for (const char *name : {"a.txt", "b.txt", "c.txt"})
+            QFile::remove(d + "/to/" + name);
+        // Skip All asks once and notes every failure.
+        lock(true);
+        asked = 0;
+        {
+            FileOperation op(FileOperation::Kind::Copy, files, d + "/to");
+            op.setErrorResolver([&](const QString &) {
+                ++asked;
+                return FileOperation::ErrorAnswer::SkipAll;
+            });
+            op.run();
+            QCOMPARE(asked, 1);
+            QCOMPARE(op.errors().size(), 3);
+        }
+        // Stop ends it there.
+        asked = 0;
+        {
+            FileOperation op(FileOperation::Kind::Copy, files, d + "/to");
+            op.setErrorResolver([&](const QString &) {
+                ++asked;
+                return FileOperation::ErrorAnswer::Stop;
+            });
+            op.run();
+            QCOMPARE(asked, 1);
+            QVERIFY(op.isCancelled());
+            QCOMPARE(op.errors().size(), 1);
+        }
+        // Deleting from a folder that can't be changed, then can.
+        write(d + "/to-delete.txt", "x");
+        QDir().mkpath(d + "/locked");
+        write(d + "/locked/x.txt", "x");
+        QFile::setPermissions(d + "/locked", QFile::ReadOwner | QFile::ExeOwner);
+        {
+            FileOperation op(FileOperation::Kind::Delete, {d + "/locked/x.txt"});
+            op.setErrorResolver([&](const QString &) {
+                QFile::setPermissions(d + "/locked", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+                return FileOperation::ErrorAnswer::Retry;
+            });
+            op.run();
+            QVERIFY(op.errors().isEmpty());
+            QVERIFY(!QFileInfo::exists(d + "/locked/x.txt"));
+        }
+        lock(false);
+    }
+
+    void identicalFilesAreSkipped()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir().mkpath(d + "/to");
+        const QDateTime when = QDateTime::currentDateTime().addDays(-1);
+        write(d + "/same.txt", "new");
+        write(d + "/to/same.txt", "old");
+        setDate(d + "/same.txt", when);
+        setDate(d + "/to/same.txt", when.addSecs(1));
+        write(d + "/changed.txt", "new");
+        write(d + "/to/changed.txt", "old");
+        setDate(d + "/to/changed.txt", when);
+        FileOperation op(FileOperation::Kind::Copy, {d + "/same.txt", d + "/changed.txt"}, d + "/to");
+        op.setWhenExists(WhenExists::Replace);
+        op.setSkipIdentical(true);
+        op.run();
+        QVERIFY(op.errors().isEmpty() && op.skipped().isEmpty());
+        // Same size and date: taken to be the same file, and left alone.
+        QCOMPARE(read(d + "/to/same.txt"), QByteArray("old"));
+        QCOMPARE(read(d + "/to/changed.txt"), QByteArray("new"));
+    }
+
     void preferencesWindowChangesSettings()
     {
         QTemporaryDir dir;

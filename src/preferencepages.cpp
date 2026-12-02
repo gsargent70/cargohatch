@@ -87,6 +87,9 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Ask before merging folders"), &TabOptions::askBeforeMerging);
     flag(tr("Ask before replacing read-only files"), &TabOptions::askBeforeReplacingReadOnly,
          tr("Even when names that are taken are replaced"));
+    flag(tr("Skip files already there"), &TabOptions::skipIdentical,
+         tr("A file with the same name, size and date (to two seconds) is left as it is, without asking"));
+    d->addKeywords(tr("identical same skip"));
     d->addGroup(tr("Dragging and dropping"));
     PreferencesDialog::Items drops;
     for (const QString &id : FileDrag::behaviours())

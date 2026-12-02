@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- When a file can't be copied, moved or deleted (a full drive, a folder
+  that can't be written to, a drive pulled out), the work waits and asks:
+  Try Again once it's sorted, Skip, Skip All or Stop. The list of problems
+  at the end can be copied.
+- Settings → When Names Are Taken → Skip Files Already There leaves files
+  of the same name, size and date alone, so copying a folder again only
+  brings what's new or changed.
 - Edit → Find Files… (Ctrl+Shift+F) looks for files and folders by name,
   and by the text inside them, in the folder you're in and the folders
   below it, inside archives too if you like. It opens in the new utility

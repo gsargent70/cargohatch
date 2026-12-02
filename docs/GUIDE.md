@@ -1268,7 +1268,10 @@ clashes. **Settings → When Names Are Taken** sets the answer once for good:
 **Ask**, **Skip**, **Replace**, **Replace if Newer**, **Rename the Copy**,
 **Rename the Existing Item**, **Resume** or **Move the Existing Item to
 Trash**, plus **Ask Before Merging Folders** and **Ask Before Replacing
-Read-Only Files**.
+Read-Only Files**. **Skip Files Already There** leaves a file alone without
+asking when one of the same name, size and date (to two seconds) is
+already there, so copying a folder again only brings what's new or
+changed.
 
 ### The progress window
 
@@ -1277,6 +1280,13 @@ graph of the speed and the time left. It can **Pause** and **Resume**,
 **Skip File** to leave the file being copied and go on, or **Abort**, which
 stops but keeps what's done. **Unattended** stops it asking: anything that
 would need an answer is skipped and listed at the end.
+
+When an item can't be copied, moved or deleted (the drive is full, a
+folder can't be written to, a drive was pulled out), the work waits and
+says what went wrong: **Try Again** once it's sorted out, **Skip** it,
+**Skip All** to leave this and anything else that goes wrong without
+asking, or **Stop**. Whatever was skipped is listed at the end, where
+**Copy the List** puts the list on the clipboard.
 
 ### Drag and drop
 

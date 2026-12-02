@@ -156,6 +156,41 @@ void FileOperation::fail(const QString &message) {
     m_errors << message;
 }
 
+bool FileOperation::askRetry(const QString &message) {
+    if (m_skipAllErrors || m_unattended || !m_errorResolver || m_cancelled)
+        return false;
+    switch (m_errorResolver(message)) {
+    case ErrorAnswer::Retry:
+        return true;
+    case ErrorAnswer::Skip:
+        return false;
+    case ErrorAnswer::SkipAll:
+        m_skipAllErrors = true;
+        return false;
+    case ErrorAnswer::Stop:
+        cancel();
+        return false;
+    }
+    return false;
+}
+
+template <typename Step>
+bool FileOperation::attempt(Step step) {
+    for (;;) {
+        const qsizetype failures = m_errors.size();
+        const qint64 done = m_done;
+        if (step())
+            return true;
+        // Nothing went wrong (it was skipped or stopped), or it did and
+        // isn't to be tried again: the error stays.
+        if (m_cancelled || m_errors.size() == failures || !askRetry(m_errors.last()))
+            return false;
+        // Trying again: forget this failure and the progress it counted.
+        m_errors.resize(failures);
+        m_done = done;
+    }
+}
+
 void FileOperation::advance(qint64 amount, const QString &name) {
     m_done += amount;
     // A progress signal for every small file would flood the GUI.
@@ -296,9 +331,13 @@ void FileOperation::run() {
                 startFile(source, 0);
                 // A failed trash is reported, never quietly turned into a
                 // permanent delete.
-                if (!QFile::moveToTrash(source))
+                attempt([&] {
+                    if (QFile::moveToTrash(source))
+                        return true;
                     fail(tr("Couldn't move %1 to the trash. The trash may not be available on this drive.")
                              .arg(name));
+                    return false;
+                });
                 advance(1, name);
             } else {
                 removeTree(source);
@@ -412,6 +451,11 @@ bool FileOperation::resolve(const Incoming &in, QString *target, bool *append) {
     c.targetModified = modified(t);
     c.targetReadOnly = t.isFile() && ::access(QFile::encodeName(*target).constData(), W_OK) != 0;
     const bool folders = c.sourceIsDir && c.targetIsDir;
+    // COPY-10: the same file is there already, as far as size and date
+    // can tell; nothing to do, and nothing to ask.
+    if (m_skipIdentical && !c.sourceIsDir && !c.targetIsDir && t.isFile() && c.sourceSize == c.targetSize &&
+        c.sourceModified.isValid() && qAbs(c.sourceModified.msecsTo(c.targetModified)) <= 2000)
+        return false;
 
     WhenExists action = m_policy;
     QString newName;
@@ -1016,7 +1060,16 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         startFile(source, size);
     // Within one filesystem a move is just a rename.
     if (m_kind == Kind::Move && !append) {
-        if (::rename(QFile::encodeName(source).constData(), QFile::encodeName(target).constData()) == 0) {
+        bool renamed = false, otherDrive = false;
+        attempt([&] {
+            if (::rename(QFile::encodeName(source).constData(), QFile::encodeName(target).constData()) == 0)
+                return renamed = true;
+            if (errno == EXDEV)
+                return otherDrive = true;
+            fail(tr("Couldn't move %1: %2").arg(source, systemError()));
+            return false;
+        });
+        if (renamed) {
             // A whole folder moves at once; count its files as done.
             if (s.isDir())
                 m_fileNumber += filesIn(target);
@@ -1025,8 +1078,7 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
                 m_created << target;
             return;
         }
-        if (errno != EXDEV) {
-            fail(tr("Couldn't move %1: %2").arg(source, systemError()));
+        if (!otherDrive) {
             advance(sizeOf(source), name);
             return;
         }
@@ -1037,8 +1089,13 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         ok = copyLink(source, target);
         advance(0, name);
     } else if (s.isDir()) {
-        if (::mkdir(QFile::encodeName(target).constData(), 0700) != 0 && errno != EEXIST) {
+        const bool made = attempt([&] {
+            if (::mkdir(QFile::encodeName(target).constData(), 0700) == 0 || errno == EEXIST)
+                return true;
             fail(tr("Couldn't create the folder %1: %2").arg(target, systemError()));
+            return false;
+        });
+        if (!made) {
             advance(sizeOf(source), name);
             return;
         }
@@ -1055,15 +1112,20 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
             m_created << target;
         return;
     } else if (s.isFile()) {
-        ok = copyFile(source, target, append);
+        ok = attempt([&] { return copyFile(source, target, append); });
     } else {
         fail(tr("%1 is not a regular file, so it wasn't copied.").arg(source));
         advance(size, name);
         return;
     }
 
-    if (ok && m_kind == Kind::Move && ::unlink(QFile::encodeName(source).constData()) != 0)
-        fail(tr("Couldn't remove %1 after moving it: %2").arg(source, systemError()));
+    if (ok && m_kind == Kind::Move)
+        attempt([&] {
+            if (::unlink(QFile::encodeName(source).constData()) == 0)
+                return true;
+            fail(tr("Couldn't remove %1 after moving it: %2").arg(source, systemError()));
+            return false;
+        });
     if (ok && topLevel)
         m_created << target;
 }
@@ -1241,9 +1303,13 @@ bool FileOperation::removeTree(const QString &path) {
                ::access(QFile::encodeName(path).constData(), W_OK) != 0 &&
                !confirmDelete(path, DeleteQuestion::Reason::ReadOnly)) {
         ok = false; // kept, so the folders above it stay too
-    } else if (::unlink(QFile::encodeName(path).constData()) != 0) {
-        fail(tr("Couldn't delete %1: %2").arg(path, systemError()));
-        ok = false;
+    } else {
+        ok = attempt([&] {
+            if (::unlink(QFile::encodeName(path).constData()) == 0)
+                return true;
+            fail(tr("Couldn't delete %1: %2").arg(path, systemError()));
+            return false;
+        });
     }
     advance(1, name);
     return ok;

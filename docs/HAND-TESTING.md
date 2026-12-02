@@ -13,6 +13,15 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### COPY-10: when copying goes wrong (unreleased)
+
+- [ ] Copy a big folder to a USB stick and pull the stick out part way:
+      the question comes up; plug it back in and Try Again.
+- [ ] Copy onto a nearly full drive: when it fills, free some room and Try
+      Again; or Skip All, and Copy the List at the end.
+- [ ] With Skip Files Already There on, copy a folder to the other side
+      twice: the second time only takes a moment and asks nothing.
+
 ### COLL-01, COLL-02, COPY-16, FIND-04: collections (unreleased)
 
 - [ ] Select some photos from two folders → right-click → Add to Collection

@@ -31,6 +31,8 @@ public:
 
     // How a permanent delete asks about one item (DEL-02).
     static FileOperation::DeleteAnswer askDelete(const FileOperation::DeleteQuestion &question, QWidget *parent);
+    // COPY-10: asks what to do about an item that failed.
+    static FileOperation::ErrorAnswer askError(const QString &message, QWidget *parent);
 
 signals:
     // After the errors (if any) have been shown.

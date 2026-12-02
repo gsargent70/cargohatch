@@ -136,6 +136,11 @@ public:
         Reason reason = Reason::File;
     };
     enum class DeleteAnswer { Delete, DeleteAll, Skip, Cancel };
+    // COPY-10: what to do when an item can't be copied, moved or deleted:
+    // try it again (after freeing some room, say), leave it, leave this and
+    // every later one without asking, or stop altogether.
+    enum class ErrorAnswer { Retry, Skip, SkipAll, Stop };
+    using ErrorResolver = std::function<ErrorAnswer(const QString &message)>;
     using DeleteResolver = std::function<DeleteAnswer(const DeleteQuestion &)>;
     struct DeleteConfirmation {
         bool eachFile = false;
@@ -201,6 +206,11 @@ public:
     void setAskBeforeReplacingReadOnly(bool ask) { m_askReadOnly = ask; }
     void setDeleteConfirmation(const DeleteConfirmation &confirm) { m_deleteConfirm = confirm; }
     void setDeleteResolver(DeleteResolver resolver) { m_deleteResolver = std::move(resolver); }
+    // Without one, a failure is noted and the work goes on, as before.
+    void setErrorResolver(ErrorResolver resolver) { m_errorResolver = std::move(resolver); }
+    // COPY-10: a file already there with the same size and date (to two
+    // seconds) is left as it is, without asking.
+    void setSkipIdentical(bool skip) { m_skipIdentical = skip; }
     // ARC-11: asked for an archive's password when extracting needs one;
     // true once it has been given. Without one, protected items fail.
     using PasswordResolver = std::function<bool(const QString &archive)>;
@@ -307,6 +317,12 @@ private:
 
     Kind m_kind;
     QStringList m_sources;
+    ErrorResolver m_errorResolver;
+    bool m_skipIdentical = false;
+    bool m_skipAllErrors = false;
+    // Runs `step`; if it fails, asks whether to try again (COPY-10).
+    template <typename Step> bool attempt(Step step);
+    bool askRetry(const QString &message);
     QStringList m_targets;
     QString m_destination;
     WhenExists m_policy = WhenExists::Ask;

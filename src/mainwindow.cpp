@@ -1125,6 +1125,7 @@ void MainWindow::createActions() {
     m_whenExistsMenu->addSeparator();
     choice(m_whenExistsMenu, &TabOptions::askBeforeMerging, QT_TR_NOOP("Ask Before Merging Folders"));
     choice(m_whenExistsMenu, &TabOptions::askBeforeReplacingReadOnly, QT_TR_NOOP("Ask Before Replacing Read-Only Files"));
+    choice(m_whenExistsMenu, &TabOptions::skipIdentical, QT_TR_NOOP("Skip Files Already There"));
     m_dropMenu = m_settingsMenu->addMenu(QString());
     auto *drops = new QActionGroup(this);
     for (const QString &id : FileDrag::behaviours()) {
@@ -2540,6 +2541,7 @@ void MainWindow::retranslate() {
 OperationRunner *MainWindow::startOperation(FileOperation *operation, FolderTab *source) {
     operation->setWhenExists(WhenExistsNames::fromId(m_options.whenExists));
     operation->setAskBeforeMerging(m_options.askBeforeMerging);
+    operation->setSkipIdentical(m_options.skipIdentical);
     operation->setAskBeforeReplacingReadOnly(m_options.askBeforeReplacingReadOnly);
     FileOperation::DeleteConfirmation confirm;
     confirm.eachFile = m_options.confirmEachFile;
@@ -4309,6 +4311,7 @@ void MainWindow::runSync(const QStringList &sources, const QStringList &targets,
     // What's different is what was chosen to be replaced; folders merge.
     op->setWhenExists(WhenExists::Replace);
     op->setAskBeforeMerging(false);
+    op->setSkipIdentical(m_options.skipIdentical);
     op->setAskBeforeReplacingReadOnly(m_options.askBeforeReplacingReadOnly);
     OperationRunner *runner = OperationRunner::start(op, this);
     m_lastSync = runner;

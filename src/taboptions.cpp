@@ -57,6 +57,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.useTrash = settings.value("files/useTrash", o.useTrash).toBool();
     o.selectPatterns = settings.value("select/patterns").toStringList();
     o.askBeforeMerging = settings.value("files/askMerge", o.askBeforeMerging).toBool();
+    o.skipIdentical = settings.value("files/skipIdentical", o.skipIdentical).toBool();
     o.askBeforeReplacingReadOnly = settings.value("files/askReadOnly", o.askBeforeReplacingReadOnly).toBool();
     o.confirmTrash = settings.value("delete/confirmTrash", o.confirmTrash).toBool();
     o.confirmDelete = settings.value("delete/confirmDelete", o.confirmDelete).toBool();
@@ -210,6 +211,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("files/useTrash", useTrash);
     settings.setValue("select/patterns", selectPatterns);
     settings.setValue("files/askMerge", askBeforeMerging);
+    settings.setValue("files/skipIdentical", skipIdentical);
     settings.setValue("files/askReadOnly", askBeforeReplacingReadOnly);
     settings.setValue("delete/confirmTrash", confirmTrash);
     settings.setValue("delete/confirmDelete", confirmDelete);
