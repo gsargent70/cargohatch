@@ -123,7 +123,7 @@ private:
     QPushButton *m_browse, *m_findButton;
     QToolButton *m_presets;
     QMenu *m_presetsMenu;
-    QCheckBox *m_subfolders, *m_archives, *m_hidden, *m_oneDrive;
+    QCheckBox *m_subfolders, *m_archives, *m_hidden, *m_oneDrive, *m_useIndex;
     QTreeView *m_results;
     QLabel *m_status;
     class QTimer *m_statusTimer;

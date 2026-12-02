@@ -9,6 +9,10 @@
   list as they're found: open them, show them in their folder, copy, cut,
   delete or drag them out. Searches can be saved by name, and names to
   leave out (like `node_modules`) skip whole folders.
+- Find's Quick (from the index) searches the index the `plocate` package
+  keeps of the disk, much quicker across big folders, for files that were
+  there when it was last brought up to date (once a day). `plocate` is a
+  new optional package.
 - Find can look for empty folders, or folders holding nothing but empty
   files and folders, and Edit → Select → Empty Folders selects the empty
   folders in the list.

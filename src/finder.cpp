@@ -9,6 +9,8 @@
 #include <QFileInfo>
 #include <QMimeDatabase>
 #include <QMutex>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QSettings>
 #include <QTimer>
 #include <QtConcurrent>
@@ -17,12 +19,55 @@
 
 namespace {
 
+QStringList s_locateCommand;
+
 QString tr(const char *text) {
     return QCoreApplication::translate("Finder", text);
 }
 
 QStringList words(const QString &text) {
     return text.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+}
+
+// `text` with plocate's glob characters taken literally.
+QString globEscaped(const QString &text) {
+    QString out;
+    for (const QChar c : text) {
+        if (c == '\\' || c == '*' || c == '?' || c == '[' || c == ']')
+            out += '\\';
+        out += c;
+    }
+    return out;
+}
+
+// A glob matching `word` in either case, with or without accents on its
+// letters: "cafe" becomes "[cCçÇ…][aA…][fF][eEéÉ…]". Names spelled with separate combining accents
+// aren't matched, which is rare on Linux.
+QString accentGlob(const QString &word) {
+    static const QHash<QChar, QString> forms = [] {
+        QHash<QChar, QString> map;
+        for (char32_t c = 0xC0; c < 0x250; ++c) {
+            if (QChar::decompositionTag(c) != QChar::Canonical)
+                continue;
+            const QString parts = QChar::decomposition(c);
+            if (parts.isEmpty() || parts.at(0).unicode() >= 0x80 || !parts.at(0).isLetter())
+                continue;
+            for (const QChar base : {parts.at(0).toLower(), parts.at(0).toUpper()})
+                map[base] += QString::fromUcs4(&c, 1);
+        }
+        return map;
+    }();
+    QString out;
+    for (const QChar c : word) {
+        const auto it = forms.constFind(c);
+        if (it != forms.constEnd())
+            out += '[' + QString(c.toLower()) + QString(c.toUpper()) + *it + ']';
+        else if (c.toLower() != c.toUpper())
+            out += '[' + QString(c.toLower()) + QString(c.toUpper()) + ']';
+        else
+            out += globEscaped(QString(c));
+    }
+    return out;
 }
 
 QList<QRegularExpression> wildcards(const QString &text, QRegularExpression::PatternOptions options) {
@@ -101,6 +146,11 @@ struct Compiled {
             return false;
         if (!query.text.isEmpty() && isDir)
             return false;
+        return nameOnly(original);
+    }
+
+    // The name alone, whatever kind of item it is.
+    bool nameOnly(const QString &original) const {
         const QString name = NameMatch::strip(original, query.ignoreAccents).text;
         const Qt::CaseSensitivity cs = query.nameCase ? Qt::CaseSensitive : Qt::CaseInsensitive;
         switch (query.nameMode) {
@@ -173,7 +223,7 @@ bool FindQuery::operator==(const FindQuery &o) const {
            kind == o.kind && text == o.text && textRegex == o.textRegex && textCase == o.textCase &&
            textWholeWords == o.textWholeWords && textAnyWord == o.textAnyWord && folders == o.folders &&
            subfolders == o.subfolders && archives == o.archives && hidden == o.hidden && oneDrive == o.oneDrive &&
-           exclude == o.exclude;
+           useIndex == o.useIndex && exclude == o.exclude;
 }
 
 void FindQuery::save(QSettings &s) const {
@@ -192,6 +242,7 @@ void FindQuery::save(QSettings &s) const {
     s.setValue("archives", archives);
     s.setValue("hidden", hidden);
     s.setValue("oneDrive", oneDrive);
+    s.setValue("useIndex", useIndex);
     s.setValue("exclude", exclude);
 }
 
@@ -212,6 +263,7 @@ FindQuery FindQuery::load(QSettings &s) {
     q.archives = s.value("archives", false).toBool();
     q.hidden = s.value("hidden", false).toBool();
     q.oneDrive = s.value("oneDrive", true).toBool();
+    q.useIndex = s.value("useIndex", false).toBool();
     q.exclude = s.value("exclude").toString();
     return q;
 }
@@ -383,6 +435,86 @@ void Finder::search(const FindQuery &query, const std::function<void(const FindR
         }
     };
 
+    // FIND-05: the paths plocate knows under the folder, checked here as
+    // the folders would be.
+    auto searchIndex = [&](const QString &root, dev_t device) {
+        QStringList command = s_locateCommand;
+        if (command.isEmpty())
+            command << QStringLiteral("plocate");
+        const QString program = command.takeFirst();
+        QStringList args = command;
+        args << "-0";
+        // The folder, and when every word must be there, the words, which
+        // make it far quicker. The index matches accents exactly, so while
+        // they're ignored each letter that can carry one becomes a choice
+        // of its forms; what comes back is checked properly below.
+        QStringList patterns{globEscaped(root == QLatin1String("/") ? root : root + '/')};
+        if (query.nameMode == FindQuery::NameMode::AllWords && !compiled.nameWords.isEmpty()) {
+            // The accent choices hold both cases already: plocate's own
+            // ignoring of case would try every combination of them, which
+            // takes minutes.
+            if (!query.nameCase && !query.ignoreAccents)
+                args << "-i";
+            for (const QString &word : compiled.nameWords)
+                patterns << (query.ignoreAccents ? '*' + accentGlob(word) + '*' : globEscaped(word));
+        }
+        QProcess locate;
+        locate.start(program, args + patterns);
+        if (!locate.waitForStarted())
+            return;
+        if (entering)
+            entering(root);
+        const QString prefix = root == QLatin1String("/") ? root : root + '/';
+        QByteArray buffer;
+        auto handle = [&](const QString &path) {
+            if (!path.startsWith(prefix) || path.size() == prefix.size())
+                return;
+            const QString below = path.mid(prefix.size());
+            const QStringList parts = below.split('/');
+            if (!query.subfolders && parts.size() > 1)
+                return;
+            // The name first, as most paths fail it, and only then the disk.
+            if (!compiled.nameOnly(parts.last()))
+                return;
+            for (const QString &part : parts)
+                if (compiled.isExcluded(part))
+                    return;
+            const QFileInfo info(path);
+            if (!info.exists() && !info.isSymLink())
+                return;
+            const bool isDir = info.isDir();
+            if (!compiled.nameMatches(info.fileName(), isDir))
+                return;
+            if (query.oneDrive) {
+                struct stat st;
+                if (::lstat(QFile::encodeName(path).constData(), &st) != 0 || st.st_dev != device)
+                    return;
+            }
+            if (emptyOnly && (info.isSymLink() || !Finder::isEmptyFolder(path, noData)))
+                return;
+            if (!query.text.isEmpty() && !(info.isFile() && compiled.fileContains(path, stop)))
+                return;
+            found({info.path(), FileModel::readEntry(info, mimes)});
+        };
+        while (!stop) {
+            const bool more = locate.waitForReadyRead(100) || locate.state() == QProcess::Running;
+            buffer += locate.readAllStandardOutput();
+            qsizetype end;
+            while ((end = buffer.indexOf('\0')) >= 0) {
+                handle(QString::fromUtf8(buffer.constData(), end));
+                buffer.remove(0, end + 1);
+                if (stop)
+                    break;
+            }
+            if (!more && locate.bytesAvailable() == 0)
+                break;
+        }
+        if (locate.state() != QProcess::NotRunning) {
+            locate.kill();
+            locate.waitForFinished(1000);
+        }
+    };
+
     for (const QString &start : query.folders) {
         QString archive, inner;
         if (Archives::split(start, &archive, &inner)) {
@@ -395,8 +527,19 @@ void Finder::search(const FindQuery &query, const std::function<void(const FindR
         struct stat st;
         if (::stat(QFile::encodeName(start).constData(), &st) != 0)
             continue;
-        searchFolder(QDir::cleanPath(start), st.st_dev);
+        if (query.useIndex)
+            searchIndex(QDir::cleanPath(start), st.st_dev);
+        else
+            searchFolder(QDir::cleanPath(start), st.st_dev);
     }
+}
+
+bool Finder::hasIndex() {
+    return !s_locateCommand.isEmpty() || !QStandardPaths::findExecutable(QStringLiteral("plocate")).isEmpty();
+}
+
+void Finder::setLocateCommand(const QStringList &command) {
+    s_locateCommand = command;
 }
 
 bool Finder::isEmptyFolder(const QString &path, bool noData) {

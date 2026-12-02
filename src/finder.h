@@ -56,6 +56,10 @@ struct FindQuery {
     // Doesn't go into other drives mounted inside the folders, nor into
     // /proc and the like.
     bool oneDrive = true;
+    // FIND-05: reads plocate's index of the disk instead of the folders,
+    // which is much quicker but only as new as the index, and can't look
+    // inside archives.
+    bool useIndex = false;
     // FIND-06: names (wildcards, separated by ";") left out: matching
     // folders aren't gone into.
     QString exclude;
@@ -101,6 +105,11 @@ public:
     // archive) holds nothing, or with `noData`, nothing but empty files and
     // folders. Hidden items count.
     static bool isEmptyFolder(const QString &path, bool noData = false);
+    // FIND-05: whether plocate is there to search its index.
+    static bool hasIndex();
+    // The program (and its first arguments) run to read the index; for
+    // tests. Empty for plocate.
+    static void setLocateCommand(const QStringList &command);
     // Everything matching, for tests and small jobs.
     static QList<FindResult> findAll(const FindQuery &query);
 

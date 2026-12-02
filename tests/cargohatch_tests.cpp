@@ -9541,6 +9541,63 @@ private slots:
         QVERIFY(!none.selectEmptyFolders());
     }
 
+    void findUsesTheIndex()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir(d).mkpath("root/docs");
+        QDir(d).mkpath("root/.git");
+        QDir(d).mkpath("elsewhere");
+        write(d + "/root/docs/Plan.txt", "x");
+        write(d + "/root/plan b.md", "x");
+        write(d + "/root/.git/plan", "x");
+        write(d + "/elsewhere/plan.txt", "x");
+        // A stand-in for plocate: it notes its arguments and gives back
+        // the list, which has an item gone since the index was made.
+        QByteArray list;
+        for (const char *p : {"/root/docs/Plan.txt", "/root/plan b.md", "/root/.git/plan", "/root/gone plan.txt",
+                              "/elsewhere/plan.txt", "/root/docs"})
+            list += (d + p).toUtf8() + '\0';
+        write(d + "/list", list);
+        write(d + "/locate", "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$(dirname \"$0\")/args\"\ncat \"$(dirname \"$0\")/list\"\n");
+        QFile::setPermissions(d + "/locate", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        Finder::setLocateCommand({d + "/locate"});
+        auto args = [&] { return QString::fromUtf8(read(d + "/args")).split('\n', Qt::SkipEmptyParts); };
+        FindQuery q;
+        q.useIndex = true;
+        q.name = "plan";
+        // Matched here as a search of the folders would be, so accents
+        // and case work the same; the folder and the words narrow the
+        // index, the words with every accented form of their letters.
+        QCOMPARE(foundNames(q, d + "/root"), QStringList({"docs/Plan.txt", "plan b.md"}));
+        QCOMPARE(args().mid(0, 2), QStringList({"-0", d + "/root/"}));
+        QVERIFY(args().at(2).startsWith("*[pP][lLĹ"));
+        QVERIFY(args().at(2).contains("[aAÀÁ"));
+        QVERIFY(args().at(2).contains("ñ"));
+        QVERIFY(args().at(2).endsWith("]*"));
+        // Matching accents and case exactly, the words narrow it too.
+        q.ignoreAccents = false;
+        q.nameCase = true;
+        QCOMPARE(foundNames(q, d + "/root"), QStringList({"plan b.md"}));
+        QCOMPARE(args(), QStringList({"-0", d + "/root/", "plan"}));
+        // Any word will do: only the folder narrows it.
+        q.nameMode = FindQuery::NameMode::AnyWord;
+        QCOMPARE(foundNames(q, d + "/root"), QStringList({"plan b.md"}));
+        QCOMPARE(args(), QStringList({"-0", d + "/root/"}));
+        q.nameMode = FindQuery::NameMode::AllWords;
+        q.nameCase = false;
+        q.subfolders = false;
+        QCOMPARE(foundNames(q, d + "/root"), QStringList({"plan b.md"}));
+        QCOMPARE(args(), QStringList({"-0", "-i", d + "/root/", "plan"}));
+        q = {};
+        q.useIndex = true;
+        q.hidden = true;
+        q.kind = FindQuery::Kind::Files;
+        q.exclude = "docs";
+        QCOMPARE(foundNames(q, d + "/root"), QStringList({".git/plan", "plan b.md"}));
+        Finder::setLocateCommand({});
+    }
+
     void findPanelSearchesAndActs()
     {
         QTemporaryDir dir;

@@ -1100,6 +1100,11 @@ with the window.
   archives it comes across), **Hidden items**, and **This drive only**,
   which doesn't go into other drives mounted inside the folder, such as
   network drives.
+- **Quick (from the index)** reads the index of the disk that the `plocate`
+  package keeps, instead of going through the folders: much quicker across
+  a big folder or the whole disk. The index is brought up to date once a
+  day, so files made since then aren't found, and it doesn't look inside
+  archives. Everything else on the page works as usual.
 - **Leave out**: names to skip, separated by `;`, like `node_modules;
   *.tmp`. Folders with those names aren't gone into.
 

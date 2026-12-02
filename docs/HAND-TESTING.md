@@ -13,6 +13,15 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FIND-05: quick searches from the index (unreleased)
+
+- [ ] Find a word across your whole home folder twice, with and without
+      Quick (from the index): the same files, the quick one sooner.
+- [ ] Look in `/` with Quick ticked: done in a second or so, and nothing
+      from network drives with This drive only ticked.
+- [ ] A file made today isn't found with Quick until the index is brought
+      up to date (`sudo updatedb`), and is found without it.
+
 ### FIND-10, SEL-10: empty folders (unreleased)
 
 - [ ] Find in a project folder with **Empty folders** and then **Folders

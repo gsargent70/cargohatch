@@ -13,7 +13,8 @@ optdepends=('poppler: previews of PDFs'
             'xdg-utils: Archive and Email'
             'gvfs-mtp: phones and music players'
             'gvfs-gphoto2: cameras'
-            'gvfs-afc: iPhones and iPads')
+            'gvfs-afc: iPhones and iPads'
+            'plocate: quick searches from its index of the disk')
 makedepends=('gcc' 'make')
 source=()
 sha256sums=()

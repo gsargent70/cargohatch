@@ -202,7 +202,7 @@ FindPanel::FindPanel(QSettings *settings, QWidget *parent)
       m_exclude(new QLineEdit(this)), m_textOptions(new QToolButton(this)), m_browse(new QPushButton(this)),
       m_findButton(new QPushButton(this)), m_presets(new QToolButton(this)), m_presetsMenu(new QMenu(this)),
       m_subfolders(new QCheckBox(this)), m_archives(new QCheckBox(this)), m_hidden(new QCheckBox(this)),
-      m_oneDrive(new QCheckBox(this)), m_results(new QTreeView(this)), m_status(new QLabel(this)),
+      m_oneDrive(new QCheckBox(this)), m_useIndex(new QCheckBox(this)), m_results(new QTreeView(this)), m_status(new QLabel(this)),
       m_statusTimer(new QTimer(this)) {
     setObjectName("findPanel");
     m_name->setEditable(true);
@@ -261,10 +261,15 @@ FindPanel::FindPanel(QSettings *settings, QWidget *parent)
     folderRow->addWidget(m_folder, 1);
     folderRow->addWidget(m_browse);
     grid->addLayout(folderRow, row++, 1);
-    auto *where = new QHBoxLayout;
-    for (QCheckBox *box : {m_subfolders, m_archives, m_hidden, m_oneDrive})
-        where->addWidget(box);
-    where->addStretch(1);
+    auto *where = new QGridLayout;
+    where->addWidget(m_subfolders, 0, 0);
+    where->addWidget(m_archives, 0, 1);
+    where->addWidget(m_hidden, 0, 2);
+    where->addWidget(m_oneDrive, 1, 0);
+    where->addWidget(m_useIndex, 1, 1, 1, 2);
+    where->setColumnStretch(3, 1);
+    // The index knows nothing of what's inside archives.
+    connect(m_useIndex, &QCheckBox::toggled, this, [this](bool on) { m_archives->setEnabled(!on); });
     grid->addLayout(where, row++, 1);
     grid->addWidget(m_excludeLabel, row, 0);
     grid->addWidget(m_exclude, row++, 1);
@@ -344,6 +349,7 @@ FindPanel::FindPanel(QSettings *settings, QWidget *parent)
         updateStatus();
         emit searchFinished();
     });
+    m_useIndex->setEnabled(Finder::hasIndex());
     m_statusTimer->setInterval(250);
     connect(m_statusTimer, &QTimer::timeout, this, &FindPanel::updateStatus);
 
@@ -395,6 +401,12 @@ void FindPanel::retranslate() {
     m_hidden->setText(tr("Hidden items"));
     m_oneDrive->setText(tr("This drive only"));
     m_oneDrive->setToolTip(tr("Doesn't go into other drives mounted inside the folder, such as network drives"));
+    m_useIndex->setText(tr("Quick (from the index)"));
+    m_useIndex->setToolTip(Finder::hasIndex()
+                               ? tr("Reads the index plocate keeps of the disk instead of the folders: much quicker, "
+                                    "but it's only as new as the index (updated once a day), and doesn't look inside "
+                                    "archives")
+                               : tr("Needs the plocate package, which keeps an index of the disk"));
     m_exclude->setPlaceholderText(tr("Names to skip, like node_modules; *.tmp"));
     m_presets->setText(tr("Saved Searches"));
     m_findButton->setText(isSearching() ? tr("Stop") : tr("Find"));
@@ -426,6 +438,7 @@ FindQuery FindPanel::query() const {
     q.archives = m_archives->isChecked();
     q.hidden = m_hidden->isChecked();
     q.oneDrive = m_oneDrive->isChecked();
+    q.useIndex = m_useIndex->isChecked() && m_useIndex->isEnabled();
     q.exclude = m_exclude->text().trimmed();
     return q;
 }
@@ -447,6 +460,7 @@ void FindPanel::setQuery(const FindQuery &q) {
     m_archives->setChecked(q.archives);
     m_hidden->setChecked(q.hidden);
     m_oneDrive->setChecked(q.oneDrive);
+    m_useIndex->setChecked(q.useIndex);
     m_exclude->setText(q.exclude);
 }
 
