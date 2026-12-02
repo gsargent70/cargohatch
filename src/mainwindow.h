@@ -7,6 +7,7 @@
 
 #include "favoritesbar.h"
 #include "drives.h"
+#include "devices.h"
 #include "filedisplay.h"
 #include "filedrag.h"
 #include "fileops.h"
@@ -376,6 +377,13 @@ public slots:
     SyncPanel *syncPanel() const { return m_syncPanel; }
     // FCMD-16: the panel's Log page.
     LogPanel *showLog();
+    // NET-14: mounts the share at `uri` through gio, asking for a login
+    // if need be, and opens it in `tab` (the active one if not given).
+    void connectToServer(const QString &uri, FolderTab *tab = nullptr);
+    // File → Connect to Server…: asks for the address first.
+    void askToConnect();
+    // For tests: answers gio's questions instead of the login window.
+    void setPromptAnswerer(Devices::Answerer answerer) { m_answerer = std::move(answerer); }
     // LST-13.
     JobsBar *jobsBar() const { return m_jobsBar; }
     // For tests: the copy started by the last Synchronise.
@@ -600,6 +608,8 @@ private:
     SyncPanel *m_syncPanel;
     LogPanel *m_logPanel;
     JobsBar *m_jobsBar;
+    QAction *m_connect;
+    Devices::Answerer m_answerer;
     QAction *m_showLog;
     QAction *m_synchronise, *m_selectMissing, *m_selectShared, *m_selectNewer;
     QMenu *m_addToCollectionMenu, *m_collectionsMenu;

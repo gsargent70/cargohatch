@@ -1,4 +1,5 @@
 #include "foldertab.h"
+#include "devices.h"
 #include "applications.h"
 #include "archives.h"
 #include "imageviewer.h"
@@ -375,6 +376,11 @@ QString FolderTab::nextGhost(const QString &oldPath, const QString &oldGhost, co
 }
 
 bool FolderTab::openPath(const QString &path) {
+    // NET-14: smb://, sftp:// and the like are mounted first, by the window.
+    if (Devices::isRemoteAddress(path)) {
+        emit remoteRequested(path.trimmed());
+        return true;
+    }
     // IDEA-12: a file's path opens its folder with the file selected.
     const QFileInfo file(path.startsWith('~') ? FolderAliases::expand(path) : path);
     if (file.exists() && !file.isDir() && !(browseArchives && Archives::isArchive(file.absoluteFilePath()))) {

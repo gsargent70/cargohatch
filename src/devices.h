@@ -5,6 +5,7 @@
 #include <QString>
 
 #include <functional>
+#include <optional>
 
 class QProcess;
 class QTimer;
@@ -30,8 +31,35 @@ QString gvfsFolder();
 // The folder a device's files appear in: "mtp://Host/" goes to
 // "<gvfs>/mtp:host=Host".
 QString pathFor(const QString &uri);
-// The phones and cameras in `gio mount -li` output.
+// The phones and cameras in `gio mount -li` output, and the network shares
+// mounted (NET-14).
 QList<Device> parse(const QByteArray &output);
+
+// NET-14: whether `text` is the address of a share gio can mount:
+// smb://, sftp://, ftp://, ftps://, dav://, davs://, nfs://, afp://.
+bool isRemoteAddress(const QString &text);
+// Where a mounted share's files are, found among gvfs's folders by the
+// address's kind, server, share and user; empty if it isn't mounted.
+QString localPathFor(const QString &uri);
+
+// A question gio asks while connecting: the user, domain or password, or
+// a choice (whether to trust a server it doesn't know).
+struct Prompt {
+    // What gio said before asking ("Enter password for…").
+    QString message;
+    // "User", "Domain", "Password", "Choice" or another word.
+    QString label;
+    // The answer offered, from gio's brackets.
+    QString preset;
+    bool secret = false;
+    QStringList choices;
+};
+// Answers a prompt; nothing cancels the connection.
+using Answerer = std::function<std::optional<QString>(const Prompt &)>;
+
+// For tests: the gio program to run, and the folder gvfs mounts in.
+void setGioCommand(const QString &program);
+void setGvfsFolder(const QString &folder);
 
 // Keeps the list up to date. One for the whole program.
 class Watcher : public QObject {
@@ -45,6 +73,11 @@ public:
     // Mounts the device `path` is on, if it isn't yet, then calls `done`
     // with an empty string, or why it couldn't.
     void ensureMounted(const QString &path, QObject *context, std::function<void(const QString &error)> done);
+    // NET-14: mounts the share at `uri`, answering gio's questions with
+    // `answer`, then calls `done` with where its files are, or why it
+    // couldn't (empty error).
+    void connectTo(const QString &uri, QObject *context, Answerer answer,
+                   std::function<void(const QString &path, const QString &error)> done);
     // Unmounts the device, so it can be unplugged.
     void eject(const QString &path, QObject *context, std::function<void(const QString &error)> done);
     // For tests: a list, instead of what `gio` says.

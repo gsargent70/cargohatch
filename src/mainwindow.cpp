@@ -10,6 +10,7 @@
 #include <QFileInfo>
 #include <QKeyEvent>
 #include <QInputDialog>
+#include <QFormLayout>
 #include <QLabel>
 #include <QLocale>
 #include <QMessageBox>
@@ -209,6 +210,8 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         });
         connect(display, &FileDisplay::lastTabCloseRequested, this, [this, side] { closeLastTab(side); });
         connect(display, &FileDisplay::openSelectionRequested, this, &MainWindow::openSelection);
+        connect(display, &FileDisplay::remoteRequested, this,
+                [this](FolderTab *tab, const QString &uri) { connectToServer(uri, tab); });
         connect(display, &FileDisplay::openFromArchiveRequested, this,
                 [this](FolderTab *tab, const QStringList &paths) { openFromArchive(tab, paths); });
         connect(display, &FileDisplay::archiveRenameRequested, this,
@@ -689,6 +692,7 @@ void MainWindow::createActions() {
                                [this] { openInOtherSide(); });
     m_openWith = action(m_fileMenu, {}, [this] { chooseApplication(); });
     m_openTerminal = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F4)}, [this] { openTerminal(); });
+    m_connect = action(m_fileMenu, {}, [this] { askToConnect(); });
     m_fileMenu->addSeparator();
     m_createFolder = action(m_fileMenu, {QKeySequence(Qt::Key_F7)}, [this] { createFolder(); });
     // FCMD-02: an empty text file, and the files in the templates folder.
@@ -2337,6 +2341,7 @@ void MainWindow::retranslate() {
     m_findNext->setText(tr("Find Next"));
     m_findFiles->setText(tr("Find Files…"));
     m_findDuplicates->setText(tr("Find Duplicates…"));
+    m_connect->setText(tr("Connect to Server…"));
     m_synchronise->setText(tr("Synchronise Folders…"));
     m_showLog->setText(tr("Operations Log"));
     m_utility->setPageTitle(QStringLiteral("log"), tr("Log"));
@@ -4357,6 +4362,142 @@ void MainWindow::createUtilityPanel() {
     m_utility->addPage(QStringLiteral("log"), m_logPanel);
     connect(m_logPanel, &LogPanel::undoRequested, this, &MainWindow::undo);
     connect(m_logPanel, &LogPanel::redoRequested, this, &MainWindow::redo);
+}
+
+namespace {
+
+// NET-14: asks for a login to a share; false if cancelled.
+bool askLogin(QWidget *parent, const QString &message, bool withUser, bool withDomain, QString *user, QString *domain,
+              QString *password) {
+    QDialog dialog(parent);
+    dialog.setWindowTitle(QCoreApplication::translate("MainWindow", "Log In"));
+    auto *layout = new QFormLayout(&dialog);
+    layout->setSizeConstraint(QLayout::SetFixedSize); // see ChooseFolderDialog
+    auto *about = new QLabel(message, &dialog);
+    about->setWordWrap(true);
+    about->setMaximumWidth(dialog.fontMetrics().averageCharWidth() * 60);
+    layout->addRow(about);
+    auto *userEdit = new QLineEdit(*user, &dialog);
+    auto *domainEdit = new QLineEdit(*domain, &dialog);
+    auto *passwordEdit = new QLineEdit(&dialog);
+    passwordEdit->setEchoMode(QLineEdit::Password);
+    if (withUser)
+        layout->addRow(QCoreApplication::translate("MainWindow", "&User:"), userEdit);
+    if (withDomain)
+        layout->addRow(QCoreApplication::translate("MainWindow", "&Domain:"), domainEdit);
+    layout->addRow(QCoreApplication::translate("MainWindow", "&Password:"), passwordEdit);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, &dialog);
+    buttons->button(QDialogButtonBox::Ok)->setText(QCoreApplication::translate("MainWindow", "Connect"));
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addRow(buttons);
+    (withUser && user->isEmpty() ? userEdit : passwordEdit)->setFocus();
+    if (dialog.exec() != QDialog::Accepted)
+        return false;
+    *user = userEdit->text();
+    *domain = domainEdit->text();
+    *password = passwordEdit->text();
+    return true;
+}
+
+} // namespace
+
+void MainWindow::askToConnect() {
+    bool ok = false;
+    QStringList offered = m_options.recentServers;
+    if (offered.isEmpty())
+        offered << QString();
+    const QString uri = QInputDialog::getItem(
+        this, tr("Connect to Server"),
+        tr("The share's address, such as smb://nas/photos, sftp://me@server/home/me or ftp://ftp.example.org:"),
+        offered, 0, true, &ok);
+    if (!ok || uri.trimmed().isEmpty())
+        return;
+    if (!Devices::isRemoteAddress(uri)) {
+        activeTab()->showError(tr("%1 isn't an address CargoHatch can connect to. It starts smb://, sftp://, "
+                                  "ftp://, ftps://, dav://, davs://, nfs:// or afp://.").arg(uri.trimmed()));
+        return;
+    }
+    connectToServer(uri.trimmed());
+}
+
+void MainWindow::connectToServer(const QString &uri, FolderTab *tab) {
+    QPointer<FolderTab> target = tab ? tab : activeTab();
+    showBriefly(tr("Connecting to %1…").arg(uri));
+    Devices::Answerer answer = m_answerer;
+    if (!answer) {
+        // The user, domain and password come from one window, asked when
+        // gio first wants any of them, and again if it asks again.
+        struct Login {
+            bool asked = false;
+            int tries = 0;
+            QString user, domain, password;
+        };
+        auto login = std::make_shared<Login>();
+        const bool smb = uri.startsWith(QLatin1String("smb"), Qt::CaseInsensitive);
+        QPointer<MainWindow> self = this;
+        answer = [self, login, smb](const Devices::Prompt &p) -> std::optional<QString> {
+            if (!self)
+                return std::nullopt;
+            if (p.label == QLatin1String("User") || (p.label == QLatin1String("Password") && !login->asked)) {
+                const bool withUser = p.label == QLatin1String("User");
+                if (withUser && login->user.isEmpty())
+                    login->user = p.preset;
+                // gio asks again after every failure, even when the server
+                // isn't there at all, so three tries is enough.
+                if (++login->tries > 3) {
+                    self->activeTab()->showError(tr("Couldn't log in. Check the address, and that the server is on."));
+                    return std::nullopt;
+                }
+                const QString message =
+                    login->tries > 1 ? tr("That didn't work: check the user name and password, or that the server is "
+                                          "there.") + "\n\n" + p.message
+                                     : p.message;
+                if (!askLogin(self, message, withUser, smb, &login->user, &login->domain, &login->password))
+                    return std::nullopt;
+                login->asked = true;
+                if (withUser)
+                    return login->user;
+            }
+            if (p.label == QLatin1String("Domain"))
+                return login->domain.isEmpty() ? p.preset : login->domain;
+            if (p.label == QLatin1String("Password")) {
+                // A wrong password is asked for again, with the window.
+                login->asked = false;
+                return login->password;
+            }
+            if (!p.choices.isEmpty()) {
+                QMessageBox box(QMessageBox::Question, tr("Connect to Server"), p.message, QMessageBox::NoButton, self);
+                QList<QAbstractButton *> buttons;
+                for (const QString &choice : p.choices)
+                    buttons << box.addButton(choice, QMessageBox::AcceptRole);
+                box.addButton(QMessageBox::Cancel);
+                box.exec();
+                const int i = int(buttons.indexOf(box.clickedButton()));
+                if (i < 0)
+                    return std::nullopt;
+                return QString::number(i + 1);
+            }
+            bool ok = false;
+            const QString text = QInputDialog::getText(self, tr("Connect to Server"), p.message + '\n' + p.label,
+                                                       p.secret ? QLineEdit::Password : QLineEdit::Normal, p.preset, &ok);
+            return ok ? std::optional<QString>(text) : std::nullopt;
+        };
+    }
+    Devices::Watcher::instance()->connectTo(uri, this, answer, [this, target, uri](const QString &path, const QString &error) {
+        FolderTab *tab = target ? target.data() : activeTab();
+        if (!error.isEmpty()) {
+            tab->showError(error);
+            return;
+        }
+        statusBar()->clearMessage();
+        tab->openPath(path);
+        TabOptions options = m_options;
+        options.recentServers.removeAll(uri);
+        options.recentServers.prepend(uri);
+        options.recentServers = options.recentServers.mid(0, 10);
+        setTabOptions(options);
+    });
 }
 
 LogPanel *MainWindow::showLog() {

@@ -2,6 +2,10 @@
 
 #include <QCoreApplication>
 #include <QDir>
+#include <QUrl>
+#include <QRegularExpression>
+#include <QHash>
+#include <QFileInfo>
 #include <QPointer>
 #include <QProcess>
 #include <QSet>
@@ -9,14 +13,39 @@
 #include <QTimer>
 
 #include <algorithm>
+#include <memory>
 #include <unistd.h>
 
 namespace Devices {
 
 namespace {
 
+QString s_gio;
+QString s_gvfsFolder;
+
 QString gio() {
-    return QStandardPaths::findExecutable(QStringLiteral("gio"));
+    return s_gio.isEmpty() ? QStandardPaths::findExecutable(QStringLiteral("gio")) : s_gio;
+}
+
+const char *const kRemoteSchemes[] = {"smb", "sftp", "ftp", "ftps", "dav", "davs", "nfs", "afp"};
+
+QString schemeOf(const QString &uri) {
+    const int colon = int(uri.indexOf(QLatin1String("://")));
+    return colon > 0 ? uri.left(colon).toLower() : QString();
+}
+
+// gvfs's folder names hold the address's parts as key=value, separated
+// by commas, after the kind: "smb-share:server=nas,share=photos".
+QHash<QString, QString> keysOf(const QString &folder, QString *kind) {
+    QHash<QString, QString> keys;
+    const int colon = int(folder.indexOf(':'));
+    *kind = folder.left(colon);
+    for (const QString &pair : folder.mid(colon + 1).split(',')) {
+        const int eq = int(pair.indexOf('='));
+        if (eq > 0)
+            keys.insert(pair.left(eq), QUrl::fromPercentEncoding(pair.mid(eq + 1).toUtf8()));
+    }
+    return keys;
 }
 
 bool isUnder(const QString &path, const QString &folder) {
@@ -25,7 +54,63 @@ bool isUnder(const QString &path, const QString &folder) {
 
 } // namespace
 
+void setGioCommand(const QString &program) {
+    s_gio = program;
+}
+
+void setGvfsFolder(const QString &folder) {
+    s_gvfsFolder = folder;
+}
+
+bool isRemoteAddress(const QString &text) {
+    const QString scheme = schemeOf(text.trimmed());
+    for (const char *s : kRemoteSchemes)
+        if (scheme == QLatin1String(s))
+            return true;
+    return false;
+}
+
+QString localPathFor(const QString &uri) {
+    const QUrl url(uri.trimmed());
+    const QString scheme = url.scheme().toLower();
+    const QString host = url.host().toLower();
+    QStringList parts = url.path().split('/', Qt::SkipEmptyParts);
+    for (const QString &entry : QDir(gvfsFolder()).entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        QString kind;
+        const QHash<QString, QString> keys = keysOf(entry, &kind);
+        const QString server = keys.value(kind == QLatin1String("smb-share") ? QStringLiteral("server")
+                                                                              : QStringLiteral("host"))
+                                   .toLower();
+        if (server != host)
+            continue;
+        if (!url.userName().isEmpty() && keys.contains("user") && keys.value("user") != url.userName())
+            continue;
+        QString base = gvfsFolder() + '/' + entry;
+        QStringList rest = parts;
+        if (scheme == QLatin1String("smb")) {
+            if (kind != QLatin1String("smb-share") || rest.isEmpty() ||
+                keys.value("share").compare(rest.first(), Qt::CaseInsensitive) != 0)
+                continue;
+            rest.removeFirst();
+        } else {
+            // davs:// and ftps:// are dav and ftp folders with ssl=true.
+            const bool secure = scheme == QLatin1String("davs") || scheme == QLatin1String("ftps");
+            const QString family = secure ? scheme.chopped(1) : scheme;
+            if (kind != family || (family == QLatin1String("dav") && (keys.value("ssl") == QLatin1String("true")) != secure))
+                continue;
+        }
+        // A prefix gvfs mounted at is part of the folder already.
+        const QStringList prefix = keys.value("prefix").split('/', Qt::SkipEmptyParts);
+        if (rest.mid(0, prefix.size()) == prefix)
+            rest = rest.mid(prefix.size());
+        return rest.isEmpty() ? base : base + '/' + rest.join('/');
+    }
+    return {};
+}
+
 QString gvfsFolder() {
+    if (!s_gvfsFolder.isEmpty())
+        return s_gvfsFolder;
     QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
     if (runtime.isEmpty())
         runtime = QStringLiteral("/run/user/%1").arg(::getuid());
@@ -51,14 +136,17 @@ QList<Device> parse(const QByteArray &output) {
     QSet<QString> mounted;
     auto wanted = [](const QString &uri) {
         return uri.startsWith(QLatin1String("mtp://")) || uri.startsWith(QLatin1String("gphoto2://")) ||
-               uri.startsWith(QLatin1String("afc://"));
+               uri.startsWith(QLatin1String("afc://")) || isRemoteAddress(uri);
     };
     auto make = [](const QString &name, const QString &uri) {
         Device d;
         d.name = name;
         d.uri = uri;
-        d.path = pathFor(uri);
-        d.icon = uri.startsWith(QLatin1String("gphoto2")) ? QStringLiteral("camera-photo") : QStringLiteral("phone");
+        // NET-14: a share's folder is found among gvfs's.
+        d.path = isRemoteAddress(uri) ? localPathFor(uri) : pathFor(uri);
+        d.icon = isRemoteAddress(uri)                     ? QStringLiteral("folder-remote")
+                 : uri.startsWith(QLatin1String("gphoto2")) ? QStringLiteral("camera-photo")
+                                                            : QStringLiteral("phone");
         return d;
     };
     auto known = [&devices](const QString &uri) {
@@ -189,6 +277,84 @@ void Watcher::ensureMounted(const QString &path, QObject *context, std::function
         return;
     }
     run({QStringLiteral("mount"), device.uri}, context, std::move(done));
+}
+
+void Watcher::connectTo(const QString &rawUri, QObject *context, Answerer answer,
+                        std::function<void(const QString &, const QString &)> done) {
+    const QString uri = rawUri.trimmed();
+    // Mounted already: straight there.
+    const QString known = localPathFor(uri);
+    if (!known.isEmpty() && QFileInfo::exists(known)) {
+        done(known, {});
+        return;
+    }
+    if (gio().isEmpty()) {
+        done({}, tr("Connecting to servers needs gio, from the glib2 package, and gvfs."));
+        return;
+    }
+    auto *process = new QProcess(this);
+    QPointer<QObject> guard = context;
+    // What gio has said since the last answer, prompts and all.
+    auto said = std::make_shared<QString>();
+    auto cancelled = std::make_shared<bool>(false);
+    connect(process, &QProcess::readyReadStandardOutput, this, [process, said, answer, cancelled] {
+        *said += QString::fromUtf8(process->readAllStandardOutput());
+        // A prompt waits at the end, after ": ", without a new line.
+        if (!said->endsWith(QLatin1String(": ")))
+            return;
+        const int lineStart = int(said->lastIndexOf('\n')) + 1;
+        const QString line = said->mid(lineStart).trimmed();
+        Prompt prompt;
+        QStringList before = said->left(lineStart).split('\n', Qt::SkipEmptyParts);
+        for (const QString &l : std::as_const(before)) {
+            static const QRegularExpression choice(QStringLiteral("^\\[(\\d+)\\] (.*)$"));
+            const auto m = choice.match(l.trimmed());
+            if (m.hasMatch())
+                prompt.choices << m.captured(2);
+            else
+                prompt.message += (prompt.message.isEmpty() ? QString() : QStringLiteral("\n")) + l.trimmed();
+        }
+        QString label = line.chopped(1).trimmed();
+        const int bracket = int(label.indexOf(QLatin1String(" [")));
+        if (bracket > 0 && label.endsWith(']')) {
+            prompt.preset = label.mid(bracket + 2).chopped(1);
+            label = label.left(bracket);
+        }
+        prompt.label = label;
+        prompt.secret = label.contains(QLatin1String("Password"), Qt::CaseInsensitive);
+        said->clear();
+        const std::optional<QString> reply = answer ? answer(prompt) : std::nullopt;
+        if (!reply) {
+            *cancelled = true;
+            process->kill();
+            return;
+        }
+        process->write((*reply + '\n').toUtf8());
+    });
+    connect(process, &QProcess::finished, this, [this, process, guard, done, uri, cancelled] {
+        process->deleteLater();
+        const QString errors = QString::fromUtf8(process->readAllStandardError()).trimmed();
+        refresh();
+        if (!guard)
+            return;
+        const QString path = localPathFor(uri);
+        const bool ok = process->exitStatus() == QProcess::NormalExit && process->exitCode() == 0;
+        if (*cancelled) {
+            done({}, tr("Not connected."));
+        } else if ((ok || errors.contains(QLatin1String("already mounted"), Qt::CaseInsensitive)) && !path.isEmpty()) {
+            done(path, {});
+        } else if (ok) {
+            done({}, tr("Connected, but its files couldn't be found among gvfs's."));
+        } else {
+            // "gio: smb://nas/x/: Failed to mount …": the part after the address.
+            QString why = errors.section('\n', -1);
+            const int at = int(why.indexOf(QLatin1String(": "), why.indexOf(QLatin1String("://"))));
+            if (why.startsWith(QLatin1String("gio: ")) && at > 0)
+                why = why.mid(at + 2);
+            done({}, why.isEmpty() ? tr("Couldn't connect to %1.").arg(uri) : why);
+        }
+    });
+    process->start(gio(), {QStringLiteral("mount"), uri});
 }
 
 void Watcher::eject(const QString &path, QObject *context, std::function<void(const QString &)> done) {

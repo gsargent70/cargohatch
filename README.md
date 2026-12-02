@@ -44,6 +44,8 @@ still change between versions.
   Going up puts the cursor on the folder you came from.
 - A folder tree (F9) for the window or for each side, with Home, the file
   system, drives and network mounts, and the trash.
+- Network shares (smb://, sftp://, ftp:// and more), connected through the
+  desktop's gvfs by typing their address or with File → Connect to Server….
 - Favourite folders and files in the Favourites menu, the tree and a bar of
   their own, in branches if you like.
 

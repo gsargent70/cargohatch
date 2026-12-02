@@ -60,6 +60,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.skipIdentical = settings.value("files/skipIdentical", o.skipIdentical).toBool();
     o.onePerDrive = settings.value("files/onePerDrive", o.onePerDrive).toBool();
     o.thumbnailCache = settings.value("thumbnails/cache", o.thumbnailCache).toBool();
+    o.recentServers = settings.value("network/recent").toStringList();
     o.thumbnailers = settings.value("thumbnails/thumbnailers", o.thumbnailers).toBool();
     o.progressWindows = settings.value("files/progressWindows", o.progressWindows).toBool();
     o.askBeforeReplacingReadOnly = settings.value("files/askReadOnly", o.askBeforeReplacingReadOnly).toBool();
@@ -220,6 +221,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("files/skipIdentical", skipIdentical);
     settings.setValue("files/onePerDrive", onePerDrive);
     settings.setValue("thumbnails/cache", thumbnailCache);
+    settings.setValue("network/recent", recentServers);
     settings.setValue("thumbnails/thumbnailers", thumbnailers);
     settings.setValue("files/progressWindows", progressWindows);
     settings.setValue("files/askReadOnly", askBeforeReplacingReadOnly);

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Network shares: type an address such as `smb://nas/photos` or
+  `sftp://me@server/` in the location bar, or use File → Connect to
+  Server…, and CargoHatch connects through the desktop's gvfs, asking for
+  a login if it's needed. Connected shares show with the drives in the
+  folder tree, and Eject Drive disconnects them.
 - Thumbnails are kept in the cache other programs share, so each is made
   once, and ones they made show straight away. Videos, PDFs and documents
   get thumbnails too, through the thumbnailers other programs install

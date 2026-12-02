@@ -10457,6 +10457,92 @@ private slots:
         QVERIFY(!QFileInfo::exists(cached));
     }
 
+    // --- Network shares through gio (NET-14) ------------------------------
+
+    void networkSharesConnect()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        const QString gvfs = d + "/gvfs";
+        QDir().mkpath(gvfs);
+        Devices::setGvfsFolder(gvfs);
+        auto restore = qScopeGuard([] {
+            Devices::setGvfsFolder({});
+            Devices::setGioCommand({});
+        });
+        QVERIFY(Devices::isRemoteAddress("smb://nas/photos"));
+        QVERIFY(Devices::isRemoteAddress(" SFTP://me@box/home"));
+        QVERIFY(!Devices::isRemoteAddress("/home/me"));
+        QVERIFY(!Devices::isRemoteAddress("mtp://phone"));
+        // Where gvfs puts each kind of share.
+        for (const char *f : {"sftp:host=box,user=me", "dav:host=web,ssl=true,prefix=%2Fdav"})
+            QDir(gvfs).mkpath(f);
+        QCOMPARE(Devices::localPathFor("sftp://me@box/home/me"), gvfs + "/sftp:host=box,user=me/home/me");
+        QCOMPARE(Devices::localPathFor("sftp://you@box/"), QString());
+        QCOMPARE(Devices::localPathFor("davs://web/dav/notes"), gvfs + "/dav:host=web,ssl=true,prefix=%2Fdav/notes");
+        QCOMPARE(Devices::localPathFor("dav://web/dav"), QString());
+        QCOMPARE(Devices::localPathFor("smb://nas/photos"), QString());
+
+        // A stand-in for gio, asking for a login as it does for Windows
+        // shares, and mounting with the right password.
+        write(d + "/gio", "#!/bin/sh\n"
+                          "echo \"$*\" >> \"" + QFile::encodeName(d) + "/calls\"\n"
+                          "[ \"$1 $2\" = \"mount -li\" ] && exit 0\n"
+                          "echo 'Authentication Required'\n"
+                          "echo 'Enter user and password for share “photos” on “nas”:'\n"
+                          "printf 'User [greg]: '; read user\n"
+                          "printf 'Domain [WORKGROUP]: '; read domain\n"
+                          "printf 'Password: '; read password\n"
+                          "if [ \"$user/$domain/$password\" = \"me/WORKGROUP/secret\" ]; then\n"
+                          "  mkdir -p \"" + QFile::encodeName(gvfs) + "/smb-share:server=nas,share=photos/2024\"; exit 0\n"
+                          "fi\n"
+                          "echo \"gio: $2: Failed to mount Windows share: Permission denied\" >&2; exit 2\n");
+        QFile::setPermissions(d + "/gio", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        Devices::setGioCommand(d + "/gio");
+        MainWindow w(d);
+        FolderTab *tab = w.activeTab();
+        QList<Devices::Prompt> asked;
+        QString password = "wrong";
+        bool cancel = false;
+        w.setPromptAnswerer([&](const Devices::Prompt &p) -> std::optional<QString> {
+            asked << p;
+            if (cancel)
+                return std::nullopt;
+            if (p.label == "User")
+                return QString("me");
+            if (p.label == "Domain")
+                return p.preset;
+            return password;
+        });
+        // A wrong password: it says why, and stays where it was.
+        QVERIFY(tab->openPath("smb://nas/photos/2024"));
+        QTRY_VERIFY(tab->statusText().contains("Permission denied"));
+        QCOMPARE(tab->currentPath(), QFileInfo(d).canonicalFilePath());
+        QCOMPARE(asked.size(), 3);
+        QCOMPARE(asked.at(0).label, QString("User"));
+        QCOMPARE(asked.at(0).preset, QString("greg"));
+        QVERIFY(asked.at(0).message.contains("Enter user and password"));
+        QCOMPARE(asked.at(1).preset, QString("WORKGROUP"));
+        QVERIFY(asked.at(2).secret);
+        // Cancelling stops it.
+        cancel = true;
+        QVERIFY(tab->openPath("smb://nas/photos/2024"));
+        QTRY_VERIFY(tab->statusText().contains("Not connected"));
+        // The right one opens the share's folder.
+        cancel = false;
+        password = "secret";
+        QVERIFY(tab->openPath("smb://nas/photos/2024"));
+        QTRY_COMPARE(tab->currentPath(), gvfs + "/smb-share:server=nas,share=photos/2024");
+        QCOMPARE(w.tabOptions().recentServers, QStringList({"smb://nas/photos/2024"}));
+        // Connected already, it goes straight there without gio.
+        const int calls = int(read(d + "/calls").count('\n'));
+        tab->openPath(d);
+        QTRY_COMPARE(tab->currentPath(), QFileInfo(d).canonicalFilePath());
+        w.connectToServer("smb://nas/photos");
+        QTRY_COMPARE(tab->currentPath(), gvfs + "/smb-share:server=nas,share=photos");
+        QCOMPARE(int(read(d + "/calls").count('\n')), calls);
+    }
+
     void preferencesWindowChangesSettings()
     {
         QTemporaryDir dir;

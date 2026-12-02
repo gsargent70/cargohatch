@@ -121,6 +121,8 @@ struct TabOptions {
     // VIEW-10: thumbnails saved in the shared cache, and made by the
     // system's thumbnailers for videos, PDFs and documents.
     bool thumbnailCache = true;
+    // NET-14: the addresses connected to lately, newest first.
+    QStringList recentServers;
     bool thumbnailers = true;
     bool progressWindows = false;
     // DEL-02.

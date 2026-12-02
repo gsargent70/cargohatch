@@ -13,6 +13,19 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### NET-14: network shares (unreleased)
+
+- [ ] File → Connect to Server… with a real Windows or Samba share (a NAS):
+      the login window comes up, a wrong password says so and asks again,
+      the right one opens the share.
+- [ ] Ctrl+L, type `sftp://you@another-computer/`: a server not seen before
+      asks whether to trust it; then its files show.
+- [ ] The share is in the folder tree with the drives; Eject Drive on it
+      disconnects it.
+- [ ] A share already connected in another file manager opens at once.
+- [ ] An address of a server that's off: after three tries it gives up and
+      says so.
+
 ### VIEW-10: thumbnails from the shared cache (unreleased)
 
 - [ ] Ctrl+6 in a big Pictures folder: the first time builds them, the next

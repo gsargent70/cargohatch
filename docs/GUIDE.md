@@ -755,6 +755,26 @@ expand it, to mount it and see its files; it then works like a drive, if a
 slow one. Right-click it and choose **Eject Drive**, or use **Go → Eject
 This Drive** from inside it, before unplugging it.
 
+### Network shares
+
+Type a share's address in the location bar (Ctrl+L), or use **File →
+Connect to Server…**, which also lists the addresses used lately:
+
+- `smb://nas/photos` for a Windows or Samba share (with the `gvfs-smb`
+  package), `sftp://me@server/home/me` for a computer you can reach by SSH,
+  `ftp://` and `ftps://`, `dav://` and `davs://` (WebDAV), `nfs://`, and
+  `afp://`.
+
+CargoHatch connects through gio, as other file managers do, and opens the
+share's folder. If it needs a login, a window asks for the user, the
+password and, for Windows shares, the domain; if the login doesn't work
+it says so and asks again, up to three times. A server it hasn't seen
+before may ask whether to trust it. Once connected, the share is in the
+folder tree with the drives, and works like a folder, if a slower one;
+**Eject Drive** on it, or **Go → Eject This Drive** from inside it,
+disconnects it. A share connected already, by CargoHatch or another
+program, opens straight away.
+
 ### Ejecting drives
 
 To take out a USB stick or another drive, right-click it in the folder

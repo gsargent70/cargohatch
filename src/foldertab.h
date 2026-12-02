@@ -306,6 +306,8 @@ signals:
     void openSelectionRequested();
     // Files inside an archive to be taken out and opened (ARC-10).
     void openFromArchiveRequested(const QStringList &paths);
+    // NET-14: a share's address was typed; the window connects to it.
+    void remoteRequested(const QString &uri);
     // ARC-03: items in this archive folder to be renamed, by name, old to
     // new, all at once. Renaming inside an archive writes it again, so it's
     // done as an operation with a progress window, not here.
