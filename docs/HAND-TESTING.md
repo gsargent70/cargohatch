@@ -13,6 +13,19 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FCMD-19, FCMD-22: Open With, and several files in one window (unreleased)
+
+- [ ] Select ten photos and press Enter: they open in one image viewer
+      window (imv), not ten.
+- [ ] Right-click a PDF → Open With: the applications match what other
+      file managers offer, the default first, with icons. Pick another and
+      it opens there.
+- [ ] Right-click a text file → Open With → Open With…: type "lib", pick
+      LibreOffice Writer, tick Always open… and Open. It opens there, and
+      `xdg-mime query default text/plain` now says LibreOffice Writer (set
+      it back with `xdg-mime default nvim.desktop text/plain`).
+- [ ] Open With Neovim on a text file: it opens in a terminal.
+
 ### FCMD-02: new files (unreleased)
 
 - [ ] Shift+F7: a text file appears, picked out, with its name ready to

@@ -1,4 +1,5 @@
 #include "foldertab.h"
+#include "applications.h"
 #include "archives.h"
 #include "imageviewer.h"
 
@@ -650,6 +651,24 @@ void FolderTab::setOpener(Opener o) {
 
 bool FolderTab::openFile(const QString &path) {
     return opener ? opener(path) : QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+}
+
+void FolderTab::openFiles(const QStringList &files, QStringList *failed) {
+    if (opener || files.size() < 2) {
+        for (const QString &file : files)
+            if (!openFile(file))
+                *failed << QFileInfo(file).fileName();
+        return;
+    }
+    for (const auto &[app, group] : Applications::byDefaultApp(files)) {
+        if (app.isValid() && app.takesMany() && group.size() > 1) {
+            if (Applications::launch(app, group))
+                continue;
+        }
+        for (const QString &file : group)
+            if (!openFile(file))
+                *failed << QFileInfo(file).fileName();
+    }
 }
 
 void FolderTab::activate(const QModelIndex &index) {

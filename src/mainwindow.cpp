@@ -58,6 +58,7 @@
 #include "operationrunner.h"
 #include "propertiesdialog.h"
 #include "checksumdialog.h"
+#include "openwithdialog.h"
 #include "selectpattern.h"
 #include "foldertab.h"
 #include "foldertree.h"
@@ -650,6 +651,7 @@ void MainWindow::createActions() {
                             [this] { openInNewTab(); });
     m_openInOtherSide = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_Return), QKeySequence(Qt::SHIFT | Qt::Key_Enter)},
                                [this] { openInOtherSide(); });
+    m_openWith = action(m_fileMenu, {}, [this] { chooseApplication(); });
     m_openTerminal = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F4)}, [this] { openTerminal(); });
     m_fileMenu->addSeparator();
     m_createFolder = action(m_fileMenu, {QKeySequence(Qt::Key_F7)}, [this] { createFolder(); });
@@ -1958,6 +1960,7 @@ void MainWindow::updateChrome() {
     m_extractMenu->setEnabled(selected);
     m_createArchive->setEnabled(selected && !tab->isInArchive());
     m_checksums->setEnabled(selected && !tab->isInArchive());
+    m_openWith->setEnabled(selected && !tab->isInArchive());
     m_extractToOther->setEnabled(m_dual);
     updateTransferActions();
     m_rename->setEnabled(items);
@@ -2143,6 +2146,7 @@ void MainWindow::retranslate() {
     m_openInNewTab->setText(tr("Open in New Tab"));
     m_openInOtherSide->setText(tr("Open on Other Side"));
     m_openTerminal->setText(tr("Open Terminal Here"));
+    m_openWith->setText(tr("Open With…"));
     m_createFolder->setText(tr("Create Folder…"));
     m_newFileMenu->setTitle(tr("New File"));
     m_newTextFile->setText(tr("Empty Text File"));
@@ -2928,6 +2932,7 @@ void MainWindow::openSelection(FolderTab *tab) {
     }
     QStringList failed;
     QStringList folders;
+    QStringList files;
     QStringList inArchive;
     for (const QString &path : paths) {
         if (tab->isInArchive()) {
@@ -2940,10 +2945,11 @@ void MainWindow::openSelection(FolderTab *tab) {
                 inArchive << path;
         } else if (QFileInfo(path).isDir()) {
             folders << path;
-        } else if (!FolderTab::openFile(path)) {
-            failed << QFileInfo(path).fileName();
+        } else {
+            files << path;
         }
     }
+    FolderTab::openFiles(files, &failed);
     if (!inArchive.isEmpty())
         openFromArchive(tab, inArchive);
     // The folders in order after the tab, showing the first of them.
@@ -4411,6 +4417,23 @@ QMenu *MainWindow::contextMenu(bool onItems) {
     const bool one = paths.size() == 1;
     const bool folder = one && QFileInfo(paths.first()).isDir();
     QPointer<FolderTab> guard = tab;
+    // FCMD-19: the applications for every selected file, default first.
+    auto addOpenWith = [this, menu, tab, paths] {
+        if (tab->isInArchive() || !std::all_of(paths.cbegin(), paths.cend(), [](const QString &p) { return QFileInfo(p).isFile(); }))
+            return;
+        QMenu *with = menu->addMenu(tr("Open With"));
+        const QList<Applications::App> apps = Applications::forFiles(paths);
+        for (int i = 0; i < apps.size() && i < 15; ++i) {
+            const Applications::App app = apps.at(i);
+            QString name = app.name;
+            name.replace('&', "&&");
+            QAction *a = with->addAction(QIcon::fromTheme(app.icon), i == 0 ? tr("%1 (default)").arg(name) : name);
+            connect(a, &QAction::triggered, this, [this, app, paths] { openWith(app, paths); });
+        }
+        if (!apps.isEmpty())
+            with->addSeparator();
+        with->addAction(m_openWith);
+    };
     if (!one) {
         QAction *open = menu->addAction(tr("Open"));
         connect(open, &QAction::triggered, this, [this, guard] {
@@ -4418,6 +4441,7 @@ QMenu *MainWindow::contextMenu(bool onItems) {
                 openSelection(guard);
         });
         menu->setDefaultAction(open);
+        addOpenWith();
         menu->addSeparator();
     }
     if (one) {
@@ -4429,6 +4453,7 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         });
         // Double-clicking does the same, so it stands out.
         menu->setDefaultAction(open);
+        addOpenWith();
         if (folder) {
             menu->addAction(m_openInNewTab);
             menu->addAction(m_openInOtherSide);
@@ -4481,6 +4506,46 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         menu->addAction(m_checksums);
     connect(menu->addAction(m_properties->text()), &QAction::triggered, this, [this, paths] { showProperties(paths); });
     return menu;
+}
+
+bool MainWindow::openWith(const Applications::App &app, const QStringList &files) {
+    QString error;
+    if (!Applications::launch(app, files, &error)) {
+        activeTab()->showError(error);
+        return false;
+    }
+    return true;
+}
+
+bool MainWindow::chooseApplication(const std::function<void(OpenWithDialog *)> &dialogReady) {
+    FolderTab *tab = activeTab();
+    QStringList files;
+    for (const QString &path : tab->selectedPaths())
+        if (QFileInfo(path).isFile())
+            files << path;
+    if (tab->isInArchive() || files.isEmpty()) {
+        tab->showError(tab->isInArchive() ? tr("Open files inside archives with Enter; Open With needs them on the drive.")
+                                          : tr("Select the files to open."));
+        return false;
+    }
+    // The files' one type, or empty when they're of several.
+    QString type;
+    const QMimeDatabase mimes;
+    for (const QString &file : std::as_const(files)) {
+        const QString t = mimes.mimeTypeForFile(file).name();
+        type = type.isNull() || type == t ? t : QStringLiteral("");
+    }
+    OpenWithDialog dialog(files, type, this);
+    if (dialogReady)
+        QTimer::singleShot(0, &dialog, [&dialog, &dialogReady] { dialogReady(&dialog); });
+    if (dialog.exec() != QDialog::Accepted || !dialog.chosen().isValid())
+        return false;
+    if (dialog.makeDefault()) {
+        QString error;
+        if (!Applications::setDefault(dialog.chosen().id, type, &error))
+            tab->showError(error);
+    }
+    return openWith(dialog.chosen(), files);
 }
 
 ChecksumDialog *MainWindow::showChecksums() {

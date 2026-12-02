@@ -367,7 +367,14 @@ the command line, which suits one started from a key binding or a launcher.
 - **File → Open** (Enter) opens every selected item: files in the
   applications set up for them, folders in new tabs after the current one.
   It asks first if that's more than ten items. A double-click opens the item
-  you click.
+  you click. Files of one kind open together in one window of their
+  application when it takes several at once, so ten photos open in one
+  image viewer rather than ten.
+- **Open With** on the right-click menu of files lists the applications
+  that open them, the default first; **File → Open With…** opens a window
+  with every application, to find one by typing part of its name. Tick
+  **Always open … files with it** there to make it the default for that
+  kind of file, for the whole desktop.
 - **File → Open in New Tab** (Ctrl+Enter) opens a folder in a new tab on
   this side, and **Open on Other Side** (Shift+Enter) on the other.
 

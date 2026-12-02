@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QMainWindow>
+
+#include "applications.h"
 #include <QPointer>
 
 #include "favoritesbar.h"
@@ -208,6 +210,12 @@ public slots:
     // FCMD-13: opens a Properties window for `paths`, or for the selection
     // (the folder itself if nothing is selected).
     class PropertiesDialog *showProperties(QStringList paths = {});
+    // FCMD-19: opens the selected files in `app`; false, saying why, if it
+    // couldn't be started.
+    bool openWith(const Applications::App &app, const QStringList &files);
+    // FCMD-19: asks which application to open the selected files with;
+    // `dialogReady`, for tests, can answer the window.
+    bool chooseApplication(const std::function<void(class OpenWithDialog *)> &dialogReady = {});
     // FCMD-09: opens the Checksums window for the selected files; null,
     // saying why, if there are none.
     class ChecksumDialog *showChecksums();
@@ -508,6 +516,7 @@ private:
     QAction *m_createArchive = nullptr;
     QAction *m_properties = nullptr;
     QAction *m_checksums = nullptr;
+    QAction *m_openWith = nullptr;
     QAction *m_newTextFile = nullptr;
     QMenu *m_newFileMenu = nullptr;
     QAction *m_addUpFolders = nullptr;

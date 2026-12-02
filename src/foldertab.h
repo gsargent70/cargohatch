@@ -115,6 +115,10 @@ public:
     // How files are opened in their applications; for tests, which mustn't
     // start any. True if it could be asked.
     using Opener = std::function<bool(const QString &path)>;
+    // FCMD-22: opens files in their default applications, each kind in
+    // one window where its application takes several files; the names of
+    // any that couldn't be opened go in `failed`.
+    static void openFiles(const QStringList &files, QStringList *failed);
     static void setOpener(Opener opener);
     // Asked first when a file is opened, with its type; true if it saw to
     // it, such as a picture shown in the image viewer (VWR-02).

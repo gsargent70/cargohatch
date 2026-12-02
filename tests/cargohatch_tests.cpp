@@ -83,6 +83,8 @@
 #include "foldersize.h"
 #include "attributes.h"
 #include "checksumdialog.h"
+#include "openwithdialog.h"
+#include "applications.h"
 #include <QDateTimeEdit>
 #include "renamedelegate.h"
 #include "replacedialog.h"
@@ -167,6 +169,64 @@ static bool makeArchive(const QString &path, const char *format, const QList<QPa
     archive_write_free(a);
     return ok;
 }
+
+// Made-up applications in a data folder of their own, and a config
+// folder for mimeapps.list; what would be started is caught.
+namespace {
+
+void writeFile(const QString &path, const QByteArray &data)
+{
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    file.write(data);
+}
+
+struct FakeApps {
+    QTemporaryDir data, config;
+    QList<QPair<QStringList, QString>> started;
+    FakeApps()
+    {
+        QDir().mkpath(data.path() + "/applications/kde");
+        writeFile(data.path() + "/applications/viewer.desktop",
+              "[Desktop Entry]\nType=Application\nName=Viewer\nName[de]=Betrachter\nExec=viewer --new %F\n"
+              "MimeType=image/png;image/jpeg;\nIcon=viewer\n");
+        writeFile(data.path() + "/applications/single.desktop",
+              "[Desktop Entry]\nType=Application\nName=Single\nExec=\"single tool\" --open %f\n"
+              "MimeType=image/png;text/plain;\n");
+        writeFile(data.path() + "/applications/web.desktop",
+              "[Desktop Entry]\nType=Application\nName=Web\nExec=web %U\nMimeType=text/html;image/png;\n");
+        writeFile(data.path() + "/applications/editor.desktop",
+              "[Desktop Entry]\nType=Application\nName=Editor\nExec=vim %F\nTerminal=true\nMimeType=text/plain;\n");
+        writeFile(data.path() + "/applications/gone.desktop",
+              "[Desktop Entry]\nType=Application\nName=Gone\nExec=gone %f\nHidden=true\nMimeType=image/png;\n");
+        writeFile(data.path() + "/applications/quiet.desktop",
+              "[Desktop Entry]\nType=Application\nName=Quiet\nExec=quiet %f\nNoDisplay=true\nMimeType=image/png;\n");
+        writeFile(data.path() + "/applications/kde/tool.desktop",
+              "[Desktop Entry]\nType=Application\nName=Tool\nExec=tool %f\n");
+        writeFile(config.path() + "/mimeapps.list",
+              "[Added Associations]\ntext/plain=viewer.desktop;\n\n[Default Applications]\nimage/png=single.desktop;\n");
+        Applications::setFolders({data.path()}, config.path());
+        Applications::setLauncher([this](const QStringList &command, const QString &folder) {
+            started.append({command, folder});
+            return true;
+        });
+    }
+    ~FakeApps()
+    {
+        Applications::setFolders({}, {});
+        Applications::setLauncher({});
+    }
+};
+
+QStringList idsOf(const QList<Applications::App> &apps)
+{
+    QStringList ids;
+    for (const auto &app : apps)
+        ids << app.id;
+    return ids;
+}
+
+} // namespace
 
 class CargoHatchTests : public QObject {
     Q_OBJECT
@@ -8442,6 +8502,107 @@ private slots:
         qputenv("XDG_CACHE_HOME", before);
     }
 
+    void applicationsOpenFiles()
+    {
+        FakeApps apps;
+        QCOMPARE(idsOf(Applications::all()), QStringList({"editor.desktop", "single.desktop", "kde-tool.desktop", "viewer.desktop", "web.desktop"}));
+        QCOMPARE(Applications::byId("viewer.desktop").name, QString("Viewer"));
+        QVERIFY(!Applications::byId("gone.desktop").isValid());
+        // The default first, then by name; hidden-from-menus ones still open files.
+        QCOMPARE(idsOf(Applications::forType("image/png")),
+                 QStringList({"single.desktop", "quiet.desktop", "viewer.desktop", "web.desktop"}));
+        QCOMPARE(Applications::defaultFor("image/png").id, QString("single.desktop"));
+        // Added associations count; a CSV is plain text too.
+        QVERIFY(idsOf(Applications::forType("text/csv")).contains("viewer.desktop"));
+        QVERIFY(idsOf(Applications::forType("text/csv")).contains("editor.desktop"));
+
+        QTemporaryDir dir;
+        const QString a = dir.path() + "/a b.png", b = dir.path() + "/c.png", t = dir.path() + "/n.txt";
+        write(a, "x");
+        write(b, "y");
+        write(t, "z");
+        QCOMPARE(idsOf(Applications::forFiles({a, t})), QStringList({"single.desktop", "viewer.desktop"}));
+        // One file at a time, quoted program name kept whole.
+        const Applications::App single = Applications::byId("single.desktop");
+        QCOMPARE(Applications::commands(single, {a, b}),
+                 QList<QStringList>({{"single tool", "--open", a}, {"single tool", "--open", b}}));
+        QCOMPARE(Applications::commands(Applications::byId("viewer.desktop"), {a, b}),
+                 QList<QStringList>({{"viewer", "--new", a, b}}));
+        QCOMPARE(Applications::commands(Applications::byId("web.desktop"), {a}),
+                 QList<QStringList>({{"web", QUrl::fromLocalFile(a).toString(QUrl::FullyEncoded)}}));
+        QVERIFY(Applications::commands(Applications::byId("web.desktop"), {a}).first().last().contains("a%20b.png"));
+        // Terminal ones go through the terminal.
+        QVERIFY(Applications::launch(Applications::byId("editor.desktop"), {t}));
+        QCOMPARE(apps.started.last().first, QStringList({"xdg-terminal-exec", "vim", t}));
+        QCOMPARE(apps.started.last().second, dir.path());
+
+        // Grouped by default application.
+        const auto groups = Applications::byDefaultApp({a, t, b});
+        QCOMPARE(groups.size(), 2);
+        QCOMPARE(groups.at(0).first.id, QString("single.desktop"));
+        QCOMPARE(groups.at(0).second, QStringList({a, b}));
+
+        // Setting a default keeps the rest of the file.
+        QVERIFY(Applications::setDefault("viewer.desktop", "image/png"));
+        QVERIFY(Applications::setDefault("editor.desktop", "text/html"));
+        QCOMPARE(Applications::defaultFor("image/png").id, QString("viewer.desktop"));
+        const QString list = QString::fromUtf8(read(apps.config.path() + "/mimeapps.list"));
+        QVERIFY(list.contains("[Added Associations]\ntext/plain=viewer.desktop;"));
+        QVERIFY(list.contains("image/png=viewer.desktop;\ntext/html=editor.desktop;"));
+        QCOMPARE(list.count("[Default Applications]"), 1);
+    }
+
+    void windowsOpenWith()
+    {
+        FakeApps apps;
+        QVERIFY(Applications::setDefault("viewer.desktop", "image/png"));
+        QTemporaryDir dir;
+        write(dir.path() + "/a.png", "x");
+        write(dir.path() + "/b.png", "y");
+        write(dir.path() + "/c.txt", "z");
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+        tab->selectNames({"a.png", "b.png"});
+        QTRY_COMPARE(tab->selectedCount(), 2);
+        // FCMD-22: both pictures in one window of their application.
+        w.openSelection(tab);
+        QCOMPARE(apps.started.size(), 1);
+        QCOMPARE(apps.started.first().first.mid(0, 2), QStringList({"viewer", "--new"}));
+        QCOMPARE(apps.started.first().first.size(), 4);
+        apps.started.clear();
+        // Open With lists the applications, the default first.
+        QMenu *menu = w.contextMenu(true);
+        QMenu *with = nullptr;
+        for (QAction *a : menu->actions())
+            if (a->menu() && a->text() == "Open With")
+                with = a->menu();
+        QVERIFY(with);
+        QVERIFY(menuEntry(with, "Viewer (default)"));
+        QAction *web = menuEntry(with, "Web");
+        QVERIFY(web);
+        QVERIFY(menuEntry(with, "Open With…"));
+        web->trigger();
+        delete menu;
+        QCOMPARE(apps.started.size(), 1);
+        QCOMPARE(apps.started.first().first.first(), QString("web"));
+        apps.started.clear();
+        // Any application, made the default.
+        tab->selectNames({"c.txt"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        QVERIFY(w.chooseApplication([](OpenWithDialog *dialog) {
+            QTest::keyClicks(dialog->filter(), "sing");
+            QVERIFY(dialog->defaultChoice());
+            dialog->defaultChoice()->setChecked(true);
+            dialog->accept();
+        }));
+        QCOMPARE(apps.started.first().first.first(), QString("single tool"));
+        QCOMPARE(Applications::defaultFor("text/plain").id, QString("single.desktop"));
+        QVERIFY(!w.chooseApplication([](OpenWithDialog *dialog) { dialog->reject(); }));
+    }
+
     void windowsSendFilesByEmail()
     {
         QTemporaryDir dir;
@@ -9885,7 +10046,7 @@ private slots:
             QVERIFY2(entries(w, {"Settings"}).contains(name), qPrintable(name));
         QVERIFY(!entries(w, {"Edit"}).contains("Delete Options"));
         QVERIFY(!entries(w, {"Go"}).contains("Path Completion"));
-        QCOMPARE(entries(w, {"File"}).mid(0, 4), QStringList({"Open", "Open in New Tab", "Open on Other Side", "Open Terminal Here"}));
+        QCOMPARE(entries(w, {"File"}).mid(0, 5), QStringList({"Open", "Open in New Tab", "Open on Other Side", "Open With…", "Open Terminal Here"}));
         QVERIFY(entries(w, {"File"}).contains("Move to Trash"));
         QVERIFY(entries(w, {"Favourites"}).contains("Folder Aliases"));
 
