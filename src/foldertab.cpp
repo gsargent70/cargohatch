@@ -308,6 +308,18 @@ bool FolderTab::openPath(const QString &path) {
     return navigate(path, true);
 }
 
+bool FolderTab::reveal(const QString &path) {
+    const QFileInfo item(path);
+    const QString folder = item.absolutePath();
+    if (redirectIfLocked(folder, folder))
+        return false;
+    if (!navigate(folder, true))
+        return false;
+    m_selectWhenLoaded.clear();
+    m_pendingSelection = {item.fileName()};
+    return true;
+}
+
 bool FolderTab::redirectIfLocked(const QString &rawPath, const QString &sent) {
     if (m_lock != Lock::Locked && m_lock != Lock::Reuse)
         return false;

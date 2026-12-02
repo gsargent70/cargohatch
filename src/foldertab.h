@@ -255,6 +255,9 @@ public slots:
     // Returns false, and says why in the status text, if the path isn't a
     // readable folder.
     bool openPath(const QString &path);
+    // NAV-13: goes to the folder `path` is in and picks it out, file or
+    // folder.
+    bool reveal(const QString &path);
     bool goBack(int steps = 1);
     bool goForward(int steps = 1);
     void goUp();

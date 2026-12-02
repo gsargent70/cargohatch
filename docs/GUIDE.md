@@ -381,13 +381,18 @@ the command line, which suits one started from a key binding or a launcher.
 ### Back, forward and up
 
 - **Go → Back** (Alt+Left) and **Forward** (Alt+Right), or the mouse's side
-  buttons. Hold the back or forward button, or click its arrow, for the list
-  of folders you went through.
+  buttons anywhere in the window. Hold the back or forward button, or click
+  its arrow, for the list of folders you went through. Turn on **Settings →
+  Shift+Mouse Wheel Goes Back and Forward** to go back by rolling the wheel
+  up with Shift held, and forward by rolling it down.
 - **Go → Up** (Alt+Up, or Backspace) goes to the folder above. The cursor
   lands on the folder you came from, framed in the accent colour, so you can
   see where you were.
 - **Go → Root** (Ctrl+\\) goes to the top of the drive the folder is on, and
   from there to `/`.
+- **Go → Go to Link Target** (Ctrl+Shift+G), with a link selected, goes to
+  the folder of what the link points to and picks it out there, whether it's
+  a file or a folder.
 
 ### The location bar
 

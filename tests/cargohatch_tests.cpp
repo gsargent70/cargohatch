@@ -8767,6 +8767,91 @@ private slots:
         dialog->close();
     }
 
+    void windowsGoToLinkTargets()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/real/inner");
+        QDir().mkpath(base + "/links");
+        write(base + "/real/file.txt", "x");
+        QVERIFY(QFile::link(base + "/real/file.txt", base + "/links/to-file"));
+        QVERIFY(QFile::link("../real/inner", base + "/links/to-folder"));
+        QVERIFY(QFile::link(base + "/nowhere", base + "/links/broken"));
+        write(base + "/links/plain.txt", "p");
+        MainWindow w(base + "/links");
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 4);
+        tab->selectNames({"plain.txt"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        QVERIFY(!w.goToLinkTarget());
+        QVERIFY(tab->statusText().contains("Select a link"));
+        tab->selectNames({"broken"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        QVERIFY(!w.goToLinkTarget());
+        QVERIFY(tab->statusText().contains("isn't there"));
+        tab->selectNames({"to-file"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        QVERIFY(w.goToLinkTarget());
+        QTRY_COMPARE(tab->currentPath(), base + "/real");
+        QTRY_COMPARE(tab->selectedPaths(), QStringList({base + "/real/file.txt"}));
+        // A folder: its parent, with it picked out rather than gone into.
+        tab->goBack();
+        QTRY_COMPARE(tab->currentPath(), base + "/links");
+        QTRY_COMPARE(tab->itemCount(), 4);
+        tab->selectNames({"to-folder"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        QVERIFY(w.goToLinkTarget());
+        QTRY_COMPARE(tab->currentPath(), base + "/real");
+        QTRY_COMPARE(tab->selectedPaths(), QStringList({base + "/real/inner"}));
+    }
+
+    void windowsMouseGoesBackAndForward()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/one");
+        QDir().mkpath(base + "/two");
+        MainWindow w(base + "/one");
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->currentPath(), base + "/one");
+        tab->openPath(base + "/two");
+        QTRY_COMPARE(tab->currentPath(), base + "/two");
+        // The side button over the location bar, not just the list.
+        QWidget *bar = tab->breadcrumb();
+        const QPointF at(5, 5);
+        QMouseEvent back(QEvent::MouseButtonPress, at, bar->mapToGlobal(at), Qt::BackButton, Qt::BackButton, Qt::NoModifier);
+        QApplication::sendEvent(bar, &back);
+        QTRY_COMPARE(tab->currentPath(), base + "/one");
+        QMouseEvent forward(QEvent::MouseButtonPress, at, bar->mapToGlobal(at), Qt::ForwardButton, Qt::ForwardButton, Qt::NoModifier);
+        QApplication::sendEvent(bar, &forward);
+        QTRY_COMPARE(tab->currentPath(), base + "/two");
+        // Shift+wheel only once it's turned on.
+        QWidget *list = tab->fileView()->viewport();
+        auto wheel = [&](int delta) {
+            QWheelEvent event(at, list->mapToGlobal(at), {}, QPoint(0, delta), Qt::NoButton, Qt::ShiftModifier,
+                              Qt::NoScrollPhase, false);
+            QApplication::sendEvent(list, &event);
+        };
+        wheel(120);
+        QTest::qWait(100);
+        QCOMPARE(tab->currentPath(), base + "/two");
+        TabOptions options = w.tabOptions();
+        options.shiftWheelHistory = true;
+        w.setTabOptions(options);
+        // Touchpad steps add up to a notch.
+        wheel(60);
+        QTest::qWait(50);
+        QCOMPARE(tab->currentPath(), base + "/two");
+        wheel(60);
+        QTRY_COMPARE(tab->currentPath(), base + "/one");
+        wheel(-120);
+        QTRY_COMPARE(tab->currentPath(), base + "/two");
+    }
+
     void windowsSendFilesByEmail()
     {
         QTemporaryDir dir;

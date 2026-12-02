@@ -22,6 +22,9 @@
 - Go → Trash… shows what's in the trash, with where each item came from
   and when, to put back or delete for good; File → Empty Trash… empties it.
   It's the desktop's own trash, including the trash on other drives.
+- Go → Go to Link Target (Ctrl+Shift+G) goes to what a link points to.
+- The mouse's back and forward buttons work anywhere in the window, and
+  Shift with the wheel can go back and forward too (in Settings).
 - File → Checksums… works out SHA-256, MD5 and other checksums of the
   selected files. Paste the checksum a website gives to see whether your
   download matches it, or copy them as `sha256sum` lines.

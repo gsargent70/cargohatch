@@ -900,6 +900,7 @@ void MainWindow::createActions() {
     m_root = action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::Key_Backslash)}, [this] { activeTab()->goRoot(); });
     m_editPath = action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::Key_L), QKeySequence(Qt::ALT | Qt::Key_D)},
                         [this] { activeTab()->editPath(); });
+    m_goToTarget = action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_G)}, [this] { goToLinkTarget(); });
     m_goMenu->addSeparator();
     // Plain Tab is handled in eventFilter so it only switches sides from the
     // file list; this entry shows the key in the menu.
@@ -1124,6 +1125,7 @@ void MainWindow::createActions() {
     choice(m_completionMenu, &TabOptions::completeOnArrows, QT_TR_NOOP("Only When an Arrow Key Is Pressed"));
     choice(m_completionMenu, &TabOptions::completeLocalOnly, QT_TR_NOOP("Local Drives Only"));
     choice(m_settingsMenu, &TabOptions::autoFolderSizes, QT_TR_NOOP("Add Up Folder Sizes Automatically"));
+    choice(m_settingsMenu, &TabOptions::shiftWheelHistory, QT_TR_NOOP("Shift+Mouse Wheel Goes Back and Forward"));
     m_settingsMenu->addSeparator();
     m_tabSettingsMenu = m_settingsMenu->addMenu(QString());
     m_optNewTabButton = option(m_tabSettingsMenu, &TabOptions::newTabButton);
@@ -2092,6 +2094,30 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
         const int side = sideOf(widget);
         if (side >= 0)
             activateSide(side);
+        // NAV-14: the mouse's side buttons, anywhere in the window.
+        const Qt::MouseButton button = static_cast<QMouseEvent *>(event)->button();
+        if (button == Qt::BackButton || button == Qt::ForwardButton) {
+            if (button == Qt::BackButton)
+                activeTab()->goBack();
+            else
+                activeTab()->goForward();
+            return true;
+        }
+    } else if (event->type() == QEvent::Wheel && m_options.shiftWheelHistory && sideOf(widget) >= 0 &&
+               (static_cast<QWheelEvent *>(event)->modifiers() & ~Qt::KeypadModifier) == Qt::ShiftModifier) {
+        // A notch at a time; touchpads send many small steps.
+        auto *wheel = static_cast<QWheelEvent *>(event);
+        m_wheelHistory += wheel->angleDelta().y() != 0 ? wheel->angleDelta().y() : wheel->angleDelta().x();
+        while (qAbs(m_wheelHistory) >= 120) {
+            if (m_wheelHistory > 0) {
+                activeTab()->goBack();
+                m_wheelHistory -= 120;
+            } else {
+                activeTab()->goForward();
+                m_wheelHistory += 120;
+            }
+        }
+        return true;
     } else if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->text() == QStringLiteral("?") &&
                qobject_cast<QAbstractItemView *>(widget) && !qobject_cast<FolderTreeView *>(widget) && sideOf(widget) >= 0) {
         // Read from the typed text, so it is ? on any keyboard layout.
@@ -2274,6 +2300,7 @@ void MainWindow::retranslate() {
     m_focusPrevious->setText(tr("Previous Part of the Window"));
     m_ejectDrive->setText(tr("Eject This Drive"));
     m_showTrash->setText(tr("Trash…"));
+    m_goToTarget->setText(tr("Go to Link Target"));
     m_emptyTrash->setText(tr("Empty Trash…"));
 
     m_tabsMenu->setTitle(tr("&Tabs"));
@@ -4615,6 +4642,22 @@ bool MainWindow::chooseApplication(const std::function<void(OpenWithDialog *)> &
             tab->showError(error);
     }
     return openWith(dialog.chosen(), files);
+}
+
+bool MainWindow::goToLinkTarget() {
+    FolderTab *tab = activeTab();
+    const QStringList paths = tab->selectedPaths();
+    const QFileInfo link(paths.value(0));
+    if (paths.size() != 1 || !link.isSymLink()) {
+        tab->showError(tr("Select a link to go to what it points to."));
+        return false;
+    }
+    const QString target = link.symLinkTarget();
+    if (!QFileInfo::exists(target)) {
+        tab->showError(tr("The link points to %1, which isn't there.").arg(target));
+        return false;
+    }
+    return tab->reveal(target);
 }
 
 TrashDialog *MainWindow::showTrash(bool empty) {

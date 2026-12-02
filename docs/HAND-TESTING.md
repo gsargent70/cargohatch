@@ -13,6 +13,14 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### NAV-13, NAV-14: links and the mouse (unreleased)
+
+- [ ] With a mouse that has side buttons: back and forward over the folder
+      tree, the location bar and the viewer pane, not just the list.
+- [ ] Turn on Shift+Mouse Wheel Goes Back and Forward, and try it with a
+      wheel and with a touchpad: one notch is one step, and it isn't jumpy.
+- [ ] Ctrl+Shift+G on a link in ~/.config or /usr/lib (lots of links there).
+
 ### DEL-05, DEL-06: the trash (unreleased)
 
 - [ ] Go → Trash…: it lists what Nautilus (or `gio trash --list`) shows,

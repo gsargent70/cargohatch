@@ -193,6 +193,8 @@ struct TabOptions {
     // FCMD-10: folders in the list are added up without asking (not on
     // network drives).
     bool autoFolderSizes = false;
+    // NAV-14: Shift with the mouse wheel goes back and forward.
+    bool shiftWheelHistory = false;
     bool imageViewerEnlarge = false;
     // VWR-08: "extensions: command" lines, and whether ImageMagick reads
     // the pictures nothing else can.
