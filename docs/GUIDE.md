@@ -1276,4 +1276,18 @@ Start it from the app launcher, or from a terminal:
 - `cargohatch` opens the window you last closed.
 - `cargohatch ~/Pictures` opens a folder; `cargohatch ~/Pictures/cat.jpg`
   opens its folder with the file selected.
+- `cargohatch ~/Pictures ~/Music` opens a window for each.
 - `cargohatch --layout Work` opens a saved layout.
+
+Only one CargoHatch runs at a time: starting it again, from a terminal or
+the launcher, opens a new window in the one that's running, which keeps the
+settings and the list of closed windows in one place. `--separate` starts
+one of its own instead.
+
+**Settings → Open Folders from Other Programs Here** makes CargoHatch the
+desktop's file manager: folders opened from other programs, such as a
+browser's downloads list or a folder link in an email, open in it. While
+CargoHatch is running, it also answers programs that ask the desktop to
+show a file in its folder (a browser's **Show in Folder**), opening the
+folder with the file picked out, unless another file manager is already
+answering them.

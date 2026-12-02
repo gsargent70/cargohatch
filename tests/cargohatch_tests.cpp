@@ -86,6 +86,7 @@
 #include "openwithdialog.h"
 #include "applications.h"
 #include "trashdialog.h"
+#include "instance.h"
 #include <QDateTimeEdit>
 #include "renamedelegate.h"
 #include "replacedialog.h"
@@ -8850,6 +8851,43 @@ private slots:
         QTRY_COMPARE(tab->currentPath(), base + "/one");
         wheel(-120);
         QTRY_COMPARE(tab->currentPath(), base + "/two");
+    }
+
+    void instanceOpensWhatOthersAsk()
+    {
+        QCOMPARE(Instance::pathOf("file:///tmp/a%20b/c.txt", "/home"), QString("/tmp/a b/c.txt"));
+        QCOMPARE(Instance::pathOf("docs/../x", "/home/me"), QString("/home/me/x"));
+        QCOMPARE(Instance::pathOf("/abs/", "/home/me"), QString("/abs"));
+        QTemporaryDir config;
+        QSettings settings(config.path() + "/c.conf", QSettings::IniFormat);
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/one");
+        QDir().mkpath(base + "/two");
+        write(base + "/two/a.txt", "a");
+        write(base + "/two/b.txt", "b");
+        ListerManager manager(&settings);
+        Instance instance(&manager);
+        // A folder: a window on it.
+        MainWindow *w = instance.open({base + "/one"});
+        QVERIFY(w);
+        QTRY_COMPARE(w->activeTab()->currentPath(), base + "/one");
+        // A file: its folder, with it picked out.
+        w = instance.open({"file://" + base + "/two/a.txt"});
+        QTRY_COMPARE(w->activeTab()->currentPath(), base + "/two");
+        QTRY_COMPARE(w->activeTab()->selectedPaths(), QStringList({base + "/two/a.txt"}));
+        // Show these items: their folder, with all of them picked out.
+        w = instance.showItems({"file://" + base + "/two/a.txt", "file://" + base + "/two/b.txt"});
+        QTRY_COMPARE(w->activeTab()->currentPath(), base + "/two");
+        QTRY_COMPARE(w->activeTab()->selectedPaths().size(), 2);
+        // And their properties.
+        w = instance.showItemProperties({"file://" + base + "/two/b.txt"});
+        auto *properties = w->findChild<PropertiesDialog *>();
+        QVERIFY(properties);
+        QTRY_COMPARE(properties->value("size"), QString("1 bytes"));
+        QCOMPARE(manager.windows().size(), 4);
+        for (MainWindow *window : manager.windows())
+            window->close();
     }
 
     void windowsSendFilesByEmail()

@@ -529,6 +529,7 @@ private:
     QAction *m_openWith = nullptr;
     QAction *m_showTrash = nullptr, *m_emptyTrash = nullptr;
     QAction *m_goToTarget = nullptr;
+    QAction *m_makeDefaultManager = nullptr;
     int m_wheelHistory = 0;
     QMenu *m_makeLinkMenu = nullptr;
     QAction *m_linkSymbolic = nullptr, *m_linkRelative = nullptr, *m_linkHard = nullptr, *m_linkTo = nullptr;

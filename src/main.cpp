@@ -11,6 +11,7 @@
 
 #include "archives.h"
 #include "folderaliases.h"
+#include "instance.h"
 #include "listermanager.h"
 #include "taboptions.h"
 #include "theme.h"
@@ -56,22 +57,37 @@ int main(int argc, char *argv[]) {
     parser.setApplicationDescription(QApplication::translate("main", "A power-user file manager."));
     parser.addHelpOption();
     parser.addVersionOption();
-    parser.addPositionalArgument("folder", QApplication::translate("main", "Folder to open."), "[folder]");
+    parser.addPositionalArgument("folders", QApplication::translate("main", "Folders to open, or files to show in theirs."),
+                                 "[folder…]");
     const QCommandLineOption layoutOption(
         "layout", QApplication::translate("main", "Open the windows saved as layout <name>."), "name");
     parser.addOption(layoutOption);
+    const QCommandLineOption separateOption(
+        "separate", QApplication::translate("main", "Run on its own, even if CargoHatch is already running."));
+    parser.addOption(separateOption);
     parser.process(app);
 
-    const QStringList args = parser.positionalArguments();
+    // NAV-16: paths as the running CargoHatch would see them, then handed
+    // to it if there is one.
+    QStringList args;
+    for (const QString &arg : parser.positionalArguments())
+        args << Instance::pathOf(arg, QDir::currentPath());
+    const bool separate = parser.isSet(separateOption) || parser.isSet(layoutOption);
+    if (!separate && Instance::forward(args))
+        return 0;
     FolderAliases::setUser(TabOptions::load(settings).aliases);
     // Files taken out of archives to be opened, from earlier days (ARC-10).
     Archives::tidyPrivateFolders();
     ListerManager listers(&settings);
+    Instance instance(&listers);
+    if (!separate)
+        instance.serve();
     // The remembered window comes back as it was; a folder given on the
-    // command line opens in its active tab.
+    // command line opens in its active tab, and any more in windows of
+    // their own.
     QString folder;
     if (!args.isEmpty()) {
-        const QFileInfo info(FolderAliases::expand(args.first(), QDir::currentPath()));
+        const QFileInfo info(args.first());
         folder = info.exists() ? info.canonicalFilePath() : args.first();
     }
     const QString layout = parser.value(layoutOption);
@@ -80,6 +96,8 @@ int main(int argc, char *argv[]) {
             qWarning().noquote() << QApplication::translate("main", "There is no layout called “%1”.").arg(layout);
         listers.openDefault(folder);
     }
+    for (int i = 1; i < args.size(); ++i)
+        listers.openDefault(args.at(i));
 
     return app.exec();
 }

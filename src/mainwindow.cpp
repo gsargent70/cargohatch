@@ -1126,6 +1126,18 @@ void MainWindow::createActions() {
     choice(m_completionMenu, &TabOptions::completeLocalOnly, QT_TR_NOOP("Local Drives Only"));
     choice(m_settingsMenu, &TabOptions::autoFolderSizes, QT_TR_NOOP("Add Up Folder Sizes Automatically"));
     choice(m_settingsMenu, &TabOptions::shiftWheelHistory, QT_TR_NOOP("Shift+Mouse Wheel Goes Back and Forward"));
+    // NAV-16: folders opened anywhere on the desktop open here.
+    m_makeDefaultManager = action(m_settingsMenu, {}, [this] {
+        QString error;
+        if (Applications::setDefault(QStringLiteral("cargohatch.desktop"), QStringLiteral("inode/directory"), &error))
+            showBriefly(tr("Folders now open in CargoHatch."));
+        else
+            activeTab()->showError(error);
+    });
+    connect(m_settingsMenu, &QMenu::aboutToShow, this, [this] {
+        m_makeDefaultManager->setEnabled(Applications::defaultFor(QStringLiteral("inode/directory")).id !=
+                                         QLatin1String("cargohatch.desktop"));
+    });
     m_settingsMenu->addSeparator();
     m_tabSettingsMenu = m_settingsMenu->addMenu(QString());
     m_optNewTabButton = option(m_tabSettingsMenu, &TabOptions::newTabButton);
@@ -2301,6 +2313,7 @@ void MainWindow::retranslate() {
     m_ejectDrive->setText(tr("Eject This Drive"));
     m_showTrash->setText(tr("Trash…"));
     m_goToTarget->setText(tr("Go to Link Target"));
+    m_makeDefaultManager->setText(tr("Open Folders from Other Programs Here"));
     m_emptyTrash->setText(tr("Empty Trash…"));
 
     m_tabsMenu->setTitle(tr("&Tabs"));

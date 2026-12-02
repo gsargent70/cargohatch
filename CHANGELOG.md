@@ -25,6 +25,10 @@
 - Go → Go to Link Target (Ctrl+Shift+G) goes to what a link points to.
 - The mouse's back and forward buttons work anywhere in the window, and
   Shift with the wheel can go back and forward too (in Settings).
+- Only one CargoHatch runs at a time: starting it again opens a window in
+  the running one. Settings → Open Folders from Other Programs Here makes it
+  the desktop's file manager, and a browser's Show in Folder opens it with
+  the file picked out. `--separate` runs a second one on purpose.
 - File → Checksums… works out SHA-256, MD5 and other checksums of the
   selected files. Paste the checksum a website gives to see whether your
   download matches it, or copy them as `sha256sum` lines.

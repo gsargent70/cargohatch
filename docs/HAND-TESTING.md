@@ -13,6 +13,18 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### NAV-16: one CargoHatch, and opening folders from other programs (unreleased)
+
+- [ ] With CargoHatch open, start it again from the launcher and from a
+      terminal (`cargohatch ~/Music`): a new window opens straight away in
+      the running one, and the terminal command returns at once.
+- [ ] Settings → Open Folders from Other Programs Here, then in Chromium's
+      downloads page click Show in folder: CargoHatch opens there with the
+      file picked out. (If Nautilus answers instead, note it.)
+- [ ] Quit CargoHatch and click Show in folder again: what happens (the
+      browser may open its own way, or start CargoHatch).
+- [ ] `xdg-open ~/Documents` opens it in CargoHatch.
+
 ### NAV-13, NAV-14: links and the mouse (unreleased)
 
 - [ ] With a mouse that has side buttons: back and forward over the folder
