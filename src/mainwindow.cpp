@@ -79,6 +79,7 @@
 #include "viewerpane.h"
 #include "utilitypanel.h"
 #include "findpanel.h"
+#include "duplicatespanel.h"
 
 // Choices for switching to a tab files are dragged over (TAB-17), in
 // milliseconds.
@@ -783,6 +784,7 @@ void MainWindow::createActions() {
     m_findPrevious = action(m_editMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F3)}, [this] { activeTab()->findStep(-1); });
     // FIND-01.
     m_findFiles = action(m_editMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F)}, [this] { findFiles(); });
+    m_findDuplicates = action(m_editMenu, {}, [this] { findDuplicates(); });
 
     // View: how the list looks, and how the window is laid out.
     // View modes (VIEW-01), Ctrl+1 to Ctrl+7 in menu order.
@@ -2303,7 +2305,9 @@ void MainWindow::retranslate() {
     m_selectMatching->setText(tr("Select Matching…"));
     m_findNext->setText(tr("Find Next"));
     m_findFiles->setText(tr("Find Files…"));
+    m_findDuplicates->setText(tr("Find Duplicates…"));
     m_utility->setPageTitle(QStringLiteral("find"), tr("Find"));
+    m_utility->setPageTitle(QStringLiteral("duplicates"), tr("Duplicates"));
     m_findPrevious->setText(tr("Find Previous"));
 
     m_viewMenu->setTitle(tr("&View"));
@@ -4192,6 +4196,52 @@ void MainWindow::createUtilityPanel() {
                 panel->forget(gone);
         });
     });
+    createDuplicatesPage();
+}
+
+void MainWindow::createDuplicatesPage() {
+    m_duplicatesPanel = new DuplicatesPanel(m_settings, m_utility);
+    m_utility->addPage(QStringLiteral("duplicates"), m_duplicatesPanel);
+    connect(m_duplicatesPanel, &DuplicatesPanel::openRequested, this, &MainWindow::openFound);
+    connect(m_duplicatesPanel, &DuplicatesPanel::revealRequested, this, [this](const QString &path) {
+        if (FolderTab *tab = activeTab())
+            tab->reveal(path);
+    });
+    connect(m_duplicatesPanel, &DuplicatesPanel::copyPathsRequested, this, [this](const QStringList &paths) {
+        FileClipboard::instance()->setText(paths.join('\n'));
+        showBriefly(tr("Copied the paths of %n items.", nullptr, int(paths.size())));
+    });
+    connect(m_duplicatesPanel, &DuplicatesPanel::deleteRequested, this, [this](const QStringList &paths, bool permanently) {
+        // `reverse` turns the trash setting around, so it's worked out
+        // from what's wanted.
+        OperationRunner *runner = deletePaths(paths, m_options.useTrash == permanently);
+        if (!runner)
+            return;
+        QPointer<DuplicatesPanel> panel = m_duplicatesPanel;
+        connect(runner, &OperationRunner::finished, this, [panel, paths] {
+            QStringList gone;
+            for (const QString &path : paths)
+                if (!QFileInfo::exists(path) && !QFileInfo(path).isSymLink())
+                    gone << path;
+            if (panel)
+                panel->forget(gone);
+        });
+    });
+}
+
+DuplicatesPanel *MainWindow::findDuplicates() {
+    if (!m_duplicatesPanel->isSearching()) {
+        QStringList folders;
+        for (FolderTab *tab : {sourceTab(), destinationTab()})
+            if (tab && !tab->isInArchive() && !folders.contains(tab->currentPath()))
+                folders << tab->currentPath();
+        if (!folders.isEmpty())
+            m_duplicatesPanel->setFolders(folders);
+    }
+    m_utility->showPage(QStringLiteral("duplicates"));
+    setUtilityShown(true);
+    m_duplicatesPanel->focusFolders();
+    return m_duplicatesPanel;
 }
 
 void MainWindow::setUtilityShown(bool shown) {

@@ -21,6 +21,7 @@ class FolderTree;
 class ViewerPane;
 class UtilityPanel;
 class FindPanel;
+class DuplicatesPanel;
 class QuickShow;
 class ImageViewer;
 class ListerManager;
@@ -361,6 +362,10 @@ public slots:
     // with the keyboard in the name.
     FindPanel *findFiles();
     FindPanel *findPanel() const { return m_findPanel; }
+    // FIND-07: the panel's Duplicates page, set to look in this side's
+    // folder and the other side's.
+    DuplicatesPanel *findDuplicates();
+    DuplicatesPanel *duplicatesPanel() const { return m_duplicatesPanel; }
     // CFG-01: the preferences window, opened at `page` if given.
     void showPreferences(const QString &page = {});
     // FAV-04: forgetting what's been done. The folders visited (recent and
@@ -561,9 +566,12 @@ private:
     QSplitter *m_utilitySplit;
     UtilityPanel *m_utility;
     FindPanel *m_findPanel;
+    DuplicatesPanel *m_duplicatesPanel;
+    QAction *m_findDuplicates;
     bool m_utilityShown = false;
     int m_utilitySize = 0;
     void createUtilityPanel();
+    void createDuplicatesPage();
     // Opens items found in the panel: files in their applications, a
     // folder in the active tab.
     void openFound(const QStringList &paths);

@@ -105,6 +105,7 @@
 #include "savedsets.h"
 #include "mainwindow.h"
 #include "findpanel.h"
+#include "duplicatespanel.h"
 #include "utilitypanel.h"
 #include "tabbar.h"
 #include "tabsizedialog.h"
@@ -140,6 +141,19 @@ static QStringList foundNames(FindQuery query, const QString &folder)
         names << r.path().mid(folder.size() + 1);
     names.sort();
     return names;
+}
+
+// The groups of duplicates found, by their paths inside `base`.
+static QList<QStringList> duplicateNames(const DuplicateQuery &query, const QString &base)
+{
+    QList<QStringList> groups;
+    for (const DuplicateGroup &g : Duplicates::findAll(query)) {
+        QStringList names;
+        for (const FindResult &f : g.files)
+            names << f.path().mid(base.size() + 1);
+        groups << names;
+    }
+    return groups;
 }
 
 static bool makeArchive(const QString &path, const char *format, const QList<QPair<QString, QByteArray>> &files,
@@ -9672,6 +9686,123 @@ private slots:
         QVERIFY(w.state().utility.shown);
         w.setUtilityShown(false);
         QVERIFY(!w.state().utility.shown);
+    }
+
+    // --- Duplicates (FIND-07, FIND-08) -----------------------------------
+
+    void duplicatesAreFound()
+    {
+        Duplicates::forgetChecksums();
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir(d).mkpath("a");
+        QDir(d).mkpath("b");
+        write(d + "/a/photo.jpg", "same picture");
+        write(d + "/b/copy of photo.jpg", "same picture");
+        write(d + "/b/other.jpg", "same lengthy");  // same size, other contents
+        write(d + "/a/notes.txt", "one");
+        write(d + "/b/notes.txt", "two");
+        write(d + "/a/empty1", "");
+        write(d + "/b/empty2", "");
+        // Big files alike at both ends, unlike in the middle; and two the
+        // same all through.
+        QByteArray big(400 * 1024, 'x');
+        write(d + "/a/big1.bin", big);
+        big[200 * 1024] = 'y';
+        write(d + "/b/big2.bin", big);
+        write(d + "/b/big3.bin", big);
+        QVERIFY(QFile::link(d + "/a/photo.jpg", d + "/a/link.jpg"));
+        QCOMPARE(::link(QFile::encodeName(d + "/b/big2.bin").constData(),
+                        QFile::encodeName(d + "/a/hard.bin").constData()),
+                 0);
+        DuplicateQuery q;
+        q.folders = {d};
+        // Biggest waste first; a symbolic link isn't a copy, and a hard
+        // link to one counts once.
+        QCOMPARE(duplicateNames(q, d), QList<QStringList>({{"b/big2.bin", "b/big3.bin"},
+                                                            {"a/photo.jpg", "b/copy of photo.jpg"}}));
+        q.linksOnce = false;
+        QCOMPARE(duplicateNames(q, d).first(), QStringList({"a/hard.bin", "b/big2.bin", "b/big3.bin"}));
+        q.linksOnce = true;
+        q.minSize = 0;
+        QCOMPARE(duplicateNames(q, d).last(), QStringList({"a/empty1", "b/empty2"}));
+        q.minSize = 100 * 1024;
+        QCOMPARE(duplicateNames(q, d).size(), 1);
+        // By name, or by size alone.
+        q = {};
+        q.folders = {d + "/a", d + "/b"};
+        q.byContents = false;
+        q.byName = true;
+        QCOMPARE(duplicateNames(q, d), QList<QStringList>({{"a/notes.txt", "b/notes.txt"}}));
+        q.byName = false;
+        q.bySize = true;
+        q.minSize = 1;
+        QVERIFY(duplicateNames(q, d).contains(QStringList({"a/photo.jpg", "b/copy of photo.jpg", "b/other.jpg"})));
+        // A folder given twice, or inside another, adds no copies.
+        q = {};
+        q.folders = {d, d + "/a"};
+        QCOMPARE(duplicateNames(q, d).size(), 2);
+        q.byContents = q.byName = q.bySize = q.byDate = false;
+        QVERIFY(!q.error().isEmpty());
+    }
+
+    void duplicatesPanelMarksAndDeletes()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir(d).mkpath("keep");
+        QDir(d).mkpath("old");
+        write(d + "/keep/a.txt", "alpha");
+        write(d + "/old/a.txt", "alpha");
+        write(d + "/old/a copy.txt", "alpha");
+        write(d + "/old/b.txt", "bravo");
+        write(d + "/keep/b.txt", "bravo");
+        QFile f(d + "/old/a copy.txt");
+        QVERIFY(f.open(QIODevice::ReadWrite));
+        QVERIFY(f.setFileTime(QDateTime::currentDateTime().addDays(1), QFileDevice::FileModificationTime));
+        f.close();
+        QSettings settings(d + "/c.conf", QSettings::IniFormat);
+        MainWindow w(d + "/keep", &settings);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        DuplicatesPanel *panel = w.findDuplicates();
+        QVERIFY(w.isUtilityShown());
+        QCOMPARE(panel->query().folders, QStringList({d + "/keep"}));
+        panel->setFolders({d});
+        QSignalSpy done(panel, &DuplicatesPanel::searchFinished);
+        QVERIFY(panel->find());
+        QTRY_COMPARE(done.size(), 1);
+        QCOMPARE(panel->groups(), QList<QStringList>({{d + "/keep/a.txt", d + "/old/a copy.txt", d + "/old/a.txt"},
+                                                     {d + "/keep/b.txt", d + "/old/b.txt"}}));
+        QVERIFY(panel->statusText().contains("2 groups"));
+        panel->markAllBut(DuplicatesPanel::Keep::First);
+        QCOMPARE(panel->marked(), QStringList({d + "/old/a copy.txt", d + "/old/a.txt", d + "/old/b.txt"}));
+        panel->markAllBut(DuplicatesPanel::Keep::Newest);
+        QCOMPARE(panel->marked(), QStringList({d + "/keep/a.txt", d + "/old/a.txt", d + "/old/b.txt"}));
+        // Keeping what's in a folder marks the copies elsewhere; marking
+        // a folder's copies always leaves one of each.
+        panel->markByFolder(d + "/old", true);
+        QCOMPARE(panel->marked(), QStringList({d + "/keep/a.txt", d + "/keep/b.txt"}));
+        panel->unmarkAll();
+        panel->markByFolder(d, false);
+        QCOMPARE(panel->marked(), QStringList({d + "/old/a copy.txt", d + "/old/a.txt", d + "/old/b.txt"}));
+        // Every copy marked: nothing is deleted.
+        panel->setMarked(d + "/keep/b.txt", true);
+        QCOMPARE(panel->wholeGroupsMarked(), QStringList({d + "/keep/b.txt"}));
+        QVERIFY(!panel->deleteMarked(true));
+        QVERIFY(panel->statusText().contains("unmark"));
+        QVERIFY(QFileInfo::exists(d + "/keep/b.txt"));
+        panel->setMarked(d + "/keep/b.txt", false);
+        TabOptions options = w.tabOptions();
+        options.confirmDelete = false;
+        w.setTabOptions(options);
+        QVERIFY(panel->deleteMarked(true));
+        QTRY_VERIFY(!QFileInfo::exists(d + "/old/a.txt"));
+        QTRY_VERIFY(!QFileInfo::exists(d + "/old/b.txt"));
+        QVERIFY(QFileInfo::exists(d + "/keep/a.txt") && QFileInfo::exists(d + "/keep/b.txt"));
+        // What went leaves the list, and so do groups left with one.
+        QTRY_COMPARE(panel->groups(), QList<QStringList>());
+        QCOMPARE(w.state().utility.page, QString("duplicates"));
     }
 
     void preferencesWindowChangesSettings()

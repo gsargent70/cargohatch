@@ -1121,6 +1121,41 @@ the list to a folder or another program.
 pick it from the menu to fill in the page again, or **Delete** it. The
 last search is filled in each time the panel opens.
 
+### Finding duplicates
+
+**Edit → Find Duplicates…** opens the Duplicates page of the utility panel,
+set to look in the source folder and, with two sides showing, the
+destination folder too.
+
+- **Look in**: one or more folders, separated by `;`. **Add…** adds one
+  chosen with the desktop's chooser.
+- **The same**: what makes two files copies of each other. **Contents**
+  (the default) compares what's in them, which takes the size with it;
+  **Name**, **Size** and **Date** (modified at the same second) can be
+  used alone or together. Contents are compared by size first, then by the
+  start and end of each file, and only files still alike are read whole,
+  so a big folder doesn't take long. What's been read is remembered while
+  CargoHatch runs.
+- **Subfolders**, **Hidden items**, **This drive only**, and **Leave out**,
+  as in Find.
+- **Hard links count once**: hard links to one file take no more room, so
+  they aren't copies. Symbolic links are never counted.
+- **Empty files** are all the same as each other, so they're left out
+  unless ticked; **Leave out under** leaves out small files too.
+
+The groups found come biggest waste first, each copy with a box to mark
+it. **Mark** fills in the boxes for you: **All but the First**, **All but
+the Newest** or **All but the Oldest**, or **Unmark All**. Right-click a
+copy for **Mark the Copies in** its folder, or **Keep the Copies in** it,
+which marks the copies elsewhere; marking a folder's copies never marks
+every copy in a group. The line below says how much the groups waste and
+how much is marked.
+
+**Delete** → **Move Marked to Trash** or **Delete Marked Permanently…**
+removes the marked copies, but only once every group has a copy left
+unmarked. What's gone leaves the list. Double-click a copy to open it, or
+right-click for **Open**, **Show in Folder** and **Copy Full Paths**.
+
 ## Copying and moving
 
 ### To the other side, or anywhere

@@ -13,6 +13,10 @@
   keeps of the disk, much quicker across big folders, for files that were
   there when it was last brought up to date (once a day). `plocate` is a
   new optional package.
+- Edit → Find Duplicates… finds copies of files by their contents (or by
+  name, size or date), in the folders on both sides or any you choose.
+  Mark all but the first, newest or oldest of each, or the copies in a
+  folder, then move them to the trash; a copy of each is always kept.
 - Find can look for empty folders, or folders holding nothing but empty
   files and folders, and Edit → Select → Empty Folders selects the empty
   folders in the list.

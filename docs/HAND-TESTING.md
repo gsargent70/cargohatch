@@ -13,6 +13,17 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FIND-07, FIND-08: duplicates (unreleased)
+
+- [ ] Edit → Find Duplicates… on your Pictures or Downloads folder: the
+      groups really are copies (open two from a group to compare), and a
+      big folder is done in a reasonable time. Run it again: quicker.
+- [ ] Mark → All but the Newest, then Delete → Move Marked to Trash: the
+      kept copies are still there, the others are in the trash and can be
+      put back from Go → Trash….
+- [ ] Right-click a copy → Keep the Copies in its folder, with two sides
+      showing an original folder and a backup.
+
 ### FIND-05: quick searches from the index (unreleased)
 
 - [ ] Find a word across your whole home folder twice, with and without

@@ -104,6 +104,8 @@ still change between versions.
 - Find files (Ctrl+Shift+F) by name and by the text inside them, through
   folders below and inside archives, in a panel along the bottom of the
   window. Save searches you repeat.
+- Find duplicate files by their contents, and clear out the extra copies,
+  always keeping one.
 
 **Fits in**
 - Follows the Omarchy theme as it changes, and the theme's accent outlines
