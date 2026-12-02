@@ -23,8 +23,12 @@ public:
 
     void setSelection(Selection selection) { m_selection = selection; }
     Selection selection() const { return m_selection; }
-    // Called with the item's index (in the view's model) and the new name.
-    void setRenamer(std::function<void(const QModelIndex &, const QString &)> renamer) { m_renamer = std::move(renamer); }
+    // Called with the item's index (in the view's model) and the new name;
+    // false if it couldn't be renamed.
+    void setRenamer(std::function<bool(const QModelIndex &, const QString &)> renamer) { m_renamer = std::move(renamer); }
+    // REN-02: the next editor opened selects these characters, once,
+    // instead of the usual part.
+    void setNextRange(int start, int length) { m_nextStart = start; m_nextLength = length; }
 
     // Marks the part of each name this finds (SEL-11); null for none.
     void setFindMatcher(std::shared_ptr<const FindMatcher> matcher) { m_matcher = std::move(matcher); }
@@ -49,6 +53,12 @@ public:
     // the style draws nothing for it (NAV-08).
     static void drawCursor(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index);
 
+signals:
+    // REN-02: Tab or Down (step 1), Shift+Tab or Up (-1) renamed the item;
+    // renaming goes on with `next`, the name that came after (or before)
+    // it, with the same characters selected.
+    void stepRequested(const QString &next, int start, int length);
+
 protected:
     // Dims items that have been cut (CLIP-01).
     void initStyleOption(QStyleOptionViewItem *option, const QModelIndex &index) const override;
@@ -62,5 +72,7 @@ private:
     Selection m_selection = Selection::Stem;
     std::shared_ptr<const FindMatcher> m_matcher;
     int m_maximumWidth = 0;
-    std::function<void(const QModelIndex &, const QString &)> m_renamer;
+    std::function<bool(const QModelIndex &, const QString &)> m_renamer;
+    mutable int m_nextStart = -1;
+    mutable int m_nextLength = 0;
 };

@@ -9040,6 +9040,60 @@ private slots:
         w.setTabOptions(options);
     }
 
+    void renameGoesOnToTheNextItem()
+    {
+        QTemporaryDir dir;
+        for (const char *name : {"a1.txt", "a2.txt", "a3.txt"})
+            write(dir.path() + "/" + name, "x");
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+        QAbstractItemView *view = tab->fileView();
+        auto editor = [&]() -> QLineEdit * {
+            QLineEdit *e = view->findChild<QLineEdit *>();
+            return e && e->isVisible() ? e : nullptr;
+        };
+        tab->selectNames({"a1.txt"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        tab->startRename();
+        QTRY_VERIFY(editor());
+        QTRY_COMPARE(editor()->selectedText(), QString("a1"));
+        QTest::keyClicks(editor(), "x1");
+        // Down renames and goes on to what came next, though x1 sorts last now.
+        QTest::keyClick(editor(), Qt::Key_Down);
+        QVERIFY(QFileInfo::exists(dir.path() + "/x1.txt"));
+        QTRY_VERIFY(editor() && editor()->text() == "a2.txt");
+        // The cursor is where it was, after the second character.
+        QTRY_COMPARE(editor()->cursorPosition(), 2);
+        QVERIFY(!editor()->hasSelectedText());
+        QCOMPARE(tab->selectedPaths().size(), 1);
+        QVERIFY(tab->selectedPaths().first().endsWith("/a2.txt"));
+        QTest::keyClick(editor(), Qt::Key_Backspace);
+        QTest::keyClick(editor(), Qt::Key_Backspace);
+        QTest::keyClicks(editor(), "x2");
+        QTest::keyClick(editor(), Qt::Key_Tab);
+        QTRY_VERIFY(editor() && editor()->text() == "a3.txt");
+        // Up goes back the other way, renaming nothing if nothing changed.
+        QTest::keyClick(editor(), Qt::Key_Up);
+        QTRY_VERIFY(!editor());
+        QVERIFY(QFileInfo::exists(dir.path() + "/a3.txt"));
+        // A name that's taken stays in the editor, with the reason shown.
+        tab->selectNames({"x2.txt"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        tab->startRename();
+        QTRY_VERIFY(editor());
+        editor()->selectAll();
+        QTest::keyClicks(editor(), "x1.txt");
+        QTest::keyClick(editor(), Qt::Key_Tab);
+        QVERIFY(editor());
+        QVERIFY(tab->statusText().contains("x1.txt"));
+        QTest::keyClick(editor(), Qt::Key_Escape);
+        QTRY_VERIFY(!editor());
+        QVERIFY(QFileInfo::exists(dir.path() + "/x2.txt"));
+    }
+
     void windowsSendFilesByEmail()
     {
         QTemporaryDir dir;

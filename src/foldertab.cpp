@@ -139,10 +139,30 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
         view->setHorizontalScrollBar(new MatchScrollBar(Qt::Horizontal, view));
         connect(view, &QAbstractItemView::activated, this, &FolderTab::activate);
     }
-    for (RenameDelegate *delegate : {m_plainDelegate, m_detailsDelegate, static_cast<RenameDelegate *>(m_tileDelegate)})
+    for (RenameDelegate *delegate : {m_plainDelegate, m_detailsDelegate, static_cast<RenameDelegate *>(m_tileDelegate)}) {
         delegate->setRenamer([this](const QModelIndex &index, const QString &name) {
-            renameItem(index.data(Qt::EditRole).toString(), name);
+            return renameItem(index.data(Qt::EditRole).toString(), name);
         });
+        // REN-02: on to the next name. In an archive each rename rewrites it,
+        // so renaming stops after one there.
+        connect(delegate, &RenameDelegate::stepRequested, this, [this, delegate](const QString &next, int start, int length) {
+            if (m_inArchive)
+                return;
+            const int row = m_model->rowOf(next);
+            const QModelIndex index = row >= 0 ? m_proxy->mapFromSource(m_model->index(row, int(Column::Name))) : QModelIndex();
+            if (!index.isValid())
+                return;
+            QTimer::singleShot(0, this, [this, delegate, index = QPersistentModelIndex(index), start, length] {
+                if (!index.isValid())
+                    return;
+                selectNames({index.data(Qt::EditRole).toString()});
+                fileView()->setCurrentIndex(index);
+                delegate->setNextRange(start, length);
+                fileView()->scrollTo(index);
+                fileView()->edit(index);
+            });
+        });
+    }
     setFormat(ViewFormat());
     connect(m_details->selectionModel(), &QItemSelectionModel::selectionChanged, this, &FolderTab::statusChanged);
     connect(m_details->selectionModel(), &QItemSelectionModel::selectionChanged, this, &FolderTab::previewChanged);

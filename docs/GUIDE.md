@@ -1143,6 +1143,9 @@ of where each item came from in step.
 
 **File → Rename** (F2) edits the name in place. Press F2 again to select the
 whole name, and again for just the extension. Enter renames, Esc doesn't.
+Tab or Down renames and goes straight on to the next item, and Shift+Tab or
+Up to the one before, with the cursor in the same place, so a run of names
+can be fixed one after another.
 **Settings → Rename Starts With** sets what's selected first: **The Name
 Without Extension Selected**, **The Whole Name Selected**, **The Extension
 Selected**, **The Cursor at the Start**, or **The Cursor at the End**.

@@ -1,5 +1,7 @@
 #include "renamedelegate.h"
 
+#include <QPersistentModelIndex>
+
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QKeyEvent>
@@ -14,6 +16,7 @@
 namespace {
 
 const char *const kPartProperty = "cargohatchRenamePart";
+const char *const kIndexProperty = "cargohatchRenameIndex";
 
 } // namespace
 
@@ -183,14 +186,29 @@ void RenameDelegate::setEditorData(QWidget *widget, const QModelIndex &index) co
         return;
     const QString name = index.data(Qt::EditRole).toString();
     editor->setText(name);
+    editor->setProperty(kIndexProperty, QVariant::fromValue(QPersistentModelIndex(index)));
     select(editor, name, m_selection);
     // The view selects all of a line edit's text once it has opened it, so
     // choose the part again after that.
     const Selection part = m_selection;
-    QTimer::singleShot(0, editor, [editor, name, part] { select(editor, name, part); });
+    const int start = m_nextStart, length = m_nextLength;
+    m_nextStart = -1;
+    QTimer::singleShot(0, editor, [editor, name, part, start, length] {
+        if (start < 0) {
+            select(editor, name, part);
+            return;
+        }
+        // REN-02: the same characters as in the name before.
+        editor->setSelection(qMin<int>(start, int(name.size())), qMin<int>(length, int(name.size()) - qMin<int>(start, int(name.size()))));
+        if (length == 0)
+            editor->setCursorPosition(qMin<int>(start, int(name.size())));
+    });
 }
 
 void RenameDelegate::setModelData(QWidget *widget, QAbstractItemModel *, const QModelIndex &index) const {
+    // Already renamed by a step to the next item (REN-02).
+    if (!widget->property(kIndexProperty).isValid())
+        return;
     const QString name = static_cast<QLineEdit *>(widget)->text();
     if (m_renamer && name != index.data(Qt::EditRole).toString())
         m_renamer(index, name);
@@ -220,6 +238,36 @@ bool RenameDelegate::eventFilter(QObject *watched, QEvent *event) {
     }
     if (editor && event->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent *>(event);
+        // REN-02: renames, and goes on to the next item or the one before.
+        const auto mods = key->modifiers() & ~Qt::KeypadModifier;
+        int step = 0;
+        if ((key->key() == Qt::Key_Tab && mods == Qt::NoModifier) || (key->key() == Qt::Key_Down && mods == Qt::NoModifier))
+            step = 1;
+        else if (key->key() == Qt::Key_Backtab || (key->key() == Qt::Key_Up && mods == Qt::NoModifier))
+            step = -1;
+        const QPersistentModelIndex index = editor->property(kIndexProperty).value<QPersistentModelIndex>();
+        if (step != 0 && index.isValid()) {
+            // Found before renaming, as the renamed item may sort elsewhere.
+            QString next;
+            for (int row = index.row() + step; row >= 0 && row < index.model()->rowCount(); row += step) {
+                const QModelIndex there = index.sibling(row, 0);
+                if (there.flags() & Qt::ItemIsEditable) {
+                    next = there.data(Qt::EditRole).toString();
+                    break;
+                }
+            }
+            const QString name = editor->text();
+            if (name != index.data(Qt::EditRole).toString() && m_renamer && !m_renamer(index, name))
+                return true; // stays, with the reason shown
+            const int start = editor->hasSelectedText() ? editor->selectionStart() : editor->cursorPosition();
+            const int length = editor->hasSelectedText() ? int(editor->selectedText().size()) : 0;
+            // Closed without being saved again: the name is done.
+            editor->setProperty(kIndexProperty, QVariant());
+            emit closeEditor(editor, QAbstractItemDelegate::NoHint);
+            if (!next.isEmpty())
+                emit stepRequested(next, start, length);
+            return true;
+        }
         if (key->key() == Qt::Key_F2 && key->modifiers() == Qt::NoModifier) {
             // Name, then whole name, then extension, then name again.
             const auto current = Selection(editor->property(kPartProperty).toInt());

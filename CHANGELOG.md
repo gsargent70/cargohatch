@@ -34,6 +34,8 @@
   Up, instead of a message that disappears.
 - Settings → Rename by Clicking a Selected Name: a slow second click on a
   name renames it.
+- While renaming with F2, Tab or Down renames and moves on to the next
+  item, and Shift+Tab or Up to the one before.
 - File → Checksums… works out SHA-256, MD5 and other checksums of the
   selected files. Paste the checksum a website gives to see whether your
   download matches it, or copy them as `sha256sum` lines.
