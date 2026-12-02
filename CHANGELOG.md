@@ -29,6 +29,7 @@
   the running one. Settings → Open Folders from Other Programs Here makes it
   the desktop's file manager, and a browser's Show in Folder opens it with
   the file picked out. `--separate` runs a second one on purpose.
+- Settings → Show .. at the Top of the List adds a ".." item to go up.
 - File → Checksums… works out SHA-256, MD5 and other checksums of the
   selected files. Paste the checksum a website gives to see whether your
   download matches it, or copy them as `sha256sum` lines.

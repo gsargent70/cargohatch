@@ -123,6 +123,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.browseArchives = settings.value("archives/browse", o.browseArchives).toBool();
     o.autoFolderSizes = settings.value("list/autoFolderSizes", o.autoFolderSizes).toBool();
     o.shiftWheelHistory = settings.value("list/shiftWheelHistory", o.shiftWheelHistory).toBool();
+    o.parentItem = settings.value("list/parentItem", o.parentItem).toBool();
     o.imageViewerEnlarge = settings.value("imageViewer/enlarge", o.imageViewerEnlarge).toBool();
     o.imageConverters = settings.value("viewer/converters").toStringList();
     o.useImageMagick = settings.value("viewer/imageMagick", o.useImageMagick).toBool();
@@ -254,6 +255,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("archives/browse", browseArchives);
     settings.setValue("list/autoFolderSizes", autoFolderSizes);
     settings.setValue("list/shiftWheelHistory", shiftWheelHistory);
+    settings.setValue("list/parentItem", parentItem);
     settings.setValue("imageViewer/enlarge", imageViewerEnlarge);
     settings.setValue("viewer/converters", imageConverters);
     settings.setValue("viewer/imageMagick", useImageMagick);

@@ -13,6 +13,12 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### NAV-09: the .. item (unreleased)
+
+- [ ] Turn on Show .. at the Top of the List, and in Details, List and
+      the icon modes: it's first, double-clicking goes up, and Ctrl+A,
+      Ctrl+C, Delete and F2 never include it.
+
 ### NAV-16: one CargoHatch, and opening folders from other programs (unreleased)
 
 - [ ] With CargoHatch open, start it again from the launcher and from a

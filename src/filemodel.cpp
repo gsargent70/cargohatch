@@ -75,6 +75,7 @@ QThreadPool *sizePool() {
 }
 
 bool s_autoFolderSizes = false;
+bool s_showParent = false;
 
 QSet<FileModel *> &liveModels() {
     static QSet<FileModel *> models;
@@ -196,6 +197,8 @@ void FileModel::renameEntry(int row, const QString &newName) {
 }
 
 Qt::ItemFlags FileModel::flags(const QModelIndex &index) const {
+    if (index.isValid() && m_entries.at(index.row()).isParent)
+        return Qt::ItemIsEnabled;
     Qt::ItemFlags f = QAbstractTableModel::flags(index);
     if (index.isValid())
         f |= Qt::ItemIsDragEnabled;
@@ -273,6 +276,14 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
     // Folders keep the sizes added up for them (FCMD-10), unless what's
     // directly inside changed, which changes the folder's date.
     QList<FileEntry> fresh = read;
+    if (s_showParent && m_folder != QLatin1String("/") && !m_folder.isEmpty()) {
+        FileEntry up;
+        up.name = QStringLiteral("..");
+        up.isDir = true;
+        up.isParent = true;
+        up.mimeName = QStringLiteral("inode/directory");
+        fresh.prepend(up);
+    }
     QStringList changed;
     for (FileEntry &e : fresh) {
         if (!e.isDir || !m_folderSizes.contains(e.name))
@@ -363,6 +374,19 @@ void FileModel::noteChanged(const QStringList &paths) {
         model->recount(paths);
 }
 
+void FileModel::setShowParent(bool on) {
+    if (s_showParent == on)
+        return;
+    s_showParent = on;
+    for (FileModel *model : std::as_const(liveModels()))
+        if (!model->m_folder.isEmpty())
+            model->refresh();
+}
+
+bool FileModel::showsParent() {
+    return s_showParent;
+}
+
 void FileModel::setAutoFolderSizes(bool on) {
     const bool was = s_autoFolderSizes;
     s_autoFolderSizes = on;
@@ -380,7 +404,7 @@ void FileModel::addUpIfAutomatic() {
         return;
     QStringList names;
     for (const FileEntry &e : std::as_const(m_entries))
-        if (e.isDir && !m_folderSizes.contains(e.name) && !m_sizing.contains(e.name))
+        if (e.isDir && !e.isParent && !m_folderSizes.contains(e.name) && !m_sizing.contains(e.name))
             names << e.name;
     if (!names.isEmpty())
         addUpFolders(names);
@@ -390,13 +414,13 @@ void FileModel::addUpFolders(const QStringList &wanted) {
     QStringList names = wanted;
     if (names.isEmpty())
         for (const FileEntry &e : std::as_const(m_entries))
-            if (e.isDir)
+            if (e.isDir && !e.isParent)
                 names << e.name;
     const QString folder = m_folder.endsWith('/') ? m_folder : m_folder + '/';
     QPointer<FileModel> self = this;
     for (const QString &name : std::as_const(names)) {
         const int row = m_rows.value(name, -1);
-        if (row < 0 || !m_entries.at(row).isDir || m_sizing.contains(name))
+        if (row < 0 || !m_entries.at(row).isDir || m_entries.at(row).isParent || m_sizing.contains(name))
             continue;
         m_sizing.insert(name);
         emit dataChanged(index(row, int(Column::Size)), index(row, int(Column::Size)));
@@ -566,6 +590,8 @@ int FileModel::columnCount(const QModelIndex &parent) const {
 }
 
 QIcon FileModel::iconFor(const FileEntry &entry) const {
+    if (entry.isParent)
+        return QIcon::fromTheme(QStringLiteral("go-up"), QFileIconProvider().icon(QFileIconProvider::Folder));
     auto it = m_icons.constFind(entry.mimeName);
     if (it != m_icons.constEnd())
         return *it;
@@ -610,6 +636,8 @@ QIcon FileModel::iconFor(const FileEntry &entry) const {
 }
 
 QString FileModel::typeName(const FileEntry &entry) const {
+    if (entry.isParent)
+        return tr("Up a folder");
     auto it = m_typeNames.constFind(entry.mimeName);
     if (it != m_typeNames.constEnd())
         return *it;

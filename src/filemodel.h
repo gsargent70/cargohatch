@@ -10,6 +10,7 @@
 #include <QSet>
 #include <QTimer>
 
+#include <algorithm>
 #include <atomic>
 #include <memory>
 #include <optional>
@@ -39,6 +40,9 @@ struct FileEntry {
     qint64 packedSize = -1;
     QString checksum;
     QString method;
+    // NAV-09: the ".." item at the top, which goes up; it can't be
+    // selected, so nothing that acts on items ever gets it.
+    bool isParent = false;
 
     // Sort keys, made the first time a sort needs them (SORT-03).
     mutable std::optional<QCollatorSortKey> nameKey;
@@ -126,6 +130,16 @@ public:
     static bool autoFolderSizes();
     // Adds up the folders not added up yet, if that's automatic.
     void addUpIfAutomatic();
+    // NAV-09: whether lists start with a ".." item (off at first); lists
+    // already showing are read again.
+    static void setShowParent(bool on);
+    static bool showsParent();
+    // Whether this list has the ".." item.
+    // (Looked for rather than looked up, as it's asked while rows are
+    // being added, before the names are indexed.)
+    bool hasParentItem() const {
+        return std::any_of(m_entries.cbegin(), m_entries.cend(), [](const FileEntry &e) { return e.isParent; });
+    }
 
     // Reads `path` without touching the model; it runs on a worker thread.
     // A path inside an archive lists that folder of it (ARC-01); `error`, if

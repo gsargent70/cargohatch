@@ -8890,6 +8890,63 @@ private slots:
             window->close();
     }
 
+    void listShowsAParentItem()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/top/sub");
+        write(base + "/top/a.txt", "a");
+        write(base + "/top/.hidden", "h");
+        MainWindow w(base + "/top");
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        TabOptions options = w.tabOptions();
+        options.parentItem = true;
+        w.setTabOptions(options);
+        FileModel *model = tab->model();
+        QTRY_VERIFY(model->hasParentItem());
+        // It isn't one of the folder's items, and can't be selected.
+        QTRY_COMPARE(tab->itemCount(), 2);
+        const int up = model->rowOf("..");
+        QCOMPARE(model->text(up, Column::Name), QString(".."));
+        QVERIFY(!(model->flags(model->index(up, 0)) & Qt::ItemIsSelectable));
+        tab->selectAll();
+        QCOMPARE(toSet(tab->selectedPaths()), QSet<QString>({base + "/top/a.txt", base + "/top/sub"}));
+        // First, whichever way the list is sorted.
+        auto *proxy = qobject_cast<QSortFilterProxyModel *>(tab->fileView()->model());
+        QVERIFY(proxy);
+        for (Qt::SortOrder order : {Qt::AscendingOrder, Qt::DescendingOrder}) {
+            proxy->sort(int(Column::Name), order);
+            QCOMPARE(proxy->index(0, 0).data().toString(), QString(".."));
+        }
+        // Hidden files and filters leave it alone, and the counts stay right.
+        tab->openFilterBar();
+        QTest::keyClicks(tab->filterBar()->editor(), "zzz");
+        QTRY_COMPARE(tab->itemCount(), 0);
+        QCOMPARE(proxy->rowCount(), 1);
+        QTest::keyClick(tab->filterBar()->editor(), Qt::Key_A, Qt::ControlModifier);
+        QTest::keyClick(tab->filterBar()->editor(), Qt::Key_Backspace);
+        QTRY_COMPARE(tab->itemCount(), 2);
+        QCOMPARE(tab->hiddenCount(), 1);
+        // Opening it goes up, with the folder we came from picked out.
+        tab->fileView()->setCurrentIndex(proxy->index(0, 0));
+        QTest::keyClick(tab->fileView(), Qt::Key_Return);
+        QTRY_COMPARE(tab->currentPath(), base);
+        // Not at /.
+        tab->openPath("/");
+        QTRY_COMPARE(tab->currentPath(), QString("/"));
+        QTRY_VERIFY(!tab->model()->isLoading());
+        QVERIFY(!tab->model()->hasParentItem());
+        tab->openPath(base + "/top");
+        QTRY_VERIFY(tab->model()->hasParentItem());
+        options.parentItem = false;
+        w.setTabOptions(options);
+        QTRY_VERIFY(!tab->model()->hasParentItem());
+        QTRY_COMPARE(tab->itemCount(), 2);
+    }
+
     void windowsSendFilesByEmail()
     {
         QTemporaryDir dir;

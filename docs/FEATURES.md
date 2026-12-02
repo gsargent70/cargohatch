@@ -114,7 +114,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | NAV-06 | Drive buttons/menu, filtered by type (fixed, network, removable, optical, RAM disk, MTP) | A (mounts/udisks) | M | Idea |  |
 | NAV-07 | **Folder aliases** (e.g. `/downloads`), built-in plus user-defined | L | M | Done v0.2.0 | Written `~downloads`, as in zsh, since `/name` is a real path on Linux; a typed `/name` still works if no such folder exists |
 | NAV-08 | Select previous folder when going up; highlight it with a frame | L | S | Done v0.2.0 | By any way up (Up, Back, the location bar, root). The cursor is framed in the accent colour, not selected, so the next key can't act on it by surprise |
-| NAV-09 | `..` parent item in listings (optional; hidden when grouped) | L | S | Idea |  |
+| NAV-09 | `..` parent item in listings (optional; hidden when grouped) | L | S | Done (unreleased) | Settings → Show .. at the Top of the List (off): a ".." item, always first whichever way the list is sorted, never selected (so Select All, copying, deleting and renaming leave it alone), not counted, not hidden or filtered out; Enter or a double-click goes up. Not at /. Grouping doesn't exist yet (VIEW-15) |
 | NAV-10 | Show folder read errors inline, with "attempt access"/"retry" links | L | M | Idea |  |
 | NAV-11 | **Quick Go**: type to jump to folders from history, favourites, aliases, recent, smart favourites | L | M | Idea |  |
 | NAV-12 | Limit path / root lock (`LIMITPATH`): the tab can't leave a subtree | L | S | Idea |  |

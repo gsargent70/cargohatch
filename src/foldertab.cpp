@@ -570,9 +570,11 @@ QString FolderTab::statusText() const {
 void FolderTab::countItems() {
     if (m_itemCount < 0)
         return;
-    const int items = m_proxy->rowCount();
+    // The ".." item (NAV-09) isn't one of the folder's items.
+    const int parentItem = m_model->hasParentItem() ? 1 : 0;
+    const int items = m_proxy->rowCount() - parentItem;
     int hidden = 0, filteredOut = 0;
-    if (items < m_model->rowCount()) {
+    if (items + parentItem < m_model->rowCount()) {
         for (int row = 0; row < m_model->rowCount(); ++row) {
             if (m_proxy->isHidden(row))
                 ++hidden;
@@ -690,6 +692,10 @@ void FolderTab::activate(const QModelIndex &index) {
     // selected the one clicked by now.
     if (selectedCount() > 1 && m_details->selectionModel()->isRowSelected(index.row(), QModelIndex())) {
         emit openSelectionRequested();
+        return;
+    }
+    if (m_model->entry(m_proxy->mapToSource(index).row()).isParent) {
+        goUp();
         return;
     }
     const QString path = pathAt(index);

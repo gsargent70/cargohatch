@@ -1126,6 +1126,7 @@ void MainWindow::createActions() {
     choice(m_completionMenu, &TabOptions::completeLocalOnly, QT_TR_NOOP("Local Drives Only"));
     choice(m_settingsMenu, &TabOptions::autoFolderSizes, QT_TR_NOOP("Add Up Folder Sizes Automatically"));
     choice(m_settingsMenu, &TabOptions::shiftWheelHistory, QT_TR_NOOP("Shift+Mouse Wheel Goes Back and Forward"));
+    choice(m_settingsMenu, &TabOptions::parentItem, QT_TR_NOOP("Show .. at the Top of the List"));
     // NAV-16: folders opened anywhere on the desktop open here.
     m_makeDefaultManager = action(m_settingsMenu, {}, [this] {
         QString error;
@@ -1358,6 +1359,7 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     ImageFormats::setConverters(ImageFormats::parse(options.imageConverters), options.useImageMagick);
     FolderTab::setBrowseArchives(options.browseArchives);
     FileModel::setAutoFolderSizes(options.autoFolderSizes);
+    FileModel::setShowParent(options.parentItem);
     updateQuickShowText();
     if (m_imageViewer)
         m_imageViewer->setEnlarge(options.imageViewerEnlarge);

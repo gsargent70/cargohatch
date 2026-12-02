@@ -42,11 +42,15 @@ void FileSortProxy::setQuickFilter(const QuickFilter &filter) {
 
 bool FileSortProxy::isHidden(int row) const {
     const FileEntry &e = m_model->entry(row);
+    if (e.isParent)
+        return false;
     return m_matcher.hides(e.name, e.isDir, e.isListedHidden);
 }
 
 bool FileSortProxy::isFilteredOut(int row) const {
     const FileEntry &e = m_model->entry(row);
+    if (e.isParent)
+        return false;
     return !m_quickMatcher.matches(e.name, e.isDir);
 }
 
@@ -68,6 +72,9 @@ bool FileSortProxy::lessThan(const QModelIndex &left, const QModelIndex &right) 
     // Qt sorts descending by asking lessThan(right, left), so anything that
     // must not flip with the order is answered the other way round then.
     const bool descending = sortOrder() == Qt::DescendingOrder;
+    // NAV-09: ".." stays at the top whichever way the list is sorted.
+    if (x.isParent != y.isParent)
+        return descending ? y.isParent : x.isParent;
 
     if (x.isDir != y.isDir && m_folderOrder != ViewFormat::FolderOrder::Mixed) {
         const bool xFirst = (m_folderOrder == ViewFormat::FolderOrder::FoldersFirst) == x.isDir;

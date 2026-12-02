@@ -390,6 +390,10 @@ the command line, which suits one started from a key binding or a launcher.
   see where you were.
 - **Go → Root** (Ctrl+\\) goes to the top of the drive the folder is on, and
   from there to `/`.
+- **Settings → Show .. at the Top of the List** adds a ".." item above
+  everything else, whichever way the list is sorted. Double-click it, or
+  press Enter on it, to go up. It's never selected, so Select All, copying
+  and deleting leave it alone, and it isn't counted among the items.
 - **Go → Go to Link Target** (Ctrl+Shift+G), with a link selected, goes to
   the folder of what the link points to and picks it out there, whether it's
   a file or a folder.

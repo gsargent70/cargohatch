@@ -195,6 +195,8 @@ struct TabOptions {
     bool autoFolderSizes = false;
     // NAV-14: Shift with the mouse wheel goes back and forward.
     bool shiftWheelHistory = false;
+    // NAV-09: lists start with a ".." item that goes up.
+    bool parentItem = false;
     bool imageViewerEnlarge = false;
     // VWR-08: "extensions: command" lines, and whether ImageMagick reads
     // the pictures nothing else can.
