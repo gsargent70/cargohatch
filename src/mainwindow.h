@@ -392,6 +392,9 @@ public slots:
     // VWR-08.
     // `over` is the window the dialog opens over, if not this one.
     void editImageConverters(QWidget *over = nullptr);
+    // SEL-10: selects the empty folders in the active list, and nothing
+    // else; false, saying so, if there are none.
+    bool selectEmptyFolders();
     // Asks for a pattern and selects by it (SEL-02).
     void selectMatching();
     // Used by "Browse…" when asking for a folder; the desktop portal if unset.
@@ -553,7 +556,7 @@ private:
     QPointer<ShortcutsDialog> m_shortcutsDialog;
     QAction *m_guide = nullptr;
     QPointer<GuideWindow> m_guideWindow;
-    QAction *m_filterBar, *m_findNext, *m_findPrevious, *m_findFiles, *m_showUtility;
+    QAction *m_filterBar, *m_findNext, *m_findPrevious, *m_findFiles, *m_showUtility, *m_selectEmpty;
     // LST-11: the utility panel, below the files and the viewer pane.
     QSplitter *m_utilitySplit;
     UtilityPanel *m_utility;

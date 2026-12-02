@@ -766,6 +766,7 @@ void MainWindow::createActions() {
     m_selectMenu = m_editMenu->addMenu(QString());
     m_selectFiles = action(m_selectMenu, {}, [this] { activeTab()->selectFiles(); });
     m_selectFolders = action(m_selectMenu, {}, [this] { activeTab()->selectFolders(); });
+    m_selectEmpty = action(m_selectMenu, {}, [this] { selectEmptyFolders(); });
     // Escape itself is handled by the file list (see FolderTab), so that it
     // keeps working everywhere else; the menu only shows it.
     m_selectNone = action(m_selectMenu, {}, [this] { activeTab()->selectNone(); });
@@ -2045,7 +2046,7 @@ void MainWindow::updateChrome() {
     updateTransferActions();
     m_rename->setEnabled(items);
     m_renameSeveral->setEnabled(selected);
-    for (QAction *a : {m_selectAll, m_selectFiles, m_selectFolders, m_invertSelection, m_selectMatching})
+    for (QAction *a : {m_selectAll, m_selectFiles, m_selectFolders, m_selectEmpty, m_invertSelection, m_selectMatching})
         a->setEnabled(items);
     m_selectNone->setEnabled(selected);
     const ViewFormat::Mode mode = tab->format().mode;
@@ -2295,6 +2296,7 @@ void MainWindow::retranslate() {
     m_selectMenu->setTitle(tr("Select"));
     m_selectFiles->setText(tr("Files Only"));
     m_selectFolders->setText(tr("Folders Only"));
+    m_selectEmpty->setText(tr("Empty Folders"));
     m_selectNone->setText(tr("None") + QStringLiteral("\tEsc"));
     m_invertSelection->setText(tr("Invert Selection"));
     m_reselect->setText(tr("Reselect Previous"));
@@ -4210,6 +4212,28 @@ void MainWindow::setUtilityShown(bool shown) {
             m_utilitySplit->setSizes({total - size, size});
     }
     updateChrome();
+}
+
+bool MainWindow::selectEmptyFolders() {
+    FolderTab *tab = activeTab();
+    if (!tab)
+        return false;
+    const FileModel *model = tab->model();
+    QStringList names;
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    for (int row = 0; row < model->rowCount(); ++row) {
+        const FileEntry &e = model->entry(row);
+        if (e.isDir && !e.isParent && !e.isLink && Finder::isEmptyFolder(model->filePath(row)))
+            names << e.name;
+    }
+    QApplication::restoreOverrideCursor();
+    if (names.isEmpty()) {
+        tab->showError(tr("There are no empty folders here."));
+        return false;
+    }
+    tab->rememberSelection();
+    tab->selectNames(names);
+    return true;
 }
 
 FindPanel *MainWindow::findFiles() {

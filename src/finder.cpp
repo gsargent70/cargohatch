@@ -97,7 +97,7 @@ struct Compiled {
     bool nameMatches(const QString &original, bool isDir) const {
         if (query.kind == FindQuery::Kind::Files && isDir)
             return false;
-        if (query.kind == FindQuery::Kind::Folders && !isDir)
+        if (query.kind != FindQuery::Kind::Any && query.kind != FindQuery::Kind::Files && !isDir)
             return false;
         if (!query.text.isEmpty() && isDir)
             return false;
@@ -201,7 +201,7 @@ FindQuery FindQuery::load(QSettings &s) {
     q.nameMode = NameMode(qBound(0, s.value("nameMode", 0).toInt(), 3));
     q.nameCase = s.value("nameCase", false).toBool();
     q.ignoreAccents = s.value("ignoreAccents", true).toBool();
-    q.kind = Kind(qBound(0, s.value("kind", 0).toInt(), 2));
+    q.kind = Kind(qBound(0, s.value("kind", 0).toInt(), int(Kind::NoDataFolders)));
     q.text = s.value("text").toString();
     q.textRegex = s.value("textRegex", false).toBool();
     q.textCase = s.value("textCase", false).toBool();
@@ -305,6 +305,8 @@ void Finder::search(const FindQuery &query, const std::function<void(const FindR
         return;
     const Compiled compiled(query);
     const QMimeDatabase mimes;
+    const bool noData = query.kind == FindQuery::Kind::NoDataFolders;
+    const bool emptyOnly = noData || query.kind == FindQuery::Kind::EmptyFolders;
 
     // Inside an archive, from its index.
     std::function<void(const QString &, const QString &)> searchArchive = [&](const QString &archive,
@@ -324,6 +326,8 @@ void Finder::search(const FindQuery &query, const std::function<void(const FindR
                 continue;
             const QString innerPath = inner.isEmpty() ? entry.name : inner + '/' + entry.name;
             bool matches = compiled.nameMatches(entry.name, entry.isDir);
+            if (matches && emptyOnly)
+                matches = Finder::isEmptyFolder(archive + '/' + innerPath, noData);
             if (matches && !query.text.isEmpty()) {
                 QString error;
                 matches = compiled.textIn(Archives::read(archive, innerPath, 64 << 20, &error));
@@ -355,6 +359,8 @@ void Finder::search(const FindQuery &query, const std::function<void(const FindR
             bool matches = compiled.nameMatches(name, isDir);
             // Only regular files are read: a pipe or a device could wait
             // for ever.
+            if (matches && emptyOnly)
+                matches = !info.isSymLink() && Finder::isEmptyFolder(info.filePath(), noData);
             if (matches && !query.text.isEmpty())
                 matches = info.isFile() && compiled.fileContains(info.filePath(), stop);
             if (matches)
@@ -391,6 +397,37 @@ void Finder::search(const FindQuery &query, const std::function<void(const FindR
             continue;
         searchFolder(QDir::cleanPath(start), st.st_dev);
     }
+}
+
+bool Finder::isEmptyFolder(const QString &path, bool noData) {
+    QString archive, inner;
+    if (Archives::split(path, &archive, &inner)) {
+        const Archives::Listing listing = Archives::list(archive, inner);
+        if (!listing.error.isEmpty())
+            return false;
+        for (const FileEntry &e : listing.entries) {
+            if (!noData)
+                return false;
+            if (e.isDir ? !isEmptyFolder(path + '/' + e.name, true) : e.size > 0)
+                return false;
+        }
+        return true;
+    }
+    QDirIterator it(path, QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+    if (!QFileInfo(path).isReadable())
+        return false;
+    while (it.hasNext()) {
+        if (!noData)
+            return false;
+        const QFileInfo info = it.nextFileInfo();
+        // A link holds a path, and anything that isn't a plain file or
+        // folder (a pipe, a socket) is something.
+        if (info.isSymLink())
+            return false;
+        if (info.isDir() ? !isEmptyFolder(info.filePath(), true) : (!info.isFile() || info.size() > 0))
+            return false;
+    }
+    return true;
 }
 
 QList<FindResult> Finder::findAll(const FindQuery &query) {

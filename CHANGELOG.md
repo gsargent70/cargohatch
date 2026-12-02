@@ -9,6 +9,9 @@
   list as they're found: open them, show them in their folder, copy, cut,
   delete or drag them out. Searches can be saved by name, and names to
   leave out (like `node_modules`) skip whole folders.
+- Find can look for empty folders, or folders holding nothing but empty
+  files and folders, and Edit → Select → Empty Folders selects the empty
+  folders in the list.
 
 ## 0.8.0 (2026-12-02)
 

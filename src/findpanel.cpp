@@ -212,7 +212,7 @@ FindPanel::FindPanel(QSettings *settings, QWidget *parent)
     m_name->setObjectName("findName");
     for (int i = 0; i < 4; ++i)
         m_nameMode->addItem(QString());
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 5; ++i)
         m_kind->addItem(QString());
     m_text->setObjectName("findText");
     m_folder->setObjectName("findFolder");
@@ -378,6 +378,9 @@ void FindPanel::retranslate() {
     m_kind->setItemText(0, tr("Files and folders"));
     m_kind->setItemText(1, tr("Files only"));
     m_kind->setItemText(2, tr("Folders only"));
+    m_kind->setItemText(3, tr("Empty folders"));
+    m_kind->setItemText(4, tr("Folders with no data"));
+    m_kind->setItemData(4, tr("Folders holding nothing but empty files and folders"), Qt::ToolTipRole);
     m_nameCase->setText(tr("Match case"));
     m_ignoreAccents->setText(tr("Ignore accents"));
     m_text->setPlaceholderText(tr("Any contents"));

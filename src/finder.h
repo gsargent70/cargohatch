@@ -26,7 +26,9 @@ struct FindQuery {
         // A regular expression matches part of the name.
         Regex,
     };
-    enum class Kind { Any, Files, Folders };
+    // FIND-10: empty folders hold nothing at all; folders with no data
+    // hold only empty files and folders like that.
+    enum class Kind { Any, Files, Folders, EmptyFolders, NoDataFolders };
 
     // Empty matches every name.
     QString name;
@@ -95,6 +97,10 @@ public:
     static void search(const FindQuery &query, const std::function<void(const FindResult &)> &found,
                        const std::atomic<bool> &stop, std::atomic<int> *folders = nullptr,
                        const std::function<void(const QString &)> &entering = {});
+    // FIND-10, SEL-10: whether the folder at `path` (on the disk or in an
+    // archive) holds nothing, or with `noData`, nothing but empty files and
+    // folders. Hidden items count.
+    static bool isEmptyFolder(const QString &path, bool noData = false);
     // Everything matching, for tests and small jobs.
     static QList<FindResult> findAll(const FindQuery &query);
 

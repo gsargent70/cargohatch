@@ -1029,6 +1029,8 @@ removes without Ctrl.
 
 - **Edit → Select All** (Ctrl+A).
 - **Edit → Select → Files Only** and **Folders Only**.
+- **Edit → Select → Empty Folders** selects the folders here with nothing
+  in them, not even hidden files.
 - **Edit → Select → None** (Esc).
 - **Edit → Select → Invert Selection** (Ctrl+I).
 - **Edit → Select → Reselect Previous** (Ctrl+Shift+R) brings back the
@@ -1086,7 +1088,9 @@ with the window.
   match the whole name (`*.jpg; *.png`), or a **regular expression**. Left
   empty, any name will do. The names you looked for are in its list.
 - **Match case**, **Ignore accents**, and **Files only** or **Folders
-  only**.
+  only**. **Empty folders** finds folders with nothing in them, and
+  **Folders with no data** those holding nothing but empty files and
+  empty folders, to tidy away.
 - **Containing**: text the file must have in it, read as UTF-8. Its
   **Options** are **Regular Expression**, **Match Case**, **Whole Words
   Only** and **Any of the Words**. Only files are searched for text.

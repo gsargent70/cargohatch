@@ -9504,6 +9504,43 @@ private slots:
         QCOMPARE(foundNames(q, d + "/box.zip/docs"), QStringList({"invoice.txt"}));
     }
 
+    void findEmptyFolders()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        for (const char *f : {"empty", "shell/inner", "hidden", "full", "zero"})
+            QDir(d).mkpath(f);
+        write(d + "/hidden/.keep", "");
+        write(d + "/full/a.txt", "x");
+        write(d + "/zero/blank.txt", "");
+        QVERIFY(QFile::link(d + "/full", d + "/linked"));
+        FindQuery q;
+        q.kind = FindQuery::Kind::EmptyFolders;
+        // A folder holding an empty folder isn't empty itself; a hidden
+        // file counts, though hidden items aren't listed.
+        QCOMPARE(foundNames(q, d), QStringList({"empty", "shell/inner"}));
+        q.kind = FindQuery::Kind::NoDataFolders;
+        QCOMPARE(foundNames(q, d), QStringList({"empty", "hidden", "shell", "shell/inner", "zero"}));
+        q.name = "sh";
+        QCOMPARE(foundNames(q, d), QStringList({"shell"}));
+        QVERIFY(makeArchive(d + "/full/box.zip", "zip", {{"void/", {}}, {"docs/a.txt", "a"}}));
+        QVERIFY(Finder::isEmptyFolder(d + "/full/box.zip/void"));
+        QVERIFY(!Finder::isEmptyFolder(d + "/full/box.zip/docs"));
+
+        // SEL-10, in the list.
+        MainWindow w(d);
+        FolderTab *tab = w.activeTab();
+        QTRY_VERIFY(!tab->model()->isLoading() && tab->model()->rowCount() > 0);
+        tab->selectNames({"full"});
+        QVERIFY(w.selectEmptyFolders());
+        QCOMPARE(tab->selectedPaths(), QStringList({d + "/empty"}));
+        QVERIFY(tab->reselectPrevious());
+        QCOMPARE(tab->selectedPaths(), QStringList({d + "/full"}));
+        MainWindow none(d + "/full");
+        QTRY_VERIFY(!none.activeTab()->model()->isLoading());
+        QVERIFY(!none.selectEmptyFolders());
+    }
+
     void findPanelSearchesAndActs()
     {
         QTemporaryDir dir;

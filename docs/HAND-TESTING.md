@@ -13,6 +13,14 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FIND-10, SEL-10: empty folders (unreleased)
+
+- [ ] Find in a project folder with **Empty folders** and then **Folders
+      with no data**: each one listed really is empty (check one with
+      Ctrl+H on), and a folder holding only a `.gitkeep` isn't in the first.
+- [ ] Edit → Select → Empty Folders in a folder with a few empty ones, then
+      Delete: only those go.
+
 ### LST-11, FIND-01, FIND-03, FIND-06: finding files (unreleased)
 
 - [ ] Ctrl+Shift+F in your home folder, look for a word you know is in some
