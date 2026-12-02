@@ -1,7 +1,42 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 (2026-12-02)
 
+Everyday file work and settings: a Properties window with permissions and
+dates, new files from templates, Open With, links, checksums, folder sizes
+and the trash. A Preferences window holds every setting, with a search.
+CargoHatch runs as one program that other programs open folders in, can
+start when you log in, and brings its windows back after a restart. Go
+lists recent folders, and Favourites the folders you open most.
+
+- Settings → Preferences… (Ctrl+,) holds every setting in one window, in
+  pages, with a search that keeps only the settings that match ("trash
+  ask" finds "Ask before moving to the trash"). Changes apply at once to
+  every window. A few settings are only there: the folder tree's options,
+  enlarging small pictures, and ImageMagick.
+- Settings → Tabs → Tab Colour Rules… lists the rules that colour tabs by
+  their folder, to add, change, reorder and remove them.
+- Preferences → Mouse and keyboard: open items with a single click (Ctrl
+  and Shift still select), and show a file's details when the mouse rests
+  on its name.
+- `--config FILE`, or the `CARGOHATCH_CONFIG` variable, keeps the settings
+  in a file you choose, such as one in a synced folder. Changes made to the
+  settings file while CargoHatch runs are picked up within a second, and
+  `/etc/xdg/cargohatch/cargohatch.ini` gives every user's starting
+  settings. The settings file is `~/.config/cargohatch/cargohatch.ini`
+  (the docs said `cargohatch.conf` before).
+- Preferences → Desktop: start CargoHatch when you log in, and choose what
+  a start opens: the last window closed, every window open when it last
+  ended, or a saved layout. The open windows are saved every two minutes,
+  on quit and at logout, and the recently closed windows are remembered
+  across restarts.
+- Go → Recent Folders lists the folders you've been to, and Favourites →
+  Frequent Folders the ones you open most, leaving out folders you only
+  passed through. Never Suggest This Folder leaves one out for good.
+  Preferences → Favourites and history turns them off, and clears the
+  folders visited, closed tabs and windows, back and forward history, and
+  typed patterns. The folders visited are kept in
+  `~/.local/state/cargohatch/folders.json`, apart from the settings.
 - File → Properties (Alt+Enter), also at the bottom of the right-click
   menu, opens a window about the selected items: what each is, where it
   is, its exact size and the room it takes on the drive, its dates, and who

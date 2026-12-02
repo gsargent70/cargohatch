@@ -13,7 +13,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
-### FAV-02, FAV-03, FAV-04: recent and frequent folders (unreleased)
+### FAV-02, FAV-03, FAV-04: recent and frequent folders (v0.8.0)
 
 - [ ] Work for a while, then open Go → Recent Folders: the folders you
       stayed in are there, newest first, without the ones you only clicked
@@ -24,7 +24,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       both menus; with Remember the folders you visit off, nothing new
       appears.
 
-### CFG-03, LST-36, LST-37: starting and ending (unreleased)
+### CFG-03, LST-36, LST-37: starting and ending (v0.8.0)
 
 - [ ] Preferences → Desktop → Start CargoHatch when you log in, then log
       out and in: CargoHatch opens. Untick it and it doesn't next time.
@@ -34,7 +34,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] Close a window, quit, start again: Window → Recently Closed Windows
       still lists it.
 
-### CFG-07: shared settings (unreleased)
+### CFG-07: shared settings (v0.8.0)
 
 - [ ] Run `cargohatch --config ~/cargohatch-test.ini` while your usual
       CargoHatch is open: a second, separate CargoHatch starts, with
@@ -44,7 +44,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       `~/.config/cargohatch/cargohatch.ini` (say `parentItem=true` under
       `[list]`) and save: the open windows follow within a second.
 
-### CFG-13: single click and hover details (unreleased)
+### CFG-13: single click and hover details (v0.8.0)
 
 - [ ] Preferences → Mouse and keyboard → A single click opens items: one
       click on a folder goes into it, on a file opens it. A double-click out
@@ -53,14 +53,14 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] Show details when hovering over a name: rest the pointer on a file
       and a tip shows its type, size and date.
 
-### TAB-22: tab colour rules (unreleased)
+### TAB-22: tab colour rules (v0.8.0)
 
 - [ ] Settings → Tabs → Tab Colour Rules…: the rules made from tabs' Colour
       menus are listed; add one for a folder you have a tab open in, OK, and
       the tab takes the colour. Move it below a broader rule (say `~/*`) and
       the broader one wins.
 
-### CFG-01: the preferences window (unreleased)
+### CFG-01: the preferences window (v0.8.0)
 
 - [ ] Ctrl+, opens Preferences as a floating window beside the CargoHatch
       window; it fits on screen at your scale, and the pages scroll where
@@ -74,13 +74,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] Image Converters…, Tab Sizes… and Edit Favourites… open over the
       Preferences window, not behind it.
 
-### COPY-23: the folder chooser over its window (unreleased)
+### COPY-23: the folder chooser over its window (v0.8.0)
 
 - [ ] Shift+F5 → Browse: the chooser opens over the Copy To window, on the
       same workspace, and stays above it. Try it with the CargoHatch window
       tiled and floating.
 
-### SEL-15, SORT-06: selection and new items (unreleased)
+### SEL-15, SORT-06: selection and new items (v0.8.0)
 
 - [ ] With Select Items Copied or Moved Into a Folder on, copy a few files
       with F5 and drag some in from Nautilus: they're selected on arrival.
@@ -88,27 +88,27 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       Downloads folder: it appears at the bottom, not in its place, until
       you click a column heading.
 
-### FAV-06: dragging to the favourites bar (unreleased)
+### FAV-06: dragging to the favourites bar (v0.8.0)
 
 - [ ] Drag a folder from the list, and one from Nautilus, onto the bar: the
       line shows where it'll go, and it lands there.
 - [ ] Drag a button along the bar: it moves, and a click without moving
       still opens it.
 
-### TREE-10: changing folders from the tree (unreleased)
+### TREE-10: changing folders from the tree (v0.8.0)
 
 - [ ] F2 on a folder in the tree, while a tab is inside it: the tab follows
       the new name, and Ctrl+Z puts the name back.
 - [ ] Delete on a folder in the tree: it goes to the trash, and the list's
       selection is untouched.
 
-### REN-12: rename with a slow click (unreleased)
+### REN-12: rename with a slow click (v0.8.0)
 
 - [ ] Turn on Rename by Clicking a Selected Name. Click a file, wait, click
       its name: renaming starts. A quick double-click still opens it, and
       clicking to focus the window doesn't start a rename.
 
-### NAV-10: folders that can't be read (unreleased)
+### NAV-10: folders that can't be read (v0.8.0)
 
 - [ ] Open /root: the panel says you don't have permission, Go Up works.
 - [ ] Browse a USB stick, pull it out without ejecting: the list says the
@@ -116,13 +116,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] A network share that drops while shown: the panel, then Try Again
       once it's back.
 
-### NAV-09: the .. item (unreleased)
+### NAV-09: the .. item (v0.8.0)
 
 - [ ] Turn on Show .. at the Top of the List, and in Details, List and
       the icon modes: it's first, double-clicking goes up, and Ctrl+A,
       Ctrl+C, Delete and F2 never include it.
 
-### NAV-16: one CargoHatch, and opening folders from other programs (unreleased)
+### NAV-16: one CargoHatch, and opening folders from other programs (v0.8.0)
 
 - [ ] With CargoHatch open, start it again from the launcher and from a
       terminal (`cargohatch ~/Music`): a new window opens straight away in
@@ -134,7 +134,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       browser may open its own way, or start CargoHatch).
 - [ ] `xdg-open ~/Documents` opens it in CargoHatch.
 
-### NAV-13, NAV-14: links and the mouse (unreleased)
+### NAV-13, NAV-14: links and the mouse (v0.8.0)
 
 - [ ] With a mouse that has side buttons: back and forward over the folder
       tree, the location bar and the viewer pane, not just the list.
@@ -142,7 +142,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       wheel and with a touchpad: one notch is one step, and it isn't jumpy.
 - [ ] Ctrl+Shift+G on a link in ~/.config or /usr/lib (lots of links there).
 
-### DEL-05, DEL-06: the trash (unreleased)
+### DEL-05, DEL-06: the trash (v0.8.0)
 
 - [ ] Go → Trash…: it lists what Nautilus (or `gio trash --list`) shows,
       with the right folders and dates.
@@ -154,14 +154,14 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] Empty Trash with a few GB in it: the window says it's emptying and
       stays responsive; `du -sh ~/.local/share/Trash` is small afterwards.
 
-### COPY-11: making links (unreleased)
+### COPY-11: making links (v0.8.0)
 
 - [ ] Make relative links from a folder on a USB stick to another folder on
       it, eject, plug it in elsewhere (or under another mount point): the
       links still open.
 - [ ] Hard links across two drives: the error says why clearly.
 
-### FCMD-19, FCMD-22: Open With, and several files in one window (unreleased)
+### FCMD-19, FCMD-22: Open With, and several files in one window (v0.8.0)
 
 - [ ] Select ten photos and press Enter: they open in one image viewer
       window (imv), not ten.
@@ -174,7 +174,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       it back with `xdg-mime default nvim.desktop text/plain`).
 - [ ] Open With Neovim on a text file: it opens in a terminal.
 
-### FCMD-02: new files (unreleased)
+### FCMD-02: new files (v0.8.0)
 
 - [ ] Shift+F7: a text file appears, picked out, with its name ready to
       type over; Enter keeps the name you typed, and the file opens in your
@@ -183,7 +183,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       ~/Templates: they show under File → New File (the folder as a
       submenu) with the right icons, and the copy opens in LibreOffice.
 
-### FCMD-09: checksums (unreleased)
+### FCMD-09: checksums (v0.8.0)
 
 - [ ] Download an ISO (Arch's, say) and its SHA256SUMS or the checksum on
       its page. File → Checksums… on the ISO: the percentage moves, and
@@ -193,7 +193,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       `sha256sum -c` on it in that folder: every file is OK.
 - [ ] Close the window half way through a big file: the drive goes quiet.
 
-### FCMD-03: changing access, group and dates (unreleased)
+### FCMD-03: changing access, group and dates (v0.8.0)
 
 - [ ] Properties on a script you wrote: tick Run for the owner, Apply, and
       run it from a terminal. Untick it again and it refuses to run.
@@ -205,7 +205,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       column and `stat` agree.
 - [ ] Properties on /etc: it shows words, no boxes.
 
-### FCMD-10: folder sizes (unreleased)
+### FCMD-10: folder sizes (v0.8.0)
 
 - [ ] In your home folder, Ctrl+Shift+S with nothing selected: each folder
       shows … then its size, the list stays usable meanwhile, and sorting by
@@ -218,7 +218,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] On a network share with the automatic setting on: folders stay blank,
       and Ctrl+Shift+S still adds them up when asked.
 
-### FCMD-13: Properties (unreleased)
+### FCMD-13: Properties (v0.8.0)
 
 - [ ] Alt+Enter on your home folder: the size grows as it adds up and
       settles on a total close to what `du -sh ~` says (a little different
