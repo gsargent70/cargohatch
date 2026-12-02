@@ -30,7 +30,7 @@ HEADERS += \
     src/preview.h \
     src/batchrename.h \
     src/renamedialog.h \
-    src/viewerpane.h src/imageview.h src/imageviewer.h src/archives.h src/archivedialog.h src/checkouts.h src/zipdirectory.h src/devices.h src/foldersize.h src/propertiesdialog.h src/passwordprompt.h src/imageformats.h src/imageconverters.h src/quickshow.h \
+    src/viewerpane.h src/imageview.h src/imageviewer.h src/archives.h src/archivedialog.h src/checkouts.h src/zipdirectory.h src/devices.h src/foldersize.h src/attributes.h src/propertiesdialog.h src/passwordprompt.h src/imageformats.h src/imageconverters.h src/quickshow.h \
     src/folderaliases.h \
     src/aliasdialog.h src/folderpairs.h src/folderpairsdialog.h \
     src/aboutdialog.h \
@@ -87,7 +87,7 @@ SOURCES += \
     src/preview.cpp \
     src/batchrename.cpp \
     src/renamedialog.cpp \
-    src/viewerpane.cpp src/imageview.cpp src/imageviewer.cpp src/archives.cpp src/archivedialog.cpp src/checkouts.cpp src/zipdirectory.cpp src/devices.cpp src/foldersize.cpp src/propertiesdialog.cpp src/passwordprompt.cpp src/imageformats.cpp src/imageconverters.cpp src/quickshow.cpp \
+    src/viewerpane.cpp src/imageview.cpp src/imageviewer.cpp src/archives.cpp src/archivedialog.cpp src/checkouts.cpp src/zipdirectory.cpp src/devices.cpp src/foldersize.cpp src/attributes.cpp src/propertiesdialog.cpp src/passwordprompt.cpp src/imageformats.cpp src/imageconverters.cpp src/quickshow.cpp \
     src/folderaliases.cpp \
     src/aliasdialog.cpp src/folderpairs.cpp src/folderpairsdialog.cpp \
     src/aboutdialog.cpp \

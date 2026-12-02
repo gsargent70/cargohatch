@@ -81,6 +81,8 @@
 #include "progresswindow.h"
 #include "propertiesdialog.h"
 #include "foldersize.h"
+#include "attributes.h"
+#include <QDateTimeEdit>
 #include "renamedelegate.h"
 #include "replacedialog.h"
 #include <QtConcurrent>
@@ -7982,8 +7984,11 @@ private slots:
         QCOMPARE(folder.value("location"), dir.path());
         QCOMPARE(folder.value("contains"), QString("4 files, 2 folders"));
         QVERIFY(folder.value("size").contains("bytes"));
-        QVERIFY(folder.value("permissions").startsWith("Owner ("));
-        QVERIFY(folder.value("permissions").contains("List, open and change"));
+        // The user's own folder: the access can be changed, so it's boxes.
+        QVERIFY(folder.canChange());
+        QVERIFY(folder.value("permissions").isEmpty());
+        for (int what = 0; what < 3; ++what)
+            QCOMPARE(folder.accessBox(0, what)->checkState(), Qt::Checked);
 
         PropertiesDialog file({dir.path() + "/top/sub/b.txt"});
         QTRY_VERIFY(!file.isCounting());
@@ -7991,7 +7996,13 @@ private slots:
         QCOMPARE(file.value("type"), QMimeDatabase().mimeTypeForName("text/plain").comment());
         QVERIFY(file.value("contains").isEmpty());
         QVERIFY(!file.value("modified").isEmpty());
-        QVERIFY(file.value("permissions").contains("Read and write"));
+        QCOMPARE(file.accessBox(0, 1)->checkState(), Qt::Checked);
+        QCOMPARE(file.accessBox(0, 2)->checkState(), Qt::Unchecked);
+        QVERIFY(!file.insideChoice());
+        // Someone else's: words, and nothing to change.
+        PropertiesDialog system({"/usr"});
+        QVERIFY(!system.canChange());
+        QVERIFY(system.value("permissions").startsWith("Owner (root): List, open and change"));
 
         PropertiesDialog link({dir.path() + "/top/to-sub"});
         QVERIFY(link.value("type").startsWith("Link to"));
@@ -8006,6 +8017,109 @@ private slots:
         QCOMPARE(PropertiesDialog::accessText(true, false, false, false), QString("Read only"));
         QCOMPARE(PropertiesDialog::accessText(true, false, true, true), QString("List and open"));
         QCOMPARE(PropertiesDialog::accessText(false, false, false, true), QString("No access"));
+    }
+
+    void attributesChange()
+    {
+        QTemporaryDir dir;
+        const QString top = dir.path() + "/top";
+        QDir().mkpath(top + "/sub");
+        write(top + "/doc.txt", "d");
+        write(top + "/sub/tool.sh", "t");
+        write(dir.path() + "/loose.txt", "l");
+        auto modeOf = [](const QString &path) {
+            struct stat st;
+            lstat(QFile::encodeName(path).constData(), &st);
+            return st.st_mode & 07777;
+        };
+        QVERIFY(::chmod(QFile::encodeName(top + "/doc.txt").constData(), 0644) == 0);
+        QVERIFY(::chmod(QFile::encodeName(top + "/sub/tool.sh").constData(), 0755) == 0);
+        QVERIFY(::chmod(QFile::encodeName(top + "/sub").constData(), 0755) == 0);
+        QVERIFY(::chmod(QFile::encodeName(top).constData(), 0755) == 0);
+        QVERIFY(Attributes::canChange({top, dir.path() + "/loose.txt"}));
+        QVERIFY(!Attributes::canChange({"/usr"}));
+        // Everyone else loses read and open, through the whole folder; the
+        // files keep whether they can be run.
+        Attributes::Change hide;
+        hide.clear = S_IROTH;
+        hide.clearRun = S_IXOTH;
+        hide.inside = true;
+        QVERIFY(Attributes::apply({top}, hide).isEmpty());
+        QCOMPARE(modeOf(top), mode_t(0750));
+        QCOMPARE(modeOf(top + "/sub"), mode_t(0750));
+        QCOMPARE(modeOf(top + "/doc.txt"), mode_t(0640));
+        QCOMPARE(modeOf(top + "/sub/tool.sh"), mode_t(0751));
+        // Without "inside", only the folder.
+        Attributes::Change group;
+        group.set = S_IWGRP;
+        QVERIFY(Attributes::apply({top}, group).isEmpty());
+        QCOMPARE(modeOf(top), mode_t(0770));
+        QCOMPARE(modeOf(top + "/sub"), mode_t(0750));
+        // A chosen file's run bits do change.
+        Attributes::Change run;
+        run.setRun = S_IXUSR;
+        QVERIFY(Attributes::apply({dir.path() + "/loose.txt"}, run).isEmpty());
+        QVERIFY(modeOf(dir.path() + "/loose.txt") & S_IXUSR);
+        // The owner shutting themselves out goes inside first.
+        Attributes::Change shut;
+        shut.clear = S_IRUSR;
+        shut.clearRun = S_IXUSR;
+        shut.inside = true;
+        QVERIFY(Attributes::apply({top}, shut).isEmpty());
+        QCOMPARE(modeOf(top) & 0700, mode_t(0200));
+        Attributes::Change reopen;
+        reopen.set = S_IRUSR | S_IWUSR;
+        reopen.setRun = S_IXUSR;
+        reopen.inside = true;
+        QVERIFY(Attributes::apply({top}, reopen).isEmpty());
+        QCOMPARE(modeOf(top + "/sub") & 0700, mode_t(0700));
+        QCOMPARE(modeOf(top + "/doc.txt") & 0700, mode_t(0600));
+        // The modified date, on the chosen items only.
+        Attributes::Change date;
+        date.modified = QDateTime(QDate(2001, 2, 3), QTime(4, 5, 6));
+        date.inside = true;
+        QVERIFY(Attributes::apply({top}, date).isEmpty());
+        QCOMPARE(QFileInfo(top).lastModified(), date.modified);
+        QVERIFY(QFileInfo(top + "/doc.txt").lastModified() != date.modified);
+        // A group the user is in.
+        const auto groups = Attributes::userGroups();
+        QVERIFY(!groups.isEmpty());
+        Attributes::Change own;
+        own.group = groups.first().first;
+        QVERIFY(Attributes::apply({dir.path() + "/loose.txt"}, own).isEmpty());
+        QCOMPARE(QFileInfo(dir.path() + "/loose.txt").groupId(), uint(groups.first().first));
+    }
+
+    void propertiesChangeAccess()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "a");
+        write(dir.path() + "/b.txt", "b");
+        QVERIFY(::chmod(QFile::encodeName(dir.path() + "/a.txt").constData(), 0644) == 0);
+        QVERIFY(::chmod(QFile::encodeName(dir.path() + "/b.txt").constData(), 0600) == 0);
+        PropertiesDialog dialog({dir.path() + "/a.txt", dir.path() + "/b.txt"});
+        QVERIFY(dialog.canChange());
+        // The group can read one but not the other.
+        QCOMPARE(dialog.accessBox(1, 0)->checkState(), Qt::PartiallyChecked);
+        QCOMPARE(dialog.accessBox(0, 1)->checkState(), Qt::Checked);
+        QCOMPARE(dialog.accessBox(2, 1)->checkState(), Qt::Unchecked);
+        QCOMPARE(dialog.groupChoice()->currentText(), QFileInfo(dir.path() + "/a.txt").group());
+        // In between is left as it is; the rest is set.
+        dialog.accessBox(2, 0)->setCheckState(Qt::Checked);
+        dialog.dateChoice()->setChecked(true);
+        dialog.dateEdit()->setDateTime(QDateTime(QDate(2020, 5, 6), QTime(7, 8, 9)));
+        QSignalSpy applied(&dialog, &PropertiesDialog::applied);
+        dialog.apply();
+        QVERIFY(applied.wait());
+        QVERIFY(applied.first().first().toStringList().isEmpty());
+        QCOMPARE(QFileInfo(dir.path() + "/a.txt").permissions() & 0x0fff,
+                 QFile::ReadUser | QFile::WriteUser | QFile::ReadGroup | QFile::ReadOther);
+        QVERIFY(!(QFileInfo(dir.path() + "/b.txt").permissions() & QFile::ReadGroup));
+        QVERIFY(QFileInfo(dir.path() + "/b.txt").permissions() & QFile::ReadOther);
+        QCOMPARE(QFileInfo(dir.path() + "/b.txt").lastModified(), QDateTime(QDate(2020, 5, 6), QTime(7, 8, 9)));
+        // The boxes read the result back.
+        QCOMPARE(dialog.accessBox(2, 0)->checkState(), Qt::Checked);
+        QVERIFY(!dialog.dateChoice()->isChecked());
     }
 
     void propertiesShowItemsInArchives()

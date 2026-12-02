@@ -8,6 +8,9 @@
   can read, change and run it, in words. Folders are added up as you watch,
   with how many files and folders they hold. With nothing selected it shows
   the folder you're in.
+- Properties can change your own files and folders: tick who can read,
+  write and run or open them, pick their group, set the modified date, and
+  change everything inside folders too.
 - View → Add Up Folder Sizes (Ctrl+Shift+S) shows folders' sizes in the
   Size column, for the selected folders or all of them, and sorts by them.
   Settings → Add Up Folder Sizes Automatically does it for every folder

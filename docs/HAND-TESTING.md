@@ -13,6 +13,18 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FCMD-03: changing access, group and dates (unreleased)
+
+- [ ] Properties on a script you wrote: tick Run for the owner, Apply, and
+      run it from a terminal. Untick it again and it refuses to run.
+- [ ] A folder of your own: untick Everyone else's Read and Open with
+      Change everything inside the folders too, Apply, and check with
+      `ls -lR` that the folders and files inside changed and the files that
+      could run still can.
+- [ ] Set the modified date on a photo, and check the list's Modified
+      column and `stat` agree.
+- [ ] Properties on /etc: it shows words, no boxes.
+
 ### FCMD-10: folder sizes (unreleased)
 
 - [ ] In your home folder, Ctrl+Shift+S with nothing selected: each folder

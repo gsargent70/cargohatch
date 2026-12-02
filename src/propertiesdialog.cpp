@@ -1,9 +1,17 @@
 #include "propertiesdialog.h"
 
 #include "archives.h"
+#include "attributes.h"
 #include "filemodel.h"
 
+#include <QCheckBox>
+#include <QComboBox>
+#include <QCoreApplication>
+#include <QDateTimeEdit>
 #include <QDialogButtonBox>
+#include <QGridLayout>
+#include <QPointer>
+#include <QPushButton>
 #include <QFileIconProvider>
 #include <QFileInfo>
 #include <QFormLayout>
@@ -13,6 +21,8 @@
 #include <QMimeDatabase>
 #include <QVBoxLayout>
 #include <QThreadPool>
+
+#include <sys/stat.h>
 
 namespace {
 
@@ -131,7 +141,7 @@ PropertiesDialog::PropertiesDialog(const QStringList &paths, QWidget *parent)
         if (m_local && e.accessed.isValid())
             addLine(QStringLiteral("accessed"), tr("Opened:"), longDate(e.accessed));
 
-        if (m_local && found) {
+        if (m_local && found && !Attributes::canChange(paths)) {
             const QFileInfo info(first);
             const QFile::Permissions p = e.permissions;
             // A link's own permissions mean nothing; what it points to has them.
@@ -159,8 +169,16 @@ PropertiesDialog::PropertiesDialog(const QStringList &paths, QWidget *parent)
             addLine(QStringLiteral("onDisk"), tr("On the drive:"), QString());
     }
 
+    bool anyFolder = false;
+    for (const QString &p : paths)
+        anyFolder = anyFolder || QFileInfo(p).isDir();
+    if (Attributes::canChange(paths))
+        addEditor(layout, anyFolder);
+
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    if (m_apply)
+        buttons->addButton(m_apply, QDialogButtonBox::ApplyRole);
     layout->addSpacing(6);
     layout->addWidget(buttons);
 
@@ -174,6 +192,164 @@ PropertiesDialog::PropertiesDialog(const QStringList &paths, QWidget *parent)
 PropertiesDialog::~PropertiesDialog() {
     // The count keeps its own reference, so it can finish on its own.
     m_count->cancel = true;
+}
+
+namespace {
+
+// The permission bit for who (owner, group, others) and what (read,
+// write, run).
+mode_t bitFor(int who, int what) {
+    static const mode_t bits[3][3] = {{S_IRUSR, S_IWUSR, S_IXUSR}, {S_IRGRP, S_IWGRP, S_IXGRP}, {S_IROTH, S_IWOTH, S_IXOTH}};
+    return bits[who][what];
+}
+
+} // namespace
+
+void PropertiesDialog::addEditor(QVBoxLayout *layout, bool anyFolder) {
+    // In the same form as the details, so the labels line up; the boxes
+    // stay together on the left rather than spreading across.
+    auto *access = new QWidget(this);
+    auto *grid = new QGridLayout(access);
+    grid->setContentsMargins(0, 0, 0, 0);
+    grid->setHorizontalSpacing(14);
+    grid->setVerticalSpacing(2);
+    const QString run = anyFolder ? (m_paths.size() == 1 ? tr("Open") : tr("Run or open")) : tr("Run");
+    const QStringList whats{tr("Read"), tr("Write"), run};
+    for (int what = 0; what < 3; ++what) {
+        auto *heading = new QLabel(whats.at(what), access);
+        heading->setAlignment(Qt::AlignCenter);
+        grid->addWidget(heading, 0, what + 1);
+    }
+    const QFileInfo info(m_paths.first());
+    const QString owner = info.owner().isEmpty() ? QString::number(info.ownerId()) : info.owner();
+    const QStringList whos{tr("Owner (%1)").arg(owner), tr("Group"), tr("Everyone else")};
+    for (int who = 0; who < 3; ++who) {
+        grid->addWidget(new QLabel(whos.at(who), access), who + 1, 0);
+        for (int what = 0; what < 3; ++what) {
+            auto *box = new QCheckBox(access);
+            box->setAccessibleName(whos.at(who) + ' ' + whats.at(what));
+            m_bits[who][what] = box;
+            grid->addWidget(box, who + 1, what + 1, Qt::AlignCenter);
+        }
+    }
+    grid->setColumnStretch(4, 1);
+    m_form->addRow(tr("Access:"), access);
+
+    m_group = new QComboBox(this);
+    m_group->setSizeAdjustPolicy(QComboBox::AdjustToContents);
+    auto *groupRow = new QHBoxLayout;
+    groupRow->addWidget(m_group);
+    groupRow->addStretch(1);
+    m_form->addRow(tr("Group:"), groupRow);
+    m_setDate = new QCheckBox(tr("Change the modified date to"), this);
+    m_date = new QDateTimeEdit(this);
+    m_date->setDisplayFormat(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+    m_date->setCalendarPopup(true);
+    m_date->setEnabled(false);
+    connect(m_setDate, &QCheckBox::toggled, m_date, &QWidget::setEnabled);
+    auto *dateRow = new QHBoxLayout;
+    dateRow->addWidget(m_setDate);
+    dateRow->addWidget(m_date);
+    dateRow->addStretch(1);
+    m_form->addRow(QString(), dateRow);
+    if (anyFolder) {
+        m_inside = new QCheckBox(tr("Change everything inside the folders too"), this);
+        m_inside->setToolTip(tr("Files inside keep whether they can be run; the date changes only on what's chosen."));
+        m_form->addRow(QString(), m_inside);
+    }
+    m_result = new QLabel(this);
+    m_result->setWordWrap(true);
+    m_result->setFixedWidth(m_valueWidth + fontMetrics().averageCharWidth() * 14);
+    m_result->setMinimumHeight(fontMetrics().lineSpacing() * 2);
+    layout->addWidget(m_result);
+    m_apply = new QPushButton(tr("Apply"), this);
+    connect(m_apply, &QPushButton::clicked, this, &PropertiesDialog::apply);
+    readAccess();
+}
+
+void PropertiesDialog::readAccess() {
+    // Each box is ticked if every item has the bit, clear if none does,
+    // and in between (left alone) if some do.
+    int have[3][3] = {};
+    QList<gid_t> groups;
+    QDateTime date;
+    int counted = 0;
+    for (const QString &path : std::as_const(m_paths)) {
+        struct stat st;
+        if (lstat(QFile::encodeName(path).constData(), &st) != 0 || S_ISLNK(st.st_mode))
+            continue;
+        ++counted;
+        for (int who = 0; who < 3; ++who)
+            for (int what = 0; what < 3; ++what)
+                have[who][what] += (st.st_mode & bitFor(who, what)) ? 1 : 0;
+        if (!groups.contains(st.st_gid))
+            groups << st.st_gid;
+        if (!date.isValid())
+            date = QDateTime::fromSecsSinceEpoch(st.st_mtim.tv_sec);
+    }
+    for (int who = 0; who < 3; ++who)
+        for (int what = 0; what < 3; ++what) {
+            QCheckBox *box = m_bits[who][what];
+            const bool mixed = have[who][what] > 0 && have[who][what] < counted;
+            box->setTristate(mixed);
+            box->setCheckState(mixed ? Qt::PartiallyChecked : have[who][what] ? Qt::Checked : Qt::Unchecked);
+            box->setEnabled(counted > 0);
+        }
+    m_group->clear();
+    if (groups.size() != 1)
+        m_group->addItem(tr("As they are"), -1);
+    QList<QPair<gid_t, QString>> choices = Attributes::userGroups();
+    if (groups.size() == 1 && std::none_of(choices.cbegin(), choices.cend(), [&](const auto &g) { return g.first == groups.first(); })) {
+        // A group the user isn't in: shown, but only theirs can be chosen.
+        const QFileInfo info(m_paths.first());
+        choices.prepend({groups.first(), info.group().isEmpty() ? QString::number(groups.first()) : info.group()});
+    }
+    for (const auto &[id, name] : std::as_const(choices))
+        m_group->addItem(name, uint(id));
+    if (groups.size() == 1)
+        m_group->setCurrentIndex(m_group->findData(uint(groups.first())));
+    m_setDate->setChecked(false);
+    m_date->setDateTime(date.isValid() ? date : QDateTime::currentDateTime());
+}
+
+void PropertiesDialog::apply() {
+    Attributes::Change change;
+    for (int who = 0; who < 3; ++who)
+        for (int what = 0; what < 3; ++what) {
+            const Qt::CheckState state = m_bits[who][what]->checkState();
+            if (state == Qt::PartiallyChecked)
+                continue;
+            mode_t &set = what == 2 ? change.setRun : change.set;
+            mode_t &clear = what == 2 ? change.clearRun : change.clear;
+            (state == Qt::Checked ? set : clear) |= bitFor(who, what);
+        }
+    const QVariant group = m_group->currentData();
+    if (group.toInt() != -1)
+        change.group = gid_t(group.toUInt());
+    if (m_setDate->isChecked())
+        change.modified = m_date->dateTime();
+    change.inside = m_inside && m_inside->isChecked();
+    m_apply->setEnabled(false);
+    m_result->setText(tr("Changing…"));
+    QPointer<PropertiesDialog> self = this;
+    QThreadPool::globalInstance()->start([self, paths = m_paths, change] {
+        const QStringList errors = Attributes::apply(paths, change);
+        QMetaObject::invokeMethod(qApp, [self, errors] {
+            if (!self)
+                return;
+            self->m_apply->setEnabled(true);
+            self->m_result->setText(errors.isEmpty() ? tr("Changed.")
+                                    : errors.size() == 1 ? errors.first()
+                                    : tr("%1 (and %n more problems)", "", int(errors.size() - 1)).arg(errors.first()));
+            self->readAccess();
+            // The dates shown above follow the change.
+            if (self->m_paths.size() == 1) {
+                const QFileInfo info(self->m_paths.first());
+                self->setLine(QStringLiteral("modified"), longDate(info.lastModified()));
+            }
+            emit self->applied(errors);
+        }, Qt::QueuedConnection);
+    });
 }
 
 QString PropertiesDialog::accessText(bool read, bool write, bool execute, bool folder) {
