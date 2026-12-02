@@ -734,6 +734,28 @@ patterns for files and for folders, such as `*.bak;*~` or
 `__pycache__;node_modules`, as wildcards or regular expressions. It also
 turns the hiding of dotfiles and `.hidden` names on and off.
 
+### Properties
+
+**File → Properties** (Alt+Enter), or **Properties** at the bottom of the
+right-click menu, opens a window about the selected items:
+
+- what each one is, the folder it's in, where a link points, and when it was
+  created, modified and last opened;
+- its size, exactly, and how much room it takes on the drive;
+- for a folder, how many files and folders are inside it and their total
+  size, which grows as CargoHatch adds them up;
+- who can read, change and run or open it: its owner, its group and
+  everyone else.
+
+With several items selected it adds them all up. With nothing selected it
+shows the folder you're in, as does **Folder Properties** on the right-click
+menu of an empty spot. The window stays open beside the list, so you can
+keep working or open another; closing it stops the count.
+
+Adding up skips what's on another drive mounted inside a folder, such as a
+network share or a phone, and counts a file with several hard links once.
+Inside an archive, it shows the sizes, how each file was packed and its CRC.
+
 ## The viewer pane
 
 **View → Viewer Pane** (F11) shows what's under the cursor on the active

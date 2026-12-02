@@ -291,7 +291,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | FCMD-10 | **Calculate folder sizes**: on demand, automatically (all/local/fixed/selected), cached, updated after operations; junction handling; per-folder overrides | L | M | Idea |  |
 | FCMD-11 | **Image conversion and resize**: convert to JPG/PNG/GIF/BMP/…, quality, resize by size or percent (presets), never enlarge/reduce, rotate, flip, crop, lossless JPEG rotate, add suffix, regex rename, preserve date | L | L | Idea |  |
 | FCMD-12 | Set desktop wallpaper (center/tile/stretch/fit/fill/span) | A (DE-specific) | S | Idea |  |
-| FCMD-13 | Properties dialog for files and folders | L | M | Idea |  |
+| FCMD-13 | Properties dialog for files and folders | L | M | Done (unreleased) | File → Properties (Alt+Enter), Properties at the bottom of the right-click menu, Folder Properties on empty space. Non-modal window: type, location, link target, exact size and size on the drive, files and folders inside (added up on a worker thread, growing as it goes; stays on one drive, hard links once), created/modified/opened, and access for owner, group and everyone else in words. Several items add up; inside archives it shows packed size, method and CRC. Editing permissions and dates is FCMD-03 |
 | FCMD-14 | **Print folder listing** (to printer, file, or clipboard; columns, flat view, filter, txt/csv/tab, presets) | L | M | Idea |  |
 | FCMD-15 | Undo/redo of file operations (copy, move, rename, delete, create), with an undo list and log | L | L | Idea |  |
 | FCMD-16 | File operation **log** (copy/move/delete/rename/create; level and size limit) | L | M | Idea |  |

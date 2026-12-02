@@ -79,6 +79,8 @@
 #include <unistd.h>
 #include "operationrunner.h"
 #include "progresswindow.h"
+#include "propertiesdialog.h"
+#include "foldersize.h"
 #include "renamedelegate.h"
 #include "replacedialog.h"
 #include <QtConcurrent>
@@ -7951,6 +7953,114 @@ private slots:
         Archives::hold(first);
         QCOMPARE(Archives::list(first, "stuff/sub").entries.size(), 1);
         Archives::release(first);
+    }
+
+    void propertiesAddUpFolders()
+    {
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/top/sub/deeper");
+        write(dir.path() + "/top/a.txt", "12345");
+        write(dir.path() + "/top/sub/b.txt", "1234567890");
+        write(dir.path() + "/top/sub/deeper/c.txt", "123");
+        // A hard link counts once, and a link to a folder isn't followed.
+        QVERIFY(::link(QFile::encodeName(dir.path() + "/top/a.txt").constData(),
+                       QFile::encodeName(dir.path() + "/top/sub/a-again.txt").constData()) == 0);
+        QVERIFY(QFile::link(dir.path() + "/top/sub", dir.path() + "/top/to-sub"));
+        FolderSize::Count count;
+        FolderSize::add({dir.path() + "/top"}, count);
+        QVERIFY(count.done);
+        QCOMPARE(count.folders.load(), 3);
+        // a, b, c and the link itself.
+        QCOMPARE(count.files.load(), 4);
+        QCOMPARE(count.bytes.load(), 18 + qint64(QFileInfo(dir.path() + "/top/sub").absoluteFilePath().size()));
+        QVERIFY(count.onDisk.load() > 0);
+        QCOMPARE(count.unreadable.load(), 0);
+
+        PropertiesDialog folder({dir.path() + "/top"});
+        QTRY_VERIFY(!folder.isCounting());
+        QCOMPARE(folder.value("type"), QString("Folder"));
+        QCOMPARE(folder.value("location"), dir.path());
+        QCOMPARE(folder.value("contains"), QString("4 files, 2 folders"));
+        QVERIFY(folder.value("size").contains("bytes"));
+        QVERIFY(folder.value("permissions").startsWith("Owner ("));
+        QVERIFY(folder.value("permissions").contains("List, open and change"));
+
+        PropertiesDialog file({dir.path() + "/top/sub/b.txt"});
+        QTRY_VERIFY(!file.isCounting());
+        QCOMPARE(file.value("size"), QString("10 bytes"));
+        QCOMPARE(file.value("type"), QMimeDatabase().mimeTypeForName("text/plain").comment());
+        QVERIFY(file.value("contains").isEmpty());
+        QVERIFY(!file.value("modified").isEmpty());
+        QVERIFY(file.value("permissions").contains("Read and write"));
+
+        PropertiesDialog link({dir.path() + "/top/to-sub"});
+        QVERIFY(link.value("type").startsWith("Link to"));
+        QCOMPARE(link.value("linkTarget"), dir.path() + "/top/sub");
+
+        PropertiesDialog several({dir.path() + "/top/a.txt", dir.path() + "/top/sub"});
+        QTRY_VERIFY(!several.isCounting());
+        // a.txt and its hard link in sub count once.
+        QCOMPARE(several.value("contains"), QString("3 files, 2 folders"));
+        QCOMPARE(several.value("location"), dir.path() + "/top");
+
+        QCOMPARE(PropertiesDialog::accessText(true, false, false, false), QString("Read only"));
+        QCOMPARE(PropertiesDialog::accessText(true, false, true, true), QString("List and open"));
+        QCOMPARE(PropertiesDialog::accessText(false, false, false, true), QString("No access"));
+    }
+
+    void propertiesShowItemsInArchives()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QString zip = dir.path() + "/box.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"a.txt", "aaaaaaaaaaaaaaaaaaaa"}, {"docs/b.txt", "bbb"}, {"docs/more/c.txt", "cc"}}));
+        PropertiesDialog docs({zip + "/docs"});
+        QTRY_VERIFY(!docs.isCounting());
+        QCOMPARE(docs.value("contains"), QString("2 files, 1 folders"));
+        QCOMPARE(docs.value("size"), QString("5 bytes"));
+        QCOMPARE(docs.value("location"), QString("box.zip"));
+        QVERIFY(docs.value("permissions").isEmpty());
+        QVERIFY(docs.value("onDisk").isEmpty());
+        PropertiesDialog a({zip + "/a.txt"});
+        QTRY_VERIFY(!a.isCounting());
+        QCOMPARE(a.value("size"), QString("20 bytes"));
+        QVERIFY(!a.value("checksum").isEmpty());
+        QVERIFY(!a.value("method").isEmpty());
+        PropertiesDialog c({zip + "/docs/more/c.txt"});
+        QCOMPARE(c.value("location"), QString("docs/more, in box.zip"));
+    }
+
+    void windowsShowProperties()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "abc");
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        // Nothing selected: the folder itself.
+        QPointer<PropertiesDialog> folder = w.showProperties();
+        QVERIFY(folder);
+        QCOMPARE(folder->value("type"), QString("Folder"));
+        QTRY_COMPARE(folder->value("contains"), QString("1 files, 0 folders"));
+        folder->close();
+        QTRY_VERIFY(!folder);
+        tab->selectNames({"a.txt"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        QMenu *menu = w.contextMenu(true);
+        QAction *properties = menuEntry(menu, "Properties");
+        QVERIFY(properties);
+        properties->trigger();
+        delete menu;
+        auto *shown = w.findChild<PropertiesDialog *>();
+        QVERIFY(shown);
+        QTRY_COMPARE(shown->value("size"), QString("3 bytes"));
+        QVERIFY(shown->isVisible());
+        shown->close();
+        menu = w.contextMenu(false);
+        QVERIFY(menuEntry(menu, "Folder Properties"));
+        delete menu;
     }
 
     void windowsSendFilesByEmail()

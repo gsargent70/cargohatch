@@ -78,5 +78,21 @@
   "%n items couldn't be opened, as no application is set up for them.": {
     "one": "%n item couldn't be opened, as no application is set up for it.",
     "other": "%n items couldn't be opened, as no application is set up for them."
+  },
+  "%n files": {
+    "one": "%n file",
+    "other": "%n files"
+  },
+  "%n folders": {
+    "one": "%n folder",
+    "other": "%n folders"
+  },
+  "Properties of %n items": {
+    "one": "Properties of %n item",
+    "other": "Properties of %n items"
+  },
+  "%n folders couldn't be read, so there's more": {
+    "one": "%n folder couldn't be read, so there's more",
+    "other": "%n folders couldn't be read, so there's more"
   }
 }

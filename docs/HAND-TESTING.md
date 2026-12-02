@@ -13,6 +13,18 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FCMD-13: Properties (unreleased)
+
+- [ ] Alt+Enter on your home folder: the size grows as it adds up and
+      settles on a total close to what `du -sh ~` says (a little different
+      is fine: `du` counts blocks). The window doesn't hold up the list
+      meanwhile, and closing it part way is instant.
+- [ ] With a USB stick or phone mounted somewhere inside a folder, Properties
+      on that folder doesn't wait on it.
+- [ ] Properties on a file you can't change (in /etc), a link, and a file
+      inside a zip: each reads sensibly, nothing is cut off, and long names
+      and paths are shortened with … and shown whole when you hover.
+
 ### ARC-09: phones and cameras (v0.7.0)
 
 The tests only see made-up `gio` output, so these matter most.

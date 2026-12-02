@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- File → Properties (Alt+Enter), also at the bottom of the right-click
+  menu, opens a window about the selected items: what each is, where it
+  is, its exact size and the room it takes on the drive, its dates, and who
+  can read, change and run it, in words. Folders are added up as you watch,
+  with how many files and folders they hold. With nothing selected it shows
+  the folder you're in.
+
 ## 0.7.0 (2026-12-01)
 
 Making and changing archives: create zip, 7z and tar archives, add to them,

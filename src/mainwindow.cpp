@@ -56,6 +56,7 @@
 #include "filesortproxy.h"
 #include "folderpicker.h"
 #include "operationrunner.h"
+#include "propertiesdialog.h"
 #include "selectpattern.h"
 #include "foldertab.h"
 #include "foldertree.h"
@@ -660,6 +661,10 @@ void MainWindow::createActions() {
     m_extractToOther = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::OtherSide); });
     m_extractTo = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::Chosen); });
     m_createArchive = action(m_fileMenu, {}, [this] { createArchive(); });
+    m_fileMenu->addSeparator();
+    // FCMD-13: the selection, or the folder itself when nothing is selected.
+    m_properties = action(m_fileMenu, {QKeySequence(Qt::ALT | Qt::Key_Return), QKeySequence(Qt::ALT | Qt::Key_Enter)},
+                          [this] { showProperties(); });
     m_fileMenu->addSeparator();
     m_trash = action(m_fileMenu, {QKeySequence(Qt::Key_Delete)}, [this] { deleteSelection(false); });
     m_deleteForever = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_Delete)}, [this] { deleteSelection(true); });
@@ -2138,6 +2143,7 @@ void MainWindow::retranslate() {
     m_extractToOther->setText(tr("To the Other Side"));
     m_extractTo->setText(tr("To a Folder…"));
     m_createArchive->setText(tr("Create Archive…"));
+    m_properties->setText(tr("Properties"));
     m_newWindow->setText(tr("New Window"));
     m_closeWindow->setText(tr("Close Window"));
     m_quit->setText(tr("Quit"));
@@ -4259,6 +4265,8 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         menu->addAction(m_showHidden);
         menu->addSeparator();
         menu->addAction(m_addFavorite);
+        connect(menu->addAction(tr("Folder Properties")), &QAction::triggered, this,
+                [this, folder] { showProperties({folder}); });
         return menu;
     }
 
@@ -4331,7 +4339,21 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         const QString path = paths.first();
         connect(menu->addAction(tr("Add to Favourites…")), &QAction::triggered, this, [this, path] { addFavorite(path); });
     }
+    menu->addSeparator();
+    connect(menu->addAction(m_properties->text()), &QAction::triggered, this, [this, paths] { showProperties(paths); });
     return menu;
+}
+
+PropertiesDialog *MainWindow::showProperties(QStringList paths) {
+    if (paths.isEmpty()) {
+        paths = activeTab()->selectedPaths();
+        if (paths.isEmpty())
+            paths = {activeTab()->currentPath()};
+    }
+    // A window of its own, not blocking the list, so several can be open.
+    auto *dialog = new PropertiesDialog(paths, this);
+    dialog->show();
+    return dialog;
 }
 
 void MainWindow::editGlobalFilters() {
