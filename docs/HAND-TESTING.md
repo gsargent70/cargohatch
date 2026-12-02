@@ -13,6 +13,18 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### DEL-05, DEL-06: the trash (unreleased)
+
+- [ ] Go → Trash…: it lists what Nautilus (or `gio trash --list`) shows,
+      with the right folders and dates.
+- [ ] Delete a file and a folder in CargoHatch, Restore them from the Trash
+      window: they come back where they were, and the desktop's own trash no
+      longer lists them.
+- [ ] Trash a file on a USB stick, open the Trash window: it's there, from
+      the stick; Restore puts it back on the stick.
+- [ ] Empty Trash with a few GB in it: the window says it's emptying and
+      stays responsive; `du -sh ~/.local/share/Trash` is small afterwards.
+
 ### COPY-11: making links (unreleased)
 
 - [ ] Make relative links from a folder on a USB stick to another folder on

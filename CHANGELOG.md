@@ -19,6 +19,9 @@
   of them, where it takes several: ten photos open in one image viewer.
 - Edit → Make Links makes symbolic, relative or hard links to the selected
   items on the other side, or in a folder you choose.
+- Go → Trash… shows what's in the trash, with where each item came from
+  and when, to put back or delete for good; File → Empty Trash… empties it.
+  It's the desktop's own trash, including the trash on other drives.
 - File → Checksums… works out SHA-256, MD5 and other checksums of the
   selected files. Paste the checksum a website gives to see whether your
   download matches it, or copy them as `sha256sum` lines.

@@ -1087,9 +1087,26 @@ Same Drive, Copy Between Drives**, which is the usual way, or always
 ## Deleting
 
 - **File → Move to Trash** (Delete) moves the selected items to the trash,
-  where they can be put back from (`~trash`).
+  where they can be put back from.
 - **File → Delete Permanently** (Shift+Delete) deletes them for good, after
   asking.
+
+**Go → Trash…** shows what's in the trash, the newest first: each item's
+name, the folder it came from and when it was deleted. It's the desktop's
+own trash, shared with other file managers, and it includes the trash on
+USB sticks and other drives that are plugged in.
+
+- **Restore** puts the selected items back where they were. If the folder
+  has gone, it's made again; if the name has been taken since, the item
+  comes back as "name (2)". Items put back in the folder you're looking at
+  are picked out.
+- **Delete Forever** deletes the selected items for good, after asking.
+- **Empty Trash** deletes everything in it, after asking. **File → Empty
+  Trash…** does the same from the menu.
+
+The trash's own files are still there to browse, in `~trash` (the home
+trash's `files` folder), but going through the Trash window keeps the record
+of where each item came from in step.
 
 **Settings → Deleting** has:
 

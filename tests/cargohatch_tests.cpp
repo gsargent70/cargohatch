@@ -85,6 +85,7 @@
 #include "checksumdialog.h"
 #include "openwithdialog.h"
 #include "applications.h"
+#include "trashdialog.h"
 #include <QDateTimeEdit>
 #include "renamedelegate.h"
 #include "replacedialog.h"
@@ -8649,6 +8650,121 @@ private slots:
         runner->setQuiet(true);
         QTRY_VERIFY(QFileInfo(dir.path() + "/elsewhere/b.txt").isSymLink());
         QCOMPARE(QFileInfo(dir.path() + "/elsewhere/b.txt").readSymLink(), base + "/from/b.txt");
+    }
+
+    void trashPutsBackAndEmpties()
+    {
+        const FakeHome home;
+        const QString trash = home.path() + "/.local/share/Trash";
+        QDir().mkpath(trash + "/files");
+        QDir().mkpath(trash + "/info");
+        // A second trash, as on a USB stick, with paths relative to its top.
+        const QString stick = home.path() + "/stick";
+        const QString stickTrash = stick + "/.Trash-" + QString::number(getuid());
+        QDir().mkpath(stickTrash + "/files");
+        QDir().mkpath(stickTrash + "/info");
+        write(stickTrash + "/files/photo.jpg", "jpg");
+        write(stickTrash + "/info/photo.jpg.trashinfo", "[Trash Info]\nPath=DCIM/photo.jpg\nDeletionDate=2026-01-02T03:04:05\n");
+        Trash::setFolders({trash, stickTrash});
+
+        const QString work = home.path() + "/work";
+        QDir().mkpath(work + "/docs/inner");
+        write(work + "/a b.txt", "a");
+        write(work + "/b.txt", "bb");
+        write(work + "/docs/inner/c.txt", "c");
+        for (const QString &name : {"a b.txt", "b.txt", "docs"}) {
+            QVERIFY(QFile::moveToTrash(work + "/" + name));
+            QTest::qWait(1100); // a second apart, to sort by
+        }
+        QVERIFY(QFileInfo::exists(trash + "/files/docs"));
+        QList<Trash::Item> items = Trash::items();
+        QCOMPARE(items.size(), 4);
+        QCOMPARE(Trash::count(), 4);
+        QCOMPARE(items.at(0).originalPath, work + "/docs");
+        QVERIFY(items.at(0).isDir);
+        QCOMPARE(items.at(1).originalPath, work + "/b.txt");
+        QCOMPARE(items.at(1).size, 2);
+        QCOMPARE(items.at(2).originalPath, work + "/a b.txt");
+        QCOMPARE(items.at(3).originalPath, stick + "/DCIM/photo.jpg");
+        QCOMPARE(items.at(3).deleted, QDateTime(QDate(2026, 1, 2), QTime(3, 4, 5)));
+
+        // Back where it was; a name taken since gets (2); a folder that's
+        // gone is made again.
+        write(work + "/a b.txt", "new");
+        QString to;
+        QVERIFY(Trash::restore(items.at(2), &to));
+        QCOMPARE(to, work + "/a b (2).txt");
+        QCOMPARE(read(to), QByteArray("a"));
+        QVERIFY(!QFileInfo::exists(items.at(2).info));
+        QVERIFY(Trash::restore(items.at(3), &to));
+        QCOMPARE(to, stick + "/DCIM/photo.jpg");
+        // A folder's line in directorysizes goes with it.
+        write(trash + "/directorysizes", "12 1700000000 docs\n5 1700000000 other\n");
+        QVERIFY(::chmod(QFile::encodeName(trash + "/files/docs/inner").constData(), 0500) == 0);
+        QVERIFY(Trash::remove(items.at(0)));
+        QVERIFY(!QFileInfo::exists(trash + "/files/docs"));
+        QCOMPARE(read(trash + "/directorysizes"), QByteArray("5 1700000000 other\n"));
+        QCOMPARE(Trash::items().size(), 1);
+        // Emptying takes everything, leftovers too.
+        write(trash + "/files/orphan", "o");
+        QVERIFY(Trash::empty().isEmpty());
+        QCOMPARE(Trash::count(), 0);
+        QVERIFY(QDir(trash + "/files").isEmpty());
+        QVERIFY(!QFileInfo::exists(trash + "/directorysizes"));
+        Trash::setFolders({});
+    }
+
+    void windowsShowTheTrash()
+    {
+        const FakeHome home;
+        const QString trash = home.path() + "/.local/share/Trash";
+        QDir().mkpath(trash + "/files");
+        QDir().mkpath(trash + "/info");
+        Trash::setFolders({trash});
+        const QString work = home.path() + "/work";
+        QDir().mkpath(work);
+        write(work + "/a.txt", "a");
+        write(work + "/b.txt", "b");
+        write(work + "/c.txt", "c");
+        for (const QString &name : {"a.txt", "b.txt", "c.txt"})
+            QVERIFY(QFile::moveToTrash(work + "/" + name));
+        MainWindow w(work);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 0);
+        QPointer<TrashDialog> dialog = w.showTrash();
+        QCOMPARE(dialog->shown().size(), 3);
+        QCOMPARE(dialog->status(), QString("3 items, 3 bytes in files"));
+        dialog->select({work + "/a.txt"});
+        QCOMPARE(dialog->restoreSelected(), QStringList({work + "/a.txt"}));
+        QCOMPARE(dialog->status(), QString("Put back in ~/work."));
+        // Picked out in the list.
+        QTRY_COMPARE(tab->selectedPaths(), QStringList({canonical(work) + "/a.txt"}));
+        QStringList asked;
+        TrashDialog::setConfirm([&](const QString &question) {
+            asked << question;
+            return false;
+        });
+        dialog->select({work + "/b.txt"});
+        QVERIFY(!dialog->deleteSelected());
+        QCOMPARE(dialog->shown().size(), 2);
+        TrashDialog::setConfirm([&](const QString &question) {
+            asked << question;
+            return true;
+        });
+        QVERIFY(dialog->deleteSelected());
+        QCOMPARE(dialog->shown().size(), 1);
+        QCOMPARE(asked.size(), 2);
+        // File → Empty Trash… asks, then empties.
+        QSignalSpy emptied(dialog.data(), &TrashDialog::emptied);
+        QCOMPARE(w.showTrash(true), dialog.data());
+        QVERIFY(emptied.wait());
+        QCOMPARE(asked.last(), QString("Delete all 1 items in the trash for good?"));
+        QCOMPARE(dialog->status(), QString("The trash is empty."));
+        TrashDialog::setConfirm({});
+        Trash::setFolders({});
+        dialog->close();
     }
 
     void windowsSendFilesByEmail()

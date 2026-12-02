@@ -220,6 +220,9 @@ public slots:
     // FCMD-19: asks which application to open the selected files with;
     // `dialogReady`, for tests, can answer the window.
     bool chooseApplication(const std::function<void(class OpenWithDialog *)> &dialogReady = {});
+    // DEL-05, DEL-06: the Trash window, to put items back or delete them
+    // for good; `empty` also asks to empty it.
+    class TrashDialog *showTrash(bool empty = false);
     // FCMD-09: opens the Checksums window for the selected files; null,
     // saying why, if there are none.
     class ChecksumDialog *showChecksums();
@@ -521,6 +524,7 @@ private:
     QAction *m_properties = nullptr;
     QAction *m_checksums = nullptr;
     QAction *m_openWith = nullptr;
+    QAction *m_showTrash = nullptr, *m_emptyTrash = nullptr;
     QMenu *m_makeLinkMenu = nullptr;
     QAction *m_linkSymbolic = nullptr, *m_linkRelative = nullptr, *m_linkHard = nullptr, *m_linkTo = nullptr;
     QAction *m_newTextFile = nullptr;

@@ -59,6 +59,7 @@
 #include "propertiesdialog.h"
 #include "checksumdialog.h"
 #include "openwithdialog.h"
+#include "trashdialog.h"
 #include "selectpattern.h"
 #include "foldertab.h"
 #include "foldertree.h"
@@ -676,6 +677,7 @@ void MainWindow::createActions() {
     m_fileMenu->addSeparator();
     m_trash = action(m_fileMenu, {QKeySequence(Qt::Key_Delete)}, [this] { deleteSelection(false); });
     m_deleteForever = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_Delete)}, [this] { deleteSelection(true); });
+    m_emptyTrash = action(m_fileMenu, {}, [this] { showTrash(true); });
     m_fileMenu->addSeparator();
     m_newWindow = action(m_fileMenu, {QKeySequence(Qt::CTRL | Qt::Key_N)}, [this] {
         if (m_manager)
@@ -930,6 +932,7 @@ void MainWindow::createActions() {
         action(m_focusMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F6)}, [this] { cycleFocus(-1); });
     m_goMenu->addSeparator();
     m_ejectDrive = action(m_goMenu, {}, [this] { ejectDrive(activeTab()->currentPath()); });
+    m_showTrash = action(m_goMenu, {}, [this] { showTrash(); });
 
     // Tabs: every tab command, and what the tab's own menu offers.
     m_newTab = action(m_tabsMenu, {QKeySequence(Qt::CTRL | Qt::Key_T)}, [this] {
@@ -2270,6 +2273,8 @@ void MainWindow::retranslate() {
     m_focusNext->setText(tr("Next Part of the Window"));
     m_focusPrevious->setText(tr("Previous Part of the Window"));
     m_ejectDrive->setText(tr("Eject This Drive"));
+    m_showTrash->setText(tr("Trash…"));
+    m_emptyTrash->setText(tr("Empty Trash…"));
 
     m_tabsMenu->setTitle(tr("&Tabs"));
     m_newTab->setText(tr("New Tab"));
@@ -4610,6 +4615,31 @@ bool MainWindow::chooseApplication(const std::function<void(OpenWithDialog *)> &
             tab->showError(error);
     }
     return openWith(dialog.chosen(), files);
+}
+
+TrashDialog *MainWindow::showTrash(bool empty) {
+    // One window, brought back if it's open already.
+    auto *dialog = findChild<TrashDialog *>();
+    if (dialog) {
+        dialog->reload();
+    } else {
+        dialog = new TrashDialog(this);
+        // Items put back here are picked out.
+        connect(dialog, &TrashDialog::restored, this, [this](const QStringList &paths) {
+            FolderTab *tab = activeTab();
+            QStringList names;
+            for (const QString &path : paths)
+                if (QFileInfo(path).path() == tab->currentPath())
+                    names << QFileInfo(path).fileName();
+            if (!names.isEmpty())
+                tab->selectNew(names);
+        });
+    }
+    dialog->show();
+    dialog->raise();
+    if (empty)
+        dialog->emptyTrash();
+    return dialog;
 }
 
 ChecksumDialog *MainWindow::showChecksums() {

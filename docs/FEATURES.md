@@ -253,8 +253,8 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | DEL-02 | Confirmation options: before starting, per file, per folder, read-only files, skip for recycle | L | M | Done v0.2.0 | No "Shift skips confirmation", since Shift means delete for good here |
 | DEL-03 | Skip or fail on non-empty folders | L | S | Idea |  |
 | DEL-04 | **Secure wipe** delete (N passes); securely empty the recycle bin; securely erase free space (with an SSD warning) | L | M | Idea |  |
-| DEL-05 | Empty Recycle Bin; recycle bin toggles | A | S | Idea |  |
-| DEL-06 | **Undelete** (restore from the recycle bin) | A | M | Idea |  |
+| DEL-05 | Empty Recycle Bin; recycle bin toggles | A | S | Done (unreleased) | File → Empty Trash… and Empty Trash in the Trash window (DEL-06): asks, then empties every trash (home, and .Trash-<uid> or .Trash/<uid> on mounted drives) on a worker thread, leftovers and directorysizes included; read-only folders inside are opened up to be deleted. The Delete Moves to Trash setting is DEL-02's |
+| DEL-06 | **Undelete** (restore from the recycle bin) | A | M | Done (unreleased) | Go → Trash…: one window listing every trash (freedesktop.org spec) with name, original folder, deletion date and size, newest first, sortable; Restore puts items back (making the folder again, "name (2)" if taken, picked out if it's the folder shown), Delete Forever after asking. Keeps .trashinfo and directorysizes in step, so other file managers agree |
 | DEL-07 | Filtered delete | L | S | Idea |  |
 
 ## 11. Rename (REN)
