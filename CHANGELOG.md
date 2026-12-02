@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Jobs under way show in a bar along the bottom of the window, with Pause,
+  Stop and Details (the progress window, which no longer opens by itself
+  unless you ask for it in Preferences).
+- Big copies and moves on the same drive take turns, one after the other,
+  which is quicker than both at once; Start Now starts one anyway.
 - Edit → Undo (Ctrl+Z) now undoes any file operation since CargoHatch
   started, not just renames: copies go to the trash (unless you've changed
   them since), moves and renames go back, the trash gives back, and new

@@ -25,6 +25,7 @@ class FindPanel;
 class DuplicatesPanel;
 class SyncPanel;
 class LogPanel;
+class JobsBar;
 class QuickShow;
 class ImageViewer;
 class ListerManager;
@@ -375,6 +376,8 @@ public slots:
     SyncPanel *syncPanel() const { return m_syncPanel; }
     // FCMD-16: the panel's Log page.
     LogPanel *showLog();
+    // LST-13.
+    JobsBar *jobsBar() const { return m_jobsBar; }
     // For tests: the copy started by the last Synchronise.
     OperationRunner *lastSync() const;
     // SEL-05: selects the items here whose names the other side's folder
@@ -596,6 +599,7 @@ private:
     QAction *m_findDuplicates;
     SyncPanel *m_syncPanel;
     LogPanel *m_logPanel;
+    JobsBar *m_jobsBar;
     QAction *m_showLog;
     QAction *m_synchronise, *m_selectMissing, *m_selectShared, *m_selectNewer;
     QMenu *m_addToCollectionMenu, *m_collectionsMenu;

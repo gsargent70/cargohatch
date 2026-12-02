@@ -1274,10 +1274,23 @@ asking when one of the same name, size and date (to two seconds) is
 already there, so copying a folder again only brings what's new or
 changed.
 
-### The progress window
+### The jobs bar and the progress window
 
-Copies and moves that take more than a moment show a progress window, with a
-graph of the speed and the time left. It can **Pause** and **Resume**,
+Copies, moves, deletes and the like that are under way show in the **jobs
+bar** along the bottom of the window, in every window: what each is, how
+far it's got, and **Pause**, **Stop** (which keeps what's done) and
+**Details**. The bar goes once they're all done.
+
+Big jobs (copies, moves, extracting, making archives) take turns: one that
+uses a drive another is already working on waits until that one's done,
+as two at once on one drive are slower than one after the other. The bar
+says it's waiting, with **Start Now** to start it anyway. **Preferences →
+Copying and moving → Jobs** turns that off (**One job at a time on each
+drive**).
+
+**Details** opens a job's progress window, with a graph of the speed and
+the time left. **Open a progress window for each job**, in the same place,
+opens one by itself for any job that takes more than a moment. It can **Pause** and **Resume**,
 **Skip File** to leave the file being copied and go on, or **Abort**, which
 stops but keeps what's done. **Unattended** stops it asking: anything that
 would need an answer is skipped and listed at the end.

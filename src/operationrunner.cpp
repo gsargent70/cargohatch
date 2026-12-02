@@ -10,7 +10,11 @@
 #include <QTimer>
 #include <QtConcurrent>
 
+#include <sys/stat.h>
+
+#include "archives.h"
 #include "filemodel.h"
+#include "jobs.h"
 #include "operationlog.h"
 #include "progresswindow.h"
 #include "replacedialog.h"
@@ -167,10 +171,79 @@ OperationRunner::OperationRunner(FileOperation *operation, QWidget *window)
         operation->cancel();
     });
 
+    // COPY-07: the drives it uses, each as the nearest folder that's there.
+    QStringList places = operation->sources();
+    places << operation->destination() << operation->targets();
+    for (QString place : std::as_const(places)) {
+        if (place.isEmpty())
+            continue;
+        QString archive;
+        if (Archives::split(place, &archive))
+            place = archive;
+        struct stat st;
+        while (!place.isEmpty() && ::stat(QFile::encodeName(place).constData(), &st) != 0)
+            place = place == QLatin1String("/") ? QString() : QFileInfo(place).path();
+        if (!place.isEmpty() && !m_drives.contains(quint64(st.st_dev)))
+            m_drives << quint64(st.st_dev);
+    }
+    Jobs::instance()->add(this);
+    if (Jobs::instance()->mustWait(this)) {
+        m_waiting = true;
+        emit Jobs::instance()->changed();
+    } else {
+        begin();
+    }
+}
+
+bool OperationRunner::takesTurns() const {
+    switch (m_operation->kind()) {
+    case FileOperation::Kind::Copy:
+    case FileOperation::Kind::Move:
+    case FileOperation::Kind::Extract:
+    case FileOperation::Kind::Archive:
+        return true;
+    default:
+        return false;
+    }
+}
+
+bool OperationRunner::sharesDriveWith(const OperationRunner *other) const {
+    for (quint64 drive : m_drives)
+        if (other->m_drives.contains(drive))
+            return true;
+    return false;
+}
+
+void OperationRunner::stop() {
+    m_operation->setPaused(false);
+    m_operation->cancel();
+    if (m_waiting) {
+        m_waiting = false;
+        m_begun = true;
+        QTimer::singleShot(0, this, &OperationRunner::done);
+    }
+}
+
+void OperationRunner::startNow() {
+    if (m_waiting)
+        begin();
+}
+
+void OperationRunner::begin() {
+    if (m_begun)
+        return;
+    m_begun = true;
+    const bool waited = m_waiting;
+    m_waiting = false;
+    FileOperation *operation = m_operation;
     auto *watcher = new QFutureWatcher<void>(this);
     connect(watcher, &QFutureWatcher<void>::finished, this, &OperationRunner::done);
     watcher->setFuture(QtConcurrent::run([operation] { operation->run(); }));
-    QTimer::singleShot(kProgressDelayMs, this, &OperationRunner::showProgress);
+    if (Jobs::instance()->progressWindows())
+        QTimer::singleShot(kProgressDelayMs, this, &OperationRunner::showProgress);
+    if (waited)
+        emit started();
+    emit Jobs::instance()->changed();
 }
 
 void OperationRunner::showProgress() {
@@ -187,6 +260,7 @@ void OperationRunner::showProgress() {
 
 void OperationRunner::done() {
     m_finished = true;
+    Jobs::instance()->remove(this);
     if (m_window) {
         // Closing it would count as Abort; the work is over, so just go.
         m_window->disconnect();

@@ -110,6 +110,8 @@
 #include "collections.h"
 #include "operationlog.h"
 #include "logpanel.h"
+#include "jobs.h"
+#include "jobsbar.h"
 #include "utilitypanel.h"
 #include "tabbar.h"
 #include "tabsizedialog.h"
@@ -10287,6 +10289,87 @@ private slots:
         options.logOperations = true;
         w.setTabOptions(options);
         OperationLog::instance()->clear();
+    }
+
+    // --- Jobs taking turns, and the jobs bar (COPY-07, LST-13) ------------
+
+    void jobsTakeTurnsOnADrive()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir().mkpath(d + "/to");
+        write(d + "/a.txt", "a");
+        write(d + "/b.txt", "b");
+        write(d + "/c.txt", "c");
+        MainWindow w(d);
+        JobsBar *bar = w.jobsBar();
+        QCOMPARE(bar->count(), 0);
+        // The first, held paused, keeps the drive busy.
+        auto *first = new FileOperation(FileOperation::Kind::Copy, {d + "/a.txt"}, d + "/to");
+        first->setPaused(true);
+        // Whatever happens, nothing is left paused, or the test can't end.
+        QPointer<FileOperation> firstGuard = first;
+        auto resume = qScopeGuard([firstGuard] {
+            if (firstGuard)
+                firstGuard->setPaused(false);
+        });
+        OperationRunner *one = OperationRunner::start(first, &w);
+        one->setQuiet(true);
+        QVERIFY(!one->isWaiting());
+        OperationRunner *two = OperationRunner::start(new FileOperation(FileOperation::Kind::Copy, {d + "/b.txt"}, d + "/to"), &w);
+        two->setQuiet(true);
+        QVERIFY(two->isWaiting());
+        // A trip to the trash doesn't queue.
+        QVERIFY(Jobs::instance()->jobs().contains(two));
+        QCOMPARE(bar->count(), 2);
+        QTRY_VERIFY(bar->status(1).contains("Waiting"));
+        QVERIFY(!QFileInfo::exists(d + "/to/b.txt"));
+        // When the first is done, the second starts by itself.
+        QSignalSpy started(two, &OperationRunner::started);
+        QSignalSpy twoDone(two, &OperationRunner::finished);
+        first->setPaused(false);
+        QVERIFY(twoDone.wait(5000));
+        QCOMPARE(started.size(), 1);
+        QVERIFY(QFileInfo::exists(d + "/to/a.txt") && QFileInfo::exists(d + "/to/b.txt"));
+        QTRY_COMPARE(bar->count(), 0);
+        QVERIFY(bar->isHidden());
+
+        // Start Now and Stop on one that's waiting.
+        auto *held = new FileOperation(FileOperation::Kind::Copy, {d + "/a.txt"}, d + "/to2");
+        held->setPaused(true);
+        QPointer<FileOperation> heldGuard = held;
+        auto resumeHeld = qScopeGuard([heldGuard] {
+            if (heldGuard)
+                heldGuard->setPaused(false);
+        });
+        OperationRunner *three = OperationRunner::start(held, &w);
+        three->setQuiet(true);
+        OperationRunner *four = OperationRunner::start(new FileOperation(FileOperation::Kind::Copy, {d + "/c.txt"}, d + "/to2"), &w);
+        four->setQuiet(true);
+        QVERIFY(four->isWaiting());
+        QSignalSpy fourDone(four, &OperationRunner::finished);
+        four->startNow();
+        QVERIFY(fourDone.wait(5000));
+        QVERIFY(QFileInfo::exists(d + "/to2/c.txt"));
+        OperationRunner *five = OperationRunner::start(new FileOperation(FileOperation::Kind::Copy, {d + "/b.txt"}, d + "/to2"), &w);
+        five->setQuiet(true);
+        QVERIFY(five->isWaiting());
+        QSignalSpy fiveDone(five, &OperationRunner::finished);
+        five->stop();
+        QVERIFY(fiveDone.wait(5000));
+        QVERIFY(!QFileInfo::exists(d + "/to2/b.txt"));
+        // Off, nothing waits.
+        Jobs::instance()->setOnePerDrive(false);
+        OperationRunner *six = OperationRunner::start(new FileOperation(FileOperation::Kind::Copy, {d + "/b.txt"}, d + "/to3"), &w);
+        six->setQuiet(true);
+        QVERIFY(!six->isWaiting());
+        QSignalSpy sixDone(six, &OperationRunner::finished);
+        QVERIFY(sixDone.wait(5000));
+        Jobs::instance()->setOnePerDrive(true);
+        QSignalSpy threeDone(three, &OperationRunner::finished);
+        held->setPaused(false);
+        QVERIFY(threeDone.wait(5000));
+        QTRY_COMPARE(bar->count(), 0);
     }
 
     void preferencesWindowChangesSettings()

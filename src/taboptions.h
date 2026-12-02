@@ -115,6 +115,10 @@ struct TabOptions {
     bool askBeforeReplacingReadOnly = true;
     // COPY-10: a file already there, the same size and date, is skipped.
     bool skipIdentical = false;
+    // COPY-07: big jobs on one drive wait their turn; LST-13: their
+    // progress windows open by themselves, besides the jobs bar.
+    bool onePerDrive = true;
+    bool progressWindows = false;
     // DEL-02.
     bool confirmTrash = false;
     bool confirmDelete = true;

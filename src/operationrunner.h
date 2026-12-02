@@ -29,6 +29,24 @@ public:
     // Shows the progress window now rather than after the usual delay.
     void showProgress();
 
+    // COPY-07: waiting for an earlier job on the same drive to finish.
+    bool isWaiting() const { return m_waiting; }
+    bool isFinished() const { return m_finished; }
+    // Starts it now, whatever else is running.
+    void startNow();
+    // Stops it: one waiting never starts, one running stops at the next
+    // file, keeping what's done.
+    void stop();
+    // Whether it waits its turn at all: copies, moves, extracting and
+    // making archives do.
+    bool takesTurns() const;
+    bool sharesDriveWith(const OperationRunner *other) const;
+    // For the jobs bar (LST-13): what it's called, and how far it's got.
+    QString title() const { return title(m_operation); }
+    qint64 progressDone() const { return m_done; }
+    qint64 progressTotal() const { return m_total; }
+    QString currentPath() const { return m_path; }
+
     // How a permanent delete asks about one item (DEL-02).
     static FileOperation::DeleteAnswer askDelete(const FileOperation::DeleteQuestion &question, QWidget *parent);
     // COPY-10: asks what to do about an item that failed.
@@ -39,10 +57,20 @@ public:
 signals:
     // After the errors (if any) have been shown.
     void finished(FileOperation *operation);
+    // It started after waiting its turn.
+    void started();
 
 private:
     OperationRunner(FileOperation *operation, QWidget *window);
     void done();
+    friend class Jobs;
+    // Starts the work on a worker thread.
+    void begin();
+
+    bool m_waiting = false;
+    bool m_begun = false;
+    // The drives it reads from or writes to.
+    QList<quint64> m_drives;
 
     FileOperation *m_operation;
     QPointer<QWidget> m_parent;

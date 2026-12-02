@@ -172,6 +172,7 @@ public:
     // FIND-09: for a copy, the folder each source goes into, in the order
     // of the sources, instead of the one destination.
     void setTargets(const QStringList &folders) { m_targets = folders; }
+    QStringList targets() const { return m_targets; }
     // Extracting, each archive's items go into a new folder named after
     // it, unless they are a single folder already.
     void setExtractToOwnFolders(bool own) { m_ownFolders = own; }

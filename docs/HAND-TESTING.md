@@ -13,6 +13,15 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### COPY-07, LST-13: jobs taking turns, and the jobs bar (unreleased)
+
+- [ ] Start two big copies onto the same USB stick: the second waits in the
+      jobs bar and starts when the first is done; Start Now starts it at
+      once.
+- [ ] A copy onto another drive at the same time starts straight away.
+- [ ] Pause, Resume and Stop in the bar; Details opens the progress window.
+- [ ] Quit while a job is paused: CargoHatch closes, keeping what was done.
+
 ### FCMD-15, FCMD-16: undo and the log (unreleased)
 
 - [ ] Copy a folder to the other side, Ctrl+Z: it goes to the trash (look in

@@ -90,6 +90,12 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Skip files already there"), &TabOptions::skipIdentical,
          tr("A file with the same name, size and date (to two seconds) is left as it is, without asking"));
     d->addKeywords(tr("identical same skip"));
+    d->addGroup(tr("Jobs"));
+    flag(tr("One job at a time on each drive"), &TabOptions::onePerDrive,
+         tr("A copy or move waits for the one before it on the same drive, as two at once are slower"));
+    d->addKeywords(tr("queue jobs serialise"));
+    flag(tr("Open a progress window for each job"), &TabOptions::progressWindows,
+         tr("Besides the jobs bar at the bottom of the window, whose Details button opens one any time"));
     d->addGroup(tr("Dragging and dropping"));
     PreferencesDialog::Items drops;
     for (const QString &id : FileDrag::behaviours())

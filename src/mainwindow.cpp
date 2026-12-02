@@ -82,6 +82,8 @@
 #include "duplicatespanel.h"
 #include "syncpanel.h"
 #include "logpanel.h"
+#include "jobsbar.h"
+#include "jobs.h"
 #include "collections.h"
 #include "operationlog.h"
 
@@ -1436,6 +1438,8 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     FileModel::setDetailTips(options.detailTips);
     FolderHistory::instance()->setOptions({options.historyRecord, options.historyArchives, options.historySkipTransit});
     OperationLog::instance()->setEnabled(options.logOperations);
+    Jobs::instance()->setOnePerDrive(options.onePerDrive);
+    Jobs::instance()->setProgressWindows(options.progressWindows);
     OperationLog::instance()->setLimit(options.logLimit);
     updateQuickShowText();
     if (m_imageViewer)
@@ -4282,7 +4286,15 @@ void MainWindow::createUtilityPanel() {
     m_utilitySplit->setStretchFactor(0, 1);
     m_utilitySplit->setStretchFactor(1, 0);
     m_utility->hide();
-    setCentralWidget(m_utilitySplit);
+    // LST-13: the jobs under way, below everything, when there are any.
+    auto *central = new QWidget(this);
+    auto *centralLayout = new QVBoxLayout(central);
+    centralLayout->setContentsMargins(0, 0, 0, 0);
+    centralLayout->setSpacing(0);
+    centralLayout->addWidget(m_utilitySplit, 1);
+    m_jobsBar = new JobsBar(central);
+    centralLayout->addWidget(m_jobsBar);
+    setCentralWidget(central);
     connect(m_utility, &UtilityPanel::closeRequested, this, [this] { setUtilityShown(false); });
 
     m_findPanel = new FindPanel(m_settings, m_utility);
