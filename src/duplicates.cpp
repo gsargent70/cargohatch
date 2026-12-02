@@ -163,7 +163,9 @@ QList<DuplicateGroup> Duplicates::find(const DuplicateQuery &query, const std::a
     // link to one already seen, adds nothing.
     QList<FindResult> files;
     QSet<QString> seenPaths;
-    QSet<QPair<quint64, quint64>> seenFiles;
+    // Hard links, by the file they share: the first path in order stays,
+    // whatever order the folders list them in.
+    QHash<QPair<quint64, quint64>, qsizetype> seenFiles;
     Finder::search(
         walk,
         [&](const FindResult &r) {
@@ -177,9 +179,13 @@ QList<DuplicateGroup> Duplicates::find(const DuplicateQuery &query, const std::a
                 struct stat st;
                 if (::lstat(QFile::encodeName(path).constData(), &st) == 0 && st.st_nlink > 1) {
                     const QPair<quint64, quint64> id(st.st_dev, st.st_ino);
-                    if (seenFiles.contains(id))
+                    const auto it = seenFiles.constFind(id);
+                    if (it != seenFiles.constEnd()) {
+                        if (path < files.at(*it).path())
+                            files[*it] = r;
                         return;
-                    seenFiles.insert(id);
+                    }
+                    seenFiles.insert(id, files.size());
                 }
             }
             files << r;

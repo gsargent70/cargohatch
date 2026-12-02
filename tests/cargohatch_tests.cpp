@@ -9727,8 +9727,8 @@ private slots:
         DuplicateQuery q;
         q.folders = {d};
         // Biggest waste first; a symbolic link isn't a copy, and a hard
-        // link to one counts once.
-        QCOMPARE(duplicateNames(q, d), QList<QStringList>({{"b/big2.bin", "b/big3.bin"},
+        // link to one counts once, by the path first in order.
+        QCOMPARE(duplicateNames(q, d), QList<QStringList>({{"a/hard.bin", "b/big3.bin"},
                                                             {"a/photo.jpg", "b/copy of photo.jpg"}}));
         q.linksOnce = false;
         QCOMPARE(duplicateNames(q, d).first(), QStringList({"a/hard.bin", "b/big2.bin", "b/big3.bin"}));
