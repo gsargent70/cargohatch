@@ -13,6 +13,19 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FIND-09, SEL-05: synchronising folders (unreleased)
+
+- [ ] Copy a project folder to a USB stick, change a few files on each
+      side, then Edit → Synchronise Folders… Both ways: Compare lists just
+      those, and after Synchronise both sides match (Compare again says
+      they're in line).
+- [ ] Left to right with Trash what the other side hasn't: the extras on
+      the stick go to its trash (and can be put back), nothing else does.
+- [ ] A memory card from a camera with Dates an hour apart are the same,
+      in summer: unchanged photos don't show up as different.
+- [ ] Edit → Select → Not on the Other Side, then F5: just the missing
+      files are copied.
+
 ### FIND-07, FIND-08: duplicates (unreleased)
 
 - [ ] Edit → Find Duplicates… on your Pictures or Downloads folder: the

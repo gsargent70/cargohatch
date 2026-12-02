@@ -106,6 +106,8 @@ still change between versions.
   window. Save searches you repeat.
 - Find duplicate files by their contents, and clear out the extra copies,
   always keeping one.
+- Synchronise two folders one way or both, seeing every change before it
+  happens.
 
 **Fits in**
 - Follows the Omarchy theme as it changes, and the theme's accent outlines

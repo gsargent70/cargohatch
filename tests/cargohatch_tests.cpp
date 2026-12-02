@@ -106,6 +106,7 @@
 #include "mainwindow.h"
 #include "findpanel.h"
 #include "duplicatespanel.h"
+#include "syncpanel.h"
 #include "utilitypanel.h"
 #include "tabbar.h"
 #include "tabsizedialog.h"
@@ -154,6 +155,14 @@ static QList<QStringList> duplicateNames(const DuplicateQuery &query, const QStr
         groups << names;
     }
     return groups;
+}
+
+// Sets a file's modified date.
+static void setDate(const QString &path, const QDateTime &when)
+{
+    QFile f(path);
+    QVERIFY(f.open(QIODevice::ReadWrite));
+    QVERIFY(f.setFileTime(when, QFileDevice::FileModificationTime));
 }
 
 static bool makeArchive(const QString &path, const char *format, const QList<QPair<QString, QByteArray>> &files,
@@ -9803,6 +9812,143 @@ private slots:
         // What went leaves the list, and so do groups left with one.
         QTRY_COMPARE(panel->groups(), QList<QStringList>());
         QCOMPARE(w.state().utility.page, QString("duplicates"));
+    }
+
+    // --- Synchronise (FIND-09) and the other side (SEL-05) ---------------
+
+    void syncComparesFolders()
+    {
+        QTemporaryDir dir;
+        const QString l = dir.path() + "/left", r = dir.path() + "/right";
+        const QDateTime then = QDateTime::currentDateTime().addDays(-10);
+        for (const QString &side : {l, r})
+            QDir().mkpath(side + "/sub");
+        write(l + "/new.txt", "only left");
+        write(r + "/extra.txt", "only right");
+        write(l + "/same.txt", "same");
+        write(r + "/same.txt", "same");
+        write(l + "/changed.txt", "newer here");
+        write(r + "/changed.txt", "old");
+        write(l + "/sub/a.txt", "a");
+        write(r + "/sub/a.txt", "a!");
+        QDir().mkpath(l + "/folder only/inner");
+        write(l + "/folder only/inner/x", "x");
+        write(l + "/clash", "file");
+        QDir().mkpath(r + "/clash");
+        setDate(l + "/same.txt", then);
+        setDate(r + "/same.txt", then);
+        setDate(r + "/changed.txt", then);
+        setDate(l + "/sub/a.txt", then);
+        setDate(r + "/sub/a.txt", then.addSecs(60));
+        SyncQuery q;
+        q.left = l;
+        q.right = r;
+        int same = 0;
+        auto actions = [&](const SyncQuery &query) {
+            QStringList list;
+            for (const SyncItem &item : Sync::compareAll(query, &same)) {
+                static const char *names[] = {"right", "left", "trash left", "trash right", "conflict"};
+                list << item.path + ' ' + names[int(item.action)];
+            }
+            return list;
+        };
+        // One way: what's new or changed goes right; the right's newer
+        // file is a conflict; a folder new on the left goes whole.
+        QCOMPARE(actions(q), QStringList({"changed.txt right", "clash conflict", "folder only right",
+                                          "new.txt right", "sub/a.txt conflict"}));
+        QCOMPARE(same, 1);
+        q.deleteExtras = true;
+        QVERIFY(actions(q).contains("extra.txt trash right"));
+        // Both ways, the newer wins and each side gets what it hasn't.
+        q.direction = SyncQuery::Direction::BothWays;
+        QCOMPARE(actions(q), QStringList({"changed.txt right", "clash conflict", "extra.txt left",
+                                          "folder only right", "new.txt right", "sub/a.txt left"}));
+        q.direction = SyncQuery::Direction::ToLeft;
+        q.subfolders = false;
+        QCOMPARE(actions(q),
+                 QStringList({"changed.txt conflict", "clash conflict", "extra.txt left", "new.txt trash left"}));
+        // Dates an hour out, as summer time leaves them on some drives.
+        q = {};
+        q.left = l;
+        q.right = r;
+        setDate(r + "/same.txt", then.addSecs(3600));
+        QVERIFY(actions(q).contains("same.txt conflict"));
+        q.ignoreHour = true;
+        QVERIFY(!actions(q).join(' ').contains("same.txt"));
+        // By contents, the dates don't matter.
+        q.ignoreHour = false;
+        q.byContents = true;
+        QVERIFY(!actions(q).join(' ').contains("same.txt"));
+        QVERIFY(actions(q).contains("sub/a.txt conflict"));
+        q.right = l + "/sub";
+        QVERIFY(!q.error().isEmpty());
+        q.right = l;
+        QVERIFY(!q.error().isEmpty());
+    }
+
+    void syncPanelSynchronises()
+    {
+        const FakeHome home;
+        QDir().mkpath(home.path() + "/.local/share");
+        const QString l = home.path() + "/left", r = home.path() + "/right";
+        QDir().mkpath(l + "/photos");
+        QDir().mkpath(r);
+        write(l + "/a.txt", "new a");
+        write(r + "/a.txt", "old a");
+        setDate(r + "/a.txt", QDateTime::currentDateTime().addDays(-3));
+        write(l + "/photos/p.jpg", "p");
+        write(r + "/stale.txt", "s");
+        write(r + "/keep.txt", "k");
+        QSettings settings(home.path() + "/c.conf", QSettings::IniFormat);
+        MainWindow w(l, &settings);
+        w.setDual(true);
+        w.display(1)->currentTab()->openPath(r);
+        QTRY_COMPARE(w.display(1)->currentTab()->currentPath(), r);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        SyncPanel *panel = w.synchroniseFolders();
+        QCOMPARE(panel->query().left, l);
+        QCOMPARE(panel->query().right, r);
+        QVERIFY(!panel->synchronise());
+        SyncQuery q = panel->query();
+        q.deleteExtras = true;
+        panel->setQuery(q);
+        QSignalSpy compared(panel, &SyncPanel::comparisonFinished);
+        QVERIFY(panel->compare());
+        QTRY_COMPARE(compared.size(), 1);
+        QCOMPARE(panel->listed(), QStringList({"a.txt: copy right", "keep.txt: delete right", "photos: copy right",
+                                              "stale.txt: delete right"}));
+        // Left alone, and changed.
+        panel->setIncluded("keep.txt", false);
+        QVERIFY(!panel->setAction("keep.txt", SyncItem::Action::CopyRight));
+        QVERIFY(panel->setAction("keep.txt", SyncItem::Action::CopyLeft));
+        QVERIFY(panel->statusText().contains("2 to copy right"));
+        QVERIFY(panel->synchronise());
+        QTRY_VERIFY(w.lastSync());
+        w.lastSync()->setQuiet(true);
+        QTRY_COMPARE(compared.size(), 2); // compared again after
+        QCOMPARE(read(r + "/a.txt"), QByteArray("new a"));
+        QCOMPARE(read(r + "/photos/p.jpg"), QByteArray("p"));
+        QCOMPARE(read(l + "/keep.txt"), QByteArray("k"));
+        QVERIFY(!QFileInfo::exists(r + "/stale.txt"));
+        QVERIFY(QFileInfo::exists(home.path() + "/.local/share/Trash/files/stale.txt"));
+        // Compared again, the folders are in line.
+        QCOMPARE(panel->listed(), QStringList());
+        QVERIFY(panel->statusText().contains("in line"));
+
+        // SEL-05 on the two sides.
+        FolderTab *left = w.display(0)->currentTab();
+        w.activateSide(0);
+        write(l + "/b.txt", "b");
+        QTRY_VERIFY(left->model()->rowOf("b.txt") >= 0);
+        QVERIFY(w.selectAgainstOtherSide(MainWindow::Against::Missing));
+        QCOMPARE(left->selectedPaths(), QStringList({l + "/b.txt"}));
+        QVERIFY(w.selectAgainstOtherSide(MainWindow::Against::Shared));
+        QCOMPARE(left->selectedPaths(), QStringList({l + "/photos", l + "/a.txt", l + "/keep.txt"}));
+        setDate(l + "/keep.txt", QDateTime::currentDateTime().addDays(1));
+        left->model()->refresh();
+        QTRY_VERIFY(w.selectAgainstOtherSide(MainWindow::Against::Newer));
+        QCOMPARE(left->selectedPaths(), QStringList({l + "/keep.txt"}));
     }
 
     void preferencesWindowChangesSettings()

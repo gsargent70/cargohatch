@@ -1031,6 +1031,10 @@ removes without Ctrl.
 - **Edit → Select → Files Only** and **Folders Only**.
 - **Edit → Select → Empty Folders** selects the folders here with nothing
   in them, not even hidden files.
+- **Edit → Select → Not on the Other Side**, **Also on the Other Side** and
+  **Newer Than on the Other Side** compare names with the folder on the
+  other side (or the paired window), to copy across just what's missing or
+  changed.
 - **Edit → Select → None** (Esc).
 - **Edit → Select → Invert Selection** (Ctrl+I).
 - **Edit → Select → Reselect Previous** (Ctrl+Shift+R) brings back the
@@ -1155,6 +1159,42 @@ how much is marked.
 removes the marked copies, but only once every group has a copy left
 unmarked. What's gone leaves the list. Double-click a copy to open it, or
 right-click for **Open**, **Show in Folder** and **Copy Full Paths**.
+
+### Synchronising folders
+
+**Edit → Synchronise Folders…** opens the Synchronise page of the utility
+panel, with the left and right sides' folders filled in. It brings two
+folders into line: a backup with its original, say, or the same project
+on two drives.
+
+- **Left** and **Right**: the two folders, typed or chosen with
+  **Browse…**; **Swap** turns them round.
+- **Copy**: **Left to right →** makes the right like the left, **Right to
+  left ←** the other way, and **Both ways ↔** gives each side what's new or
+  newer on the other.
+- **Compare contents** reads files of the same size to see whether they
+  differ; otherwise files differ when their sizes or dates do (dates within
+  two seconds count as the same, as some drives keep them roughly).
+- **Subfolders**, **Hidden items** and **Leave out**, as in Find.
+- **Trash what the other side hasn't** (one way only): what's in the
+  folder copied to and not in the other goes to the trash.
+- **Dates an hour apart are the same**: memory cards and other drives that
+  keep local time look an hour out after summer time starts or ends.
+
+**Compare** lists what would be done, and changes nothing: each item with
+what will happen to it (**Copy to the right →**, **Replace on the right
+→**, **Trash on the right** and the like) and what each side has. A
+folder on one side only is copied whole. A **conflict** is left alone
+unless you say otherwise: a file newer on the side being copied to, files
+that differ from the same time, or a file on one side where the other has
+a folder. Untick anything to leave it alone, or right-click to choose
+**Copy to the Right**, **Copy to the Left**, **Trash on the Left**, **Trash
+on the Right** or **Leave Alone**; double-click shows an item in its
+folder.
+
+**Synchronise** does what's ticked: the copies in one progress window,
+replacing the older files, then the trash. It compares again afterwards,
+so anything left shows.
 
 ## Copying and moving
 

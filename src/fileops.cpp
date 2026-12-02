@@ -332,25 +332,40 @@ void FileOperation::run() {
     }
     emit progress(0, m_total, 0, 0, {});
 
-    const QString destination = QDir::cleanPath(m_destination);
+    // Each source's own folder (FIND-09), or the one destination.
+    const bool targeted = !m_targets.isEmpty() && m_kind == Kind::Copy;
+    QStringList folders = targeted ? m_targets : QStringList{QDir::cleanPath(m_destination)};
     if (!m_duplicate) {
-        const Stat d = statOf(destination);
-        if (!d.ok && !QDir().mkpath(destination)) {
-            fail(tr("Couldn't create the folder %1.").arg(destination));
-            return;
-        }
-        if (d.ok && !QFileInfo(destination).isDir()) {
-            fail(tr("%1 is not a folder.").arg(destination));
-            return;
+        folders.removeDuplicates();
+        for (QString &folder : folders) {
+            folder = QDir::cleanPath(folder);
+            const Stat d = statOf(folder);
+            if (!d.ok && !QDir().mkpath(folder)) {
+                fail(tr("Couldn't create the folder %1.").arg(folder));
+                if (!targeted)
+                    return;
+            }
+            if (d.ok && !QFileInfo(folder).isDir()) {
+                fail(tr("%1 is not a folder.").arg(folder));
+                if (!targeted)
+                    return;
+            }
         }
     }
-    for (const QString &source : m_sources) {
+    const QString destination = QDir::cleanPath(m_destination);
+    for (int i = 0; i < m_sources.size(); ++i) {
         if (m_cancelled)
             break;
-        const QString clean = QDir::cleanPath(source);
+        const QString clean = QDir::cleanPath(m_sources.at(i));
         if (m_kind == Kind::Link) {
             if (waitWhilePaused())
                 makeLink(clean, destination);
+            continue;
+        }
+        if (targeted) {
+            const QString folder = QDir::cleanPath(m_targets.value(i));
+            if (QFileInfo(folder).isDir())
+                transfer(clean, folder, true);
             continue;
         }
         transfer(clean, m_duplicate ? QFileInfo(clean).path() : destination, true);

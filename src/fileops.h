@@ -161,6 +161,9 @@ public:
     // free name, instead of being an error. For pasting (CLIP-01).
     void setCopyOntoItself(bool copy) { m_copyOntoItself = copy; }
     void setLinkType(LinkType type) { m_linkType = type; }
+    // FIND-09: for a copy, the folder each source goes into, in the order
+    // of the sources, instead of the one destination.
+    void setTargets(const QStringList &folders) { m_targets = folders; }
     // Extracting, each archive's items go into a new folder named after
     // it, unless they are a single folder already.
     void setExtractToOwnFolders(bool own) { m_ownFolders = own; }
@@ -304,6 +307,7 @@ private:
 
     Kind m_kind;
     QStringList m_sources;
+    QStringList m_targets;
     QString m_destination;
     WhenExists m_policy = WhenExists::Ask;
     bool m_policyForAll = false;

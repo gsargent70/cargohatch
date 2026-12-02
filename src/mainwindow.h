@@ -12,6 +12,7 @@
 #include "fileops.h"
 #include "history.h"
 #include "listerstate.h"
+#include "operationrunner.h"
 #include "taboptions.h"
 
 class DriveEjector;
@@ -22,6 +23,7 @@ class ViewerPane;
 class UtilityPanel;
 class FindPanel;
 class DuplicatesPanel;
+class SyncPanel;
 class QuickShow;
 class ImageViewer;
 class ListerManager;
@@ -52,6 +54,8 @@ public:
     enum class Layout { SideBySide, Stacked };
     // LST-27: the parts of the window the keyboard can be put in.
     enum class Part { LeftFiles, RightFiles, Tree, Location, Viewer };
+    // SEL-05: how the items here are chosen against the other side's.
+    enum class Against { Missing, Shared, Newer };
 
     // A window set up from `state`. `settings` holds the options; `manager`,
     // when there is one, knows about the other windows.
@@ -366,6 +370,16 @@ public slots:
     // folder and the other side's.
     DuplicatesPanel *findDuplicates();
     DuplicatesPanel *duplicatesPanel() const { return m_duplicatesPanel; }
+    // FIND-09: the panel's Synchronise page, set to the left and right
+    // sides' folders.
+    SyncPanel *synchroniseFolders();
+    SyncPanel *syncPanel() const { return m_syncPanel; }
+    // For tests: the copy started by the last Synchronise.
+    OperationRunner *lastSync() const;
+    // SEL-05: selects the items here whose names the other side's folder
+    // has too, hasn't, or has an older file of; false, saying why, if
+    // there's no other side or nothing to select.
+    bool selectAgainstOtherSide(Against against);
     // CFG-01: the preferences window, opened at `page` if given.
     void showPreferences(const QString &page = {});
     // FAV-04: forgetting what's been done. The folders visited (recent and
@@ -568,10 +582,16 @@ private:
     FindPanel *m_findPanel;
     DuplicatesPanel *m_duplicatesPanel;
     QAction *m_findDuplicates;
+    SyncPanel *m_syncPanel;
+    QAction *m_synchronise, *m_selectMissing, *m_selectShared, *m_selectNewer;
+    QPointer<OperationRunner> m_lastSync;
     bool m_utilityShown = false;
     int m_utilitySize = 0;
     void createUtilityPanel();
     void createDuplicatesPage();
+    void createSyncPage();
+    // Copies, then trashes, as the Synchronise page planned.
+    void runSync(const QStringList &sources, const QStringList &targets, const QStringList &trash);
     // Opens items found in the panel: files in their applications, a
     // folder in the active tab.
     void openFound(const QStringList &paths);

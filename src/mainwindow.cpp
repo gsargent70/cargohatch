@@ -80,6 +80,7 @@
 #include "utilitypanel.h"
 #include "findpanel.h"
 #include "duplicatespanel.h"
+#include "syncpanel.h"
 
 // Choices for switching to a tab files are dragged over (TAB-17), in
 // milliseconds.
@@ -768,6 +769,10 @@ void MainWindow::createActions() {
     m_selectFiles = action(m_selectMenu, {}, [this] { activeTab()->selectFiles(); });
     m_selectFolders = action(m_selectMenu, {}, [this] { activeTab()->selectFolders(); });
     m_selectEmpty = action(m_selectMenu, {}, [this] { selectEmptyFolders(); });
+    // SEL-05.
+    m_selectMissing = action(m_selectMenu, {}, [this] { selectAgainstOtherSide(Against::Missing); });
+    m_selectShared = action(m_selectMenu, {}, [this] { selectAgainstOtherSide(Against::Shared); });
+    m_selectNewer = action(m_selectMenu, {}, [this] { selectAgainstOtherSide(Against::Newer); });
     // Escape itself is handled by the file list (see FolderTab), so that it
     // keeps working everywhere else; the menu only shows it.
     m_selectNone = action(m_selectMenu, {}, [this] { activeTab()->selectNone(); });
@@ -785,6 +790,7 @@ void MainWindow::createActions() {
     // FIND-01.
     m_findFiles = action(m_editMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F)}, [this] { findFiles(); });
     m_findDuplicates = action(m_editMenu, {}, [this] { findDuplicates(); });
+    m_synchronise = action(m_editMenu, {}, [this] { synchroniseFolders(); });
 
     // View: how the list looks, and how the window is laid out.
     // View modes (VIEW-01), Ctrl+1 to Ctrl+7 in menu order.
@@ -2050,6 +2056,8 @@ void MainWindow::updateChrome() {
     m_renameSeveral->setEnabled(selected);
     for (QAction *a : {m_selectAll, m_selectFiles, m_selectFolders, m_selectEmpty, m_invertSelection, m_selectMatching})
         a->setEnabled(items);
+    for (QAction *a : {m_selectMissing, m_selectShared, m_selectNewer})
+        a->setEnabled(items && partnerTab());
     m_selectNone->setEnabled(selected);
     const ViewFormat::Mode mode = tab->format().mode;
     m_modeActions.at(int(mode))->setChecked(true);
@@ -2306,6 +2314,11 @@ void MainWindow::retranslate() {
     m_findNext->setText(tr("Find Next"));
     m_findFiles->setText(tr("Find Files…"));
     m_findDuplicates->setText(tr("Find Duplicates…"));
+    m_synchronise->setText(tr("Synchronise Folders…"));
+    m_utility->setPageTitle(QStringLiteral("sync"), tr("Synchronise"));
+    m_selectMissing->setText(tr("Not on the Other Side"));
+    m_selectShared->setText(tr("Also on the Other Side"));
+    m_selectNewer->setText(tr("Newer Than on the Other Side"));
     m_utility->setPageTitle(QStringLiteral("find"), tr("Find"));
     m_utility->setPageTitle(QStringLiteral("duplicates"), tr("Duplicates"));
     m_findPrevious->setText(tr("Find Previous"));
@@ -4197,6 +4210,122 @@ void MainWindow::createUtilityPanel() {
         });
     });
     createDuplicatesPage();
+    createSyncPage();
+}
+
+void MainWindow::createSyncPage() {
+    m_syncPanel = new SyncPanel(m_settings, m_utility);
+    m_utility->addPage(QStringLiteral("sync"), m_syncPanel);
+    connect(m_syncPanel, &SyncPanel::revealRequested, this, [this](const QString &path) {
+        if (FolderTab *tab = activeTab())
+            tab->reveal(path);
+    });
+    connect(m_syncPanel, &SyncPanel::syncRequested, this,
+            [this](const SyncPanel::Plan &plan) { runSync(plan.sources, plan.targets, plan.trash); });
+}
+
+void MainWindow::runSync(const QStringList &sources, const QStringList &targets, const QStringList &trash) {
+    QPointer<SyncPanel> panel = m_syncPanel;
+    auto trashThen = [this, panel, trash](QStringList errors) {
+        if (trash.isEmpty()) {
+            if (panel)
+                panel->synchronised(errors);
+            return;
+        }
+        // Extras go to the trash, never for good, whatever Delete does.
+        OperationRunner *runner = deletePaths(trash, !m_options.useTrash);
+        if (!runner) {
+            if (panel)
+                panel->synchronised(errors);
+            return;
+        }
+        connect(runner, &OperationRunner::finished, this, [panel, errors](FileOperation *op) {
+            if (panel)
+                panel->synchronised(errors + op->errors());
+        });
+    };
+    if (sources.isEmpty()) {
+        trashThen({});
+        return;
+    }
+    auto *op = new FileOperation(FileOperation::Kind::Copy, sources);
+    op->setTargets(targets);
+    // What's different is what was chosen to be replaced; folders merge.
+    op->setWhenExists(WhenExists::Replace);
+    op->setAskBeforeMerging(false);
+    op->setAskBeforeReplacingReadOnly(m_options.askBeforeReplacingReadOnly);
+    OperationRunner *runner = OperationRunner::start(op, this);
+    m_lastSync = runner;
+    connect(runner, &OperationRunner::finished, this,
+            [trashThen](FileOperation *done) { trashThen(done->errors()); });
+}
+
+OperationRunner *MainWindow::lastSync() const {
+    return m_lastSync;
+}
+
+SyncPanel *MainWindow::synchroniseFolders() {
+    if (!m_syncPanel->isComparing()) {
+        FolderTab *left = m_dual ? m_displays[0]->currentTab() : sourceTab();
+        FolderTab *right = m_dual ? m_displays[1]->currentTab() : destinationTab();
+        auto folderOf = [](FolderTab *tab) { return tab && !tab->isInArchive() ? tab->currentPath() : QString(); };
+        if (left || right)
+            m_syncPanel->setFolders(folderOf(left), folderOf(right));
+    }
+    m_utility->showPage(QStringLiteral("sync"));
+    setUtilityShown(true);
+    m_syncPanel->focusFolders();
+    return m_syncPanel;
+}
+
+bool MainWindow::selectAgainstOtherSide(Against against) {
+    FolderTab *tab = activeTab();
+    FolderTab *other = partnerTab();
+    if (!tab)
+        return false;
+    if (!other) {
+        tab->showError(tr("There's no other side to compare with."));
+        return false;
+    }
+    const FileModel *theirs = other->model();
+    QHash<QString, int> names;
+    for (int row = 0; row < theirs->rowCount(); ++row)
+        if (!theirs->entry(row).isParent)
+            names.insert(theirs->entry(row).name, row);
+    const FileModel *ours = tab->model();
+    QStringList chosen;
+    for (int row = 0; row < ours->rowCount(); ++row) {
+        const FileEntry &e = ours->entry(row);
+        if (e.isParent)
+            continue;
+        const int match = names.value(e.name, -1);
+        switch (against) {
+        case Against::Missing:
+            if (match < 0)
+                chosen << e.name;
+            break;
+        case Against::Shared:
+            if (match >= 0)
+                chosen << e.name;
+            break;
+        case Against::Newer:
+            // Files only, a couple of seconds' slack for drives that keep
+            // dates roughly.
+            if (match >= 0 && !e.isDir && !theirs->entry(match).isDir &&
+                theirs->entry(match).modified.msecsTo(e.modified) > 2000)
+                chosen << e.name;
+            break;
+        }
+    }
+    if (chosen.isEmpty()) {
+        tab->showError(against == Against::Missing  ? tr("Everything here is on the other side too.")
+                       : against == Against::Shared ? tr("Nothing here is on the other side.")
+                                                    : tr("Nothing here is newer than on the other side."));
+        return false;
+    }
+    tab->rememberSelection();
+    tab->selectNames(chosen);
+    return true;
 }
 
 void MainWindow::createDuplicatesPage() {
