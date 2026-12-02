@@ -1,5 +1,5 @@
 pkgname=cargohatch
-pkgver=0.8.0
+pkgver=0.9.0
 pkgrel=1
 pkgdesc='A power-user file manager for Linux'
 arch=('x86_64' 'aarch64')
@@ -11,6 +11,8 @@ optdepends=('poppler: previews of PDFs'
             'imagemagick: previews of pictures nothing else reads'
             '7zip: opening encrypted 7z and rar archives'
             'xdg-utils: Archive and Email'
+            'gvfs: network shares (smb://, sftp:// and more)'
+            'gvfs-smb: Windows and Samba shares'
             'gvfs-mtp: phones and music players'
             'gvfs-gphoto2: cameras'
             'gvfs-afc: iPhones and iPads'

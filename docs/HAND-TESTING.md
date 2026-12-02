@@ -13,7 +13,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
-### NET-14: network shares (unreleased)
+### NET-14: network shares (v0.9.0)
 
 - [ ] File → Connect to Server… with a real Windows or Samba share (a NAS):
       the login window comes up, a wrong password says so and asks again,
@@ -26,7 +26,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] An address of a server that's off: after three tries it gives up and
       says so.
 
-### VIEW-10: thumbnails from the shared cache (unreleased)
+### VIEW-10: thumbnails from the shared cache (v0.9.0)
 
 - [ ] Ctrl+6 in a big Pictures folder: the first time builds them, the next
       time (even after a restart) they appear at once.
@@ -36,7 +36,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       and the other way round.
 - [ ] Edit a picture and save it: its thumbnail changes.
 
-### COPY-07, LST-13: jobs taking turns, and the jobs bar (unreleased)
+### COPY-07, LST-13: jobs taking turns, and the jobs bar (v0.9.0)
 
 - [ ] Start two big copies onto the same USB stick: the second waits in the
       jobs bar and starts when the first is done; Start Now starts it at
@@ -45,7 +45,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] Pause, Resume and Stop in the bar; Details opens the progress window.
 - [ ] Quit while a job is paused: CargoHatch closes, keeping what was done.
 
-### FCMD-15, FCMD-16: undo and the log (unreleased)
+### FCMD-15, FCMD-16: undo and the log (v0.9.0)
 
 - [ ] Copy a folder to the other side, Ctrl+Z: it goes to the trash (look in
       Go → Trash…); Ctrl+Shift+Z: it's back.
@@ -56,7 +56,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] Edit → Operations Log after a while of normal use: what's listed
       matches what you did, and still shows after restarting.
 
-### COPY-10: when copying goes wrong (unreleased)
+### COPY-10: when copying goes wrong (v0.9.0)
 
 - [ ] Copy a big folder to a USB stick and pull the stick out part way:
       the question comes up; plug it back in and Try Again.
@@ -65,7 +65,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] With Skip Files Already There on, copy a folder to the other side
       twice: the second time only takes a moment and asks nothing.
 
-### COLL-01, COLL-02, COPY-16, FIND-04: collections (unreleased)
+### COLL-01, COLL-02, COPY-16, FIND-04: collections (v0.9.0)
 
 - [ ] Select some photos from two folders → right-click → Add to Collection
       → New Collection…; Go → Collections opens it, and it's in the folder
@@ -82,7 +82,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] A short message (copying names, say) no longer overlaps the item
       count in the status bar.
 
-### FIND-09, SEL-05: synchronising folders (unreleased)
+### FIND-09, SEL-05: synchronising folders (v0.9.0)
 
 - [ ] Copy a project folder to a USB stick, change a few files on each
       side, then Edit → Synchronise Folders… Both ways: Compare lists just
@@ -95,7 +95,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] Edit → Select → Not on the Other Side, then F5: just the missing
       files are copied.
 
-### FIND-07, FIND-08: duplicates (unreleased)
+### FIND-07, FIND-08: duplicates (v0.9.0)
 
 - [ ] Edit → Find Duplicates… on your Pictures or Downloads folder: the
       groups really are copies (open two from a group to compare), and a
@@ -106,7 +106,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] Right-click a copy → Keep the Copies in its folder, with two sides
       showing an original folder and a backup.
 
-### FIND-05: quick searches from the index (unreleased)
+### FIND-05: quick searches from the index (v0.9.0)
 
 - [ ] Find a word across your whole home folder twice, with and without
       Quick (from the index): the same files, the quick one sooner.
@@ -115,7 +115,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] A file made today isn't found with Quick until the index is brought
       up to date (`sudo updatedb`), and is found without it.
 
-### FIND-10, SEL-10: empty folders (unreleased)
+### FIND-10, SEL-10: empty folders (v0.9.0)
 
 - [ ] Find in a project folder with **Empty folders** and then **Folders
       with no data**: each one listed really is empty (check one with
@@ -123,7 +123,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] Edit → Select → Empty Folders in a folder with a few empty ones, then
       Delete: only those go.
 
-### LST-11, FIND-01, FIND-03, FIND-06: finding files (unreleased)
+### LST-11, FIND-01, FIND-03, FIND-06: finding files (v0.9.0)
 
 - [ ] Ctrl+Shift+F in your home folder, look for a word you know is in some
       file names: results appear while it searches, and Stop stops it.

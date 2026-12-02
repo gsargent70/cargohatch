@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 (2026-12-02)
+
+Finding and tidying, and copies you can trust. Find files by name and
+contents, find duplicates, synchronise folders, and keep collections of
+files from anywhere, all in a new panel along the bottom of the window.
+Undo and redo any file operation, with a log of what each did; retry what
+went wrong; jobs in a bar, taking turns on a drive. Thumbnails are shared
+with other programs, and videos, PDFs and documents get them too. Connect
+to network shares by their address. CargoHatch can now use `plocate` for
+quick searches, and `gvfs` with `gvfs-smb` for network shares, all
+optional.
 
 - Network shares: type an address such as `smb://nas/photos` or
   `sftp://me@server/` in the location bar, or use File → Connect to

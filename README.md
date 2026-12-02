@@ -133,7 +133,8 @@ CargoHatch comes as an Arch package. It needs `qt6-base`, `qt6-wayland`,
 `libarchive`, which pacman installs with it. These are optional: `poppler` for previews
 of PDFs, `kimageformats` for more kinds of pictures, such as AVIF, HEIF and
 JPEG XL, `imagemagick` for pictures nothing else reads, `7zip` for
-encrypted 7z and rar archives, and `plocate` for quick searches.
+encrypted 7z and rar archives, `plocate` for quick searches, and `gvfs` with
+`gvfs-smb` for network shares.
 
 ### From a release
 
