@@ -80,6 +80,7 @@
 #include "operationrunner.h"
 #include "progresswindow.h"
 #include "propertiesdialog.h"
+#include "preferencesdialog.h"
 #include "foldersize.h"
 #include "attributes.h"
 #include "checksumdialog.h"
@@ -9162,6 +9163,120 @@ private slots:
         QVERIFY(!w.deletePaths({"/"}, true));
     }
 
+    void preferencesWindowChangesSettings()
+    {
+        QTemporaryDir dir;
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        ListerManager manager(&settings);
+        MainWindow *first = manager.openDefault(dir.path());
+        MainWindow *second = manager.openDefault(dir.path());
+        first->showPreferences();
+        PreferencesDialog *prefs = first->preferences();
+        QVERIFY(prefs);
+        // One window for the program.
+        second->showPreferences();
+        QCOMPARE(second->preferences(), prefs);
+        const QStringList pages = prefs->pages();
+        for (const char *page : {"Copying and moving", "Deleting", "File lists", "Finding", "Tabs", "Windows",
+                                 "Mouse and keyboard", "Folder tree", "Viewer", "Favourites", "Desktop"})
+            QVERIFY2(pages.contains(page), page);
+
+        // A tick applies at once, to every window, and is saved.
+        auto *parent = qobject_cast<QCheckBox *>(prefs->control("Show .. at the top of the list"));
+        QVERIFY(parent);
+        QVERIFY(!parent->isChecked());
+        parent->click();
+        QVERIFY(first->tabOptions().parentItem);
+        QVERIFY(second->tabOptions().parentItem);
+        QVERIFY(settings.value("list/parentItem").toBool());
+
+        // A change made elsewhere shows in the window.
+        TabOptions options = second->tabOptions();
+        options.useTrash = false;
+        second->setTabOptions(options);
+        auto *trash = qobject_cast<QCheckBox *>(prefs->control("Delete moves to the trash"));
+        QVERIFY(trash);
+        QVERIFY(!trash->isChecked());
+
+        // Drop-down lists.
+        auto *position = qobject_cast<QComboBox *>(prefs->control("Tabs go at the:"));
+        QVERIFY(position);
+        QCOMPARE(position->currentText(), QString("Top"));
+        position->setCurrentIndex(1);
+        emit position->activated(1);
+        QCOMPARE(first->tabOptions().position, TabOptions::Position::Bottom);
+        auto *tabKey = qobject_cast<QComboBox *>(prefs->control("The Tab key:"));
+        tabKey->setCurrentIndex(1);
+        emit tabKey->activated(1);
+        QVERIFY(second->tabOptions().tabMovesThroughWindow);
+
+        // Settings that depend on another follow it.
+        QWidget *popup = prefs->control("Show a list");
+        QVERIFY(popup->parentWidget()->isEnabled() && popup->isEnabled());
+        qobject_cast<QCheckBox *>(prefs->control("Complete paths"))->click();
+        QVERIFY(!first->tabOptions().completePaths);
+        QVERIFY(!popup->isEnabled());
+
+        // Tree settings, which had their own dialog.
+        auto *indent = qobject_cast<QSpinBox *>(prefs->control("Indent:"));
+        QVERIFY(indent);
+        indent->setValue(30);
+        QCOMPARE(second->tabOptions().tree.indent, 30);
+
+        // Settings for the windows themselves.
+        auto *remember = qobject_cast<QCheckBox *>(prefs->control("Remember a window when it's closed"));
+        QVERIFY(remember);
+        const bool was = manager.remembersOnClose();
+        remember->click();
+        QCOMPARE(manager.remembersOnClose(), !was);
+        prefs->close();
+    }
+
+    void preferencesWindowSearches()
+    {
+        QTemporaryDir dir;
+        MainWindow w(dir.path());
+        w.showPreferences();
+        PreferencesDialog *prefs = w.preferences();
+        QVERIFY(prefs);
+        const int all = int(prefs->pages().size());
+        QVERIFY(prefs->showPage("Tabs"));
+        QCOMPARE(prefs->currentPage(), QString("Tabs"));
+
+        // Only pages with a match stay, and on them only what matches.
+        prefs->setSearch("trash");
+        QVERIFY(prefs->pages().contains("Deleting"));
+        QVERIFY(prefs->pages().contains("Folder tree"));
+        QVERIFY(!prefs->pages().contains("Tabs"));
+        QVERIFY(!prefs->pages().contains("Finding"));
+        QVERIFY(prefs->currentPage() == "Deleting" || prefs->currentPage() == "Folder tree");
+        QVERIFY(prefs->showPage("Deleting"));
+        QVERIFY(prefs->shownSettings().contains("Delete moves to the trash"));
+        QVERIFY(!prefs->shownSettings().contains("Ask about each file"));
+        // Every word has to match, in any order, ignoring case.
+        prefs->setSearch("TRASH ask");
+        QCOMPARE(prefs->shownSettings(), QStringList{"Ask before moving to the trash"});
+        // A page's or a group's name finds everything on it.
+        prefs->setSearch("filter bar");
+        QVERIFY(prefs->pages().contains("Finding"));
+        QCOMPARE(prefs->shownSettings().size(), 3);
+        // Tool tips and extra words count too.
+        prefs->setSearch("default file manager");
+        QCOMPARE(prefs->pages(), QStringList{"Desktop"});
+        prefs->setSearch("overwrite");
+        QCOMPARE(prefs->shownSettings(), QStringList{"When a name is already taken:"});
+        prefs->setSearch("nothing like this");
+        QVERIFY(prefs->pages().isEmpty());
+        QVERIFY(prefs->currentPage().isEmpty());
+        QVERIFY(prefs->shownSettings().isEmpty());
+        prefs->setSearch(QString());
+        QCOMPARE(prefs->pages().size(), all);
+        QVERIFY(prefs->showPage("Deleting"));
+        QVERIFY(prefs->shownSettings().contains("Delete moves to the trash"));
+        QVERIFY(prefs->shownSettings().contains("Ask about each file"));
+        prefs->close();
+    }
+
     void favoritesBarTakesDropsAndMoves()
     {
         QTemporaryDir dir;
@@ -10818,8 +10933,10 @@ private slots:
         QVERIFY(has("Go", "Up", "Alt+Up, Backspace"));
         QVERIFY(has("File", "Open", "Enter"));
         QVERIFY(has("While Dragging Files", "Copy", "Ctrl"));
+        // The only key there opens the preferences window.
+        QVERIFY(has("Settings", "Preferences…", "Ctrl+,"));
         for (const ShortcutsDialog::Row &r : rows)
-            QVERIFY2(r.section != "Settings", qPrintable(r.command)); // no keys there
+            QVERIFY2(r.section != "Settings" || r.command == "Preferences…", qPrintable(r.command));
 
         // ? in the file list opens it, beside the window.
         w.activeTab()->fileView()->setFocus();

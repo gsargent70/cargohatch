@@ -1,0 +1,371 @@
+// CFG-01: what the preferences window shows. Each row reads the shared
+// options and changes them through setTabOptions, so a change reaches every
+// window and is saved at once, as the Settings menu's choices are.
+
+#include "mainwindow.h"
+
+#include "applications.h"
+#include "fileops.h"
+#include "filedrag.h"
+#include "listermanager.h"
+#include "preferencesdialog.h"
+#include "savedsets.h"
+#include "theme.h"
+
+#include <QCheckBox>
+#include <QLocale>
+#include <QPointer>
+#include <QSettings>
+
+namespace {
+
+// One preferences window for the whole program.
+QPointer<PreferencesDialog> s_preferences;
+
+const int kDragSwitchChoices[] = {0, 400, 700, 1500};
+
+} // namespace
+
+PreferencesDialog *MainWindow::preferences() const {
+    return s_preferences;
+}
+
+void MainWindow::showPreferences(const QString &page) {
+    if (!s_preferences)
+        s_preferences = new PreferencesDialog([this](PreferencesDialog *d) { fillPreferences(d); }, this);
+    if (!page.isEmpty())
+        s_preferences->showPage(page);
+    s_preferences->show();
+    s_preferences->raise();
+    s_preferences->activateWindow();
+}
+
+void MainWindow::refreshPreferences() {
+    // The window that built it reads its own options, so it refreshes once
+    // they're up to date here.
+    if (s_preferences && s_preferences->parentWidget() == this)
+        s_preferences->refresh();
+}
+
+void MainWindow::fillPreferences(PreferencesDialog *d) {
+    auto change = [this](auto edit) {
+        TabOptions options = m_options;
+        edit(options);
+        setTabOptions(options);
+    };
+    auto flag = [this, d, change](const QString &text, bool TabOptions::*field, const QString &tip = {}) {
+        d->addCheck(
+            text, [this, field] { return m_options.*field; },
+            [change, field](bool on) { change([&](TabOptions &o) { o.*field = on; }); }, tip);
+    };
+    auto treeFlag = [this, d, change](const QString &text, bool TreeOptions::*field, const QString &tip = {}) {
+        d->addCheck(
+            text, [this, field] { return m_options.tree.*field; },
+            [change, field](bool on) { change([&](TabOptions &o) { o.tree.*field = on; }); }, tip);
+    };
+    // A drop-down list for a text option.
+    auto pick = [this, d, change](const QString &text, QString TabOptions::*field, PreferencesDialog::Items items,
+                                  const QString &tip = {}) {
+        d->addChoice(
+            text, [items] { return items; }, [this, field] { return QVariant(m_options.*field); },
+            [change, field](const QVariant &v) { change([&](TabOptions &o) { o.*field = v.toString(); }); }, tip);
+    };
+    auto noAmpersand = [](QString text) { return text.remove('&'); };
+
+    // Files: copying, moving, dropping.
+    d->addPage(tr("Copying and moving"));
+    d->addGroup(tr("When names are taken"));
+    PreferencesDialog::Items policies;
+    for (int i = 0; i < int(WhenExists::Count); ++i)
+        policies.append({noAmpersand(WhenExistsNames::title(WhenExists(i))), WhenExistsNames::id(WhenExists(i))});
+    pick(tr("When a name is already taken:"), &TabOptions::whenExists, policies);
+    d->addKeywords(tr("replace overwrite skip rename conflict exists"));
+    flag(tr("Ask before merging folders"), &TabOptions::askBeforeMerging);
+    flag(tr("Ask before replacing read-only files"), &TabOptions::askBeforeReplacingReadOnly,
+         tr("Even when names that are taken are replaced"));
+    d->addGroup(tr("Dragging and dropping"));
+    PreferencesDialog::Items drops;
+    for (const QString &id : FileDrag::behaviours())
+        drops.append({FileDrag::behaviourTitle(id), id});
+    pick(tr("Dropping files with no key held:"), &TabOptions::dropAction, drops);
+    d->addKeywords(tr("drag drop move copy"));
+    d->addGroup(tr("Afterwards"));
+    flag(tr("Select items copied or moved into a folder"), &TabOptions::selectArrivals,
+         tr("In tabs showing the folder they went to"));
+
+    d->addPage(tr("Deleting"));
+    d->addGroup(tr("The trash"));
+    flag(tr("Delete moves to the trash"), &TabOptions::useTrash,
+         tr("Off, Delete deletes permanently and Shift+Delete moves to the trash"));
+    flag(tr("Ask before moving to the trash"), &TabOptions::confirmTrash);
+    d->addGroup(tr("Deleting permanently"));
+    flag(tr("Ask before deleting permanently"), &TabOptions::confirmDelete);
+    flag(tr("Ask about each file"), &TabOptions::confirmEachFile);
+    flag(tr("Ask about each folder"), &TabOptions::confirmEachFolder);
+    flag(tr("Delete read-only files without asking"), &TabOptions::deleteReadOnlyWithoutAsking);
+    d->addGroup(tr("Afterwards"));
+    flag(tr("Select the next item after deleting"), &TabOptions::selectNextAfterDelete);
+
+    // File lists.
+    d->addPage(tr("File lists"));
+    d->addGroup(tr("What shows"));
+    d->addCheck(
+        tr("Show hidden files"), [this] { return m_options.filter.showHidden; },
+        [change](bool on) { change([&](TabOptions &o) { o.filter.showHidden = on; }); });
+    d->addKeywords(tr("dot files"));
+    flag(tr("Show .. at the top of the list"), &TabOptions::parentItem, tr("An item that goes up a folder"));
+    d->addKeywords(tr("parent"));
+    flag(tr("Add up folder sizes automatically"), &TabOptions::autoFolderSizes,
+         tr("Not on network drives, where it would be slow"));
+    flag(tr("Open archives as folders"), &TabOptions::browseArchives, tr("Zip, 7z, tar and other archives"));
+    d->addButton(tr("Global Filters…"), [this, d] { editGlobalFilters(d); },
+                 tr("Names every folder hides, and whether hidden files show"));
+    d->addGroup(tr("Sorting"));
+    flag(tr("Sort numbers by value (2 before 10)"), &TabOptions::naturalSort);
+    d->addKeywords(tr("natural"));
+    flag(tr("Ignore hyphens and apostrophes"), &TabOptions::wordSort);
+    flag(tr("Sort names before extensions"), &TabOptions::extensionsSeparately);
+    flag(tr("Keep folders in name order"), &TabOptions::foldersAlphabetical,
+         tr("Whatever the files are sorted by"));
+    flag(tr("Put new items at the end"), &TabOptions::newAtEnd, tr("Until the list is sorted again"));
+    d->addGroup(tr("Selecting and renaming"));
+    flag(tr("Select the first item in a folder"), &TabOptions::selectFirst);
+    const char *const renameParts[] = {QT_TR_NOOP("The name without extension selected"),
+                                       QT_TR_NOOP("The whole name selected"), QT_TR_NOOP("The extension selected"),
+                                       QT_TR_NOOP("The cursor at the start"), QT_TR_NOOP("The cursor at the end")};
+    PreferencesDialog::Items renames;
+    for (int i = 0; i < 5; ++i)
+        renames.append({tr(renameParts[i]), TabOptions::renameSelectId(RenameDelegate::Selection(i))});
+    pick(tr("Renaming starts with:"), &TabOptions::renameSelect, renames);
+
+    d->addPage(tr("Finding"));
+    d->addGroup(tr("Find as you type"));
+    flag(tr("Anywhere in the name"), &TabOptions::findAnywhere);
+    flag(tr("Ignore accents"), &TabOptions::findIgnoreAccents);
+    flag(tr("Ignore extensions"), &TabOptions::findIgnoreExtensions);
+    flag(tr("Prefer shorter names"), &TabOptions::findPreferShorter);
+    flag(tr("Repeating a letter steps through names"), &TabOptions::findRepeatFirst);
+    flag(tr("Highlight matches"), &TabOptions::findHighlight);
+    flag(tr("Mark matches on the scroll bar"), &TabOptions::findScrollMarks);
+    flag(tr("Keep highlights until Escape"), &TabOptions::findKeepHighlights);
+    flag(tr("Enter opens the found item"), &TabOptions::findEnterOpens);
+    d->addGroup(tr("Filter bar"));
+    flag(tr("Filter while typing"), &TabOptions::filterRealTime);
+    flag(tr("Select the first match"), &TabOptions::filterSelectFirst);
+    flag(tr("Clear when changing folders"), &TabOptions::filterClearOnNavigate);
+    d->addGroup(tr("Path completion"));
+    flag(tr("Complete paths"), &TabOptions::completePaths, tr("In the location bar and folder choosers"));
+    for (auto [text, field] : {std::pair{QT_TR_NOOP("Show a list"), &TabOptions::completePopup},
+                               std::pair{QT_TR_NOOP("Only when an arrow key is pressed"), &TabOptions::completeOnArrows},
+                               std::pair{QT_TR_NOOP("Local drives only"), &TabOptions::completeLocalOnly}}) {
+        flag(tr(text), field);
+        d->enableWhen([this] { return m_options.completePaths; });
+    }
+
+    d->addPage(tr("Tabs"));
+    d->addGroup(tr("The tab bar"));
+    d->addChoice(
+        tr("Tabs go at the:"),
+        [] {
+            return PreferencesDialog::Items{{tr("Top"), 0}, {tr("Bottom"), 1}, {tr("Left"), 2}, {tr("Right"), 3}};
+        },
+        [this] { return int(m_options.position); },
+        [change](const QVariant &v) { change([&](TabOptions &o) { o.position = TabOptions::Position(v.toInt()); }); });
+    flag(tr("Show the new tab button"), &TabOptions::newTabButton);
+    flag(tr("Close buttons on tabs"), &TabOptions::closeButtons);
+    flag(tr("Show folder icons on tabs"), &TabOptions::tabFolderIcons);
+    flag(tr("Number the tabs"), &TabOptions::tabNumbers);
+    flag(tr("Show drive names on tabs"), &TabOptions::tabDriveNames,
+         tr("For folders on a drive other than the system's, such as a USB stick or a network share"));
+    d->addChoice(
+        tr("Shorten long names:"),
+        [] {
+            return PreferencesDialog::Items{{tr("In the middle"), 0}, {tr("At the end"), 1}, {tr("By fading out"), 2}};
+        },
+        [this] { return int(m_options.tabShortening); },
+        [change](const QVariant &v) {
+            change([&](TabOptions &o) { o.tabShortening = FolderTabBar::Shortening(v.toInt()); });
+        });
+    d->addButton(tr("Tab Sizes…"), [this, d] { editTabSizes(d); });
+    d->addGroup(tr("Opening and closing"));
+    flag(tr("Open new tabs next to the current one"), &TabOptions::openNextToCurrent);
+    flag(tr("Switch to an open tab instead of duplicating it"), &TabOptions::findExistingTab);
+    flag(tr("Closing the last tab closes the window"), &TabOptions::closeWindowWithLastTab,
+         tr("Or in a dual display, that side"));
+    flag(tr("Close tabs when their drive is removed"), &TabOptions::closeTabsOnEject,
+         tr("When a USB stick is ejected or a share disconnected, its tabs close. Reopen Closed Tab brings them back."));
+    d->addGroup(tr("Keeping up"));
+    flag(tr("Update background tabs as files change"), &TabOptions::updateBackgroundTabs,
+         tr("Off, tabs you can't see catch up when you switch to them"));
+    d->addChoice(
+        tr("Switch to a tab when dragging over it:"),
+        [] {
+            PreferencesDialog::Items items;
+            for (int ms : kDragSwitchChoices)
+                items.append({ms == 0 ? tr("Never") : tr("After %1 seconds").arg(QLocale().toString(ms / 1000.0, 'g', 2)),
+                              ms});
+            return items;
+        },
+        [this] { return m_options.tabDragSwitchMs; },
+        [change](const QVariant &v) { change([&](TabOptions &o) { o.tabDragSwitchMs = v.toInt(); }); });
+
+    d->addPage(tr("Windows"));
+    d->addGroup(tr("The window"));
+    pick(tr("The title shows:"), &TabOptions::windowTitle,
+         {{tr("The folder's name"), QStringLiteral("folder")}, {tr("The full path"), QStringLiteral("path")}});
+    flag(tr("Show the layout's name in the title"), &TabOptions::titleShowsLayout);
+    pick(tr("Status bar:"), &TabOptions::statusBar,
+         {{tr("One for the window"), QStringLiteral("window")},
+          {tr("One for each side"), QStringLiteral("sides")},
+          {tr("Off"), QStringLiteral("off")}});
+    PreferencesDialog::Items appearances;
+    appearances.append({tr("Follow the desktop theme"), Theme::appearanceId(Theme::Appearance::Follow)});
+    appearances.append({tr("Always dark"), Theme::appearanceId(Theme::Appearance::Dark)});
+    appearances.append({tr("Always light"), Theme::appearanceId(Theme::Appearance::Light)});
+    d->addChoice(
+        tr("Appearance:"), [appearances] { return appearances; },
+        [this] { return Theme::appearanceId(Theme::appearanceFromId(m_options.appearance)); },
+        [change](const QVariant &v) { change([&](TabOptions &o) { o.appearance = v.toString(); }); });
+    d->addKeywords(tr("dark light theme colours"));
+    if (m_manager) {
+        d->addCheck(
+            tr("Remember a window when it's closed"), [this] { return m_manager->remembersOnClose(); },
+            [this](bool on) {
+                m_manager->setRemembersOnClose(on);
+                updateOptionActions();
+            },
+            tr("A new window opens as the last one closed was"));
+        d->addCheck(
+            tr("Pair windows as source and destination"), [this] { return m_manager->pairsWindows(); },
+            [this](bool on) { m_manager->setPairsWindows(on); });
+    }
+    d->addGroup(tr("Turning on the dual display"));
+    d->addChoice(
+        tr("The other side shows:"),
+        [this] {
+            PreferencesDialog::Items items{{tr("Its own tabs from before"), QStringLiteral("keep")},
+                                           {tr("The same folder"), QStringLiteral("same")}};
+            if (!m_options.dualFolder.isEmpty())
+                items.append({tr("The folder %1").arg(m_options.dualFolder), QStringLiteral("folder")});
+            if (m_settings)
+                for (const QString &name : SavedSets::tabGroupNames(*m_settings))
+                    items.append({tr("The tab group %1").arg(name), QStringLiteral("group:") + name});
+            return items;
+        },
+        [this] {
+            return m_options.dualOpens == QLatin1String("group") ? QStringLiteral("group:") + m_options.dualGroup
+                                                                 : m_options.dualOpens;
+        },
+        [change](const QVariant &v) {
+            const QString id = v.toString();
+            change([&](TabOptions &o) {
+                if (id.startsWith(QLatin1String("group:"))) {
+                    o.dualOpens = QStringLiteral("group");
+                    o.dualGroup = id.mid(6);
+                } else {
+                    o.dualOpens = id;
+                }
+            });
+        });
+    d->addButton(tr("Choose a Folder for It…"), [this] { m_dualFolderAction->trigger(); });
+    flag(tr("Make the new side the source"), &TabOptions::dualNewSource);
+
+    d->addPage(tr("Mouse and keyboard"));
+    d->addGroup(tr("Mouse"));
+    flag(tr("Rename by clicking a selected name"), &TabOptions::clickToRename,
+         tr("A slow second click, not a double-click"));
+    flag(tr("Shift+mouse wheel goes back and forward"), &TabOptions::shiftWheelHistory);
+    flag(tr("Double-clicking a tab closes it"), &TabOptions::doubleClickCloses);
+    d->addGroup(tr("Keyboard"));
+    d->addChoice(
+        tr("The Tab key:"),
+        [] {
+            return PreferencesDialog::Items{{tr("Switches between the sides"), false},
+                                            {tr("Moves through the window"), true}};
+        },
+        [this] { return m_options.tabMovesThroughWindow; },
+        [change](const QVariant &v) { change([&](TabOptions &o) { o.tabMovesThroughWindow = v.toBool(); }); });
+    flag(tr("Ctrl+Tab opens the tab switcher"), &TabOptions::ctrlTabSwitcher, tr("Off, it steps to the next tab"));
+    flag(tr("Space opens QuickShow"), &TabOptions::quickShowOnSpace, tr("Off, Space selects"));
+
+    d->addPage(tr("Folder tree"));
+    d->addGroup(tr("Position"));
+    d->addChoice(
+        tr("Trees in a dual display:"),
+        [] { return PreferencesDialog::Items{{tr("One for both sides"), true}, {tr("One for each side"), false}}; },
+        [this] { return m_options.tree.shared; },
+        [change](const QVariant &v) { change([&](TabOptions &o) { o.tree.shared = v.toBool(); }); });
+    d->addChoice(
+        tr("Side:"), [] { return PreferencesDialog::Items{{tr("Left"), false}, {tr("Right"), true}}; },
+        [this] { return m_options.tree.right; },
+        [change](const QVariant &v) { change([&](TabOptions &o) { o.tree.right = v.toBool(); }); });
+    treeFlag(tr("Put the second tree at the far right"), &TreeOptions::secondOnRight);
+    d->enableWhen([this] { return !m_options.tree.shared; });
+    d->addGroup(tr("Appearance"));
+    d->addChoice(
+        tr("Style:"),
+        [] {
+            return PreferencesDialog::Items{
+                {tr("Arrows"), 0}, {tr("Plus and minus boxes"), 1}, {tr("Boxes and lines"), 2}};
+        },
+        [this] { return int(m_options.tree.style); },
+        [change](const QVariant &v) { change([&](TabOptions &o) { o.tree.style = TreeOptions::Style(v.toInt()); }); });
+    d->addNumber(tr("Indent:"), 8, 48, tr(" px"), [this] { return m_options.tree.indent; },
+                 [change](int v) { change([&](TabOptions &o) { o.tree.indent = v; }); });
+    d->addNumber(tr("Extra row height:"), 0, 16, tr(" px"), [this] { return m_options.tree.extraHeight; },
+                 [change](int v) { change([&](TabOptions &o) { o.tree.extraHeight = v; }); });
+    treeFlag(tr("Select the full row"), &TreeOptions::fullRow);
+    treeFlag(tr("Separate groups of top-level items"), &TreeOptions::separateRoots);
+    treeFlag(tr("Show the heading"), &TreeOptions::header);
+    d->addGroup(tr("Contents"));
+    treeFlag(tr("Favourites"), &TreeOptions::favorites);
+    treeFlag(tr("Hidden folders, when hidden files show"), &TreeOptions::hidden);
+    treeFlag(tr("System folders (/proc, /sys, /dev…)"), &TreeOptions::system);
+    treeFlag(tr("Drives and network mounts"), &TreeOptions::drives);
+    treeFlag(tr("Trash"), &TreeOptions::trash);
+    treeFlag(tr("Archives"), &TreeOptions::archives, tr("Zip, 7z, tar and other archives, which open like folders"));
+    treeFlag(tr("Remove other folders shown only while they were open"), &TreeOptions::removeDynamic);
+    d->addGroup(tr("Following"));
+    treeFlag(tr("Expand to the current folder"), &TreeOptions::autoExpand);
+    treeFlag(tr("Expand the current folder itself"), &TreeOptions::expandSelected);
+    d->enableWhen([this] { return m_options.tree.autoExpand; });
+    treeFlag(tr("Collapse other branches"), &TreeOptions::collapseOthers);
+    treeFlag(tr("Except those open in other tabs"), &TreeOptions::collapseUnlessOpen);
+    d->enableWhen([this] { return m_options.tree.collapseOthers; });
+    treeFlag(tr("Remember expanded branches, in layouts too"), &TreeOptions::remember);
+    treeFlag(tr("Remember them for each tab"), &TreeOptions::rememberTabs);
+    d->enableWhen([this] { return m_options.tree.remember; });
+
+    d->addPage(tr("Viewer"));
+    d->addGroup(tr("The viewer pane"));
+    flag(tr("Keep the last item when nothing is selected"), &TabOptions::viewerKeepLast);
+    flag(tr("Wrap long lines of text"), &TabOptions::viewerWrap);
+    flag(tr("Play audio and video when shown"), &TabOptions::viewerAutoPlay);
+    d->addButton(tr("Folders Without Previews…"), [this, d] { editViewerExclusions(d); });
+    d->addKeywords(tr("network exclusions"));
+    d->addGroup(tr("Pictures"));
+    flag(tr("Open pictures in the image viewer"), &TabOptions::picturesInViewer,
+         tr("Rather than in their application"));
+    flag(tr("Enlarge small pictures to fit"), &TabOptions::imageViewerEnlarge);
+    flag(tr("Read other pictures with ImageMagick"), &TabOptions::useImageMagick,
+         tr("Those nothing else can read, when ImageMagick is installed"));
+    d->addButton(tr("Image Converters…"), [this, d] { editImageConverters(d); });
+
+    d->addPage(tr("Favourites"));
+    d->addGroup(tr("Favourites"));
+    flag(tr("Show the favourites bar"), &TabOptions::favoritesBar);
+    flag(tr("Keep favourites in name order"), &TabOptions::favoritesAutoSort);
+    d->addButton(tr("Edit Favourites…"), [this, d] { editFavorites(d); });
+    d->addGroup(tr("Copying names"));
+    flag(tr("Copy several names on one line"), &TabOptions::copyNamesOneLine);
+    d->addKeywords(tr("clipboard"));
+
+    d->addPage(tr("Desktop"));
+    d->addGroup(tr("Other programs"));
+    d->addButton(tr("Open Folders from Other Programs Here"), [this] { m_makeDefaultManager->trigger(); },
+                 tr("Folders opened in a browser's downloads, or from a terminal with xdg-open, open in CargoHatch"));
+    d->enableWhen([] {
+        return Applications::defaultFor(QStringLiteral("inode/directory")).id != QLatin1String("cargohatch.desktop");
+    });
+    d->addKeywords(tr("default file manager"));
+}

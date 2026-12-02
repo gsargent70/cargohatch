@@ -202,8 +202,9 @@ CargoHatch is written in C++17 with Qt 6 Widgets and built with qmake.
 
 ## Settings
 
-Choices that stay set are under the **Settings** menu and apply straight
-away. They're saved in `~/.config/cargohatch/cargohatch.conf`. Folder colour
+**Settings → Preferences…** (Ctrl+,) has every setting, in pages, with a
+search field; the ones changed most are in the **Settings** menu too. Changes
+apply straight away. They're saved in `~/.config/cargohatch/cargohatch.conf`. Folder colour
 rules live there under `tabColorRules`, with `*` and `?` wildcards, and can be
 edited by hand.
 

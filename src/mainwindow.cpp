@@ -1063,7 +1063,10 @@ void MainWindow::createActions() {
     });
 
     // Settings: the choices that stay set, each applying at once and
-    // remembered.
+    // remembered. All of them, and those kept only in the config file, are
+    // in the preferences window too (CFG-01).
+    m_preferences = action(m_settingsMenu, {QKeySequence(Qt::CTRL | Qt::Key_Comma)}, [this] { showPreferences(); });
+    m_settingsMenu->addSeparator();
     m_whenExistsMenu = m_settingsMenu->addMenu(QString());
     auto *policies = new QActionGroup(this);
     for (int i = 0; i < int(WhenExists::Count); ++i) {
@@ -1390,6 +1393,7 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     placeTrees();
     updateOptionActions();
     updateChrome();
+    refreshPreferences();
 }
 
 void MainWindow::setWindowRole(FileDisplay::Role role, bool locked) {
@@ -2383,6 +2387,7 @@ void MainWindow::retranslate() {
     m_saveDefault->setText(tr("Save as Default Window"));
 
     m_settingsMenu->setTitle(tr("&Settings"));
+    m_preferences->setText(tr("Preferences…"));
     m_whenExistsMenu->setTitle(tr("When Names Are Taken"));
     for (int i = 0; i < m_whenExistsActions.size(); ++i)
         m_whenExistsActions.at(i)->setText(WhenExistsNames::title(WhenExists(i)));
@@ -3632,8 +3637,8 @@ void MainWindow::addFavorite(const QString &path, bool onBar) {
     setTabOptions(options);
 }
 
-void MainWindow::editFavorites() {
-    FavoritesDialog dialog(m_options.favorites, m_options.favoritesAutoSort, folderPicker(), this);
+void MainWindow::editFavorites(QWidget *over) {
+    FavoritesDialog dialog(m_options.favorites, m_options.favoritesAutoSort, folderPicker(), over ? over : this);
     if (dialog.exec() != QDialog::Accepted)
         return;
     TabOptions options = m_options;
@@ -4404,8 +4409,8 @@ void MainWindow::cycleFocus(int step) {
         part->setFocus(step < 0 ? Qt::BacktabFocusReason : Qt::TabFocusReason);
 }
 
-void MainWindow::editImageConverters() {
-    ImageConvertersDialog dialog(m_options.imageConverters, m_options.useImageMagick, this);
+void MainWindow::editImageConverters(QWidget *over) {
+    ImageConvertersDialog dialog(m_options.imageConverters, m_options.useImageMagick, over ? over : this);
     if (dialog.exec() != QDialog::Accepted)
         return;
     TabOptions options = m_options;
@@ -4417,9 +4422,9 @@ void MainWindow::editImageConverters() {
         m_viewer->showPath(m_viewer->path(), true);
 }
 
-void MainWindow::editViewerExclusions() {
+void MainWindow::editViewerExclusions(QWidget *over) {
     ViewerExclusionsDialog dialog(m_options.viewerExclusions, m_options.viewerSkipNetwork,
-                                  activeTab() ? activeTab()->currentPath() : QString(), this);
+                                  activeTab() ? activeTab()->currentPath() : QString(), over ? over : this);
     if (dialog.exec() != QDialog::Accepted)
         return;
     TabOptions options = m_options;
@@ -4428,8 +4433,8 @@ void MainWindow::editViewerExclusions() {
     setTabOptions(options);
 }
 
-void MainWindow::editTabSizes() {
-    TabSizeDialog dialog(m_options.sizing, this);
+void MainWindow::editTabSizes(QWidget *over) {
+    TabSizeDialog dialog(m_options.sizing, over ? over : this);
     const TabOptions before = m_options;
     // Only this window previews; OK sends the choice to every window.
     connect(&dialog, &TabSizeDialog::changed, this, [this, before](const TabSizing &sizing) {
@@ -4895,8 +4900,8 @@ PropertiesDialog *MainWindow::showProperties(QStringList paths) {
     return dialog;
 }
 
-void MainWindow::editGlobalFilters() {
-    GlobalFilterDialog dialog(m_options.filter, this);
+void MainWindow::editGlobalFilters(QWidget *over) {
+    GlobalFilterDialog dialog(m_options.filter, over ? over : this);
     if (dialog.exec() != QDialog::Accepted)
         return;
     TabOptions options = m_options;

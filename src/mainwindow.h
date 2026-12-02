@@ -29,6 +29,7 @@ class QAction;
 class QActionGroup;
 class QLabel;
 class QSettings;
+class PreferencesDialog;
 class QSplitter;
 class TabSwitcher;
 
@@ -335,7 +336,8 @@ public slots:
     // FAV-01: asks for a name and branch, then adds `path` (or the current
     // folder); `onBar` adds it to the bar without asking.
     void addFavorite(const QString &path = {}, bool onBar = false);
-    void editFavorites();
+    // `over` is the window the dialog opens over, if not this one.
+    void editFavorites(QWidget *over = nullptr);
     FavoritesBar *favoritesBar() const { return m_favoritesBar; }
     QMenu *favoritesMenu() const { return m_favoritesMenu; }
     // How long an error stays in the status bar if the user does nothing.
@@ -349,6 +351,9 @@ public slots:
     void showShortcuts();
     // CFG-17: the user guide, beside the window.
     void showGuide();
+    // CFG-01: the preferences window, opened at `page` if given.
+    void showPreferences(const QString &page = {});
+    PreferencesDialog *preferences() const;
     // The right-click menu for the selection in the active tab, or for its
     // folder (CUST-15). It deletes itself once closed.
     QMenu *contextMenu(bool onItems);
@@ -357,13 +362,17 @@ public slots:
     // The Create Archive choices from last time.
     ArchiveOptions lastArchiveOptions() const;
     // FILT-03.
-    void editGlobalFilters();
+    // `over` is the window the dialog opens over, if not this one.
+    void editGlobalFilters(QWidget *over = nullptr);
     // TAB-03, shown in this window as the choices change.
-    void editTabSizes();
+    // `over` is the window the dialog opens over, if not this one.
+    void editTabSizes(QWidget *over = nullptr);
     // VWR-12.
-    void editViewerExclusions();
+    // `over` is the window the dialog opens over, if not this one.
+    void editViewerExclusions(QWidget *over = nullptr);
     // VWR-08.
-    void editImageConverters();
+    // `over` is the window the dialog opens over, if not this one.
+    void editImageConverters(QWidget *over = nullptr);
     // Asks for a pattern and selects by it (SEL-02).
     void selectMatching();
     // Used by "Browse…" when asking for a folder; the desktop portal if unset.
@@ -512,6 +521,9 @@ private:
     void showSide(int side, bool shown);
     QMenu *treeMenu(int t, const QString &path);
     QAction *m_showTree, *m_treeOptions, *m_focusTree;
+    QAction *m_preferences = nullptr;
+    void fillPreferences(PreferencesDialog *dialog);
+    void refreshPreferences();
     QMenu *m_tabsMenu, *m_settingsMenu, *m_selectMenu, *m_defaultFormatMenu, *m_dualLayoutMenu;
     QMenu *m_tabLockMenu, *m_tabColorMenu, *m_tabSettingsMenu, *m_windowSettingsMenu;
     QAction *m_open, *m_makeHome, *m_linkTab, *m_shortcuts, *m_renameSeveral;

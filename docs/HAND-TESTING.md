@@ -13,6 +13,20 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### CFG-01: the preferences window (unreleased)
+
+- [ ] Ctrl+, opens Preferences as a floating window beside the CargoHatch
+      window; it fits on screen at your scale, and the pages scroll where
+      they're long (Folder tree, File lists).
+- [ ] With it open, tick a setting in the Settings menu (say Show .. at the
+      Top of the List), then click back into Preferences: it's ticked there.
+- [ ] Change the tab position and the folder tree's style in Preferences:
+      every open window follows at once.
+- [ ] Type `trash` in the search field: only Deleting and Folder tree stay,
+      showing only the trash settings. Clear it and everything is back.
+- [ ] Image Converters…, Tab Sizes… and Edit Favourites… open over the
+      Preferences window, not behind it.
+
 ### COPY-23: the folder chooser over its window (unreleased)
 
 - [ ] Shift+F5 → Browse: the chooser opens over the Copy To window, on the

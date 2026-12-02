@@ -495,7 +495,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 
 | ID | Feature | Fit | Size | Status | Notes |
 |---|---|---|---|---|---|
-| CFG-01 | Preferences dialog with search; several hundred pages (all of the above) | L | L | Idea |  |
+| CFG-01 | Preferences dialog with search; several hundred pages (all of the above) | L | L | Done (unreleased) | Settings → Preferences… (Ctrl+,): a window with every setting, in pages (Copying and moving, Deleting, File lists, Finding, Tabs, Windows, Mouse and keyboard, Folder tree, Viewer, Favourites, Desktop), each change applying at once to every window and saved. A search field narrows the pages, groups and settings to those whose text, tool tip, group or page matches every word typed (case and accents ignored). It also holds settings no menu had (folder tree look, enlarging small pictures, ImageMagick); settings that depend on another are greyed out while it's off; the window stays open and follows changes made from the menus. The Settings menu stays, for the choices changed most. Not the several hundred pages of the original: CargoHatch has about a hundred settings, and later features add theirs here |
 | CFG-02 | **Backup/restore configuration** (selective, encrypted, with description); **export to USB** (portable install) | L | L | Idea |  |
 | CFG-03 | Startup: launch on login; reopen last Listers or a layout; periodic auto-backup of open Listers; startup delay | A (XDG autostart) | M | Idea |  |
 | CFG-04 | Tray icon with configurable double-click and menu | A | S | Idea |  |

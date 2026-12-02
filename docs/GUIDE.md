@@ -1284,9 +1284,20 @@ Terminal** there. CargoHatch starts the terminal through
 
 ## Settings
 
-The Settings menu holds every choice that stays set. Each applies at once,
-to every window, and is saved in `~/.config/cargohatch/cargohatch.conf`.
-They're described with the features they belong to above:
+**Settings → Preferences…** (Ctrl+,) opens a window with every setting in
+it, in pages: Copying and moving, Deleting, File lists, Finding, Tabs,
+Windows, Mouse and keyboard, Folder tree, Viewer, Favourites and Desktop. It
+also has some that no menu holds, such as how the folder tree looks, whether
+the image viewer enlarges small pictures, and whether ImageMagick reads the
+pictures nothing else can. Type in the search field at the top to see only
+the settings that match, on the pages that have any: every word counts, so
+`trash ask` finds **Ask before moving to the trash**. The window stays open
+while you work, and a change applies at once, to every window.
+
+The Settings menu holds the choices you change most, and they're the same
+settings: ticking one in the menu ticks it in the window. Every change is
+saved in `~/.config/cargohatch/cargohatch.conf`. The menu's choices are
+described with the features they belong to above:
 
 - **When Names Are Taken** and **When Dropping Files**: under Copying and
   moving.
