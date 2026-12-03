@@ -160,12 +160,12 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### FAV-02, FAV-03, FAV-04: recent and frequent folders (v0.8.0)
 
-- [ ] Work for a while, then open Go → Recent Folders: the folders you
+- [X] Work for a while, then open Go → Recent Folders: the folders you
       stayed in are there, newest first, without the ones you only clicked
       through on the way.
-- [ ] After a few days, Favourites → Frequent Folders suggests the folders
+- [X] After a few days, Favourites → Frequent Folders suggests the folders
       you use most; Never Suggest This Folder takes one off.
-- [ ] Preferences → Favourites and history → Clear Folders Visited empties
+- [X] Preferences → Favourites and history → Clear Folders Visited empties
       both menus; with Remember the folders you visit off, nothing new
       appears.
 
@@ -346,7 +346,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       Change everything inside the folders too, Apply, and check with
       `ls -lR` that the folders and files inside changed and the files that
       could run still can.
-- [ ] Set the modified date on a photo, and check the list's Modified
+- [X] Set the modified date on a photo, and check the list's Modified
       column and `stat` agree.
 - [X] Properties on /etc: it shows words, no boxes.
 
@@ -369,7 +369,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       settles on a total close to what `du -sh ~` says (a little different
       is fine: `du` counts blocks). The window doesn't hold up the list
       meanwhile, and closing it part way is instant.
-- [ ] With a USB stick or phone mounted somewhere inside a folder, Properties
+- [X] With a USB stick or phone mounted somewhere inside a folder, Properties
       on that folder doesn't wait on it.
 - [X] Properties on a file you can't change (in /etc), a link, and a file
       inside a zip: each reads sensibly, nothing is cut off, and long names
@@ -424,19 +424,19 @@ The tests only see made-up `gio` output, so these matter most.
 
 ### ARC-16, ARC-17: folders, duplicates and moving out (v0.7.0)
 
-- [ ] Inside a zip: F7 makes a folder (try `a/b` and `{one,two}` with
+- [X] Inside a zip: F7 makes a folder (try `a/b` and `{one,two}` with
       several at once), Ctrl+D duplicates a file and a folder.
-- [ ] Inside a zip: Ctrl+X a file, go to a folder and Ctrl+V. It's moved
+- [X] Inside a zip: Ctrl+X a file, go to a folder and Ctrl+V. It's moved
       out, and gone from the zip. Then cut one and paste it into the
       desktop's file manager instead: it stays in the zip.
-- [ ] F6 from inside a zip to the other side, with a name already taken
+- [X] F6 from inside a zip to the other side, with a name already taken
       there and **Skip** chosen: nothing leaves the zip.
 
 ### ARC-14, COPY-17: sets of parts, Send by Email (v0.7.0)
 
 - [ ] Open the first part of a set someone else made (a `.7z.001` or
       `.zip.001`, or a split rar if you have one), browse it and extract it.
-- [ ] Right-click two files → **Send by Email**: Thunderbird opens a new
+- [X] Right-click two files → **Send by Email**: Thunderbird opens a new
       message with both attached.
 
 ### ARC-03: changing archives (v0.7.0)
@@ -452,7 +452,7 @@ The tests only see made-up `gio` output, so these matter most.
       old one, whole, when the stick goes back in.
 - [ ] Add a file to a password-protected zip you have: it asks for the
       password, and the archive still asks for it in other programs.
-- [ ] Try a rar or ISO: changing it says it can only be read.
+- [X] Try a rar or ISO: changing it says it can only be read.
 
 ### ARC-12: parts and protected 7z (v0.7.0)
 
@@ -500,7 +500,7 @@ The tests only see made-up `gio` output, so these matter most.
 
 ### ARC-01, ARC-04, ARC-10, ARC-11: archives (v0.6.0)
 
-- [ ] Open real archives you have, from downloads or backups: zip, rar, 7z,
+- [X] Open real archives you have, from downloads or backups: zip, rar, 7z,
       tar.gz and an ISO. Go in and out, sort, and preview pictures and text
       inside with the viewer pane and Space.
 - [X] Double-click a PDF or picture inside a zip: it opens in its usual
