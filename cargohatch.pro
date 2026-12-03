@@ -117,6 +117,9 @@ SOURCES += \
     src/listermanager.cpp \
     src/listerstate.cpp \
     src/mainwindow.cpp \
+    src/mainwindow_actions.cpp \
+    src/mainwindow_files.cpp \
+    src/mainwindow_panels.cpp \
     src/savedsets.cpp \
     src/tabbar.cpp \
     src/taboptions.cpp \
