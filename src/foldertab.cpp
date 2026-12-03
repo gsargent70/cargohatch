@@ -35,6 +35,7 @@
 #include <QVBoxLayout>
 
 #include "breadcrumb.h"
+#include "collections.h"
 #include "fileclipboard.h"
 #include "fileops.h"
 #include "passwordprompt.h"
@@ -233,6 +234,14 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     errorLayout->addWidget(m_readErrorText);
     errorLayout->addLayout(errorButtons);
     m_readError->hide();
+    m_emptyNote = new QLabel(m_views);
+    m_emptyNote->setAlignment(Qt::AlignCenter);
+    m_emptyNote->setWordWrap(true);
+    m_emptyNote->setTextFormat(Qt::RichText);
+    m_emptyNote->setForegroundRole(QPalette::PlaceholderText);
+    // Clicks reach the list beneath, for its menu and for dropping files.
+    m_emptyNote->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_emptyNote->hide();
     m_views->installEventFilter(this);
 
     auto *layout = new QVBoxLayout(this);
@@ -295,6 +304,7 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
                 }
             }
         }
+        updateEmptyNote();
         emit statusChanged();
         emit folderLoaded(m_itemCount);
     });
@@ -315,6 +325,7 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
             m_readError->hide();
         else
             showReadError(m_model->error());
+        updateEmptyNote();
     });
     connect(m_model, &FileModel::readFailed, this, &FolderTab::askForPassword);
     connect(m_model, &FileModel::loaded, this, &FolderTab::askForPassword);
@@ -449,6 +460,7 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     }
     m_error.clear();
     m_readError->hide();
+    m_emptyNote->hide();
     m_itemCount = -1;
     m_hidden = 0;
     m_filteredOut = 0;
@@ -690,6 +702,7 @@ void FolderTab::countItems() {
     m_itemCount = items;
     m_hidden = hidden;
     m_filteredOut = filteredOut;
+    updateEmptyNote();
     emit statusChanged();
 }
 
@@ -865,6 +878,48 @@ void FolderTab::placeReadError() {
     m_readError->move((m_views->width() - m_readError->width()) / 2, qMin(m_views->height() / 4, 80));
 }
 
+void FolderTab::updateEmptyNote() {
+    if (m_itemCount != 0 || !m_readError->isHidden() || m_model->isLoading()) {
+        m_emptyNote->hide();
+        return;
+    }
+    QString title, hint;
+    if (m_filteredOut) {
+        title = tr("Nothing here matches the filter");
+        hint = tr("%n items are filtered out.", "", m_filteredOut);
+    } else if (m_hidden) {
+        title = tr("Only hidden items are here");
+        hint = tr("View → Show Hidden Files shows them.");
+    } else if (Collections::isInside(m_path)) {
+        title = tr("This collection is empty");
+        hint = tr("Right-click files anywhere and choose Add to Collection.");
+    } else {
+        title = tr("This folder is empty");
+        if (!m_inArchive && !m_readOnly)
+            hint = tr("Drag files here or paste them, or press F7 to make a folder.");
+    }
+    const auto escaped = [](const QString &text) { return text.toHtmlEscaped(); };
+    QString html = QStringLiteral("<p style=\"font-size:large\">%1</p>").arg(escaped(title));
+    if (!hint.isEmpty())
+        html += QStringLiteral("<p>%1</p>").arg(escaped(hint));
+    m_emptyNote->setText(html);
+    m_emptyNoteText = hint.isEmpty() ? title : title + '\n' + hint;
+    m_emptyNote->show();
+    m_emptyNote->raise();
+    placeEmptyNote();
+}
+
+void FolderTab::placeEmptyNote() {
+    const int width = qMin(m_views->width() - 24, fontMetrics().averageCharWidth() * 56);
+    m_emptyNote->setFixedWidth(qMax(width, 120));
+    m_emptyNote->adjustSize();
+    m_emptyNote->move((m_views->width() - m_emptyNote->width()) / 2, qMin(m_views->height() / 4, 80));
+}
+
+QString FolderTab::emptyNote() const {
+    return m_emptyNote->isHidden() ? QString() : m_emptyNoteText;
+}
+
 QString FolderTab::readError() const {
     return !m_readError->isHidden() ? m_readErrorText->text() : QString();
 }
@@ -881,8 +936,12 @@ void FolderTab::retryRead() {
 }
 
 bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
-    if (watched == m_views && event->type() == QEvent::Resize && !m_readError->isHidden())
-        placeReadError();
+    if (watched == m_views && event->type() == QEvent::Resize) {
+        if (!m_readError->isHidden())
+            placeReadError();
+        if (!m_emptyNote->isHidden())
+            placeEmptyNote();
+    }
     // Escape in the file list clears the selection (SEL-01). It is handled
     // here rather than as a window shortcut, so it still closes menus and
     // cancels typing in the path field.

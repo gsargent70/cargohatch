@@ -268,6 +268,8 @@ public slots:
     // NAV-10: why the folder couldn't be read, while the list says so;
     // empty otherwise. retryRead() reads it again.
     QString readError() const;
+    // What the list says when it's empty, or nothing when it isn't.
+    QString emptyNote() const;
     void retryRead();
     bool goBack(int steps = 1);
     bool goForward(int steps = 1);
@@ -407,6 +409,11 @@ private:
     class QLabel *m_readErrorText = nullptr;
     void showReadError(const QString &message);
     void placeReadError();
+    // Over an empty list, saying why it's empty and what can be done.
+    class QLabel *m_emptyNote = nullptr;
+    QString m_emptyNoteText;
+    void updateEmptyNote();
+    void placeEmptyNote();
     bool m_renamePending = false;
     // REN-12: the item pressed while it was the only one selected, and
     // the timer that renames it unless a double-click comes first.

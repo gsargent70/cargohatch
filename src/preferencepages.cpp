@@ -528,10 +528,13 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
                     .arg(m_settings->fileName());
             },
             tr("config shared sync"));
-        d->addButton(tr("Show the Settings File"), [this] {
-            if (m_manager)
-                m_manager->openDefault(m_settings->fileName());
-        });
+        d->addButton(
+            tr("Show the Settings File"),
+            [this] {
+                if (m_manager)
+                    m_manager->openDefault(m_settings->fileName());
+            },
+            tr("The file is made the first time a setting is saved."));
         d->enableWhen([this] { return m_manager && QFileInfo::exists(m_settings->fileName()); });
     }
 }

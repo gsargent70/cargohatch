@@ -313,6 +313,17 @@ public:
             painter->restore();
             return;
         }
+        // Past the last column a list's headings carry on as an empty one,
+        // rather than stopping short part way across a wide list.
+        if (element == CE_HeaderEmptyArea && (option->state & State_Horizontal)) {
+            QStyleOptionHeader empty;
+            empty.QStyleOption::operator=(*option);
+            empty.state = (option->state | State_Raised) & ~State_Sunken;
+            empty.orientation = Qt::Horizontal;
+            empty.position = QStyleOptionHeader::End;
+            QProxyStyle::drawControl(CE_HeaderSection, &empty, painter, widget);
+            return;
+        }
         QProxyStyle::drawControl(element, option, painter, widget);
     }
 };

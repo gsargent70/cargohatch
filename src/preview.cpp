@@ -87,8 +87,12 @@ bool readImage(const QString &path, const QString &mimeName, const Preview::Limi
         if (!mimeName.startsWith(QLatin1String("image/")))
             return false;
         p->kind = Preview::Kind::Info;
-        p->note = tr("Pictures of this kind can't be shown. Installing kimageformats or ImageMagick adds many "
-                     "more, or a converter can be added under Settings → Viewer Pane → Image Converters.");
+        // A kind that can be read, so it's this file that's at fault.
+        if (QImageReader::supportedMimeTypes().contains(mimeName.toLatin1()))
+            p->note = tr("This picture couldn't be read. The file may be damaged, or not finished downloading.");
+        else
+            p->note = tr("Pictures of this kind can't be shown. Installing kimageformats or ImageMagick adds many "
+                         "more, or a converter can be added under Settings → Viewer Pane → Image Converters.");
         return true;
     }
     p->image = r.image;

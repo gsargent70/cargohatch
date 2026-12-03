@@ -9208,6 +9208,33 @@ private slots:
         QVERIFY(tab->readError().isEmpty());
     }
 
+    void emptyListSaysWhy()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/empty");
+        QDir().mkpath(base + "/secret");
+        write(base + "/secret/.hidden", "h");
+        write(base + "/full.txt", "f");
+        MainWindow w(base);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+        QVERIFY(tab->emptyNote().isEmpty());
+        QVERIFY(tab->openPath(base + "/empty"));
+        QTRY_COMPARE(tab->emptyNote(),
+                     QString("This folder is empty\nDrag files here or paste them, or press F7 to make a folder."));
+        // A file arriving takes it away, and going leaves it gone.
+        write(base + "/empty/new.txt", "n");
+        QTRY_VERIFY(tab->emptyNote().isEmpty());
+        QVERIFY(tab->openPath(base + "/secret"));
+        QTRY_COMPARE(tab->emptyNote(), QString("Only hidden items are here\nView → Show Hidden Files shows them."));
+        QVERIFY(tab->openPath(base));
+        QTRY_COMPARE(tab->itemCount(), 3);
+        QVERIFY(tab->emptyNote().isEmpty());
+    }
+
     void listRenamesOnASlowSecondClick()
     {
         QTemporaryDir dir;
