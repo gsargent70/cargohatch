@@ -39,7 +39,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       asks whether to trust it; then its files show.
 - [ ] The share is in the folder tree with the drives; Eject Drive on it
       disconnects it.
-- [ ] A share already connected in another file manager opens at once.
+- [X] A share already connected in another file manager opens at once.
 - [ ] An address of a server that's off: after three tries it gives up and
       says so.
 
@@ -55,12 +55,12 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### COPY-07, LST-13: jobs taking turns, and the jobs bar (v0.9.0)
 
-- [ ] Start two big copies onto the same USB stick: the second waits in the
+- [X] Start two big copies onto the same USB stick: the second waits in the
       jobs bar and starts when the first is done; Start Now starts it at
       once.
 - [ ] A copy onto another drive at the same time starts straight away.
-- [ ] Pause, Resume and Stop in the bar; Details opens the progress window.
-- [ ] Quit while a job is paused: CargoHatch closes, keeping what was done.
+- [X] Pause, Resume and Stop in the bar; Details opens the progress window.
+- [X] Quit while a job is paused: CargoHatch closes, keeping what was done.
 
 ### FCMD-15, FCMD-16: undo and the log (v0.9.0)
 
@@ -348,30 +348,30 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       could run still can.
 - [ ] Set the modified date on a photo, and check the list's Modified
       column and `stat` agree.
-- [ ] Properties on /etc: it shows words, no boxes.
+- [X] Properties on /etc: it shows words, no boxes.
 
 ### FCMD-10: folder sizes (v0.8.0)
 
-- [ ] In your home folder, Ctrl+Shift+S with nothing selected: each folder
+- [X] In your home folder, Ctrl+Shift+S with nothing selected: each folder
       shows … then its size, the list stays usable meanwhile, and sorting by
       Size puts the biggest first (with Keep Folders in Name Order off).
-- [ ] Turn on Settings → Add Up Folder Sizes Automatically and move around
+- [X] Turn on Settings → Add Up Folder Sizes Automatically and move around
       a few folders, including a big one like ~/.cache: it keeps up, and
       going to another folder part way doesn't leave the drive busy.
-- [ ] Copy a big file into one of the added-up folders from the other side:
+- [X] Copy a big file into one of the added-up folders from the other side:
       its size goes up when the copy finishes.
 - [ ] On a network share with the automatic setting on: folders stay blank,
       and Ctrl+Shift+S still adds them up when asked.
 
 ### FCMD-13: Properties (v0.8.0)
 
-- [ ] Alt+Enter on your home folder: the size grows as it adds up and
+- [X] Alt+Enter on your home folder: the size grows as it adds up and
       settles on a total close to what `du -sh ~` says (a little different
       is fine: `du` counts blocks). The window doesn't hold up the list
       meanwhile, and closing it part way is instant.
 - [ ] With a USB stick or phone mounted somewhere inside a folder, Properties
       on that folder doesn't wait on it.
-- [ ] Properties on a file you can't change (in /etc), a link, and a file
+- [X] Properties on a file you can't change (in /etc), a link, and a file
       inside a zip: each reads sensibly, nothing is cut off, and long names
       and paths are shortened with … and shown whole when you hover.
 
@@ -456,7 +456,7 @@ The tests only see made-up `gio` output, so these matter most.
 
 ### ARC-12: parts and protected 7z (v0.7.0)
 
-- [ ] Make a 7z of a folder of a few GB, split into 700 MB parts, with a
+- [X] Make a 7z of a folder of a few GB, split into 700 MB parts, with a
       password and **Hide the names too**. The progress window moves along
       as 7-Zip works, and Pause really pauses (the drive goes quiet).
 - [ ] Open the first part, `*.7z.001`, in 7-Zip or the desktop's archive
@@ -469,33 +469,33 @@ The tests only see made-up `gio` output, so these matter most.
 
 ### ARC-05, ARC-13: the Archive menu and Extract To… (v0.7.0)
 
-- [ ] Right-click a few files → **Archive → Add to "*name*.zip"**: the zip
+- [X] Right-click a few files → **Archive → Add to "*name*.zip"**: the zip
       appears straight away, without a window, and is picked out.
-- [ ] Right-click some files → **Archive → Archive and Email**: Thunderbird
+- [X] Right-click some files → **Archive → Archive and Email**: Thunderbird
       opens a new message with the zip attached. Send it to yourself and
       open the attachment.
-- [ ] Right-click a downloaded archive → **Archive → Extract To…**: the
+- [X] Right-click a downloaded archive → **Archive → Extract To…**: the
       folder window comes up, a new folder typed into it is made, and the
       files land there.
-- [ ] Look at the Archive submenu on a plain file, on an archive, and inside
+- [X] Look at the Archive submenu on a plain file, on an archive, and inside
       an archive: the right commands show, and nothing is cut off.
 
 ### ARC-02: making archives (v0.7.0)
 
-- [ ] **File → Create Archive…** on a few files and a folder: the window
+- [X] **File → Create Archive…** on a few files and a folder: the window
       opens at its own small size (not stretched by the floating-window
       rule), the name is selected ready to type over, and the new archive is
       picked out in the list when it's done.
-- [ ] Make a zip with a password, then open it in another program (7-Zip,
+- [X] Make a zip with a password, then open it in another program (7-Zip,
       the archive manager, or a Windows PC). It asks for the password and
       the files come out right. The names show without the password; the
       contents don't.
-- [ ] Archive a big folder (a few GB) as tar.xz onto a USB stick. The
+- [X] Archive a big folder (a few GB) as tar.xz onto a USB stick. The
       progress window moves steadily, then says "*name*: finishing" for a
       while at the end, and the archive is there afterwards.
-- [ ] Do it again and press **Cancel** half way: no archive and no stray
+- [X] Do it again and press **Cancel** half way: no archive and no stray
       temporary file is left on the stick.
-- [ ] Try 7z at Normal on a large folder and judge whether the time is
+- [X] Try 7z at Normal on a large folder and judge whether the time is
       bearable (it compresses on one core, unlike xz and zstd).
 
 ### ARC-01, ARC-04, ARC-10, ARC-11: archives (v0.6.0)
@@ -503,16 +503,16 @@ The tests only see made-up `gio` output, so these matter most.
 - [ ] Open real archives you have, from downloads or backups: zip, rar, 7z,
       tar.gz and an ISO. Go in and out, sort, and preview pictures and text
       inside with the viewer pane and Space.
-- [ ] Double-click a PDF or picture inside a zip: it opens in its usual
+- [X] Double-click a PDF or picture inside a zip: it opens in its usual
       application, and that application can't save over it (read-only).
-- [ ] Drag a file out of an archive into another program (a browser upload
+- [X] Drag a file out of an archive into another program (a browser upload
       field, a chat app, the desktop's file manager) and check it arrives.
       Copy a file inside an archive with Ctrl+C and paste it in another file
       manager.
 - [ ] A password-protected zip from a real source: the password is asked on
       the way in, a wrong one asks again, and extracting doesn't ask twice.
       The same for an encrypted 7z or rar, with the `7zip` package installed.
-- [ ] **File → Extract → To a New Folder** on a big archive onto a USB stick:
+- [X] **File → Extract → To a New Folder** on a big archive onto a USB stick:
       pause, resume and finish; then once more with Cancel.
 
 ### NAV-15, NAV-19: ejecting drives (v0.5.0)
