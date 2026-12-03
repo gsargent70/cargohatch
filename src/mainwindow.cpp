@@ -73,6 +73,7 @@
 #include "viewerexclusions.h"
 #include "mountwatcher.h"
 #include "drives.h"
+#include "notify.h"
 #include "tabswitcher.h"
 #include "terminal.h"
 #include "theme.h"
@@ -1793,8 +1794,11 @@ void MainWindow::ejectDrive(const QString &path) {
     if (!phone.uri.isEmpty()) {
         showBriefly(tr("Ejecting %1…").arg(phone.name));
         Devices::Watcher::instance()->eject(path, this, [this, phone](const QString &error) {
-            if (error.isEmpty())
-                showBriefly(tr("%1 can be unplugged now.").arg(phone.name));
+            if (error.isEmpty()) {
+                const QString text = tr("%1 can be unplugged now.").arg(phone.name);
+                statusBar()->showMessage(text, 10000);
+                Notify::send(text, {}, QStringLiteral("phone"));
+            }
             else
                 activeTab()->showError(error);
         });
@@ -1865,8 +1869,12 @@ void MainWindow::ejectNow(const QString &mountPoint, const QString &device, cons
     DriveEjector *ejector = m_ejector ? m_ejector : &udisks;
     ejector->eject(device, this, [this, mountPoint, name](const DriveEjector::Result &result) {
         if (result.ok) {
-            showBriefly(result.removable ? tr("%1 can be removed safely").arg(name)
-                                         : tr("%1 is unmounted").arg(name));
+            // Said on the desktop too: it matters once the window is out of
+            // mind, and a status line is easy to miss.
+            const QString text = result.removable ? tr("%1 can be removed safely").arg(name)
+                                                  : tr("%1 is unmounted").arg(name);
+            statusBar()->showMessage(text, 10000);
+            Notify::send(text, {}, QStringLiteral("drive-removable-media"));
             return;
         }
         QString text = tr("%1 couldn't be ejected.").arg(name);

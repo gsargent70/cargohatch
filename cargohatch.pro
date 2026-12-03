@@ -23,6 +23,7 @@ HEADERS += \
     src/tabsizedialog.h \
     src/mountwatcher.h \
     src/drives.h \
+    src/notify.h \
     src/viewerexclusions.h \
     src/foldertreemodel.h \
     src/foldertree.h \
@@ -80,6 +81,7 @@ SOURCES += \
     src/tabsizedialog.cpp \
     src/mountwatcher.cpp \
     src/drives.cpp \
+    src/notify.cpp \
     src/viewerexclusions.cpp \
     src/foldertreemodel.cpp \
     src/foldertree.cpp \

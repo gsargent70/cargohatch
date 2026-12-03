@@ -120,6 +120,7 @@
 #include "tabsizedialog.h"
 #include "mountwatcher.h"
 #include "drives.h"
+#include "notify.h"
 #include "viewerexclusions.h"
 #include "taboptions.h"
 #include "guidewindow.h"
@@ -278,6 +279,9 @@ QStringList idsOf(const QList<Applications::App> &apps)
 
 } // namespace
 
+// Notifications the tests have sent.
+static QStringList s_notified;
+
 class CargoHatchTests : public QObject {
     Q_OBJECT
 
@@ -287,6 +291,8 @@ private slots:
         // Folders visited are never recorded in the real history.
         QVERIFY(m_state.isValid());
         FolderHistory::setFile(m_state.filePath("folders.json"));
+        // Notifications never reach the desktop; they're noted here.
+        Notify::setSender([](const QString &summary, const QString &, const QString &) { s_notified << summary; });
         // Nor are collections made among the real ones.
         Collections::setRoot(m_state.filePath("collections"));
         // Nor is the real operations log written to.
@@ -1889,6 +1895,8 @@ private slots:
         // The viewer lets go of what it was showing from the drive.
         QVERIFY(w.viewerPane()->path().isEmpty());
         QTRY_COMPARE(w.statusBar()->currentMessage(), QString("STICK can be removed safely"));
+        // Said on the desktop too, where it isn't missed.
+        QVERIFY(s_notified.contains("STICK can be removed safely"));
 
         fake.result.removable = false;
         w.ejectMount(drive, "/dev/sdz1", "DATA");

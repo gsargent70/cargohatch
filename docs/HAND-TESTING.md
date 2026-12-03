@@ -13,6 +13,15 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### NAV-15, NAV-19: eject news you can't miss (unreleased)
+
+- [ ] Eject a USB stick: besides the status bar, a desktop notification
+      says it can be removed safely.
+- [ ] With a file from the stick open in Neovim with unsaved changes, eject:
+      the warning lists it, on screen, and **Cancel** keeps the stick
+      mounted. (Open LibreOffice files with a double-click or File → Open;
+      dragging one into Writer pastes it instead of opening it.)
+
 ### COPY-01: the folder windows say what they're for (unreleased)
 
 - [ ] **Copy To…** (Shift+F5) with one file selected: the window says

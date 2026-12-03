@@ -56,7 +56,7 @@ QStringList swapFolders();
 // it. Only signs left by programs still running count. The drive is looked
 // through for lock files for at most `budgetMs`.
 QList<OpenWork> openWork(const QString &mountPoint, const QStringList &swapFolders = Drives::swapFolders(),
-                         int budgetMs = 1500);
+                         int budgetMs = 5000);
 
 } // namespace Drives
 
