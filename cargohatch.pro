@@ -16,6 +16,7 @@ HEADERS += \
     src/filedisplay.h \
     src/filemodel.h \
     src/fileops.h \
+    src/fileops_p.h \
     src/favoritesdialog.h \
     src/favoritesbar.h \
     src/favorites.h \
@@ -75,6 +76,7 @@ SOURCES += \
     src/filedisplay.cpp \
     src/filemodel.cpp \
     src/fileops.cpp \
+    src/fileops_archives.cpp \
     src/favoritesdialog.cpp \
     src/favoritesbar.cpp \
     src/favorites.cpp \
@@ -113,6 +115,7 @@ SOURCES += \
     src/tiledelegate.cpp \
     src/viewformat.cpp \
     src/foldertab.cpp \
+    src/foldertab_view.cpp \
     src/history.cpp \
     src/icons.cpp \
     src/listermanager.cpp \
