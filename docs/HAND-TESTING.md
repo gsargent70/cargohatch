@@ -500,53 +500,57 @@ The tests only see made-up `gio` output, so these matter most.
 
 ### NAV-15, NAV-19: ejecting drives (v0.5.0)
 
-- [ ] Eject a USB stick (right-click it in the folder tree → **Eject
+- [X] Eject a USB stick (right-click it in the folder tree → **Eject
       Drive**, or **Go → Eject This Drive**): it says the stick can be
       removed, and tabs showing it close.
-- [ ] Before ejecting, leave a file from the stick open with unsaved changes
+      2026-12-02: It did eject the stick and did close the tab but never saw a message that the stick can be removed.
+- [X] Before ejecting, leave a file from the stick open with unsaved changes
       in Neovim, and another in LibreOffice: CargoHatch lists both and offers
       **Eject Anyway** or **Cancel**.
-- [ ] Unplug a stick, or let a network share drop, while a tab shows it: the
+      2026-12-02: It ejected the stick but I received no message about either program being open or a choice on what to do.
+- [X] Unplug a stick, or let a network share drop, while a tab shows it: the
       tab closes rather than hanging, and the window stays responsive.
 
 ### VWR-01, VWR-02, VWR-05, VWR-08: viewer, QuickShow and pictures (v0.3.0 to v0.5.0)
 
-- [ ] A video in the viewer pane shows its first picture, then plays with
+- [X] A video in the viewer pane shows its first picture, then plays with
       sound. Offscreen grabs can't see video, so this is only checked by hand.
-- [ ] A PDF shows its first page in the pane (with `poppler` installed).
+- [X] A PDF shows its first page in the pane (with `poppler` installed).
 - [ ] RAW files from your own camera show in the pane, in QuickShow and in
       the image viewer.
-- [ ] The image viewer (Shift+Space) full screen on your monitor: fit, zoom,
+- [X] The image viewer (Shift+Space) full screen on your monitor: fit, zoom,
       next and previous, and back out with Esc.
 - [ ] Space for QuickShow and Space again to close it, quickly and many
       times over, with the keyboard staying in the file list.
 
 ### LST-29 and the theme: how it looks (v0.5.0)
 
-- [ ] Switch Omarchy's theme while CargoHatch is open: the accent (selection,
+- [X] Switch Omarchy's theme while CargoHatch is open: the accent (selection,
       progress bars) follows. Then **Settings → Windows → Appearance** set to
       always dark and always light: both are readable, and dialogs match.
-- [ ] Look over the main windows on your real screen and scale: menus,
+- [X] Look over the main windows on your real screen and scale: menus,
       the Keyboard Shortcuts window (F1), the guide (Shift+F1), the progress
       window, the name-taken window. Note anything clipped or cramped.
 
 ### Everyday work with other programs (v0.2.0 on)
 
-- [ ] Drag files between CargoHatch and the desktop's file manager both
+- [X] Drag files between CargoHatch and the desktop's file manager both
       ways, and into a browser upload field.
-- [ ] Cut, copy and paste files between CargoHatch and Files, Dolphin or
+- [X] Cut, copy and paste files between CargoHatch and Files, Dolphin or
       Thunar, both ways (CLIP-07): copies stay copies, and cut-and-paste
       moves.
-- [ ] **Copy To…** (Shift+F5) → Browse opens the desktop's folder chooser,
+- [X] **Copy To…** (Shift+F5) → Browse opens the desktop's folder chooser,
       and the folder chosen is used.
-- [ ] Shift+F4 opens your terminal in the folder you're in.
-- [ ] Opening files with Enter uses the same applications as the rest of the
+      2026-12-02: This works but the window that opens just says folder and the path and browse button.  Doesn't really have any indicator that this is a copy to function destination.
+- [X] Shift+F4 opens your terminal in the folder you're in.
+- [X] Opening files with Enter uses the same applications as the rest of the
       desktop.
-- [ ] Copy a few GB to a slow USB stick and to a network share: the speed
+- [X] Copy a few GB to a slow USB stick and to a network share: the speed
       graph and time left look sensible, pause holds, and the window stays
       responsive.
-- [ ] Move a file to the trash on a USB stick, then find it in the desktop's
+- [x] Move a file to the trash on a USB stick, then find it in the desktop's
       trash.
+      2026-12-02: It did remove the file from the usb stick but it did not appear in the desktop trash
 
 ### Every release
 
