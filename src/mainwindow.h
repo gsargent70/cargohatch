@@ -407,6 +407,10 @@ public slots:
     FolderTab *showFoundInTab(const QStringList &paths);
     // CFG-01: the preferences window, opened at `page` if given.
     void showPreferences(const QString &page = {});
+    // LST-05: asks for the folder a new side opens in, from Preferences.
+    void chooseDualFolder();
+    // NAV-16: makes CargoHatch the desktop's file manager, from Preferences.
+    void makeDefaultFileManager();
     // FAV-04: forgetting what's been done. The folders visited (recent and
     // frequent), the closed tabs and windows, every tab's back and forward
     // history, and the patterns and names typed before.
@@ -512,9 +516,8 @@ private:
     // Shows what the active tab has under its cursor, unless locked.
     void updatePreview();
     QAction *m_showViewer, *m_viewerBeside, *m_viewerBelowAction, *m_viewerSwitch, *m_viewerLock;
-    QMenu *m_viewerLayoutMenu, *m_viewerSettingsMenu;
+    QMenu *m_viewerLayoutMenu;
     QuickShow *m_quickShow;
-    QAction *m_imageConverters;
     QAction *m_quickShowAction;
     QAction *m_viewPicture;
     QPointer<ImageViewer> m_imageViewer;
@@ -562,8 +565,7 @@ private:
     QMenu *m_editMenu, *m_whenExistsMenu, *m_pasteLinkMenu, *m_copyNamesMenu;
     QAction *m_createFolder, *m_cut, *m_copy, *m_paste, *m_pasteSymlink, *m_pasteRelative, *m_pasteHardlink;
     QList<QAction *> m_copyNameActions;
-    QAction *m_copyNamesAs, *m_showHidden, *m_globalFilters;
-    QMenu *m_filterBarMenu, *m_findMenu;
+    QAction *m_copyNamesAs, *m_showHidden;
     void openFavorite(const Favorite &favorite, bool newTab, bool otherSide) override;
     void openAll(const QList<Favorite> &favorites) override;
     void fillFavoritesMenu();
@@ -587,7 +589,7 @@ private:
     void showSide(int side, bool shown);
     QMenu *treeMenu(int t, const QString &path);
     QAction *m_showTree, *m_treeOptions, *m_focusTree;
-    QAction *m_preferences = nullptr, *m_tabColorRules = nullptr;
+    QAction *m_preferences = nullptr;
     // FAV-03, FAV-02.
     QMenu *m_recentMenu = nullptr, *m_frequentMenu = nullptr;
     void fillRecentMenu();
@@ -595,7 +597,7 @@ private:
     void fillPreferences(PreferencesDialog *dialog);
     void refreshPreferences();
     QMenu *m_tabsMenu, *m_settingsMenu, *m_selectMenu, *m_defaultFormatMenu, *m_dualLayoutMenu;
-    QMenu *m_tabLockMenu, *m_tabColorMenu, *m_tabSettingsMenu, *m_windowSettingsMenu;
+    QMenu *m_tabLockMenu, *m_tabColorMenu;
     QAction *m_open, *m_makeHome, *m_linkTab, *m_shortcuts, *m_renameSeveral;
     QPointer<ShortcutsDialog> m_shortcutsDialog;
     QAction *m_guide = nullptr;
@@ -629,11 +631,11 @@ private:
     // Opens items found in the panel: files in their applications, a
     // folder in the active tab.
     void openFound(const QStringList &paths);
-    QMenu *m_aliasMenu, *m_completionMenu;
+    QMenu *m_aliasMenu;
     FolderPicker *folderPicker() const;
     void fillAliasMenu();
     QAction *m_copyToOther, *m_moveToOther, *m_copyTo, *m_moveTo, *m_duplicate, *m_trash, *m_deleteForever;
-    QAction *m_useTrash, *m_selectAll, *m_selectFiles, *m_selectFolders, *m_selectNone, *m_invertSelection;
+    QAction *m_selectAll, *m_selectFiles, *m_selectFolders, *m_selectNone, *m_invertSelection;
     QAction *m_reselect, *m_selectMatching;
     QList<QAction *> m_whenExistsActions;
     QMenu *m_dropMenu;
@@ -648,7 +650,6 @@ private:
     QAction *m_openWith = nullptr;
     QAction *m_showTrash = nullptr, *m_emptyTrash = nullptr;
     QAction *m_goToTarget = nullptr;
-    QAction *m_makeDefaultManager = nullptr;
     int m_wheelHistory = 0;
     int m_wheelText = 0;
     QMenu *m_makeLinkMenu = nullptr;
@@ -658,8 +659,6 @@ private:
     QAction *m_addUpFolders = nullptr;
     QAction *m_extractTo = nullptr;
     QPointer<OperationRunner> m_lastArchiveRemoval;
-    QMenu *m_renameSelectMenu, *m_deleteOptionsMenu;
-    QList<QAction *> m_renameSelectActions;
     // Check boxes in the menus bound to a TabOptions field.
     struct OptionAction {
         QAction *action;
@@ -670,11 +669,11 @@ private:
     QMenu *m_fileMenu, *m_viewMenu, *m_goMenu, *m_lockMenu, *m_tabBarMenu, *m_closedMenu;
     QMenu *m_windowMenu, *m_closedWindowsMenu, *m_helpMenu;
     QAction *m_about;
-    QAction *m_newWindow, *m_duplicateWindow, *m_reopenWindow, *m_saveDefault, *m_rememberOnClose;
-    QAction *m_pairWindows, *m_closeWindow;
+    QAction *m_newWindow, *m_duplicateWindow, *m_reopenWindow, *m_saveDefault;
+    QAction *m_closeWindow;
     QAction *m_evenSplit, *m_widenSide, *m_narrowSide;
     QAction *m_swapFolders, *m_folderToOtherSide, *m_openInOtherSide;
-    QAction *m_openInNewTab, *m_tabHome, *m_renameTab, *m_optFindExisting;
+    QAction *m_openInNewTab, *m_tabHome, *m_renameTab;
     QMenu *m_groupsMenu, *m_openGroupMenu, *m_addGroupMenu, *m_deleteGroupMenu;
     QAction *m_saveGroup;
     QMenu *m_layoutsMenu, *m_openLayoutMenu, *m_hideLayoutMenu, *m_deleteLayoutMenu;
@@ -687,12 +686,6 @@ private:
     QMenu *m_splitMenu;
     QAction *m_splitToSide, *m_splitToWindow;
     QAction *m_tabsTop, *m_tabsBottom, *m_tabsLeft, *m_tabsRight;
-    QAction *m_optNewTabButton, *m_optNextToCurrent, *m_optCloseButtons, *m_optDoubleClickCloses;
-    QAction *m_optCloseWithLastTab, *m_optSwitcher, *m_tabSizes, *m_optCloseOnEject;
-    QAction *m_optTabIcons, *m_optTabNumbers, *m_optTabDrives, *m_viewerExclusions;
-    QMenu *m_shortenMenu, *m_dragSwitchMenu;
-    QAction *m_optBackgroundTabs;
-    QList<QAction *> m_shortenActions;
     QActionGroup *m_tabPositionGroup;
     QAction *m_dualAction, *m_sideBySide, *m_stacked, *m_toggleLayout;
     QAction *m_lockSource, *m_lockDestination, *m_unlock;
@@ -701,11 +694,7 @@ private:
     QActionGroup *m_layoutGroup, *m_lockGroup;
     QMenu *m_focusMenu;
     QAction *m_focusLeft, *m_focusRight, *m_focusLocation, *m_focusViewer, *m_focusNext, *m_focusPrevious;
-    QMenu *m_titleMenu, *m_statusBarMenu, *m_appearanceMenu, *m_dualOpensMenu, *m_dualGroupMenu;
-    QAction *m_dualKeep, *m_dualSame, *m_dualFolderAction;
-    QAction *m_titleFolder, *m_titlePath;
-    QMenu *m_tabKeyMenu;
-    QAction *m_tabKeySwaps, *m_tabKeyMoves;
+    QMenu *m_statusBarMenu;
     // LST-24 and LST-25.
     bool m_navLock = false;
     bool m_lockOutOfStep = false;

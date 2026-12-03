@@ -93,9 +93,6 @@
 #include "collections.h"
 #include "operationlog.h"
 
-// Choices for switching to a tab files are dragged over (TAB-17), in
-// milliseconds.
-static constexpr int kDragSwitchTimes[] = {0, 400, 700, 1500};
 
 void MainWindow::createActions() {
     auto action = [this](QMenu *menu, std::initializer_list<QKeySequence> keys, auto slot) {
@@ -134,16 +131,6 @@ void MainWindow::createActions() {
         m_optionActions.append({a, field, text});
         return a;
     };
-    auto option = [this, &action](QMenu *menu, bool TabOptions::*field) {
-        QAction *a = action(menu, {}, [this, field](bool on) {
-            TabOptions options = m_options;
-            options.*field = on;
-            setTabOptions(options);
-        });
-        a->setCheckable(true);
-        return a;
-    };
-
     // File: what acts on the items themselves, and the window.
     // Enter itself is handled by the file list; the menu shows the key.
     m_open = action(m_fileMenu, {}, [this] {
@@ -594,9 +581,8 @@ void MainWindow::createActions() {
             saveSettings();
     });
 
-    // Settings: the choices that stay set, each applying at once and
-    // remembered. All of them, and those kept only in the config file, are
-    // in the preferences window too (CFG-01).
+    // Settings: the preferences window (CFG-01), which has every setting,
+    // and the few choices changed most often, so they're a click away.
     m_preferences = action(m_settingsMenu, {QKeySequence(Qt::CTRL | Qt::Key_Comma)}, [this] { showPreferences(); });
     m_settingsMenu->addSeparator();
     m_whenExistsMenu = m_settingsMenu->addMenu(QString());
@@ -630,240 +616,11 @@ void MainWindow::createActions() {
             setTabOptions(options);
         });
     }
-    m_deleteOptionsMenu = m_settingsMenu->addMenu(QString());
-    m_useTrash = choice(m_deleteOptionsMenu, &TabOptions::useTrash, QT_TR_NOOP("Delete Moves to Trash"));
-    m_deleteOptionsMenu->addSeparator();
-    choice(m_deleteOptionsMenu, &TabOptions::confirmTrash, QT_TR_NOOP("Ask Before Moving to Trash"));
-    choice(m_deleteOptionsMenu, &TabOptions::confirmDelete, QT_TR_NOOP("Ask Before Deleting Permanently"));
-    choice(m_deleteOptionsMenu, &TabOptions::confirmEachFile, QT_TR_NOOP("Ask About Each File When Deleting Permanently"));
-    choice(m_deleteOptionsMenu, &TabOptions::confirmEachFolder, QT_TR_NOOP("Ask About Each Folder When Deleting Permanently"));
-    choice(m_deleteOptionsMenu, &TabOptions::deleteReadOnlyWithoutAsking, QT_TR_NOOP("Delete Read-Only Files Without Asking"));
-    m_deleteOptionsMenu->addSeparator();
-    choice(m_deleteOptionsMenu, &TabOptions::selectNextAfterDelete, QT_TR_NOOP("Select the Next Item After Deleting"));
-    m_renameSelectMenu = m_settingsMenu->addMenu(QString());
-    auto *renameSelections = new QActionGroup(this);
-    for (int i = 0; i < 5; ++i) {
-        QAction *a = m_renameSelectMenu->addAction(QString());
-        a->setCheckable(true);
-        renameSelections->addAction(a);
-        m_renameSelectActions << a;
-        connect(a, &QAction::triggered, this, [this, i] {
-            TabOptions options = m_options;
-            options.renameSelect = TabOptions::renameSelectId(RenameDelegate::Selection(i));
-            setTabOptions(options);
-        });
-    }
-    choice(m_settingsMenu, &TabOptions::clickToRename, QT_TR_NOOP("Rename by Clicking a Selected Name"));
-    choice(m_settingsMenu, &TabOptions::selectFirst, QT_TR_NOOP("Select the First Item in a Folder"));
-    choice(m_settingsMenu, &TabOptions::selectArrivals, QT_TR_NOOP("Select Items Copied or Moved Into a Folder"));
     m_settingsMenu->addSeparator();
-    m_findMenu = m_settingsMenu->addMenu(QString());
-    choice(m_findMenu, &TabOptions::findAnywhere, QT_TR_NOOP("Anywhere in the Name"));
-    choice(m_findMenu, &TabOptions::findIgnoreAccents, QT_TR_NOOP("Ignore Accents"));
-    choice(m_findMenu, &TabOptions::findIgnoreExtensions, QT_TR_NOOP("Ignore Extensions"));
-    choice(m_findMenu, &TabOptions::findPreferShorter, QT_TR_NOOP("Prefer Shorter Names"));
-    choice(m_findMenu, &TabOptions::findRepeatFirst, QT_TR_NOOP("Repeating a Letter Steps Through Names"));
-    m_findMenu->addSeparator();
-    choice(m_findMenu, &TabOptions::findHighlight, QT_TR_NOOP("Highlight Matches"));
-    choice(m_findMenu, &TabOptions::findScrollMarks, QT_TR_NOOP("Mark Matches on the Scroll Bar"));
-    choice(m_findMenu, &TabOptions::findKeepHighlights, QT_TR_NOOP("Keep Highlights Until Escape"));
-    m_findMenu->addSeparator();
-    choice(m_findMenu, &TabOptions::findEnterOpens, QT_TR_NOOP("Enter Opens the Found Item"));
-    m_filterBarMenu = m_settingsMenu->addMenu(QString());
-    choice(m_filterBarMenu, &TabOptions::filterRealTime, QT_TR_NOOP("Filter While Typing"));
-    choice(m_filterBarMenu, &TabOptions::filterSelectFirst, QT_TR_NOOP("Select the First Match"));
-    choice(m_filterBarMenu, &TabOptions::filterClearOnNavigate, QT_TR_NOOP("Clear When Changing Folders"));
-    m_completionMenu = m_settingsMenu->addMenu(QString());
-    choice(m_completionMenu, &TabOptions::completePaths, QT_TR_NOOP("Complete Paths"));
-    m_completionMenu->addSeparator();
-    choice(m_completionMenu, &TabOptions::completePopup, QT_TR_NOOP("Show a List"));
-    choice(m_completionMenu, &TabOptions::completeOnArrows, QT_TR_NOOP("Only When an Arrow Key Is Pressed"));
-    choice(m_completionMenu, &TabOptions::completeLocalOnly, QT_TR_NOOP("Local Drives Only"));
     choice(m_settingsMenu, &TabOptions::autoFolderSizes, QT_TR_NOOP("Add Up Folder Sizes Automatically"));
-    choice(m_settingsMenu, &TabOptions::shiftWheelHistory, QT_TR_NOOP("Shift+Mouse Wheel Goes Back and Forward"));
-    choice(m_settingsMenu, &TabOptions::parentItem, QT_TR_NOOP("Show .. at the Top of the List"));
-    // NAV-16: folders opened anywhere on the desktop open here.
-    m_makeDefaultManager = action(m_settingsMenu, {}, [this] {
-        QString error;
-        if (Applications::setDefault(QStringLiteral("cargohatch.desktop"), QStringLiteral("inode/directory"), &error))
-            showBriefly(tr("Folders now open in CargoHatch."));
-        else
-            activeTab()->showError(error);
-    });
-    connect(m_settingsMenu, &QMenu::aboutToShow, this, [this] {
-        m_makeDefaultManager->setEnabled(Applications::defaultFor(QStringLiteral("inode/directory")).id !=
-                                         QLatin1String("cargohatch.desktop"));
-    });
-    m_settingsMenu->addSeparator();
-    m_tabSettingsMenu = m_settingsMenu->addMenu(QString());
-    m_optNewTabButton = option(m_tabSettingsMenu, &TabOptions::newTabButton);
-    m_optCloseButtons = option(m_tabSettingsMenu, &TabOptions::closeButtons);
-    m_optNextToCurrent = option(m_tabSettingsMenu, &TabOptions::openNextToCurrent);
-    m_optFindExisting = option(m_tabSettingsMenu, &TabOptions::findExistingTab);
-    m_tabSettingsMenu->addSeparator();
-    m_optDoubleClickCloses = option(m_tabSettingsMenu, &TabOptions::doubleClickCloses);
-    m_optCloseWithLastTab = option(m_tabSettingsMenu, &TabOptions::closeWindowWithLastTab);
-    m_optCloseOnEject = option(m_tabSettingsMenu, &TabOptions::closeTabsOnEject);
-    m_tabSettingsMenu->addSeparator();
-    m_optSwitcher = option(m_tabSettingsMenu, &TabOptions::ctrlTabSwitcher);
-    m_tabSettingsMenu->addSeparator();
-    m_tabSizes = action(m_tabSettingsMenu, {}, [this] { editTabSizes(); });
-    m_tabColorRules = action(m_tabSettingsMenu, {}, [this] { editTabColors(); });
-    m_optTabIcons = option(m_tabSettingsMenu, &TabOptions::tabFolderIcons);
-    m_optTabNumbers = option(m_tabSettingsMenu, &TabOptions::tabNumbers);
-    m_optTabDrives = option(m_tabSettingsMenu, &TabOptions::tabDriveNames);
-    m_optBackgroundTabs = option(m_tabSettingsMenu, &TabOptions::updateBackgroundTabs);
-    m_dragSwitchMenu = m_tabSettingsMenu->addMenu(QString());
-    auto *dragSwitches = new QActionGroup(this);
-    for (int ms : kDragSwitchTimes) {
-        QAction *a = m_dragSwitchMenu->addAction(QString());
-        a->setCheckable(true);
-        a->setData(ms);
-        dragSwitches->addAction(a);
-        connect(a, &QAction::triggered, this, [this, ms] {
-            TabOptions options = m_options;
-            options.tabDragSwitchMs = ms;
-            setTabOptions(options);
-        });
-    }
-    m_shortenMenu = m_tabSettingsMenu->addMenu(QString());
-    auto *shortenings = new QActionGroup(this);
-    for (int i = 0; i < 3; ++i) {
-        QAction *a = m_shortenMenu->addAction(QString());
-        a->setCheckable(true);
-        shortenings->addAction(a);
-        m_shortenActions << a;
-        connect(a, &QAction::triggered, this, [this, i] {
-            TabOptions options = m_options;
-            options.tabShortening = FolderTabBar::Shortening(i);
-            setTabOptions(options);
-        });
-    }
-    m_viewerSettingsMenu = m_settingsMenu->addMenu(QString());
-    choice(m_viewerSettingsMenu, &TabOptions::viewerKeepLast, QT_TR_NOOP("Keep the Last Item When Nothing Is Selected"));
-    choice(m_viewerSettingsMenu, &TabOptions::viewerWrap, QT_TR_NOOP("Wrap Long Lines of Text"));
-    choice(m_viewerSettingsMenu, &TabOptions::viewerAutoPlay, QT_TR_NOOP("Play Audio and Video When Shown"));
-    choice(m_viewerSettingsMenu, &TabOptions::quickShowOnSpace, QT_TR_NOOP("Space Opens QuickShow"));
-    choice(m_viewerSettingsMenu, &TabOptions::picturesInViewer, QT_TR_NOOP("Open Pictures in the Image Viewer"));
-    m_viewerSettingsMenu->addSeparator();
-    m_viewerExclusions = action(m_viewerSettingsMenu, {}, [this] { editViewerExclusions(); });
-    m_imageConverters = action(m_viewerSettingsMenu, {}, [this] { editImageConverters(); });
-    choice(m_settingsMenu, &TabOptions::browseArchives, QT_TR_NOOP("Open Archives as Folders"));
-    m_windowSettingsMenu = m_settingsMenu->addMenu(QString());
-    m_rememberOnClose = action(m_windowSettingsMenu, {}, [this](bool on) {
-        if (m_manager)
-            m_manager->setRemembersOnClose(on);
-    });
-    m_rememberOnClose->setCheckable(true);
-    m_pairWindows = action(m_windowSettingsMenu, {}, [this](bool on) {
-        if (m_manager)
-            m_manager->setPairsWindows(on);
-    });
-    m_pairWindows->setCheckable(true);
-    for (QAction *a : {m_rememberOnClose, m_pairWindows})
-        a->setVisible(m_manager);
-    m_windowSettingsMenu->addSeparator();
-    // LST-05.
-    m_dualOpensMenu = m_windowSettingsMenu->addMenu(QString());
-    auto *dualOpens = new QActionGroup(this);
-    auto opensChoice = [this, dualOpens](const char *id) {
-        QAction *a = m_dualOpensMenu->addAction(QString());
-        a->setCheckable(true);
-        a->setData(QString::fromLatin1(id));
-        dualOpens->addAction(a);
-        return a;
-    };
-    m_dualKeep = opensChoice("keep");
-    m_dualSame = opensChoice("same");
-    m_dualFolderAction = opensChoice("folder");
-    for (QAction *a : {m_dualKeep, m_dualSame})
-        connect(a, &QAction::triggered, this, [this, a] {
-            TabOptions options = m_options;
-            options.dualOpens = a->data().toString();
-            setTabOptions(options);
-        });
-    connect(m_dualFolderAction, &QAction::triggered, this, [this] {
-        FolderTab *tab = activeTab();
-        const QString start = m_options.dualFolder.isEmpty() ? tab->currentPath()
-                                                             : FolderAliases::expand(m_options.dualFolder, QDir::homePath());
-        ChooseFolderDialog dialog(tr("Folder for the New Side"), start, tab->currentPath(), folderPicker(), this);
-        dialog.setPrompt(tr("Folder the new side opens in:"));
-        dialog.setCompletionOptions(m_options.completionOptions());
-        TabOptions options = m_options;
-        if (dialog.exec() == QDialog::Accepted && !dialog.folder().isEmpty()) {
-            options.dualOpens = QStringLiteral("folder");
-            options.dualFolder = dialog.folder();
-        }
-        // Cancelled, the choice stays as it was.
-        setTabOptions(options);
-    });
-    m_dualGroupMenu = m_dualOpensMenu->addMenu(QString());
-    connect(m_dualGroupMenu, &QMenu::aboutToShow, this, [this] {
-        m_dualGroupMenu->clear();
-        const QStringList names = m_settings ? SavedSets::tabGroupNames(*m_settings) : QStringList();
-        for (const QString &name : names) {
-            QAction *a = m_dualGroupMenu->addAction(QString(name).replace('&', "&&"));
-            a->setCheckable(true);
-            a->setChecked(m_options.dualOpens == QLatin1String("group") && m_options.dualGroup == name);
-            connect(a, &QAction::triggered, this, [this, name] {
-                TabOptions options = m_options;
-                options.dualOpens = QStringLiteral("group");
-                options.dualGroup = name;
-                setTabOptions(options);
-            });
-        }
-        if (names.isEmpty())
-            m_dualGroupMenu->addAction(tr("No tab groups saved"))->setEnabled(false);
-    });
-    m_dualOpensMenu->addSeparator();
-    choice(m_dualOpensMenu, &TabOptions::dualNewSource, QT_TR_NOOP("Make the New Side the Source"));
-    // LST-29.
-    m_appearanceMenu = m_windowSettingsMenu->addMenu(QString());
-    auto *appearances = new QActionGroup(this);
-    for (Theme::Appearance appearance : {Theme::Appearance::Follow, Theme::Appearance::Dark, Theme::Appearance::Light}) {
-        QAction *a = m_appearanceMenu->addAction(QString());
-        a->setCheckable(true);
-        a->setData(Theme::appearanceId(appearance));
-        appearances->addAction(a);
-        connect(a, &QAction::triggered, this, [this, a] {
-            TabOptions options = m_options;
-            options.appearance = a->data().toString();
-            setTabOptions(options);
-        });
-    }
-    // LST-16: what the title shows.
-    m_titleMenu = m_windowSettingsMenu->addMenu(QString());
-    auto *titles = new QActionGroup(this);
-    m_titleFolder = m_titleMenu->addAction(QString());
-    m_titlePath = m_titleMenu->addAction(QString());
-    for (QAction *a : {m_titleFolder, m_titlePath}) {
-        a->setCheckable(true);
-        titles->addAction(a);
-        connect(a, &QAction::triggered, this, [this, a] {
-            TabOptions options = m_options;
-            options.windowTitle = a == m_titlePath ? QStringLiteral("path") : QStringLiteral("folder");
-            setTabOptions(options);
-        });
-    }
-    m_titleMenu->addSeparator();
-    choice(m_titleMenu, &TabOptions::titleShowsLayout, QT_TR_NOOP("Show the Layout's Name"));
-    // LST-33: what plain Tab does.
-    m_tabKeyMenu = m_windowSettingsMenu->addMenu(QString());
-    auto *tabKeys = new QActionGroup(this);
-    m_tabKeySwaps = m_tabKeyMenu->addAction(QString());
-    m_tabKeyMoves = m_tabKeyMenu->addAction(QString());
-    for (QAction *a : {m_tabKeySwaps, m_tabKeyMoves}) {
-        a->setCheckable(true);
-        tabKeys->addAction(a);
-        connect(a, &QAction::triggered, this, [this, a] {
-            TabOptions options = m_options;
-            options.tabMovesThroughWindow = a == m_tabKeyMoves;
-            setTabOptions(options);
-        });
-    }
-    m_settingsMenu->addSeparator();
-    m_treeOptions = action(m_settingsMenu, {}, [this] { editTreeOptions(); });
-    m_globalFilters = action(m_settingsMenu, {}, [this] { editGlobalFilters(); });
+    // Offered in the folder tree's own menu.
+    m_treeOptions = new QAction(this);
+    connect(m_treeOptions, &QAction::triggered, this, [this] { editTreeOptions(); });
 
     for (QAction *a : {m_newWindow, m_duplicateWindow})
         a->setVisible(m_manager);
@@ -1016,7 +773,6 @@ void MainWindow::retranslate() {
     m_ejectDrive->setText(tr("Eject This Drive"));
     m_showTrash->setText(tr("Trash…"));
     m_goToTarget->setText(tr("Go to Link Target"));
-    m_makeDefaultManager->setText(tr("Open Folders from Other Programs Here"));
     m_emptyTrash->setText(tr("Empty Trash…"));
 
     m_tabsMenu->setTitle(tr("&Tabs"));
@@ -1073,77 +829,14 @@ void MainWindow::retranslate() {
     m_dropMenu->setTitle(tr("When Dropping Files"));
     for (QAction *a : std::as_const(m_dropActions))
         a->setText(FileDrag::behaviourTitle(a->data().toString()));
-    m_deleteOptionsMenu->setTitle(tr("Deleting"));
-    m_renameSelectMenu->setTitle(tr("Rename Starts With"));
-    const char *const renameParts[] = {QT_TR_NOOP("The Name Without Extension Selected"), QT_TR_NOOP("The Whole Name Selected"),
-                                       QT_TR_NOOP("The Extension Selected"), QT_TR_NOOP("The Cursor at the Start"),
-                                       QT_TR_NOOP("The Cursor at the End")};
-    for (int i = 0; i < m_renameSelectActions.size(); ++i)
-        m_renameSelectActions.at(i)->setText(tr(renameParts[i]));
-    m_findMenu->setTitle(tr("Find as You Type"));
-    m_filterBarMenu->setTitle(tr("Filter Bar"));
-    m_completionMenu->setTitle(tr("Path Completion"));
     for (const OptionAction &o : std::as_const(m_optionActions))
         o.action->setText(tr(o.text));
-    m_tabSettingsMenu->setTitle(tr("Tabs"));
-    m_optNewTabButton->setText(tr("Show New Tab Button"));
-    m_optCloseButtons->setText(tr("Close Buttons on Tabs"));
-    m_optNextToCurrent->setText(tr("Open New Tabs Next to Current"));
-    m_optFindExisting->setText(tr("Switch to an Open Tab Instead of Duplicating"));
-    m_optDoubleClickCloses->setText(tr("Double-Click Closes Tab"));
-    m_optCloseWithLastTab->setText(tr("Closing Last Tab Closes Window"));
-    m_optCloseOnEject->setText(tr("Close Tabs When Their Drive Is Removed"));
-    m_optCloseOnEject->setToolTip(tr("When a USB stick is ejected or a share disconnected, its tabs close. "
-                                     "Reopen Closed Tab brings them back."));
-    m_optSwitcher->setText(tr("Ctrl+Tab Opens Switcher"));
-    m_tabSizes->setText(tr("Tab Sizes…"));
-    m_tabColorRules->setText(tr("Tab Colour Rules…"));
-    m_optTabIcons->setText(tr("Show Folder Icons on Tabs"));
-    m_optTabNumbers->setText(tr("Number the Tabs"));
-    m_optTabDrives->setText(tr("Show Drive Names on Tabs"));
-    m_optTabDrives->setToolTip(tr("For folders on a drive other than the system's, such as a USB stick or a "
-                                  "network share"));
-    m_optBackgroundTabs->setText(tr("Update Background Tabs as Files Change"));
-    m_optBackgroundTabs->setToolTip(tr("Off, tabs you can't see catch up when you switch to them"));
-    m_dragSwitchMenu->setTitle(tr("Switch to a Tab When Dragging Over It"));
-    for (QAction *a : m_dragSwitchMenu->actions()) {
-        const int ms = a->data().toInt();
-        a->setText(ms == 0 ? tr("Never") : tr("After %1 Seconds").arg(QLocale().toString(ms / 1000.0, 'g', 2)));
-    }
-    m_shortenMenu->setTitle(tr("Shorten Long Names"));
-    m_shortenActions.at(0)->setText(tr("In the Middle"));
-    m_shortenActions.at(1)->setText(tr("At the End"));
-    m_shortenActions.at(2)->setText(tr("By Fading Out"));
-    m_viewerSettingsMenu->setTitle(tr("Viewer Pane"));
-    m_viewerExclusions->setText(tr("Folders Without Previews…"));
-    m_imageConverters->setText(tr("Image Converters…"));
     m_viewPicture->setText(tr("View Picture"));
-    m_windowSettingsMenu->setTitle(tr("Windows"));
-    m_rememberOnClose->setText(tr("Remember Window on Close"));
-    m_pairWindows->setText(tr("Pair Windows as Source and Destination"));
     m_statusBarMenu->setTitle(tr("Status Bar"));
     m_statusBarMenu->actions().at(0)->setText(tr("One for the Window"));
     m_statusBarMenu->actions().at(1)->setText(tr("One for Each Side"));
     m_statusBarMenu->actions().at(2)->setText(tr("Off"));
-    m_dualOpensMenu->setTitle(tr("Turning On Dual Display"));
-    m_dualKeep->setText(tr("Keep the Other Side's Tabs"));
-    m_dualSame->setText(tr("Show the Same Folder"));
-    m_dualFolderAction->setText(m_options.dualFolder.isEmpty()
-                                    ? tr("Show a Set Folder…")
-                                    : tr("Show a Set Folder (%1)…").arg(m_options.dualFolder));
-    m_dualGroupMenu->setTitle(tr("Show a Tab Group"));
-    m_appearanceMenu->setTitle(tr("Appearance"));
-    m_appearanceMenu->actions().at(0)->setText(tr("Follow the Desktop Theme"));
-    m_appearanceMenu->actions().at(1)->setText(tr("Always Dark"));
-    m_appearanceMenu->actions().at(2)->setText(tr("Always Light"));
-    m_titleMenu->setTitle(tr("Window Title"));
-    m_titleFolder->setText(tr("Folder Name"));
-    m_titlePath->setText(tr("Full Path"));
-    m_tabKeyMenu->setTitle(tr("Tab Key"));
-    m_tabKeySwaps->setText(tr("Switches Between the Sides"));
-    m_tabKeyMoves->setText(tr("Moves Through the Window"));
     m_treeOptions->setText(tr("Folder Tree Options…"));
-    m_globalFilters->setText(tr("Global Filters…"));
 
     m_helpMenu->setTitle(tr("&Help"));
     m_guide->setText(tr("User Guide"));

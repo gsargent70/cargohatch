@@ -341,7 +341,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
                 }
             });
         });
-    d->addButton(tr("Choose a Folder for It…"), [this] { m_dualFolderAction->trigger(); });
+    d->addButton(tr("Choose a Folder for It…"), [this] { chooseDualFolder(); });
     flag(tr("Make the new side the source"), &TabOptions::dualNewSource);
 
     d->addPage(tr("Mouse and keyboard"));
@@ -547,7 +547,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         d->addKeywords(tr("session restore reopen"));
     }
     d->addGroup(tr("Other programs"));
-    d->addButton(tr("Open Folders from Other Programs Here"), [this] { m_makeDefaultManager->trigger(); },
+    d->addButton(tr("Open Folders from Other Programs Here"), [this] { makeDefaultFileManager(); },
                  tr("Folders opened in a browser's downloads, or from a terminal with xdg-open, open in CargoHatch"));
     d->enableWhen([] {
         return Applications::defaultFor(QStringLiteral("inode/directory")).id != QLatin1String("cargohatch.desktop");

@@ -200,7 +200,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### TAB-22: tab colour rules (v0.8.0)
 
-- [ ] Settings → Tabs → Tab Colour Rules…: the rules made from tabs' Colour
+- [ ] Preferences → Tabs → Tab Colour Rules…: the rules made from tabs' Colour
       menus are listed; add one for a folder you have a tab open in, OK, and
       the tab takes the colour. Move it below a broader rule (say `~/*`) and
       the broader one wins.
@@ -272,7 +272,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] With CargoHatch open, start it again from the launcher and from a
       terminal (`cargohatch ~/Music`): a new window opens straight away in
       the running one, and the terminal command returns at once.
-- [ ] Settings → Open Folders from Other Programs Here, then in Chromium's
+- [ ] Preferences → Desktop → Open Folders from Other Programs Here, then in Chromium's
       downloads page click Show in folder: CargoHatch opens there with the
       file picked out. (If Nautilus answers instead, note it.)
 - [ ] Quit CargoHatch and click Show in folder again: what happens (the
@@ -393,7 +393,7 @@ The tests only see made-up `gio` output, so these matter most.
 
 ### TREE-09: archives in the folder tree (v0.7.0)
 
-- [ ] Turn on Settings → Folder Tree Options → Archives, and open your
+- [ ] Turn on Preferences → Folder tree → Archives, and open your
       Downloads folder in the tree: archives show with an archive icon,
       expand to their folders, and a click opens them in the file list.
 - [ ] With it off, go into a folder deep inside an archive: the tree shows
@@ -543,7 +543,7 @@ The tests only see made-up `gio` output, so these matter most.
 ### LST-29 and the theme: how it looks (v0.5.0)
 
 - [X] Switch Omarchy's theme while CargoHatch is open: the accent (selection,
-      progress bars) follows. Then **Settings → Windows → Appearance** set to
+      progress bars) follows. Then **Preferences → Appearance → Theme** set to
       always dark and always light: both are readable, and dialogs match.
 - [X] Look over the main windows on your real screen and scale: menus,
       the Keyboard Shortcuts window (F1), the guide (Shift+F1), the progress

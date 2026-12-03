@@ -92,7 +92,7 @@ bool readImage(const QString &path, const QString &mimeName, const Preview::Limi
             p->note = tr("This picture couldn't be read. The file may be damaged, or not finished downloading.");
         else
             p->note = tr("Pictures of this kind can't be shown. Installing kimageformats or ImageMagick adds many "
-                         "more, or a converter can be added under Settings → Viewer Pane → Image Converters.");
+                         "more, or a converter can be added under Preferences → Viewer → Image Converters.");
         return true;
     }
     p->image = r.image;

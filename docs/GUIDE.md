@@ -53,15 +53,15 @@ the bottom; **One for Each Side**, a line under each side's files with that
 side's own count; or **Off**. Messages and errors still show along the
 bottom while they last, whichever you choose.
 
-**Settings → Windows → Window Title** shows the **Folder Name** or the
-**Full Path** of the source side's folder in the title. A window opened from
-a layout, or saved in one, starts its title with the layout's name while
-**Show the Layout's Name** is on.
+**Preferences → Windows → The title shows** **The folder's name** or **The
+full path** of the source side's folder. A window opened from a layout, or
+saved in one, starts its title with the layout's name while **Show the
+layout's name in the title** is on.
 
-**Preferences → Appearance → Theme** (or **Settings → Windows →
-Appearance**) decides between light and dark. **Follow the Desktop Theme**
-uses the Omarchy theme, or, without Omarchy, the desktop's own light or dark
-setting. **Always Dark** and **Always Light** keep to one: when the Omarchy
+**Preferences → Appearance → Theme** decides between light and dark.
+**Follow the desktop theme** uses the Omarchy theme, or, without Omarchy,
+the desktop's own light or dark setting. **Always dark** and **Always
+light** keep to one: when the Omarchy
 theme is the other kind, CargoHatch uses colours of its own, with the
 theme's accent.
 
@@ -86,9 +86,9 @@ shows. The tree and the viewer pane are shown if they weren't.
 (Ctrl+Shift+F6) go round the parts showing: the trees, the files of each
 side, then the viewer pane.
 
-**Settings → Windows → Tab Key** decides what Tab does. **Switches Between
-the Sides**, the usual way, makes Tab in a file list go to the other side's.
-**Moves Through the Window** makes Tab and Shift+Tab go round the same parts
+**Preferences → Mouse and keyboard → The Tab key** decides what Tab does.
+**Switches between the sides**, the usual way, makes Tab in a file list go
+to the other side's. **Moves through the window** makes Tab and Shift+Tab go round the same parts
 as Ctrl+F6, from any of them.
 
 Each tab has a right-click menu, and so does the file list: on items it
@@ -111,8 +111,8 @@ keyboard in the window.) The active side is the **source** and the other is the
 (F6) take the source's selected items to the destination's folder. Each
 side shows which it is.
 
-**Settings → Windows → Turning On Dual Display** decides what the other
-side shows when you turn it on from the View menu:
+**Preferences → Windows → Turning on the dual display** decides what the
+other side shows when you turn it on from the View menu:
 
 - **Keep the Other Side's Tabs**: the usual way. The side comes back with
   the tabs it had last time, or with this folder the first time.
@@ -144,7 +144,7 @@ Two more commands work between the sides:
   folder over there.
 
 With only one side showing, separate windows can play the two parts: turn
-on **Settings → Windows → Pair Windows as Source and Destination**. The
+on **Preferences → Windows → Pair windows as source and destination**. The
 window you use becomes the source and the one you used before it the
 destination, so F5 in one window copies to the folder in the other. **View
 → Source and Destination** can keep a window in its role, and a window kept
@@ -243,8 +243,7 @@ colours (**No Colour**, **Red**, **Orange**, **Yellow**, **Green**, **Cyan**,
 colours every tab that opens there or in a folder inside it, and **Forget
 the Colour for This Folder** removes that rule.
 
-**Settings → Tabs → Tab Colour Rules…** (also on the Tabs page of
-Preferences) lists the rules, in order: the first one that matches a tab's
+**Preferences → Tabs → Tab Colour Rules…** lists the rules, in order: the first one that matches a tab's
 folder gives it its colour, and a colour picked for one tab comes before
 them all. **Add** makes a new rule and **Add Current Folder** one for the
 folder you're in; double-click a folder to change it, using `*` and `?` as
@@ -293,12 +292,13 @@ window's tabs. **Open Group** replaces the unlocked tabs with the group's,
 **Add Group's Tabs** adds them to the ones already open, and **Delete
 Group** forgets one.
 
-Choices for tabs are under **Settings → Tabs**: **Show New Tab Button**,
-**Close Buttons on Tabs**, **Open New Tabs Next to Current**, **Switch to an
-Open Tab Instead of Duplicating** (opening a folder that's already open in a
-tab goes to that tab), **Double-Click Closes Tab**, **Closing Last Tab
-Closes Window**, and **Ctrl+Tab Opens Switcher** (otherwise Ctrl+Tab goes
-to the next tab).
+Choices for tabs are under **Preferences → Tabs**: **Show the new tab
+button**, **Close buttons on tabs**, **Open new tabs next to the current
+one**, **Switch to an open tab instead of duplicating it** (opening a folder
+that's already open in a tab goes to that tab) and **Closing the last tab
+closes the window**; and under Mouse and keyboard, **Double-clicking a tab
+closes it** and **Ctrl+Tab opens the tab switcher** (otherwise Ctrl+Tab
+goes to the next tab).
 
 **Close Tabs When Their Drive Is Removed** (on to begin with) closes the
 tabs showing a folder on a USB stick, another drive or a network share as
@@ -307,7 +307,7 @@ They go on the list of closed tabs, so **Reopen Closed Tab** brings them
 back once the drive is back. A side's only tab can't close, so it goes to
 your home folder instead.
 
-**Settings → Tabs → Tab Sizes…** sets how wide tabs are. The tabs in the
+**Preferences → Tabs → Tab Sizes…** sets how wide tabs are. The tabs in the
 window change as you choose, so you can see the effect before pressing OK.
 Cancel puts them back as they were.
 
@@ -328,26 +328,26 @@ Cancel puts them back as they were.
 
 **Restore Defaults** sets every choice back to how tabs start out.
 
-Further down **Settings → Tabs** are more choices for tabs:
+Further down **Preferences → Tabs** are more choices for tabs:
 
-- **Show Folder Icons on Tabs**: the folder's icon, which is the theme's
+- **Show folder icons on tabs**: the folder's icon, which is the theme's
   own for Home, Downloads and the like. A locked or linked tab shows its
   padlock or link instead.
-- **Number the Tabs**: `1: src`, `2: Downloads` and so on, in order along
+- **Number the tabs**: `1: src`, `2: Downloads` and so on, in order along
   the bar. The numbers update as tabs move.
-- **Show Drive Names on Tabs**: for a folder on another drive, such as a
+- **Show drive names on tabs**: for a folder on another drive, such as a
   USB stick or a network share, the drive's name comes first:
   `[USBSTICK] photos`. Folders on the drive with the system or your home
   folder don't get one.
-- **Update Background Tabs as Files Change**: on, as it starts, every tab
+- **Update background tabs as files change**: on, as it starts, every tab
   keeps its list up to date as files are added, changed or removed, even
   tabs you can't see. Turn it off and only the tabs showing do; the others
   catch up when you switch to them. That saves work when many tabs show
   folders that change a lot, such as a downloads or build folder.
-- **Switch to a Tab When Dragging Over It**: hold dragged files over a tab
+- **Switch to a tab when dragging over it**: hold dragged files over a tab
   and it comes to the front, so you can drop them into its folder. Choose
-  how long you hold first: **After 0.4 Seconds**, **After 0.7 Seconds** (as
-  it starts) or **After 1.5 Seconds**, or **Never**, to drop onto the tab
+  how long you hold first: **After 0.4 seconds**, **After 0.7 seconds** (as
+  it starts) or **After 1.5 seconds**, or **Never**, to drop onto the tab
   itself without it switching.
 - **Shorten Long Names**: a name too long for its tab is cut **In the
   Middle** with "…" (so the start and end both show), **At the End** with
@@ -363,8 +363,8 @@ Further down **Settings → Tabs** are more choices for tabs:
   and all.
 
 The last window you close comes back the next time you start CargoHatch,
-with its tabs, history, sides and panels, as long as **Settings → Windows →
-Remember Window on Close** is on. **Window → Save as Default Window** makes
+with its tabs, history, sides and panels, as long as **Preferences → Windows →
+Remember a window when it's closed** is on. **Window → Save as Default Window** makes
 this window the one new windows start from.
 
 A **layout** is every open window at once. **Window → Layouts → Save Windows
@@ -401,20 +401,21 @@ the command line, which suits one started from a key binding or a launcher.
 
 - **Go → Back** (Alt+Left) and **Forward** (Alt+Right), or the mouse's side
   buttons anywhere in the window. Hold the back or forward button, or click
-  its arrow, for the list of folders you went through. Turn on **Settings →
-  Shift+Mouse Wheel Goes Back and Forward** to go back by rolling the wheel
+  its arrow, for the list of folders you went through. Turn on **Preferences → Mouse and
+  keyboard → Shift+mouse wheel goes back and forward** to go back by rolling the wheel
   up with Shift held, and forward by rolling it down.
 - **Go → Up** (Alt+Up, or Backspace) goes to the folder above. The cursor
   lands on the folder you came from, framed in the accent colour, so you can
   see where you were.
 - **Go → Root** (Ctrl+\\) goes to the top of the drive the folder is on, and
   from there to `/`.
-- **Settings → Select the First Item in a Folder** selects the first
-  item each time a folder opens, so the keyboard can act on it straight
-  away. **Settings → Select Items Copied or Moved Into a Folder** selects
+- **Preferences → File lists → Select the first item in a folder** selects
+  the first item each time a folder opens, so the keyboard can act on it
+  straight away. **Preferences → Copying and moving → Select items copied
+  or moved into a folder** selects
   them where they arrive, in every tab showing that folder, so you can see
   what came in.
-- **Settings → Show .. at the Top of the List** adds a ".." item above
+- **Preferences → File lists → Show .. at the top of the list** adds a ".." item above
   everything else, whichever way the list is sorted. Double-click it, or
   press Enter on it, to go up. It's never selected, so Select All, copying
   and deleting leave it alone, and it isn't counted among the items.
@@ -436,7 +437,7 @@ in; **Go Up** goes to the folder above.
 The location bar shows the folder as a row of buttons, one per folder in the
 path. Click one to go there. Click › beside one for a menu of the folders
 inside it, hidden ones below the rest; inside an archive, the folders in
-it. With **Settings → Folder Tree Options → Archives** on, archives are
+it. With **Preferences → Folder tree → Archives** on, archives are
 listed last, to go into like folders. After going up, the folders you came from stay in the bar,
 dimmed, so you can click your way back down.
 
@@ -446,10 +447,10 @@ puts the buttons back. Typing a file's path opens its folder with the file
 selected. Paths can start with `~` for your home folder, or with a folder
 alias (see below); typing `~` on its own lists the aliases.
 
-**Settings → Path Completion** sets how typing a path helps: **Complete
-Paths** fills in the rest of a name as you type, **Show a List** shows the
-choices under the field, **Only When an Arrow Key Is Pressed** waits for ↓
-before showing it, and **Local Drives Only** leaves out network mounts,
+**Preferences → Finding → Path completion** sets how typing a path helps:
+**Complete paths** fills in the rest of a name as you type, **Show a list**
+shows the choices under the field, **Only when an arrow key is pressed**
+waits for ↓ before showing it, and **Local drives only** leaves out network mounts,
 which can be slow to read.
 
 ### Inside archives
@@ -481,8 +482,8 @@ A compressed tar has to be read from the start, so a big one takes a
 moment the first time; moving around inside it afterwards is quick.
 Thumbnails aren't shown inside compressed tars, for the same reason.
 
-To open archives in their applications instead, turn off **Settings → Open
-Archives as Folders**.
+To open archives in their applications instead, turn off **Preferences → File
+lists → Open archives as folders**.
 
 ### Taking files out of archives
 
@@ -740,7 +741,8 @@ commands are on its right-click menu. Drives, the home folder and `/` can't
 be renamed or deleted from there. Tabs showing a folder that's renamed,
 from the tree or the list, follow it to its new name.
 
-**Settings → Folder Tree Options** sets:
+**Preferences → Folder tree**, or **Folder Tree Options…** in the tree's
+right-click menu, sets:
 
 - **Position**: one tree for both sides or one for each, on the left or
   right.
@@ -881,7 +883,7 @@ Names starting with a dot are hidden, as are the names listed in a folder's
 `.hidden` file. **View → Show Hidden Files** (Ctrl+H) shows them. When you
 type the path of a hidden file, CargoHatch says why you can't see it.
 
-**Settings → Global Filters** hides more, in every folder of every window:
+**Preferences → File lists → Global Filters…** hides more, in every folder of every window:
 patterns for files and for folders, such as `*.bak;*~` or
 `__pycache__;node_modules`, as wildcards or regular expressions. It also
 turns the hiding of dotfiles and `.hidden` names on and off.
@@ -987,11 +989,11 @@ that's being written to or a picture you've just saved, it shows the new
 version, keeping your place in text. If the file is deleted or moved away,
 the pane says so, unlocks if it was locked, and follows the selection again.
 
-**Settings → Viewer Pane** has **Keep the Last Item When Nothing Is
-Selected**, **Wrap Long Lines of Text**, and **Play Audio and Video When
-Shown**, which starts them playing without pressing Play.
+**Preferences → Viewer** has **Keep the last item when nothing is
+selected**, **Wrap long lines of text**, and **Play audio and video when
+shown**, which starts them playing without pressing Play.
 
-**Settings → Viewer Pane → Folders Without Previews…** lists folders where
+**Preferences → Viewer → Folders Without Previews…** lists folders where
 the pane shows only a file's name, type, size and date, without opening it:
 for private folders you'd rather not see on screen, or slow ones where
 reading every file you pass would hold things up. One folder to a line,
@@ -1022,7 +1024,7 @@ of pictures:
 A picture of a kind none of these read shows only its details, with a note
 saying so.
 
-**Settings → Viewer Pane → Image Converters…** sets your own commands for
+**Preferences → Viewer → Image Converters…** sets your own commands for
 other kinds. Each line is the extensions, a colon, then the command, with
 `%f` where the file goes. The command writes the picture to its output, as
 PNG or any kind CargoHatch reads, for example:
@@ -1053,8 +1055,8 @@ viewer pane does, and the pane doesn't need to be open.
 
 **View → QuickShow** opens it from the menu. Space usually selects the item
 under the cursor; with QuickShow it doesn't, but Ctrl+Space still does. If
-you'd rather Space selected, turn off **Settings → Viewer Pane → Space
-Opens QuickShow**.
+you'd rather Space selected, turn off **Preferences → Mouse and keyboard →
+Space opens QuickShow**.
 
 ### The image viewer
 
@@ -1085,8 +1087,8 @@ flipping. See-through parts show a checkerboard. Turning and flipping
 only change how the picture is shown, never the file.
 
 To open pictures in the viewer when you double-click them or press Enter,
-rather than in their application, turn on **Settings → Viewer Pane → Open
-Pictures in the Image Viewer**.
+rather than in their application, turn on **Preferences → Viewer → Open
+pictures in the image viewer**.
 
 ## Selecting and finding
 
@@ -1122,18 +1124,18 @@ marked on the scroll bar. **Edit → Find Next** (F3) and **Find Previous**
 (Shift+F3), or ↓ and ↑ while the field is open, go between the matches. Esc
 closes the field; Enter closes it too, or opens the item if you choose.
 
-**Settings → Find as You Type** sets how it looks:
+**Preferences → Finding → Find as you type** sets how it looks:
 
-- **Anywhere in the Name**: matches inside names, not only at the start,
+- **Anywhere in the name**: matches inside names, not only at the start,
   though names that start with the text come first.
-- **Ignore Accents**: `cafe` finds `café`.
-- **Ignore Extensions**: doesn't match the text in extensions.
-- **Prefer Shorter Names**: jumps to the shortest match.
-- **Repeating a Letter Steps Through Names**: pressing `d` again and again
+- **Ignore accents**: `cafe` finds `café`.
+- **Ignore extensions**: doesn't match the text in extensions.
+- **Prefer shorter names**: jumps to the shortest match.
+- **Repeating a letter steps through names**: pressing `d` again and again
   goes through the names starting with d.
-- **Highlight Matches**, **Mark Matches on the Scroll Bar**, and **Keep
-  Highlights Until Escape**.
-- **Enter Opens the Found Item**.
+- **Highlight matches**, **Mark matches on the scroll bar**, and **Keep
+  highlights until Escape**.
+- **Enter opens the found item**.
 
 ### The filter bar
 
@@ -1144,9 +1146,9 @@ Options menu has **Match Part of the Name**, **Match Any Word** (any of
 several words separated by spaces), **Ignore Accents**, **Ignore
 Extensions** and **Regular Expression**, and **Make These the Defaults**.
 
-**Settings → Filter Bar** has **Filter While Typing** (otherwise it filters
-when you press Enter), **Select the First Match**, and **Clear When Changing
-Folders**.
+**Preferences → Finding → Filter bar** has **Filter while typing** (otherwise
+it filters when you press Enter), **Select the first match**, and **Clear
+when changing folders**.
 
 ### Finding files
 
@@ -1405,15 +1407,16 @@ The trash's own files are still there to browse, in `~trash` (the home
 trash's `files` folder), but going through the Trash window keeps the record
 of where each item came from in step.
 
-**Settings → Deleting** has:
+**Preferences → Deleting** has:
 
-- **Delete Moves to Trash**: turn it off and Delete deletes for good, while
-  Shift+Delete moves to the trash.
-- **Ask Before Moving to Trash** and **Ask Before Deleting Permanently**.
-- **Ask About Each File When Deleting Permanently** and **Ask About Each
-  Folder When Deleting Permanently**.
-- **Delete Read-Only Files Without Asking**.
-- **Select the Next Item After Deleting**, so you can carry on from where
+- **Delete moves to the trash**: turn it off and Delete deletes for good,
+  while Shift+Delete moves to the trash.
+- **Ask before moving to the trash** and **Ask before deleting
+  permanently**.
+- **Ask about each file** and **Ask about each folder**, when deleting
+  permanently.
+- **Delete read-only files without asking**.
+- **Select the next item after deleting**, so you can carry on from where
   you were.
 
 ## Renaming
@@ -1425,11 +1428,12 @@ whole name, and again for just the extension. Enter renames, Esc doesn't.
 Tab or Down renames and goes straight on to the next item, and Shift+Tab or
 Up to the one before, with the cursor in the same place, so a run of names
 can be fixed one after another.
-**Settings → Rename Starts With** sets what's selected first: **The Name
-Without Extension Selected**, **The Whole Name Selected**, **The Extension
-Selected**, **The Cursor at the Start**, or **The Cursor at the End**.
+**Preferences → File lists → Renaming starts with** sets what's selected
+first: the name without its extension, the whole name, the extension, or
+the cursor at the start or the end.
 
-With **Settings → Rename by Clicking a Selected Name** on, clicking the
+With **Preferences → Mouse and keyboard → Rename by clicking a selected
+name** on, clicking the
 name of an item that's already selected, and only that one, starts renaming
 it after a moment, as in other file managers. A double-click still opens it.
 
@@ -1575,40 +1579,24 @@ Terminal** there. CargoHatch starts the terminal through
 
 **Settings → Preferences…** (Ctrl+,) opens a window with every setting in
 it, in pages: Copying and moving, Deleting, File lists, Finding, Tabs,
-Appearance, Windows, Mouse and keyboard, Folder tree, Viewer, Favourites and history,
-and Desktop. It
-also has some that no menu holds, such as how the folder tree looks, whether
-the image viewer enlarges small pictures, and whether ImageMagick reads the
-pictures nothing else can. Type in the search field at the top to see only
+Appearance, Windows, Mouse and keyboard, Folder tree, Viewer, Favourites
+and history, and Desktop. Type in the search field at the top to see only
 the settings that match, on the pages that have any: every word counts, so
 `trash ask` finds **Ask before moving to the trash**. **Show details when
 hovering over a name** (Mouse and keyboard) shows a file's type, size and
 date in a tool tip. The window stays open
 while you work, and a change applies at once, to every window.
 
-The Settings menu holds the choices you change most, and they're the same
-settings: ticking one in the menu ticks it in the window. Every change is
-saved in `~/.config/cargohatch/cargohatch.ini`. The menu's choices are
-described with the features they belong to above:
-
-- **When Names Are Taken** and **When Dropping Files**: under Copying and
-  moving.
-- **Deleting**: under Deleting.
-- **Rename Starts With**: under Renaming.
-- **Find as You Type**, **Filter Bar**: under Selecting and finding.
-- **Path Completion**: under Getting around.
-- **Tabs**: under Tabs.
-- **Viewer Pane**: under The viewer pane.
-- **Windows**: **Remember Window on Close** and **Pair Windows as Source and
-  Destination**, under Windows and layouts and under Sides, source and
-  destination; **Appearance**, **Window Title** and **Tab Key**, under The
-  window.
-- **Folder Tree Options** and **Global Filters**: under The folder tree and
-  Seeing your files.
+Beside it, the Settings menu keeps the few choices changed most often a
+click away: **When Names Are Taken** and **When Dropping Files** (both under
+Copying and moving, above) and **Add Up Folder Sizes Automatically**
+(under Seeing your files). They're the same settings as in the window:
+ticking one in the menu ticks it there. Every change is saved in
+`~/.config/cargohatch/cargohatch.ini`.
 
 CargoHatch follows the Omarchy theme, changing with it, and outlines its
-menus in the theme's accent colour, unless **Appearance** keeps it light or
-dark.
+menus in the theme's accent colour, unless **Preferences → Appearance →
+Theme** keeps it light or dark.
 
 **Help → About CargoHatch** shows the version and the licence.
 
@@ -1659,7 +1647,7 @@ For everyone on a computer, an administrator can put starting settings in
 `/etc/xdg/cargohatch/cargohatch.ini`, in the same form. Each person's
 CargoHatch begins with them, and keeps its own once they change something.
 
-**Settings → Open Folders from Other Programs Here** makes CargoHatch the
+**Preferences → Desktop → Open Folders from Other Programs Here** makes CargoHatch the
 desktop's file manager: folders opened from other programs, such as a
 browser's downloads list or a folder link in an email, open in it. While
 CargoHatch is running, it also answers programs that ask the desktop to

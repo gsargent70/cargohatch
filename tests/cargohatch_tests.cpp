@@ -11965,7 +11965,6 @@ private slots:
             QVERIFY(menuEntry(w, {"View", "Viewer Pane Layout", "Below the Files"})->isChecked());
             menuEntry(w, {"View", "Viewer Pane Layout", "Lock Viewer Pane"})->trigger();
             QVERIFY(pane->isLocked());
-            QVERIFY(entries(w, {"Settings", "Viewer Pane"}).contains("Wrap Long Lines of Text"));
             w.saveSettings();
         }
         QSettings settings(file, QSettings::IniFormat);
@@ -12595,12 +12594,11 @@ private slots:
         MainWindow w(dir.path());
         w.show();
         QCOMPARE(entries(w, {}), QStringList({"File", "Edit", "View", "Go", "Tabs", "Favourites", "Window", "Settings", "Help"}));
-        // Only Settings has submenus of choices; the command menus keep the
-        // view's own toggles and the Copy Names format at most.
-        for (const QString &name : {"When Names Are Taken", "When Dropping Files", "Deleting", "Rename Starts With",
-                                    "Find as You Type", "Filter Bar", "Path Completion", "Tabs", "Folder Tree Options…",
-                                    "Global Filters…"})
-            QVERIFY2(entries(w, {"Settings"}).contains(name), qPrintable(name));
+        // Settings opens the preferences window, with the few choices changed
+        // most often beside it; the command menus keep the view's own
+        // toggles and the Copy Names format at most.
+        QCOMPARE(entries(w, {"Settings"}), QStringList({"Preferences…", "When Names Are Taken", "When Dropping Files",
+                                                        "Add Up Folder Sizes Automatically"}));
         QVERIFY(!entries(w, {"Edit"}).contains("Delete Options"));
         QVERIFY(!entries(w, {"Go"}).contains("Path Completion"));
         QCOMPARE(entries(w, {"File"}).mid(0, 5), QStringList({"Open", "Open in New Tab", "Open on Other Side", "Open With…", "Open Terminal Here"}));
@@ -12608,11 +12606,12 @@ private slots:
         QVERIFY(entries(w, {"Favourites"}).contains("Folder Aliases"));
 
         // A setting still applies at once from its new place.
-        QAction *ask = menuEntry(w, {"Settings", "Deleting", "Ask Before Moving to Trash"});
+        QAction *ask = menuEntry(w, {"Settings", "When Names Are Taken", "Ask Before Merging Folders"});
         QVERIFY(ask);
         const bool before = ask->isChecked();
         ask->trigger();
-        QCOMPARE(menuEntry(w, {"Settings", "Deleting", "Ask Before Moving to Trash"})->isChecked(), !before);
+        QCOMPARE(menuEntry(w, {"Settings", "When Names Are Taken", "Ask Before Merging Folders"})->isChecked(), !before);
+        QCOMPARE(w.tabOptions().askBeforeMerging, !before);
 
         // Keys work from inside a submenu that was never opened.
         write(dir.path() + "/a.txt", "a");

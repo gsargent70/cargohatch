@@ -802,7 +802,6 @@ void MainWindow::updateOptionActions() {
     m_whenExistsActions.at(int(WhenExistsNames::fromId(m_options.whenExists)))->setChecked(true);
     for (const OptionAction &o : std::as_const(m_optionActions))
         o.action->setChecked(m_options.*(o.field));
-    m_renameSelectActions.at(int(m_options.renameSelection()))->setChecked(true);
     m_showHidden->setChecked(m_options.filter.showHidden);
     m_showFavoritesBar->setChecked(m_options.favoritesBar);
     // The two delete commands swap places when Delete deletes for good.
@@ -810,36 +809,35 @@ void MainWindow::updateOptionActions() {
     m_deleteForever->setText(m_options.useTrash ? tr("Delete Permanently…") : tr("Move to Trash"));
     QAction *const positions[] = {m_tabsTop, m_tabsBottom, m_tabsLeft, m_tabsRight};
     positions[int(m_options.position)]->setChecked(true);
-    m_optNewTabButton->setChecked(m_options.newTabButton);
-    m_optNextToCurrent->setChecked(m_options.openNextToCurrent);
-    m_optCloseButtons->setChecked(m_options.closeButtons);
-    m_optDoubleClickCloses->setChecked(m_options.doubleClickCloses);
-    m_optCloseWithLastTab->setChecked(m_options.closeWindowWithLastTab);
-    m_optCloseOnEject->setChecked(m_options.closeTabsOnEject);
-    m_optFindExisting->setChecked(m_options.findExistingTab);
-    m_optSwitcher->setChecked(m_options.ctrlTabSwitcher);
-    m_optTabIcons->setChecked(m_options.tabFolderIcons);
-    m_optTabNumbers->setChecked(m_options.tabNumbers);
-    m_optTabDrives->setChecked(m_options.tabDriveNames);
-    m_shortenActions.at(int(m_options.tabShortening))->setChecked(true);
-    m_optBackgroundTabs->setChecked(m_options.updateBackgroundTabs);
-    for (QAction *a : m_dragSwitchMenu->actions())
-        a->setChecked(a->data().toInt() == m_options.tabDragSwitchMs);
-    (m_options.tabMovesThroughWindow ? m_tabKeyMoves : m_tabKeySwaps)->setChecked(true);
-    (m_options.windowTitle == QLatin1String("path") ? m_titlePath : m_titleFolder)->setChecked(true);
     for (QAction *a : m_statusBarMenu->actions())
         a->setChecked(a->data().toString() == m_options.statusBar);
-    for (QAction *a : {m_dualKeep, m_dualSame, m_dualFolderAction})
-        a->setChecked(a->data().toString() == m_options.dualOpens);
-    m_dualGroupMenu->menuAction()->setCheckable(true);
-    m_dualGroupMenu->menuAction()->setChecked(m_options.dualOpens == QLatin1String("group"));
-    m_dualFolderAction->setText(m_options.dualFolder.isEmpty()
-                                    ? tr("Show a Set Folder…")
-                                    : tr("Show a Set Folder (%1)…").arg(m_options.dualFolder));
-    for (QAction *a : m_appearanceMenu->actions())
-        a->setChecked(a->data().toString() == Theme::appearanceId(Theme::appearanceFromId(m_options.appearance)));
     m_otherSide->setText(m_options.tabMovesThroughWindow ? tr("Other Side")
                                                          : tr("Other Side") + QStringLiteral("\tTab"));
+}
+
+void MainWindow::chooseDualFolder() {
+    // LST-05: the folder a new side opens in.
+    FolderTab *tab = activeTab();
+    const QString start = m_options.dualFolder.isEmpty() ? tab->currentPath()
+                                                         : FolderAliases::expand(m_options.dualFolder, QDir::homePath());
+    ChooseFolderDialog dialog(tr("Folder for the New Side"), start, tab->currentPath(), folderPicker(), this);
+    dialog.setPrompt(tr("Folder the new side opens in:"));
+    dialog.setCompletionOptions(m_options.completionOptions());
+    if (dialog.exec() != QDialog::Accepted || dialog.folder().isEmpty())
+        return;
+    TabOptions options = m_options;
+    options.dualOpens = QStringLiteral("folder");
+    options.dualFolder = dialog.folder();
+    setTabOptions(options);
+}
+
+void MainWindow::makeDefaultFileManager() {
+    // NAV-16: folders opened anywhere on the desktop open here.
+    QString error;
+    if (Applications::setDefault(QStringLiteral("cargohatch.desktop"), QStringLiteral("inode/directory"), &error))
+        showBriefly(tr("Folders now open in CargoHatch."));
+    else
+        activeTab()->showError(error);
 }
 
 void MainWindow::closeLastTab(int side) {
@@ -1352,8 +1350,6 @@ void MainWindow::updateChrome() {
     if (m_manager) {
         m_reopenWindow->setEnabled(!m_manager->closedWindows().isEmpty());
         m_closedWindowsMenu->setEnabled(!m_manager->closedWindows().isEmpty());
-        m_rememberOnClose->setChecked(m_manager->remembersOnClose());
-        m_pairWindows->setChecked(m_manager->pairsWindows());
     }
 
     m_dualAction->setChecked(m_dual);

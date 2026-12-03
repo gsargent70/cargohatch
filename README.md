@@ -206,6 +206,7 @@ CargoHatch is written in C++17 with Qt 6 Widgets and built with qmake.
 | Ctrl+Shift+D | Dual display on or off |
 | F9 | Folder tree on or off |
 | F11 | Viewer pane on or off |
+| Ctrl+=, Ctrl+-, Ctrl+0 | Bigger, smaller or normal text in the lists |
 | Ctrl+B | Add to favourites |
 | Shift+F4 | Open a terminal here |
 | Shift+F7 | New empty text file |
