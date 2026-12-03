@@ -13,7 +13,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
-### The 1.0 polish pass (unreleased)
+### The 1.0 polish pass (v0.9.5)
 
 - [ ] Open an empty folder: the list says **This folder is empty** with a
       hint, and right-clicking or dropping files on that spot still works.
@@ -38,7 +38,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       `head -c 20000 photo.jpg > broken.jpg`): the viewer pane says it may
       be damaged, not that the kind can't be shown.
 
-### NAV-15, NAV-19: eject news you can't miss (unreleased)
+### NAV-15, NAV-19: eject news you can't miss (v0.9.5)
 
 - [ ] Eject a USB stick: besides the status bar, a desktop notification
       says it can be removed safely.
@@ -47,7 +47,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       mounted. (Open LibreOffice files with a double-click or File → Open;
       dragging one into Writer pastes it instead of opening it.)
 
-### COPY-01: the folder windows say what they're for (unreleased)
+### COPY-01: the folder windows say what they're for (v0.9.5)
 
 - [ ] **Copy To…** (Shift+F5) with one file selected: the window says
       Copy “name” to: and its button is **Copy**. With several selected,

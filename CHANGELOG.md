@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.9.5 (2026-12-03)
+
+A polish pass on the way to 1.0, looking at CargoHatch as someone opening
+it for the first time. No new dependencies.
+
+- View → Bigger Text (Ctrl+=), Smaller Text (Ctrl+-) and Normal Text Size
+  (Ctrl+0), or Ctrl with the mouse wheel over the files, change the size
+  of the text in the file lists and the folder tree, from 80% to 200%.
+  Small icons grow with it and columns keep their proportions; the size
+  is kept for next time.
+- Preferences has a new Appearance page, with the theme (moved there from
+  Windows), the text size, and Reset Appearance, which puts back only
+  those two.
+- The Settings menu is down to Preferences… and the choices changed most
+  often: When Names Are Taken, When Dropping Files and Add Up Folder
+  Sizes Automatically. Everything else is in Preferences, as it has been
+  since 0.8.0; Folder Tree Options… is still in the tree's right-click
+  menu.
+- New windows show the folder tree, so a first start shows your folders
+  and drives straight away. A default window you've saved (Window → Save
+  as Default Window) still decides.
+- An empty folder says so, with a hint for filling it, or says that
+  everything in it is hidden or filtered out.
+- The column headings run to the edge of a wide list instead of stopping
+  after the last column.
+- Ejecting a drive or phone says it can be removed with a desktop
+  notification too, and the status bar keeps the message for 10 seconds.
+  The search for files still open on the drive has longer to finish.
+- Copy To…, Move To…, Make Links and Extract To… say in their windows what
+  they're about to do (Copy “name” to:), and their buttons say Copy, Move,
+  Make Links or Extract.
+- A picture that can't be read because the file is damaged or still
+  downloading says so, rather than suggesting more image formats.
+- Inside, the largest source files are split by what they do, with no
+  change in behaviour.
+
 ## 0.9.0 (2026-12-02)
 
 Finding and tidying, and copies you can trust. Find files by name and
