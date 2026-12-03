@@ -217,7 +217,13 @@ bool ListerManager::openLayout(const QString &name) {
 }
 
 ListerState ListerManager::defaultState() const {
-    return m_settings ? ListerState::load(*m_settings, "lister") : ListerState();
+    if (m_settings && m_settings->childGroups().contains(QStringLiteral("lister")))
+        return ListerState::load(*m_settings, "lister");
+    // Until a default window is saved, a new one shows the folder tree, so
+    // someone starting out sees their folders and drives straight away.
+    ListerState state;
+    state.treeShown = true;
+    return state;
 }
 
 void ListerManager::saveAsDefault(MainWindow *window) {

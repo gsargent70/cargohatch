@@ -715,7 +715,8 @@ also lists every alias, to go straight there.
 
 **View → Folder Tree** (F9) shows a tree of folders beside the files, with
 your home folder, the whole file system, drives and network mounts, your
-favourites, the trash and your collections. It follows the folder you're in, and clicking a
+favourites, the trash and your collections. New windows show it until you save a default
+window without it (**Window → Save as Default Window**). It follows the folder you're in, and clicking a
 folder in it opens that folder. **Go → Move the Keyboard To → Folder Tree** (Ctrl+Shift+E) moves the
 keyboard into it. Moving with the arrow keys opens each folder after a
 moment's pause, or straight away with Enter; Ctrl+Enter opens it in a new

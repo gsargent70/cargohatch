@@ -2348,6 +2348,19 @@ private slots:
         QCOMPARE(w.activeTab()->currentPath(), canonical(QDir::homePath()));
     }
 
+    void newWindowsShowTheTreeUntilADefaultIsSaved()
+    {
+        QTemporaryDir dir;
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        ListerManager manager(&settings);
+        MainWindow *first = manager.openDefault(dir.path());
+        QVERIFY(first->isTreeShown());
+        // A default saved without it is what new windows follow from then on.
+        first->setTreeShown(false);
+        manager.saveAsDefault(first);
+        QVERIFY(!manager.openDefault(dir.path())->isTreeShown());
+    }
+
     void windowsComeBackAfterARestart()
     {
         QTemporaryDir dir;
