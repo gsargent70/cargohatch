@@ -44,6 +44,7 @@
 #include "filesortproxy.h"
 #include "icons.h"
 #include "selectpattern.h"
+#include "textsize.h"
 #include "tiledelegate.h"
 
 namespace {
@@ -139,6 +140,9 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
 
     m_views->addWidget(m_details);
     m_views->addWidget(m_icons);
+    m_details->setFont(TextSize::font());
+    m_icons->setFont(TextSize::font());
+    m_details->setIconSize(QSize(TextSize::iconSize(), TextSize::iconSize()));
     for (QAbstractItemView *view : {static_cast<QAbstractItemView *>(m_details), static_cast<QAbstractItemView *>(m_icons)}) {
         view->viewport()->installEventFilter(this);
         view->installEventFilter(this);
@@ -1125,11 +1129,28 @@ void FolderTab::setViewMode(ViewFormat::Mode mode) {
     emit formatChanged();
 }
 
+void FolderTab::applyTextSize() {
+    const QFont font = TextSize::font();
+    if (font == m_details->font())
+        return;
+    // The columns keep their widths in proportion to the text.
+    const double ratio = double(QFontMetrics(font).averageCharWidth()) / m_details->fontMetrics().averageCharWidth();
+    m_details->setFont(font);
+    m_icons->setFont(font);
+    m_details->setIconSize(QSize(TextSize::iconSize(), TextSize::iconSize()));
+    QHeaderView *header = m_details->header();
+    for (int c = 0; c < header->count(); ++c)
+        if (!header->isSectionHidden(c))
+            header->resizeSection(c, qRound(header->sectionSize(c) * ratio));
+    applyMode();
+}
+
 void FolderTab::applyMode() {
     const bool hadFocus = m_views->isAncestorOf(QApplication::focusWidget());
     const QModelIndex current = fileView()->currentIndex();
-    const QFontMetrics metrics = fontMetrics();
+    const QFontMetrics metrics = m_icons->fontMetrics();
     const int line = metrics.height();
+    const int small = TextSize::iconSize();
     m_model->setThumbnailSize(m_format.mode == ViewFormat::Mode::Thumbnails ? 128 : 0);
     m_icons->setItemDelegate(m_format.mode == ViewFormat::Mode::Tiles ? static_cast<QStyledItemDelegate *>(m_tileDelegate)
                                                                       : m_plainDelegate);
@@ -1170,9 +1191,9 @@ void FolderTab::applyMode() {
         m_icons->setWrapping(true);
         m_icons->setWordWrap(false);
         m_plainDelegate->setMaximumWidth(metrics.averageCharWidth() * 25);
-        m_icons->setIconSize(tiles ? QSize(TileDelegate::kIconSize, TileDelegate::kIconSize) : QSize(16, 16));
+        m_icons->setIconSize(tiles ? QSize(TileDelegate::kIconSize, TileDelegate::kIconSize) : QSize(small, small));
         m_icons->setGridSize(tiles ? TileDelegate::tileSize(metrics)
-                                   : QSize(metrics.averageCharWidth() * 26, qMax(20, line + 6)));
+                                   : QSize(metrics.averageCharWidth() * 26, qMax(small + 4, line + 6)));
         break;
     }
     case ViewFormat::Mode::Count:

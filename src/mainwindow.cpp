@@ -76,6 +76,7 @@
 #include "notify.h"
 #include "tabswitcher.h"
 #include "terminal.h"
+#include "textsize.h"
 #include "theme.h"
 #include "renamedialog.h"
 #include "viewerpane.h"
@@ -640,6 +641,17 @@ void MainWindow::setTabOptions(const TabOptions &options) {
 
 void MainWindow::applyTabOptions(const TabOptions &options) {
     m_options = options;
+    // VIEW-16: every list and tree in the window takes up a new text size.
+    TextSize::setPercent(options.textSize);
+    if (m_textSize != TextSize::percent()) {
+        m_textSize = TextSize::percent();
+        for (FileDisplay *display : m_displays)
+            for (int i = 0; i < display->tabCount(); ++i)
+                display->tab(i)->applyTextSize();
+        for (FolderTree *tree : m_trees)
+            if (tree)
+                tree->view()->applyTextSize();
+    }
     FolderAliases::setUser(options.aliases);
     for (FileDisplay *display : m_displays) {
         display->setOptions(options);
@@ -782,6 +794,9 @@ void MainWindow::fillClosedWindowsMenu() {
 }
 
 void MainWindow::updateOptionActions() {
+    m_biggerText->setEnabled(m_options.textSize < TextSize::steps().last());
+    m_smallerText->setEnabled(m_options.textSize > TextSize::steps().first());
+    m_normalText->setEnabled(m_options.textSize != 100);
     for (QAction *a : std::as_const(m_dropActions))
         a->setChecked(a->data().toString() == m_options.dropAction);
     m_whenExistsActions.at(int(WhenExistsNames::fromId(m_options.whenExists)))->setChecked(true);
@@ -1459,6 +1474,20 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
                 activeTab()->goForward();
                 m_wheelHistory += 120;
             }
+        }
+        return true;
+    } else if (event->type() == QEvent::Wheel && sideOf(widget) >= 0 &&
+               (static_cast<QWheelEvent *>(event)->modifiers() & ~Qt::KeypadModifier) == Qt::ControlModifier) {
+        // VIEW-16: Ctrl+wheel makes the text bigger or smaller, a notch at a
+        // time.
+        m_wheelText += static_cast<QWheelEvent *>(event)->angleDelta().y();
+        int size = m_options.textSize;
+        for (; qAbs(m_wheelText) >= 120; m_wheelText -= m_wheelText > 0 ? 120 : -120)
+            size = m_wheelText > 0 ? TextSize::bigger(size) : TextSize::smaller(size);
+        if (size != m_options.textSize) {
+            TabOptions options = m_options;
+            options.textSize = size;
+            setTabOptions(options);
         }
         return true;
     } else if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->text() == QStringLiteral("?") &&

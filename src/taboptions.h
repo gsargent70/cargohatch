@@ -87,6 +87,8 @@ struct TabOptions {
     bool dualNewSource = false;
     // LST-29: Theme::appearanceId().
     QString appearance = QStringLiteral("follow");
+    // VIEW-16: the lists' and tree's text size, in percent (TextSize).
+    int textSize = 100;
     // Opening a folder in a new tab switches to a tab already showing it
     // on that side instead (TAB-15).
     bool findExistingTab = false;

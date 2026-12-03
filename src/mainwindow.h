@@ -573,7 +573,9 @@ private:
     QAction *m_addFavorite, *m_editFavorites, *m_showFavoritesBar;
     QList<QAction *> m_favoriteItems;
     // The sides' trees, then the window's.
-    FolderTree *m_trees[3];
+    FolderTree *m_trees[3] = {};
+    // The text size the lists and trees were last given (VIEW-16).
+    int m_textSize = 100;
     bool m_treeShown = false;
     // Whose branches the trees show, when each tab has its own.
     QPointer<FolderTab> m_treeTabs[3];
@@ -598,6 +600,7 @@ private:
     QPointer<ShortcutsDialog> m_shortcutsDialog;
     QAction *m_guide = nullptr;
     QPointer<GuideWindow> m_guideWindow;
+    QAction *m_biggerText = nullptr, *m_smallerText = nullptr, *m_normalText = nullptr;
     QAction *m_filterBar, *m_findNext, *m_findPrevious, *m_findFiles, *m_showUtility, *m_selectEmpty;
     // LST-11: the utility panel, below the files and the viewer pane.
     QSplitter *m_utilitySplit;
@@ -647,6 +650,7 @@ private:
     QAction *m_goToTarget = nullptr;
     QAction *m_makeDefaultManager = nullptr;
     int m_wheelHistory = 0;
+    int m_wheelText = 0;
     QMenu *m_makeLinkMenu = nullptr;
     QAction *m_linkSymbolic = nullptr, *m_linkRelative = nullptr, *m_linkHard = nullptr, *m_linkTo = nullptr;
     QAction *m_newTextFile = nullptr;

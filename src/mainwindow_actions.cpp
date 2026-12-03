@@ -78,6 +78,7 @@
 #include "notify.h"
 #include "tabswitcher.h"
 #include "terminal.h"
+#include "textsize.h"
 #include "theme.h"
 #include "renamedialog.h"
 #include "viewerpane.h"
@@ -313,6 +314,18 @@ void MainWindow::createActions() {
     m_showHidden->setCheckable(true);
     m_addUpFolders = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S)}, [this] { addUpFolders(); });
     m_filterBar = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_F)}, [this] { activeTab()->openFilterBar(); });
+    m_viewMenu->addSeparator();
+    // VIEW-16: the lists' and tree's text size, for every window.
+    const auto textSize = [this](int percent) {
+        TabOptions options = m_options;
+        options.textSize = percent;
+        setTabOptions(options);
+    };
+    m_biggerText = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_Equal), QKeySequence(Qt::CTRL | Qt::Key_Plus)},
+                          [this, textSize] { textSize(TextSize::bigger(m_options.textSize)); });
+    m_smallerText = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_Minus)},
+                           [this, textSize] { textSize(TextSize::smaller(m_options.textSize)); });
+    m_normalText = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_0)}, [textSize] { textSize(100); });
     m_viewMenu->addSeparator();
     m_showTree = action(m_viewMenu, {QKeySequence(Qt::Key_F9)}, [this] { setTreeShown(!m_treeShown); });
     m_showTree->setCheckable(true);
@@ -945,6 +958,9 @@ void MainWindow::retranslate() {
     m_showHidden->setText(tr("Show Hidden Files"));
     m_addUpFolders->setText(tr("Add Up Folder Sizes"));
     m_filterBar->setText(tr("Filter Bar"));
+    m_biggerText->setText(tr("Bigger Text"));
+    m_smallerText->setText(tr("Smaller Text"));
+    m_normalText->setText(tr("Normal Text Size"));
     m_showTree->setText(tr("Folder Tree"));
     m_tabBarMenu->setTitle(tr("Tab Position"));
     m_showViewer->setText(tr("Viewer Pane"));

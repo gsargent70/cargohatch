@@ -23,6 +23,8 @@ public:
     explicit FolderTreeView(QWidget *parent = nullptr);
     void setTreeOptions(const TreeOptions &options);
     void relayout() { scheduleDelayedItemsLayout(); }
+    // VIEW-16: takes up the text size (TextSize) after it changes.
+    void applyTextSize();
 
 signals:
     // Enter, or the cursor moved by a key and left there a moment.

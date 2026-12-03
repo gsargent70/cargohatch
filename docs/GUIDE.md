@@ -58,11 +58,20 @@ bottom while they last, whichever you choose.
 a layout, or saved in one, starts its title with the layout's name while
 **Show the Layout's Name** is on.
 
-**Settings → Windows → Appearance** decides between light and dark. **Follow
-the Desktop Theme** uses the Omarchy theme, or, without Omarchy, the
-desktop's own light or dark setting. **Always Dark** and **Always Light**
-keep to one: when the Omarchy theme is the other kind, CargoHatch uses
-colours of its own, with the theme's accent.
+**Preferences → Appearance → Theme** (or **Settings → Windows →
+Appearance**) decides between light and dark. **Follow the Desktop Theme**
+uses the Omarchy theme, or, without Omarchy, the desktop's own light or dark
+setting. **Always Dark** and **Always Light** keep to one: when the Omarchy
+theme is the other kind, CargoHatch uses colours of its own, with the
+theme's accent.
+
+**View → Bigger Text** (Ctrl+=) and **Smaller Text** (Ctrl+-) change the
+size of the text in the file lists and the folder tree, in every window,
+and their small icons grow and shrink with it; **Normal Text Size** (Ctrl+0)
+puts it back, and Ctrl with the mouse wheel over the files does the same.
+The size is kept for next time, and Preferences → Appearance
+has it too, with **Reset Appearance**, which puts the theme and the text
+size back as they were at first without touching any other setting.
 
 ### The keyboard in the window
 
@@ -1566,7 +1575,7 @@ Terminal** there. CargoHatch starts the terminal through
 
 **Settings → Preferences…** (Ctrl+,) opens a window with every setting in
 it, in pages: Copying and moving, Deleting, File lists, Finding, Tabs,
-Windows, Mouse and keyboard, Folder tree, Viewer, Favourites and history,
+Appearance, Windows, Mouse and keyboard, Folder tree, Viewer, Favourites and history,
 and Desktop. It
 also has some that no menu holds, such as how the folder tree looks, whether
 the image viewer enlarges small pictures, and whether ImageMagick reads the

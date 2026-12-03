@@ -121,6 +121,7 @@
 #include "mountwatcher.h"
 #include "drives.h"
 #include "notify.h"
+#include "textsize.h"
 #include "viewerexclusions.h"
 #include "taboptions.h"
 #include "guidewindow.h"
@@ -9219,6 +9220,55 @@ private slots:
         tab->goUp();
         QTRY_COMPARE(tab->currentPath(), base);
         QVERIFY(tab->readError().isEmpty());
+    }
+
+    void textSizeReachesEveryListAndIsKept()
+    {
+        QCOMPARE(TextSize::bigger(100), 110);
+        QCOMPARE(TextSize::smaller(100), 90);
+        QCOMPARE(TextSize::bigger(200), 200);
+        QCOMPARE(TextSize::smaller(80), 80);
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "a");
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        const qreal normal = QApplication::font().pointSizeF();
+        {
+            ListerManager manager(&settings);
+            MainWindow *w = manager.openDefault(dir.path());
+            FolderTab *tab = w->activeTab();
+            QHeaderView *header = tab->detailsView()->header();
+            const int nameWidth = header->sectionSize(int(Column::Name));
+            TabOptions options = w->tabOptions();
+            options.textSize = 150;
+            w->setTabOptions(options);
+            QCOMPARE(tab->detailsView()->font().pointSizeF(), normal * 1.5);
+            QCOMPARE(tab->detailsView()->iconSize(), QSize(24, 24));
+            QVERIFY(header->sectionSize(int(Column::Name)) > nameWidth);
+            QCOMPARE(w->windowTree()->view()->font().pointSizeF(), normal * 1.5);
+            // A tab opened later starts at the size.
+            FolderTab *later = w->display(0)->addTab(dir.path());
+            QCOMPARE(later->detailsView()->font().pointSizeF(), normal * 1.5);
+        }
+        // Kept for next time, and Normal Text Size puts it back.
+        {
+            ListerManager manager(&settings);
+            QCOMPARE(manager.tabOptions().textSize, 150);
+            MainWindow *w = manager.openDefault(dir.path());
+            QCOMPARE(w->activeTab()->detailsView()->font().pointSizeF(), normal * 1.5);
+            TabOptions options = w->tabOptions();
+            options.textSize = 100;
+            w->setTabOptions(options);
+            QCOMPARE(w->activeTab()->detailsView()->font().pointSizeF(), normal);
+            // Ctrl+wheel, a notch up over the list.
+            w->show();
+            QVERIFY(QTest::qWaitForWindowExposed(w));
+            QWidget *viewport = w->activeTab()->detailsView()->viewport();
+            const QPointF at = viewport->rect().center();
+            QWheelEvent wheel(at, viewport->mapToGlobal(at), {}, {0, 120}, Qt::NoButton, Qt::ControlModifier,
+                              Qt::NoScrollPhase, false);
+            QApplication::sendEvent(viewport, &wheel);
+            QCOMPARE(w->tabOptions().textSize, 110);
+        }
     }
 
     void emptyListSaysWhy()

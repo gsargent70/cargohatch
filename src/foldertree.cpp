@@ -13,6 +13,7 @@
 
 #include "filedrag.h"
 #include "icons.h"
+#include "textsize.h"
 
 namespace {
 
@@ -60,10 +61,15 @@ FolderTreeView::FolderTreeView(QWidget *parent) : QTreeView(parent) {
     setEditTriggers(QAbstractItemView::NoEditTriggers);
     setTextElideMode(Qt::ElideRight);
     setItemDelegate(new TreeDelegate(this));
-    setIconSize(QSize(16, 16));
+    applyTextSize();
     m_keyTimer.setSingleShot(true);
     m_keyTimer.setInterval(kKeyDelayMs);
     connect(&m_keyTimer, &QTimer::timeout, this, [this] { emit keyOpened(currentIndex()); });
+}
+
+void FolderTreeView::applyTextSize() {
+    setFont(TextSize::font());
+    setIconSize(QSize(TextSize::iconSize(), TextSize::iconSize()));
 }
 
 void FolderTreeView::setTreeOptions(const TreeOptions &options) {

@@ -15,6 +15,7 @@
 #include "preferencesdialog.h"
 #include "thumbnails.h"
 #include "savedsets.h"
+#include "textsize.h"
 #include "theme.h"
 
 #include <QCheckBox>
@@ -249,6 +250,48 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         [this] { return m_options.tabDragSwitchMs; },
         [change](const QVariant &v) { change([&](TabOptions &o) { o.tabDragSwitchMs = v.toInt(); }); });
 
+    // How things look: the colours and the size of the text.
+    d->addPage(tr("Appearance"));
+    d->addGroup(tr("Colours"));
+    PreferencesDialog::Items appearances;
+    appearances.append({tr("Follow the desktop theme"), Theme::appearanceId(Theme::Appearance::Follow)});
+    appearances.append({tr("Always dark"), Theme::appearanceId(Theme::Appearance::Dark)});
+    appearances.append({tr("Always light"), Theme::appearanceId(Theme::Appearance::Light)});
+    d->addChoice(
+        tr("Theme:"), [appearances] { return appearances; },
+        [this] { return Theme::appearanceId(Theme::appearanceFromId(m_options.appearance)); },
+        [change](const QVariant &v) { change([&](TabOptions &o) { o.appearance = v.toString(); }); },
+        tr("Following the desktop, CargoHatch takes Omarchy's colours and changes with them"));
+    d->addKeywords(tr("dark light mode colours appearance"));
+    d->addGroup(tr("Text"));
+    d->addChoice(
+        tr("Text size in the lists and the folder tree:"),
+        [] {
+            PreferencesDialog::Items items;
+            for (int percent : TextSize::steps())
+                items.append({percent == 100 ? tr("Normal") : QLocale().toString(percent) + QLocale().percent(), percent});
+            return items;
+        },
+        [this] { return TextSize::steps().contains(m_options.textSize) ? m_options.textSize : 100; },
+        [change](const QVariant &v) { change([&](TabOptions &o) { o.textSize = v.toInt(); }); },
+        tr("Ctrl+= and Ctrl+- change it from anywhere in the window, and Ctrl+0 puts it back"));
+    d->addKeywords(tr("font zoom bigger smaller larger"));
+    d->addGroup(QString());
+    d->addButton(
+        tr("Reset Appearance"),
+        [change] {
+            change([](TabOptions &o) {
+                const TabOptions fresh;
+                o.appearance = fresh.appearance;
+                o.textSize = fresh.textSize;
+            });
+        },
+        tr("Puts the theme and the text size back as they were at first; nothing else changes."));
+    d->enableWhen([this] {
+        const TabOptions fresh;
+        return m_options.appearance != fresh.appearance || m_options.textSize != fresh.textSize;
+    });
+
     d->addPage(tr("Windows"));
     d->addGroup(tr("The window"));
     pick(tr("The title shows:"), &TabOptions::windowTitle,
@@ -258,15 +301,6 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
          {{tr("One for the window"), QStringLiteral("window")},
           {tr("One for each side"), QStringLiteral("sides")},
           {tr("Off"), QStringLiteral("off")}});
-    PreferencesDialog::Items appearances;
-    appearances.append({tr("Follow the desktop theme"), Theme::appearanceId(Theme::Appearance::Follow)});
-    appearances.append({tr("Always dark"), Theme::appearanceId(Theme::Appearance::Dark)});
-    appearances.append({tr("Always light"), Theme::appearanceId(Theme::Appearance::Light)});
-    d->addChoice(
-        tr("Appearance:"), [appearances] { return appearances; },
-        [this] { return Theme::appearanceId(Theme::appearanceFromId(m_options.appearance)); },
-        [change](const QVariant &v) { change([&](TabOptions &o) { o.appearance = v.toString(); }); });
-    d->addKeywords(tr("dark light theme colours"));
     if (m_manager) {
         d->addCheck(
             tr("Remember a window when it's closed"), [this] { return m_manager->remembersOnClose(); },

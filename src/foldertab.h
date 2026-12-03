@@ -73,6 +73,8 @@ public:
     ViewFormat format() const;
     void setFormat(const ViewFormat &format);
     void setViewMode(ViewFormat::Mode mode);
+    // VIEW-16: takes up the lists' text size (TextSize) after it changes.
+    void applyTextSize();
     void setColumnVisible(Column column, bool visible);
     void sortBy(Column column, bool reverse);
     // A click on a heading: the same column again reverses; a new one
