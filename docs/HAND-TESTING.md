@@ -13,6 +13,31 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### The 1.0 polish pass (unreleased)
+
+- [ ] Open an empty folder: the list says **This folder is empty** with a
+      hint, and right-clicking or dropping files on that spot still works.
+      A folder with only dotfiles says they're hidden; a filter that
+      matches nothing says so.
+- [ ] A wide window in Details: the column headings run to the right edge
+      instead of stopping after the last column, in a dark and a light
+      theme.
+- [ ] Ctrl+= and Ctrl+- in a file list, and Ctrl with the mouse wheel:
+      the text in both sides and the folder tree grows and shrinks, the
+      small icons with it, and columns keep their proportions. Ctrl+0 puts
+      it back. Quit and start again: the size is kept.
+- [ ] Preferences → Appearance: the theme and text size are there, and
+      **Reset Appearance** puts only those two back.
+- [ ] The Settings menu: Preferences…, When Names Are Taken, When
+      Dropping Files and Add Up Folder Sizes Automatically, and nothing
+      else. Folder Tree Options… is still in the tree's right-click menu.
+- [ ] Start once with a new settings file
+      (`cargohatch --separate --config /tmp/fresh.ini`): the window opens
+      with the folder tree showing. Your usual windows are as they were.
+- [ ] A picture that's cut short (copy the first half of a JPEG with
+      `head -c 20000 photo.jpg > broken.jpg`): the viewer pane says it may
+      be damaged, not that the kind can't be shown.
+
 ### NAV-15, NAV-19: eject news you can't miss (unreleased)
 
 - [ ] Eject a USB stick: besides the status bar, a desktop notification

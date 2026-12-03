@@ -32,7 +32,7 @@ private:
     FolderPicker *m_picker;
 };
 
-// Settings → Windows → Paired Folders…
+// Go → Paired Folders → Edit Paired Folders…
 class FolderPairsDialog : public QDialog {
     Q_OBJECT
 
