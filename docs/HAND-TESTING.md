@@ -13,6 +13,14 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### COPY-01: the folder windows say what they're for (unreleased)
+
+- [ ] **Copy To…** (Shift+F5) with one file selected: the window says
+      Copy “name” to: and its button is **Copy**. With several selected,
+      **Move To…** says Move 3 items to: and its button is **Move**.
+- [ ] **Links To…**, **Extract To…** and the folder for the new side say
+      what they're for in the same way.
+
 ### NET-14: network shares (v0.9.0)
 
 - [ ] File → Connect to Server… with a real Windows or Samba share (a NAS):

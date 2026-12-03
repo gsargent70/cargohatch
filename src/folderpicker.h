@@ -41,11 +41,16 @@ public:
                        QWidget *parent = nullptr);
     // The typed path made absolute, with ~ expanded.
     QString folder() const;
+    // Window titles aren't shown everywhere (Omarchy has no title bars), so
+    // the window says in its own words what the folder is for, e.g.
+    // "Copy 3 items to:", and names its button after it.
+    void setPrompt(const QString &prompt, const QString &acceptText = {});
     void setCompletionOptions(const PathCompleter::Options &options) { m_completer->setOptions(options); }
 
 private:
     void validate();
 
+    QLabel *m_prompt;
     QLineEdit *m_path;
     PathCompleter *m_completer;
     QLabel *m_note;

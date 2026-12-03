@@ -117,7 +117,7 @@ QString PortalFolderPicker::pickFolder(QWidget *parent, const QString &title, co
 
 ChooseFolderDialog::ChooseFolderDialog(const QString &title, const QString &start, const QString &base,
                                        FolderPicker *picker, QWidget *parent)
-    : QDialog(parent), m_path(new QLineEdit(this)), m_completer(new PathCompleter(m_path)), m_note(new QLabel(this)), m_picker(picker), m_base(base) {
+    : QDialog(parent), m_prompt(new QLabel(tr("Folder:"), this)), m_path(new QLineEdit(this)), m_completer(new PathCompleter(m_path)), m_note(new QLabel(this)), m_picker(picker), m_base(base) {
     setWindowTitle(title);
     m_path->setText(start);
     m_path->setMinimumWidth(fontMetrics().averageCharWidth() * 50);
@@ -148,12 +148,18 @@ ChooseFolderDialog::ChooseFolderDialog(const QString &title, const QString &star
     // A fixed size, so a window manager rule that sizes new windows (as
     // Omarchy's floating workspaces do) can't stretch the dialog.
     layout->setSizeConstraint(QLayout::SetFixedSize);
-    layout->addWidget(new QLabel(tr("Folder:"), this));
+    layout->addWidget(m_prompt);
     layout->addLayout(row);
     layout->addWidget(m_note);
     layout->addWidget(buttons);
     connect(m_path, &QLineEdit::textChanged, this, &ChooseFolderDialog::validate);
     validate();
+}
+
+void ChooseFolderDialog::setPrompt(const QString &prompt, const QString &acceptText) {
+    m_prompt->setText(prompt);
+    if (!acceptText.isEmpty())
+        m_ok->setText(acceptText);
 }
 
 QString ChooseFolderDialog::folder() const {

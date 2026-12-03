@@ -1307,6 +1307,7 @@ void MainWindow::createActions() {
         const QString start = m_options.dualFolder.isEmpty() ? tab->currentPath()
                                                              : FolderAliases::expand(m_options.dualFolder, QDir::homePath());
         ChooseFolderDialog dialog(tr("Folder for the New Side"), start, tab->currentPath(), folderPicker(), this);
+        dialog.setPrompt(tr("Folder the new side opens in:"));
         dialog.setCompletionOptions(m_options.completionOptions());
         TabOptions options = m_options;
         if (dialog.exec() == QDialog::Accepted && !dialog.folder().isEmpty()) {
@@ -2691,6 +2692,21 @@ OperationRunner *MainWindow::linkSelection(FileOperation::LinkType type, const Q
     return startOperation(operation, source);
 }
 
+namespace {
+
+// What a folder dialog's prompt calls the items: “name” for one (shortened
+// if it's long), "3 items" for more.
+QString itemsForPrompt(const QStringList &paths) {
+    if (paths.size() != 1)
+        return MainWindow::tr("%n items", "", int(paths.size()));
+    QString name = QFileInfo(paths.first()).fileName();
+    if (name.size() > 40)
+        name = name.left(37) + QStringLiteral("…");
+    return QStringLiteral("“%1”").arg(name);
+}
+
+} // namespace
+
 void MainWindow::linkSelectionTo() {
     FolderTab *source = sourceTab();
     if (source->selectedPaths().isEmpty()) {
@@ -2701,6 +2717,7 @@ void MainWindow::linkSelectionTo() {
     ChooseFolderDialog dialog(tr("Make Symbolic Links In"),
                               destination ? destination->currentPath() : source->currentPath(), source->currentPath(),
                               folderPicker(), this);
+    dialog.setPrompt(tr("Make links to %1 in:").arg(itemsForPrompt(source->selectedPaths())), tr("Make Links"));
     dialog.setCompletionOptions(m_options.completionOptions());
     if (dialog.exec() == QDialog::Accepted)
         linkSelection(FileOperation::LinkType::Symbolic, dialog.folder());
@@ -2716,6 +2733,8 @@ void MainWindow::copySelectionTo(bool move, FolderTab *from) {
     ChooseFolderDialog dialog(move ? tr("Move To") : tr("Copy To"),
                               destination ? destination->currentPath() : source->currentPath(), source->currentPath(),
                               folderPicker(), this);
+    const QString what = itemsForPrompt(source->selectedPaths());
+    dialog.setPrompt(move ? tr("Move %1 to:").arg(what) : tr("Copy %1 to:").arg(what), move ? tr("Move") : tr("Copy"));
     dialog.setCompletionOptions(m_options.completionOptions());
     if (dialog.exec() == QDialog::Accepted)
         copySelection(move, dialog.folder(), from);
@@ -3351,6 +3370,7 @@ OperationRunner *MainWindow::extractSelection(ExtractTo where, const QString &ch
             ChooseFolderDialog dialog(tr("Extract To"),
                                       destination && !destination->isInArchive() ? destination->currentPath() : folder,
                                       folder, folderPicker(), this);
+            dialog.setPrompt(tr("Extract to:"), tr("Extract"));
             dialog.setCompletionOptions(m_options.completionOptions());
             if (dialog.exec() != QDialog::Accepted)
                 return nullptr;

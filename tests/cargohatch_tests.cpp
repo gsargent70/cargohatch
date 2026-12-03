@@ -5539,6 +5539,41 @@ private slots:
         QCOMPARE(dialog.folder(), QString("/x"));
     }
 
+    void chooseFolderSaysWhatItsFor()
+    {
+        // No title bars on Omarchy: the window itself says what it's for.
+        QTemporaryDir dir;
+        const QString folder = canonical(dir.path());
+        write(folder + "/a.txt", "a");
+        write(folder + "/b.txt", "b");
+        MainWindow w(folder);
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        auto said = [&](bool move) {
+            QString text;
+            QTimer::singleShot(200, &w, [&] {
+                if (auto *d = qobject_cast<ChooseFolderDialog *>(QApplication::activeModalWidget())) {
+                    QStringList labels;
+                    for (QLabel *l : d->findChildren<QLabel *>())
+                        if (!l->text().isEmpty())
+                            labels << l->text();
+                    for (QPushButton *b : d->findChildren<QPushButton *>())
+                        labels << '[' + b->text() + ']';
+                    text = labels.join(' ');
+                    d->reject();
+                }
+            });
+            w.copySelectionTo(move);
+            return text;
+        };
+        tab->selectNames({"a.txt"});
+        QString text = said(false);
+        QVERIFY2(text.contains(QStringLiteral("Copy “a.txt” to:")) && text.contains("[Copy]"), qPrintable(text));
+        tab->selectNames({"a.txt", "b.txt"});
+        text = said(true);
+        QVERIFY2(text.contains("Move 2 items to:") && text.contains("[Move]"), qPrintable(text));
+    }
+
     // --- LST-08, TREE-01, TREE-03, TREE-04 --------------------------------
 
     void treeListsDrives()
