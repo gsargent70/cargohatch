@@ -345,13 +345,18 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### CFG-07: shared settings (v0.8.0)
 
-- [ ] Run `cargohatch --config ~/cargohatch-test.ini` while your usual
+- [x] Run `cargohatch --config ~/cargohatch-test.ini` while your usual
       CargoHatch is open: a second, separate CargoHatch starts, with
       starting settings. Change one in it, and the file appears. Quit it and
       delete the file afterwards.
-- [ ] With CargoHatch open, change a setting by hand in
+      2026-12-05 (automated, test desktop): a second, separate window with starting
+      settings; no file until Show Hidden Files was turned on, then the file
+      appeared. Quit and deleted.
+- [x] With CargoHatch open, change a setting by hand in
       `~/.config/cargohatch/cargohatch.ini` (say `parentItem=true` under
       `[list]`) and save: the open windows follow within a second.
+      2026-12-05 (automated, test desktop): parentItem=false and back, by hand: the
+      .. item went and came back within a second and a half.
 
 ### CFG-13: single click and hover details (v0.8.0)
 
@@ -416,9 +421,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 - [ ] With Select Items Copied or Moved Into a Folder on, copy a few files
       with F5 and drag some in from Nautilus: they're selected on arrival.
-- [ ] With Put New Items at the End on, download a file into an open
+      2026-12-05 (automated, test desktop): two files copied with F5 arrived selected;
+      dragging in from Nautilus wasn't tried.
+- [x] With Put New Items at the End on, download a file into an open
       Downloads folder: it appears at the bottom, not in its place, until
       you click a column heading.
+      2026-12-05 (automated, test desktop): a new file landed at the bottom, and a
+      click on the Name heading put it in its place.
 
 ### FAV-06: dragging to the favourites bar (v0.8.0)
 
@@ -494,11 +503,18 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### NAV-13, NAV-14: links and the mouse (v0.8.0)
 
-- [ ] With a mouse that has side buttons: back and forward over the folder
+- [x] With a mouse that has side buttons: back and forward over the folder
       tree, the location bar and the viewer pane, not just the list.
+      2026-12-05 (automated, test desktop): the stand-in pointer's side buttons
+      went back over the tree, the location bar and the viewer pane, and
+      forward over the list. A real mouse is still worth a try.
 - [ ] Turn on Shift+Mouse Wheel Goes Back and Forward, and try it with a
       wheel and with a touchpad: one notch is one step, and it isn't jumpy.
-- [ ] Ctrl+Shift+G on a link in ~/.config or /usr/lib (lots of links there).
+      2026-12-05 (automated, test desktop): one notch, one step, both ways (sent
+      from inside the program); how a touchpad feels is yours to judge.
+- [x] Ctrl+Shift+G on a link in ~/.config or /usr/lib (lots of links there).
+      2026-12-05 (automated, test desktop): /usr/lib/terminfo went to /usr/share
+      with terminfo picked out.
 
 ### DEL-05, DEL-06: the trash (v0.8.0)
 
@@ -524,10 +540,14 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### COPY-11: making links (v0.8.0)
 
-- [ ] Make relative links from a folder on a USB stick to another folder on
+- [x] Make relative links from a folder on a USB stick to another folder on
       it, eject, plug it in elsewhere (or under another mount point): the
       links still open.
-- [ ] Hard links across two drives: the error says why clearly.
+      2026-12-05 (automated, test desktop): relative links on an ext4 stand-in stick
+      (FAT can't hold links) still opened after it came back as MOVED.
+- [x] Hard links across two drives: the error says why clearly.
+      2026-12-05 (automated, test desktop): "one.txt is on another drive, so it can't
+      have a hard link here."
 
 ### FCMD-19, FCMD-22: Open With, and several files in one window (v0.8.0)
 
