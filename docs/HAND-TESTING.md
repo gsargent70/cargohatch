@@ -240,8 +240,11 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       2026-12-05 (automated, test desktop): the same "Find Results" tab, with the
       new results. Same-named files from two folders show as "a.jpg" and
       "a (2).jpg".
-- [ ] Drag a member of a collection into another program (an email or an
+- [x] Drag a member of a collection into another program (an email or an
       image editor): it gets the real file.
+      2026-12-05 (automated, test desktop): dropped on a stand-in
+      program, it received ~/Pictures/share/photo1.jpg, the
+      photo itself.
 - [x] A short message (copying names, say) no longer overlaps the item
       count in the status bar.
       2026-12-05 (automated, test desktop): "Copied: a.jpg" takes the count's place
@@ -347,10 +350,12 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       drives or phones are gone into (it should stay quick).
       2026-12-05 (automated, test desktop): the repository, on another drive inside
       the home folder, was left out with it ticked and searched without.
-- [ ] Drag a few results into a folder on the other side, and into another
+- [x] Drag a few results into a folder on the other side, and into another
       program (an email, say).
       2026-12-05 (automated, test desktop): a result dragged onto the other side was
       copied there; into another program not tried.
+      2026-12-05 (automated, test desktop): two results dropped on a
+      stand-in program arrived as both photos' real paths.
 - [x] Ctrl+Enter on a result shows it in its folder; Delete on a result
       moves it to the trash and takes it off the list, while the files in
       the tab stay as they were.
@@ -474,10 +479,12 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### SEL-15, SORT-06: selection and new items (v0.8.0)
 
-- [ ] With Select Items Copied or Moved Into a Folder on, copy a few files
+- [x] With Select Items Copied or Moved Into a Folder on, copy a few files
       with F5 and drag some in from Nautilus: they're selected on arrival.
       2026-12-05 (automated, test desktop): two files copied with F5 arrived selected;
       dragging in from Nautilus wasn't tried.
+      2026-12-05 (automated, test desktop): a folder and two files
+      dragged in from flea (Nautilus is gone) arrived selected.
 - [x] With Put New Items at the End on, download a file into an open
       Downloads folder: it appears at the bottom, not in its place, until
       you click a column heading.
@@ -486,10 +493,17 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### FAV-06: dragging to the favourites bar (v0.8.0)
 
-- [ ] Drag a folder from the list, and one from Nautilus, onto the bar: the
+- [x] Drag a folder from the list, and one from Nautilus, onto the bar: the
       line shows where it'll go, and it lands there.
-- [ ] Drag a button along the bar: it moves, and a click without moving
+      2026-12-05 (automated, test desktop): Music dragged from the list:
+      a line showed between Documents and Pictures and it landed there.
+      Nautilus is gone from this system; a folder dragged from flea (now
+      the desktop's file manager) landed at the end of the bar.
+- [x] Drag a button along the bar: it moves, and a click without moving
       still opens it.
+      2026-12-05 (automated, test desktop): Pictures dragged from third
+      place to first, and kept there after saving; a plain click on
+      Documents opened it.
 
 ### TREE-10: changing folders from the tree (v0.8.0)
 
@@ -768,19 +782,31 @@ The tests only see made-up `gio` output, so these matter most.
 
 ### ARC-15: editing a file inside an archive (v0.7.0)
 
-- [ ] Double-click a text file inside a zip, change it in your editor
+- [x] Double-click a text file inside a zip, change it in your editor
       (Neovim, and a graphical one) and save: the status bar says it was
       saved back into the zip, and the zip has the new text.
       2026-12-05 (automated, test desktop): the private copy saved in place:
       "renamed.txt was saved back into project.zip." and the zip had the
       new text. (Editors themselves couldn't be started from the test
       desktop, so try Neovim and a graphical one.)
+      2026-12-05 (automated, test desktop): Neovim (in foot, set as the
+      default for text inside the test desktop): opened from the zip by
+      a double-click, a line added, :w, and the zip had it. A graphical
+      text editor is still yours to try.
 - [x] Save twice more, quickly: the zip ends with the last version.
       2026-12-05 (automated, test desktop): two saves 0.3 s apart: the zip had the
       second; a save by writing beside and renaming went back too, and the
       zip tested clean.
-- [ ] Do the same with a picture in an image editor, and a document in
+- [x] Do the same with a picture in an image editor, and a document in
       LibreOffice, which save in their own ways.
+      2026-12-05 (automated, test desktop): LibreOffice Writer opened
+      letter.odt from the zip; a line typed and Ctrl+S: the zip had the
+      new text, tested clean, and LibreOffice's lock file stayed out of
+      it. GIMP 3.2.8 aborts at start inside the test desktop (GTK's
+      image loader can't start its sandbox there; LibreOffice was run
+      with its Qt front end for the same reason), so a save made the way
+      GIMP saves (gio save, writing beside and renaming) stood in: the
+      zip had the new picture. GIMP itself is worth one try on yours.
 - [ ] Close the CargoHatch window while the editor is still open, save,
       and check the zip.
       2026-12-05 (automated, test desktop): with only that window, closing it quit
@@ -808,9 +834,17 @@ The tests only see made-up `gio` output, so these matter most.
 
 ### ARC-03: changing archives (v0.7.0)
 
-- [ ] Drag a few files from the desktop's file manager into a zip open in
+- [x] Drag a few files from the desktop's file manager into a zip open in
       CargoHatch, then paste some in with Ctrl+V: they're added, and the
       list shows them.
+      2026-12-05 (automated, test desktop): from flea, nothing could be
+      dropped into an open zip at all: the drop check wanted a real
+      folder. Fixed (with a test): a folder and two files went in,
+      showed and arrived selected; a file pasted with Ctrl+V went in
+      too, and the zip tested clean. Archives that can't be changed
+      still refuse. The status bar no longer calls every archive read
+      only, only those that are. Also fixed: a drag that started over
+      somewhere nothing can go could reuse the last drag's "yes".
 - [x] Rename a file and a folder inside a zip with F2, and delete one. Open
       the zip afterwards in another program (the archive manager, 7-Zip, or
       Windows Explorer): everything else is still there and opens.

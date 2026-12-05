@@ -16,6 +16,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "archives.h"
 #include "fileclipboard.h"
 
 namespace {
@@ -274,6 +275,8 @@ void FileDropTarget::enter(QDropEvent *event) {
     m_devices.clear();
     m_place = {};
     m_folder.clear();
+    // Or, where nothing can be dropped, the last drag's answer would stand.
+    m_allowed = false;
     for (const QString &path : std::as_const(m_paths)) {
         m_parents.insert(QFileInfo(path).path());
         struct stat s;
@@ -296,7 +299,10 @@ void FileDropTarget::leave() {
 FileDrag::Question FileDropTarget::question(const QString &folder) const {
     FileDrag::Question q;
     struct stat s;
-    q.sameDevice = ::stat(QFile::encodeName(folder).constData(), &s) == 0 && m_devices == QSet<quint64>{s.st_dev};
+    // Into an archive is never the same drive: what's dropped is copied in,
+    // not moved, unless asked.
+    q.sameDevice = !Archives::isInside(folder) && ::stat(QFile::encodeName(folder).constData(), &s) == 0 &&
+                   m_devices == QSet<quint64>{s.st_dev};
     q.alreadyThere = m_parents == QSet<QString>{folder};
     q.toTrash = folder == QFileInfo(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) +
                                     "/Trash/files")
@@ -308,9 +314,19 @@ FileDrag::Action FileDropTarget::consider(QDropEvent *event) {
     m_pos = event->position().toPoint();
     const Place place = m_paths.isEmpty() ? Place{} : m_placeAt(m_pos);
     if (place.folder != m_place.folder) {
-        m_folder = QFileInfo(place.folder).canonicalFilePath();
-        m_allowed = !place.folder.isEmpty() && !m_folder.isEmpty() && QFileInfo(m_folder).isDir() &&
-                    ::access(QFile::encodeName(m_folder).constData(), W_OK | X_OK) == 0;
+        QString archive;
+        QString inner;
+        if (Archives::split(place.folder, &archive, &inner)) {
+            // Inside an archive: added to it, if it's a kind that can be
+            // changed.
+            const QString real = QFileInfo(archive).canonicalFilePath();
+            m_folder = real.isEmpty() || inner.isEmpty() ? real : real + '/' + inner;
+            m_allowed = !real.isEmpty() && Archives::canChange(real);
+        } else {
+            m_folder = QFileInfo(place.folder).canonicalFilePath();
+            m_allowed = !place.folder.isEmpty() && !m_folder.isEmpty() && QFileInfo(m_folder).isDir() &&
+                        ::access(QFile::encodeName(m_folder).constData(), W_OK | X_OK) == 0;
+        }
         // Not on itself, or on anything in it.
         for (const QString &path : std::as_const(m_paths))
             if (isUnder(m_folder, path) || place.folder == path)

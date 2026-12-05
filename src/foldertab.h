@@ -438,6 +438,8 @@ private:
     QTimer m_matchTimer;
     FileHandler m_fileHandler;
     bool m_inArchive = false;
+    // In an archive that can't be changed (a rar, say), as the status says.
+    bool m_archiveFixed = false;
     // ARC-11: the archive this tab is in, held so its password is kept,
     // and the one whose password has been asked for on this visit.
     QString m_heldArchive;

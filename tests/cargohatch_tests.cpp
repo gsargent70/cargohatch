@@ -7081,6 +7081,15 @@ private slots:
         QVERIFY(tab->isInArchive());
         QTRY_COMPARE(tab->itemCount(), 2);
         QVERIFY2(tab->statusText().contains("In an archive"), qPrintable(tab->statusText()));
+        // A zip can be changed, so it isn't called read only; a kind that
+        // can't be (tar with bzip2) is.
+        QVERIFY2(!tab->statusText().contains("read only"), qPrintable(tab->statusText()));
+        QVERIFY(makeArchive(dir.path() + "/old.tar.bz2", "ustar", {{"x.txt", "x"}}, "bzip2"));
+        tab->openPath(root + "/old.tar.bz2");
+        QTRY_COMPARE(tab->itemCount(), 1);
+        QVERIFY2(tab->statusText().contains("In an archive, read only"), qPrintable(tab->statusText()));
+        tab->openPath(root + "/photos.zip");
+        QTRY_COMPARE(tab->itemCount(), 2);
         tab->openName("2024");
         QCOMPARE(tab->currentPath(), root + "/photos.zip/2024");
         QTRY_COMPARE(tab->itemCount(), 2);
@@ -7114,13 +7123,52 @@ private slots:
         options.browseArchives = false;
         w.setTabOptions(options);
         QVERIFY(tab->openPath(root));
-        QTRY_COMPARE(tab->itemCount(), 3);
+        QTRY_COMPARE(tab->itemCount(), 4);
         tab->openName("photos.zip");
         QCOMPARE(opened, QStringList({root + "/photos.zip"}));
         QCOMPARE(tab->currentPath(), root);
         options.browseArchives = true;
         w.setTabOptions(options);
         FolderTab::setOpener({});
+    }
+
+    void filesDropIntoAnOpenArchive()
+    {
+        Archives::clearCache();
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QVERIFY(makeArchive(d + "/box.zip", "zip", {{"old.txt", "old"}, {"sub/in.txt", "in"}}));
+        QVERIFY(makeArchive(d + "/fixed.tar.bz2", "ustar", {{"x.txt", "x"}}, "bzip2"));
+        QDir().mkpath(d + "/out");
+        write(d + "/out/new.txt", "new");
+        write(d + "/out/two.txt", "two");
+        MainWindow w(d);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_VERIFY(tab->model()->rowOf("box.zip") >= 0);
+        const QString root = canonical(d);
+        QVERIFY(tab->openPath(root + "/box.zip"));
+        QTRY_COMPARE(tab->itemCount(), 2);
+        // Dropped from another program, they're added, and stay outside too.
+        QWidget *area = tab->fileView()->viewport();
+        const QPoint empty(area->width() / 2, area->height() - 5);
+        QVERIFY(drop(area, empty, {d + "/out/new.txt", d + "/out/two.txt"}));
+        QTRY_COMPARE(namesIn(d + "/box.zip"),
+                     QStringList({"new.txt", "old.txt", "sub/in.txt", "two.txt"}));
+        QVERIFY(QFileInfo::exists(d + "/out/new.txt"));
+        QTRY_COMPARE(tab->itemCount(), 4);
+        // Into a folder inside it.
+        QVERIFY(tab->openPath(root + "/box.zip/sub"));
+        QTRY_COMPARE(tab->itemCount(), 1);
+        QVERIFY(drop(area, empty, {d + "/out/new.txt"}));
+        QTRY_VERIFY(namesIn(d + "/box.zip").contains("sub/new.txt"));
+        // An archive that can't be changed takes nothing.
+        QVERIFY(tab->openPath(root + "/fixed.tar.bz2"));
+        QTRY_VERIFY(tab->model()->rowOf("x.txt") >= 0);
+        QVERIFY(!drop(area, empty, {d + "/out/two.txt"}));
+        QTest::qWait(300);
+        QCOMPARE(namesIn(d + "/fixed.tar.bz2"), QStringList({"x.txt"}));
     }
 
     void archivesExtractInOnePass()

@@ -471,6 +471,7 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     m_path = path;
     QString archive;
     m_inArchive = Archives::split(path, &archive);
+    m_archiveFixed = m_inArchive && !Archives::canChange(archive);
     if (archive != m_heldArchive) {
         if (!m_heldArchive.isEmpty())
             Archives::release(m_heldArchive);
@@ -696,8 +697,10 @@ QString FolderTab::statusText() const {
         text += QStringLiteral("  ·  ") + tr("%n filtered out", "", m_filteredOut);
     if (m_hidden)
         text += QStringLiteral("  ·  ") + tr("%n hidden", "", m_hidden);
-    if (m_inArchive)
+    if (m_archiveFixed)
         text += QStringLiteral("  ·  ") + tr("In an archive, read only");
+    else if (m_inArchive)
+        text += QStringLiteral("  ·  ") + tr("In an archive");
     else if (m_readOnly)
         text += QStringLiteral("  ·  ") + tr("Read only");
     return text;
