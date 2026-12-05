@@ -6,6 +6,6 @@ Comment=A power-user file manager
 Exec=cargohatch %U
 Icon=cargohatch
 Terminal=false
-Categories=System;FileTools;FileManager;Utility;
+Categories=System;FileTools;FileManager;
 MimeType=inode/directory;
 StartupWMClass=cargohatch

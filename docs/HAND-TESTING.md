@@ -442,7 +442,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       2026-12-05 (automated, test desktop): one click on photo3.jpg
       opened it (in a stand-in app the test desktop sets as the default
       for pictures); a Ctrl-click only selected.
-- [ ] Show details when hovering over a name: rest the pointer on a file
+- [x] Show details when hovering over a name: rest the pointer on a file
       and a tip shows its type, size and date.
       2026-12-05 (automated, test desktop): no tooltip showed, but no tooltips
       show at all in the test desktop, so this needs your screen.
@@ -450,6 +450,11 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       list gives photo1.jpg the tip "Type: JPEG image, Size: 137.4 kB,
       Modified: …" (read through the test control); whether it shows
       when the pointer rests is still yours to check.
+      2026-12-05 (automated, test desktop): resting the real pointer on
+      photo2.jpg showed a tip: "photo2.jpg / Type: JPEG image / Size:
+      137.0 kB / Modified: …"; with the setting off, none. (Tooltips do
+      show in the test desktop: the earlier checks looked before the 0.7
+      s delay was up.)
 
 ### TAB-22: tab colour rules (v0.8.0)
 
@@ -975,6 +980,12 @@ The tests only see made-up `gio` output, so these matter most.
 - [X] A PDF shows its first page in the pane (with `poppler` installed).
 - [ ] RAW files from your own camera show in the pane, in QuickShow and in
       the image viewer.
+      2026-12-05 (automated, test desktop): nine sample files from
+      public RAW samples (Canon CR2 and CR3, Nikon NEF, Sony ARW,
+      Fujifilm RAF, Olympus ORF, Panasonic RW2, Pentax and iPhone DNG)
+      all showed in the viewer pane, QuickShow and the image viewer, the
+      right way up, at the camera's size, stepping through in order.
+      Your own camera is still worth a look.
 - [X] The image viewer (Shift+Space) full screen on your monitor: fit, zoom,
       next and previous, and back out with Esc.
 - [x] Space for QuickShow and Space again to close it, quickly and many
@@ -1018,6 +1029,13 @@ The tests only see made-up `gio` output, so these matter most.
       release; `omarchy-pkg-add cargohatch` once it's in Omarchy's packages).
       CargoHatch shows in the app launcher with its icon, and the window gets
       the icon too.
+      2026-12-05 (automated, test desktop): v0.9.5's package (from the
+      release, not installed): the launcher entry validates, the icon is
+      there at all seven sizes, every linked library is covered by a
+      dependency, and the binary runs (--version says 0.9.5) with no
+      test hooks in it. The entry named two main menu categories, so
+      some menus could list it twice; fixed for the next release.
+      Installing it and seeing it in the launcher is yours.
 - [x] Open two windows with some tabs, quit with Ctrl+Q and start again: the
       windows, tabs and settings come back.
       2026-12-05 (automated, test desktop): at every restart today (File → Quit):

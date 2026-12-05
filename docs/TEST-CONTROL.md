@@ -134,7 +134,10 @@ tools/testservers stop /tmp/ch-srv
   "click"` moves and clicks, here a double click at a place in the window
   as `testctl` gives it. Press, a few moves and release make a drag, so
   drag and drop between programs can be tried. Both only reach the
-  programs inside.
+  programs inside. The pointer's commands, its "sleep"s included, carry
+  on after `testdesk pointer` returns, so wait in the script before
+  looking for what they cause: a tooltip needs 0.7 s of rest after the
+  last move.
 - Drives already plugged in are still listed, but show as empty and
   read-only inside, so nothing on them can change (Empty Trash also
   empties each drive's own trash). Stand-in sticks plugged in later
