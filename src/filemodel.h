@@ -214,6 +214,12 @@ private:
     QFileSystemWatcher m_watcher;
     // What's watched: the folder, or the archive file it's inside.
     QString m_watched;
+    // Files written in place (saved over, appended to): the watcher above
+    // only hears of files added, removed or renamed. Linux's inotify, for
+    // a file in the folder closed after writing.
+    int m_inotify = -1;
+    int m_writeWatch = -1;
+    class QSocketNotifier *m_inotifyNotifier = nullptr;
     QString m_error;
     // Inside a compressed tar, each picture would mean reading the archive
     // from the start, so there are no thumbnails.

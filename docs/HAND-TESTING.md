@@ -117,13 +117,27 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### VIEW-10: thumbnails from the shared cache (v0.9.0)
 
-- [ ] Ctrl+6 in a big Pictures folder: the first time builds them, the next
+- [x] Ctrl+6 in a big Pictures folder: the first time builds them, the next
       time (even after a restart) they appear at once.
-- [ ] A folder of videos and one of PDFs show thumbnails (ffmpegthumbnailer
+      2026-12-05 (automated, test desktop): 60 pictures: made in 0.3 s; after a
+      restart they were there within 0.4 s, from the cache (it didn't grow).
+- [x] A folder of videos and one of PDFs show thumbnails (ffmpegthumbnailer
       and evince or papers are installed here).
+      2026-12-05 (automated, test desktop): neither did: thumbnailer files were
+      read as INI, where ; starts a comment, so only the first type on each
+      line counted (video/3gpp, a comic-book type). Fixed, with a test: an
+      MP4 then got its thumbnail, and a PDF did in a copy outside the test
+      desktop (Evince's thumbnailer can't run inside it).
 - [ ] Thumbnails made in CargoHatch show in another program's file chooser,
       and the other way round.
-- [ ] Edit a picture and save it: its thumbnail changes.
+      2026-12-05 (automated, test desktop): not shown: Nautilus makes no
+      thumbnails inside the test desktop.
+- [x] Edit a picture and save it: its thumbnail changes.
+      2026-12-05 (automated, test desktop): saved by writing a new file and renaming
+      it, yes; rewritten in place (ffmpeg, the shell, many editors), no, and
+      the list's size and date didn't change either: the folder watch
+      hears only of files added, removed or renamed. Fixed with a watch for
+      files closed after writing (with a test); then it changed.
 
 ### COPY-07, LST-13: jobs taking turns, and the jobs bar (v0.9.0)
 

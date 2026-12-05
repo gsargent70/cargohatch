@@ -14,7 +14,6 @@
 #include <QMimeDatabase>
 #include <QMutex>
 #include <QProcess>
-#include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 
@@ -115,6 +114,28 @@ QStringList thumbnailerFolders() {
     return folders;
 }
 
+// The keys and values in one group of a desktop-entry file.
+QHash<QString, QString> readEntry(const QString &path, const QString &group) {
+    QHash<QString, QString> values;
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
+        return values;
+    bool inGroup = false;
+    while (!file.atEnd()) {
+        const QString line = QString::fromUtf8(file.readLine()).trimmed();
+        if (line.isEmpty() || line.startsWith('#'))
+            continue;
+        if (line.startsWith('[')) {
+            inGroup = line == '[' + group + ']';
+            continue;
+        }
+        const int equals = int(line.indexOf('='));
+        if (inGroup && equals > 0)
+            values.insert(line.left(equals).trimmed(), line.mid(equals + 1).trimmed());
+    }
+    return values;
+}
+
 // Reads the thumbnailers once; the first one for a type wins.
 void loadThumbnailers() {
     if (s_loaded)
@@ -123,14 +144,12 @@ void loadThumbnailers() {
     for (const QString &folder : thumbnailerFolders()) {
         QDirIterator it(folder, {QStringLiteral("*.thumbnailer")}, QDir::Files);
         while (it.hasNext()) {
-            QSettings file(it.next(), QSettings::IniFormat);
-            file.beginGroup(QStringLiteral("Thumbnailer Entry"));
-            const QString tryExec = file.value("TryExec").toString();
-            const QString exec = file.value("Exec").toString();
-            // QSettings reads "a;b" as a list.
-            QStringList types = file.value("MimeType").toStringList();
-            if (types.size() == 1)
-                types = types.first().split(';');
+            // A desktop entry, not an INI file: QSettings takes ; for the
+            // start of a comment, which left only the first of the types.
+            const QHash<QString, QString> entry = readEntry(it.next(), QStringLiteral("Thumbnailer Entry"));
+            const QString tryExec = entry.value(QStringLiteral("TryExec"));
+            const QString exec = entry.value(QStringLiteral("Exec"));
+            const QStringList types = entry.value(QStringLiteral("MimeType")).split(';');
             if (exec.isEmpty() || (!tryExec.isEmpty() && QStandardPaths::findExecutable(tryExec).isEmpty() &&
                                    !QFileInfo(tryExec).isExecutable()))
                 continue;

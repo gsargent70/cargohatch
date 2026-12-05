@@ -10629,6 +10629,24 @@ private slots:
 
     // --- Jobs taking turns, and the jobs bar (COPY-07, LST-13) ------------
 
+    void filesWrittenInPlaceShowTheirNewSize()
+    {
+        // Saved over in place (not written beside and renamed), a file's new
+        // size and date showed only when the folder was read again.
+        QTemporaryDir dir;
+        write(dir.path() + "/log.txt", "a");
+        FileModel model;
+        model.setFolder(dir.path());
+        QTRY_COMPARE(model.rowCount(), 1);
+        const int row = model.rowOf("log.txt");
+        QCOMPARE(model.entry(row).size, qint64(1));
+        QFile file(dir.path() + "/log.txt");
+        QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Append));
+        file.write("bcdef");
+        file.close();
+        QTRY_COMPARE(model.entry(model.rowOf("log.txt")).size, qint64(6));
+    }
+
     void utilityPanelComesBackAtItsHeight()
     {
         // LST-11: a panel taller than half the window came back short.
@@ -10809,9 +10827,13 @@ private slots:
                                "case \"$1\" in *bad*) exit 1;; esac\ncp \"" + QFile::encodeName(made2) + "\" \"$2\"\n");
         QFile::setPermissions(d + "/thumb.sh", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         write(d + "/thumbnailers/test.thumbnailer",
-              "[Thumbnailer Entry]\nExec=" + QFile::encodeName(d) + "/thumb.sh %i %o %s\nMimeType=text/x-cargohatch-test;\n");
+              "[Thumbnailer Entry]\nTryExec=sh\nExec=" + QFile::encodeName(d) + "/thumb.sh %i %o %s\n"
+              "MimeType=video/x-first;text/x-cargohatch-test;video/x-last;\n");
         Thumbnails::setThumbnailerFolders({d + "/thumbnailers"});
+        // Every type on the line, not only the first: real thumbnailers list
+        // dozens, and only video/3gpp's and comic books' once got them.
         QVERIFY(Thumbnails::canMake("text/x-cargohatch-test"));
+        QVERIFY(Thumbnails::canMake("video/x-last"));
         QVERIFY(!Thumbnails::canMake("text/x-something-else"));
         write(d + "/good.dat", "g");
         write(d + "/bad.dat", "b");

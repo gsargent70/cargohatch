@@ -13,6 +13,7 @@
 #include <QMimeDatabase>
 #include <QPainter>
 #include <QPointer>
+#include <QSocketNotifier>
 #include <QThread>
 #include <QThreadPool>
 #include <QtConcurrent/QtConcurrentRun>
@@ -27,6 +28,7 @@
 #include <dirent.h>
 #include <grp.h>
 #include <pwd.h>
+#include <sys/inotify.h>
 #include <unistd.h>
 
 namespace {
@@ -121,6 +123,18 @@ FileModel::FileModel(QObject *parent) : QAbstractTableModel(parent) {
             m_refreshTimer.start();
     };
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, changed);
+    m_inotify = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    if (m_inotify >= 0) {
+        m_inotifyNotifier = new QSocketNotifier(m_inotify, QSocketNotifier::Read, this);
+        connect(m_inotifyNotifier, &QSocketNotifier::activated, this, [this, changed] {
+            char buffer[4096];
+            bool any = false;
+            while (::read(m_inotify, buffer, sizeof buffer) > 0)
+                any = true;
+            if (any)
+                changed();
+        });
+    }
     // An archive being shown: saving it again often replaces the file, so
     // it's watched again each time.
     connect(&m_watcher, &QFileSystemWatcher::fileChanged, this, [this, changed](const QString &path) {
@@ -279,6 +293,15 @@ void FileModel::setFolder(const QString &path) {
     m_noThumbnails = !archive.isEmpty() && QMimeDatabase().mimeTypeForFile(archive).name().contains("tar");
     if (!m_watched.isEmpty())
         m_watcher.addPath(m_watched);
+    if (m_inotify >= 0) {
+        if (m_writeWatch >= 0)
+            inotify_rm_watch(m_inotify, m_writeWatch);
+        m_writeWatch = -1;
+        // A folder on the disk, not inside an archive (whose file the
+        // watcher above already follows).
+        if (archive.isEmpty() && !path.isEmpty())
+            m_writeWatch = inotify_add_watch(m_inotify, QFile::encodeName(path).constData(), IN_CLOSE_WRITE);
+    }
     startRead(false);
 }
 
@@ -417,6 +440,8 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
 
 
 FileModel::~FileModel() {
+    if (m_inotify >= 0)
+        ::close(m_inotify);
     *m_sizeCancel = true;
     liveModels().remove(this);
 }
