@@ -26,8 +26,11 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       matches nothing says so.
       2026-12-04 (automated): all three messages read right, and a right-click on
       the message gives the folder's menu.
-- [ ] Drop files from Nautilus onto an empty folder's message: they land
+- [x] Drop files from Nautilus onto an empty folder's message: they land
       in the folder.
+      2026-12-05 (automated, test desktop): dragged from Nautilus onto the message with
+      the pointer: the status bar said "Copy dragme.txt to Documents" and it
+      landed (copied, as drags from other programs are).
 - [x] A wide window in Details: the column headings run to the right edge
       instead of stopping after the last column, in a dark and a light
       theme.
@@ -114,14 +117,24 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### FCMD-15, FCMD-16: undo and the log (v0.9.0)
 
-- [ ] Copy a folder to the other side, Ctrl+Z: it goes to the trash (look in
+- [x] Copy a folder to the other side, Ctrl+Z: it goes to the trash (look in
       Go → Trash…); Ctrl+Shift+Z: it's back.
-- [ ] Move some files to a USB stick, Ctrl+Z: they come back, and are
+      2026-12-05 (automated, test desktop): Ctrl+Z put the copy in the trash, but
+      Ctrl+Shift+Z did nothing: Redo had the same key twice, which Qt
+      treats as ambiguous. Fixed, with a test that no key does two things.
+- [x] Move some files to a USB stick, Ctrl+Z: they come back, and are
       picked out in the tab.
-- [ ] Delete to the trash, then Ctrl+Z; delete for good (Shift+Delete), and
+      2026-12-05 (automated, test desktop): two files to a stand-in stick and back,
+      both selected.
+- [x] Delete to the trash, then Ctrl+Z; delete for good (Shift+Delete), and
       the Edit menu says Can't Undo Delete.
-- [ ] Edit → Operations Log after a while of normal use: what's listed
+      2026-12-05 (automated, test desktop): as described. The question for one file
+      said "They won't go to the trash"; it now says "It".
+- [x] Edit → Operations Log after a while of normal use: what's listed
       matches what you did, and still shows after restarting.
+      2026-12-05 (automated, test desktop): six operations, undone ones marked, the
+      same after a restart. "What" says only "Copy" or "Delete", not which
+      files (an idea in the feature list).
 
 ### COPY-10: when copying goes wrong (v0.9.0)
 

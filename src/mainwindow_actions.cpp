@@ -97,7 +97,14 @@
 void MainWindow::createActions() {
     auto action = [this](QMenu *menu, std::initializer_list<QKeySequence> keys, auto slot) {
         auto *a = new QAction(this);
-        a->setShortcuts(QList<QKeySequence>(keys));
+        // A standard key can be the same as one given beside it (Redo is
+        // Ctrl+Shift+Z on most desktops); listed twice, Qt finds the key
+        // ambiguous and does nothing.
+        QList<QKeySequence> unique;
+        for (const QKeySequence &key : keys)
+            if (!key.isEmpty() && !unique.contains(key))
+                unique << key;
+        a->setShortcuts(unique);
         a->setShortcutContext(Qt::WindowShortcut);
         connect(a, &QAction::triggered, this, slot);
         if (menu)

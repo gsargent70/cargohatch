@@ -15,6 +15,8 @@ settings, keys or trash, and keys typed into it can only land in it.
                                             move and click the pointer; movein is
                                             inside the window whose title has TITLE
   tools/testdesk keys DIR -- WTYPE-ARGS...  type, as wtype does (e.g. -M ctrl l -m ctrl)
+  tools/testdesk focus DIR TITLE            give the window whose title matches
+                                            TITLE (a regular expression) the focus
   tools/testdesk shot DIR FILE.png          a picture of the whole test screen
   tools/testdesk notifications DIR          desktop notifications sent so far
   tools/testdesk stop DIR
@@ -276,7 +278,7 @@ def start(base, size, servers):
     if repo_inside:
         setup += f'mount --bind "{REPO}" "{repo_inside}"\nmount -o remount,bind,ro "{repo_inside}"\n'
     setup += (f'mount --rbind "{home}" "{HOME}"\n'
-              f'exec unshare --user --map-user={uid} --map-group={gid} --mount --keep-caps '
+              f'exec unshare --user --map-user={uid} --map-group={gid} --mount --propagation unchanged --keep-caps '
               f'setpriv --inh-caps=-all,+sys_admin --ambient-caps=-all,+sys_admin '
               f'env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK -u HYPRLAND_INSTANCE_SIGNATURE '
               f'-u DBUS_SESSION_BUS_ADDRESS -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME '
@@ -368,6 +370,13 @@ def main():
             for command in lines:
                 fifo.write(command + "\n")
         time.sleep(0.05 * len(rest) + 0.2)
+    elif what == "focus":
+        # As a person clicking on it would: Wayland doesn't let a program
+        # take the focus by itself.
+        title = " ".join(rest).replace('"', '\\"')
+        reply = ask(base, {"do": "run", "argv": ["swaymsg", f'[title="{title}"] focus']})
+        if not reply["ok"] or reply["rc"]:
+            fail(reply.get("error") or reply["stdout"] + reply["stderr"])
     elif what == "keys":
         if rest[:1] == ["--"]:
             rest = rest[1:]
@@ -387,7 +396,7 @@ def main():
     elif what == "stop":
         ask(base, {"do": "stop"})
         pid = int(open(os.path.join(base, "pid")).read())
-        for _ in range(50):
+        for _ in range(200):
             try:
                 os.kill(pid, 0)
             except ProcessLookupError:

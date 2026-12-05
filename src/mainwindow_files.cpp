@@ -313,7 +313,9 @@ bool MainWindow::confirmRemoval(const QStringList &paths, bool permanently) {
         QMessageBox box(permanently ? QMessageBox::Warning : QMessageBox::Question,
                         permanently ? tr("Delete Permanently") : tr("Move to Trash"), what, QMessageBox::Cancel, this);
         if (permanently)
-            box.setInformativeText(tr("They won't go to the trash, and this can't be undone."));
+            box.setInformativeText(paths.size() == 1
+                                       ? tr("It won't go to the trash, and this can't be undone.")
+                                       : tr("They won't go to the trash, and this can't be undone."));
         QPushButton *remove = box.addButton(permanently ? tr("Delete") : tr("Move to Trash"),
                                             permanently ? QMessageBox::DestructiveRole : QMessageBox::AcceptRole);
         box.setDefaultButton(permanently ? qobject_cast<QPushButton *>(box.button(QMessageBox::Cancel)) : remove);

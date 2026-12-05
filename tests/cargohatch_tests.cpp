@@ -9277,6 +9277,24 @@ private slots:
         }
     }
 
+    void everyKeyDoesOneThing()
+    {
+        QTemporaryDir dir;
+        MainWindow w(canonical(dir.path()));
+        QHash<QKeySequence, QStringList> owners;
+        for (QAction *action : w.findChildren<QAction *>()) {
+            if (action->shortcutContext() == Qt::WidgetShortcut)
+                continue;
+            for (const QKeySequence &key : action->shortcuts())
+                owners[key] << (action->text().isEmpty() ? action->objectName() : action->text());
+        }
+        // Redo's standard key is Ctrl+Shift+Z on many desktops, where it was
+        // listed twice and so did nothing.
+        QVERIFY(owners.contains(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Z)));
+        for (auto it = owners.cbegin(); it != owners.cend(); ++it)
+            QVERIFY2(it.value().size() == 1, qPrintable(it.key().toString() + ": " + it.value().join(", ")));
+    }
+
     void testControlSeesAndDrivesTheWindow()
     {
         auto run = [](const QString &line) { return QJsonDocument::fromJson(TestControl::run(line)).object(); };

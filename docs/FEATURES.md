@@ -24,10 +24,11 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
-Empty: every idea so far has been sorted into its section. The next new one is IDEA-33.
+The next new one is IDEA-34.
 
 | ID | Idea | Notes |
 |---|---|---|
+| IDEA-33 | The operations log names what each operation was on ("Copy project to out", "Delete move2.txt"), not only "Copy" or "Delete" | Seen in the hand checks 2026-12-05 |
 
 ---
 
@@ -532,7 +533,7 @@ Agreed 2026-12-02. Version 1.0 means CargoHatch is safe and complete enough to b
 - [x] **Quick pictures** (done): VIEW-10 (the freedesktop thumbnail cache, shared with other file managers).
 - [x] **Network shares** (done): NET-14 (smb://, sftp:// and nfs:// through the desktop's own connections).
 - [ ] **Tried by hand**: everything under "To test" in [HAND-TESTING.md](HAND-TESTING.md) checked on a real desktop, with CLIP-07 (the clipboard against other file managers).
-- [ ] **A polish pass** (under way, 2026-12-03): a review as a first-time user (first start, the everyday jobs, settings, failures and recovering from them), tidying what it finds. Done in v0.9.5: the main window's code split into four files (94d7d68), and the file operations and folder tab split too (d2068e5); empty lists say why, the column headings reach the edge, and a damaged picture is called that (b9b73f1); new windows show the folder tree (e32627a); the text size (VIEW-16, 8157a27); the Settings menu kept to the choices changed most (cc6efb4). Since: a picture whose data can't be decoded is called damaged too, not given Qt's own words, found by the test-control build (CFG-21).
+- [ ] **A polish pass** (under way, 2026-12-03): a review as a first-time user (first start, the everyday jobs, settings, failures and recovering from them), tidying what it finds. Done in v0.9.5: the main window's code split into four files (94d7d68), and the file operations and folder tab split too (d2068e5); empty lists say why, the column headings reach the edge, and a damaged picture is called that (b9b73f1); new windows show the folder tree (e32627a); the text size (VIEW-16, 8157a27); the Settings menu kept to the choices changed most (cc6efb4). Since: a picture whose data can't be decoded is called damaged too, not given Qt's own words, found by the test-control build (CFG-21); Redo by keyboard (Ctrl+Shift+Z) did nothing, as the key was listed twice, found in the test desktop (CFG-22); the delete question says "It" for one item.
 
 **Good to have**
 
