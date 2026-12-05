@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Talk to a CargoHatch test-control build (docs/TEST-CONTROL.md).
+
+  tools/testctl [-s SOCKET] [--json] COMMAND [ARGS...]   one command
+  tools/testctl [-s SOCKET] [--json] -                   commands from stdin
+
+The socket defaults to $CARGOHATCH_CONTROL. Exits 1 if a command fails.
+"""
+import json
+import os
+import socket
+import sys
+
+
+def quote(word):
+    """Quotes a word the way the program splits commands (double quotes;
+    a quote inside is written three times)."""
+    if word and not any(c in word for c in ' "\t'):
+        return word
+    return '"' + word.replace('"', '"""') + '"'
+
+
+def show(reply, raw):
+    if raw:
+        print(json.dumps(reply, ensure_ascii=False))
+        return
+    if not reply.get("ok", False):
+        print("error:", reply.get("error"))
+        return
+    if "widgets" in reply:
+        for w in reply["widgets"]:
+            extras = []
+            for key in ("name", "text", "placeholder", "checked", "enabled", "focus",
+                        "tabs", "current", "menus", "choices", "value", "rows", "tip"):
+                if key in w:
+                    value = w[key]
+                    if isinstance(value, str):
+                        value = value.replace("\n", "⏎")[:120]
+                    extras.append(f"{key}={json.dumps(value, ensure_ascii=False)}")
+            x, y, wd, ht = w["rect"]
+            print(f"{'  ' * w['depth']}{w['class']} {w['id']} {x},{y} {wd}x{ht} {' '.join(extras)}")
+    elif "items" in reply:
+        cols = " | ".join(f"{c['title']}" + (f" ({c['width']})" if "width" in c else "")
+                          for c in reply["columns"])
+        print(f"{reply['class']} {reply['id']} columns: {cols}")
+        for item in reply["items"]:
+            marks = ("S" if item.get("selected") else " ") + ("C" if item.get("current") else " ")
+            where = " @%d,%d" % tuple(item["rect"][:2]) if "rect" in item else ""
+            print(f"{marks} {'  ' * item.get('depth', 0)}{' | '.join(item['text'])}{where}")
+    elif "actions" in reply:
+        for a in reply["actions"]:
+            flags = []
+            if "keys" in a:
+                flags.append(a["keys"])
+            if a.get("enabled") is False:
+                flags.append("disabled")
+            if "checked" in a:
+                flags.append("[x]" if a["checked"] else "[ ]")
+            print(a["path"] + ("   " + "  ".join(flags) if flags else ""))
+    elif "windows" in reply:
+        for w in reply["windows"]:
+            flags = [k for k in ("active", "modal", "popup") if w.get(k)]
+            print(f"{w['class']} {w['id']} \"{w['title']}\" {w['size'][0]}x{w['size'][1]} {' '.join(flags)}")
+        if "focus" in reply:
+            print("focus:", reply["focus"])
+    elif "log" in reply:
+        print("\n".join(reply["log"]))
+    else:
+        rest = {k: v for k, v in reply.items() if k != "ok"}
+        print(json.dumps(rest, ensure_ascii=False) if rest else "ok")
+
+
+def main():
+    args = sys.argv[1:]
+    path = os.environ.get("CARGOHATCH_CONTROL", "")
+    raw = False
+    while args and args[0] in ("-s", "--json"):
+        if args[0] == "-s":
+            path = args[1]
+            args = args[2:]
+        else:
+            raw = True
+            args = args[1:]
+    if not args or not path:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    lines = sys.stdin.read().splitlines() if args == ["-"] else [" ".join(quote(a) for a in args)]
+    conn = socket.socket(socket.AF_UNIX)
+    conn.connect(path)
+    stream = conn.makefile("rwb")
+    failed = False
+    for line in lines:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        stream.write(line.encode() + b"\n")
+        stream.flush()
+        reply = json.loads(stream.readline())
+        if len(lines) > 1:
+            print("$", line)
+        show(reply, raw)
+        failed |= not reply.get("ok", False)
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -133,3 +133,12 @@ SOURCES += \
     src/translator.cpp
 
 RESOURCES += src/resources.qrc
+
+# The test-control channel (docs/TEST-CONTROL.md): only in builds made with
+# `bin/build --test-control`, never in the package.
+testcontrol {
+    QT += testlib network
+    DEFINES += CARGOHATCH_TEST_CONTROL
+    HEADERS += src/testcontrol.h
+    SOURCES += src/testcontrol.cpp
+}

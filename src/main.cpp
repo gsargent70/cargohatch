@@ -22,12 +22,22 @@
 #include "taboptions.h"
 #include "theme.h"
 #include "translator.h"
+#ifdef CARGOHATCH_TEST_CONTROL
+#include "testcontrol.h"
+#endif
 
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName("cargohatch");
     app.setApplicationDisplayName("CargoHatch");
     app.setApplicationVersion("0.9.5");
+#ifdef CARGOHATCH_TEST_CONTROL
+    // Marked, so a test copy is never taken for the real one.
+    app.setApplicationDisplayName("CargoHatch (test control)");
+    if (qEnvironmentVariableIsSet("CARGOHATCH_CONTROL") &&
+        !TestControl::start(qEnvironmentVariable("CARGOHATCH_CONTROL")))
+        return 1;
+#endif
 
     // Matches the window to cargohatch.desktop, so the compositor (Wayland
     // app_id) and the launcher pick up the installed icon.

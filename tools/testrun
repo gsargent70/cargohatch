@@ -1,0 +1,48 @@
+#!/bin/sh
+# Runs the test-control build (bin/build --test-control) in a folder of its
+# own, so the real settings, trash, history, cache and thumbnails are never
+# touched (docs/TEST-CONTROL.md).
+#
+#   tools/testrun DIR [--wayland] [ARGS...]   start; prints the PID
+#   tools/testrun --stop DIR                  stop that copy (by its PID)
+#
+# DIR gets config/, data/, cache/, state/, cargohatch.ini, control.sock,
+# log and pid. Without --wayland it runs offscreen: nothing shows on the
+# desktop, and windows are seen with testctl's grab.
+set -eu
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+
+if [ "${1:-}" = "--stop" ]; then
+    DIR="$(realpath "$2")"
+    PID="$(cat "$DIR/pid")"
+    # Only our own copy: its environment names this folder's socket.
+    if tr '\0' '\n' < "/proc/$PID/environ" 2>/dev/null | grep -qx "CARGOHATCH_CONTROL=$DIR/control.sock"; then
+        kill "$PID"
+        echo "Stopped $PID"
+    else
+        echo "Process $PID isn't the test copy in $DIR; left alone." >&2
+        exit 1
+    fi
+    exit 0
+fi
+
+DIR="$(mkdir -p "$1" && realpath "$1")"
+shift
+PLATFORM=offscreen
+if [ "${1:-}" = "--wayland" ]; then
+    PLATFORM=wayland
+    shift
+fi
+mkdir -p "$DIR/config" "$DIR/data" "$DIR/cache" "$DIR/state"
+rm -f "$DIR/control.sock"
+XDG_CONFIG_HOME="$DIR/config" XDG_DATA_HOME="$DIR/data" XDG_CACHE_HOME="$DIR/cache" \
+XDG_STATE_HOME="$DIR/state" CARGOHATCH_CONTROL="$DIR/control.sock" \
+QT_QPA_PLATFORM="$PLATFORM" QT_FORCE_STDERR_LOGGING=1 NO_AT_BRIDGE=1 \
+    "$ROOT/build/tc/cargohatch" --separate --config "$DIR/cargohatch.ini" "$@" > "$DIR/log" 2>&1 &
+echo $! > "$DIR/pid"
+for _ in $(seq 100); do
+    [ -S "$DIR/control.sock" ] && break
+    sleep 0.1
+done
+[ -S "$DIR/control.sock" ] || { echo "It didn't start; see $DIR/log" >&2; exit 1; }
+cat "$DIR/pid"

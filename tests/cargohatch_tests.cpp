@@ -136,8 +136,12 @@
 #include "batchrename.h"
 #include "renamedialog.h"
 #include "viewerpane.h"
+#include "testcontrol.h"
 #include <QPainter>
 #include <QPdfWriter>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 using Role = FileDisplay::Role;
 
@@ -289,6 +293,8 @@ class CargoHatchTests : public QObject {
 private slots:
     void initTestCase()
     {
+        // As main() names it, for window titles.
+        QApplication::setApplicationDisplayName(QStringLiteral("CargoHatch"));
         // Folders visited are never recorded in the real history.
         QVERIFY(m_state.isValid());
         FolderHistory::setFile(m_state.filePath("folders.json"));
@@ -9269,6 +9275,54 @@ private slots:
             QApplication::sendEvent(viewport, &wheel);
             QCOMPARE(w->tabOptions().textSize, 110);
         }
+    }
+
+    void testControlSeesAndDrivesTheWindow()
+    {
+        auto run = [](const QString &line) { return QJsonDocument::fromJson(TestControl::run(line)).object(); };
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        write(base + "/one.txt", "1");
+        write(base + "/two words.txt", "2");
+        QSettings settings(base + "/c.conf", QSettings::IniFormat);
+        ListerManager manager(&settings);
+        MainWindow *w = manager.openDefault(base);
+        w->show();
+        QVERIFY(QTest::qWaitForWindowActive(w));
+        QTRY_COMPARE(w->activeTab()->detailsView()->model()->rowCount(w->activeTab()->detailsView()->rootIndex()), 2);
+
+        // What's shown: the windows, the rows of the list and the menus.
+        const QJsonObject windows = run("windows");
+        QVERIFY(windows["ok"].toBool());
+        QCOMPARE(windows["windows"].toArray().first().toObject()["class"].toString(), QString("MainWindow"));
+        const QJsonObject items = run("items #fileDetails");
+        QCOMPARE(items["columns"].toArray().first().toObject()["title"].toString(), QString("Name"));
+        QStringList names;
+        for (const QJsonValue item : items["items"].toArray())
+            names << item.toObject()["text"].toArray().first().toString();
+        QCOMPARE(names, QStringList({"one.txt", "two words.txt"}));
+        QStringList paths;
+        for (const QJsonValue action : run("actions")["actions"].toArray())
+            paths << action.toObject()["path"].toString();
+        QVERIFY(paths.contains("View/Bigger Text"));
+        QVERIFY(run("widgets main")["widgets"].toArray().size() > 10);
+
+        // Commands and keys are queued, then happen.
+        QVERIFY(run("trigger \"View/Bigger Text\"")["queued"].toBool());
+        QTRY_COMPARE(w->tabOptions().textSize, 110);
+        QVERIFY(run("key Ctrl+0 #fileDetails")["ok"].toBool());
+        QTRY_COMPARE(w->tabOptions().textSize, 100);
+        QVERIFY(run("clickitem #fileDetails \"two words.txt\"")["ok"].toBool());
+        QTRY_COMPARE(w->activeTab()->selectedPaths(), QStringList({base + "/two words.txt"}));
+
+        // Grabs come from the program itself.
+        QVERIFY(run("grab " + base + "/shot.png main")["ok"].toBool());
+        QVERIFY(!QImage(base + "/shot.png").isNull());
+
+        // Mistakes are answered, not ignored.
+        QVERIFY(!run("trigger \"View/No Such Thing\"")["ok"].toBool());
+        QVERIFY(!run("key F2 #nothing")["ok"].toBool());
+        QVERIFY(!run("frobnicate")["ok"].toBool());
     }
 
     void emptyListSaysWhy()

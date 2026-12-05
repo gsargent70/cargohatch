@@ -7,6 +7,11 @@ between programs, the desktop's own windows (folder chooser, terminal), real
 drives, USB sticks and network shares, camera files and videos, or how things
 look and feel under Omarchy and Hyprland.
 
+Some items can also be run by script with the test-control build
+([TEST-CONTROL.md](TEST-CONTROL.md)). An item ticked that way says
+"(automated)" with the date and what was checked; one a person has tried
+says so too, since some things only a person can judge.
+
 Each feature's change adds its items here. Tick an item once it's been tried,
 with the date and what happened, and move it to **Done** in the next change.
 Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).

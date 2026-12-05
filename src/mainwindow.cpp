@@ -1890,7 +1890,7 @@ QString MainWindow::windowTitleFor(const FolderTab *source) const {
     QStringList parts;
     if (m_options.titleShowsLayout && !m_layoutName.isEmpty())
         parts << m_layoutName;
-    parts << folder << QStringLiteral("CargoHatch");
+    parts << folder << QApplication::applicationDisplayName();
     return parts.join(QStringLiteral(" — "));
 }
 

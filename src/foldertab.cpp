@@ -99,6 +99,10 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     // expansion (that is the separate expandable-folders feature). Sorting
     // is done here rather than by the view, so a heading click can pick the
     // column's natural direction.
+    // Names for scripts and the test-control channel.
+    m_details->setObjectName(QStringLiteral("fileDetails"));
+    m_icons->setObjectName(QStringLiteral("fileIcons"));
+    m_breadcrumb->setObjectName(QStringLiteral("location"));
     m_details->setModel(m_proxy);
     m_details->setItemDelegate(m_detailsDelegate);
     m_details->setRootIsDecorated(false);

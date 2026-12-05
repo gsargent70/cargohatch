@@ -252,6 +252,7 @@ FolderTree::FolderTree(QWidget *parent)
       m_header(new QWidget(this)),
       m_title(new QLabel(m_header)),
       m_close(new QToolButton(m_header)) {
+    m_view->setObjectName(QStringLiteral("folderTree"));
     m_view->setModel(m_model);
     m_close->setAutoRaise(true);
     m_close->setFocusPolicy(Qt::NoFocus);

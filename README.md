@@ -174,6 +174,11 @@ bin/test             # runs the Qt Test suite, offscreen
 bin/screenshot       # retakes docs/screenshot.png from made-up files
 ```
 
+For trying the real program by script, `bin/build --test-control` builds a
+separate copy with a control channel, and `tools/testrun` and
+`tools/testctl` start and drive it in folders of its own; see
+[docs/TEST-CONTROL.md](docs/TEST-CONTROL.md).
+
 CargoHatch is written in C++17 with Qt 6 Widgets and built with qmake.
 
 ## Keys

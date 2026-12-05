@@ -1,11 +1,21 @@
 #!/bin/sh
+# bin/build: the program, in build/cargohatch.
+# bin/build --test-control: a copy with the test-control channel
+# (docs/TEST-CONTROL.md), in build/tc/cargohatch, kept apart so the
+# normal build never has it.
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
-mkdir -p "$ROOT/build"
-cd "$ROOT/build"
+OUT="$ROOT/build"
+CONFIG=""
+if [ "${1:-}" = "--test-control" ]; then
+    OUT="$ROOT/build/tc"
+    CONFIG="CONFIG+=testcontrol"
+fi
+mkdir -p "$OUT"
+cd "$OUT"
 
-qmake6 "$ROOT/cargohatch.pro"
+qmake6 "$ROOT/cargohatch.pro" $CONFIG
 make -j"$(nproc)"
 
-echo "Built $ROOT/build/cargohatch"
+echo "Built $OUT/cargohatch"
