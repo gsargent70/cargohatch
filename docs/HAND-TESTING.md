@@ -697,8 +697,10 @@ The tests only see made-up `gio` output, so these matter most.
 
 ### ARC-14, COPY-17: sets of parts, Send by Email (v0.7.0)
 
-- [ ] Open the first part of a set someone else made (a `.7z.001` or
+- [x] Open the first part of a set someone else made (a `.7z.001` or
       `.zip.001`, or a split rar if you have one), browse it and extract it.
+      2026-12-05 (automated, test desktop): a 7z in four parts made by 7-Zip:
+      opened from .001, and the extracted 3 MB file matched byte for byte.
 - [X] Right-click two files → **Send by Email**: Thunderbird opens a new
       message with both attached.
 
@@ -727,13 +729,20 @@ The tests only see made-up `gio` output, so these matter most.
 - [X] Make a 7z of a folder of a few GB, split into 700 MB parts, with a
       password and **Hide the names too**. The progress window moves along
       as 7-Zip works, and Pause really pauses (the drive goes quiet).
-- [ ] Open the first part, `*.7z.001`, in 7-Zip or the desktop's archive
+- [x] Open the first part, `*.7z.001`, in 7-Zip or the desktop's archive
       manager: it asks for the password before showing any names, and
       extracts the whole set.
-- [ ] Make a zip in parts and put it together on another computer (Windows
+      2026-12-05 (automated, test desktop): 7-Zip asked for the password before
+      showing any names, and with it the whole set tested OK.
+- [x] Make a zip in parts and put it together on another computer (Windows
       Explorer can't open split zips; 7-Zip can).
-- [ ] Cancel half way through a big set: no parts and no hidden
+      2026-12-05 (automated, test desktop): 4 parts, put back together by 7-Zip
+      here (not another computer), intact.
+- [x] Cancel half way through a big set: no parts and no hidden
       `.cargohatch-…` folder are left behind.
+      2026-12-05 (automated, test desktop): a 200 MB 7z at Ultra in 20 MB parts,
+      stopped at 64% from the jobs bar: no parts, no .cargohatch- folder,
+      and 7-Zip gone.
 
 ### ARC-05, ARC-13: the Archive menu and Extract To… (v0.7.0)
 
