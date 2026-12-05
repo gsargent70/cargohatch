@@ -109,6 +109,12 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       bar did nothing (it was taken for a folder); fixed, and it then
       connected. A server on this computer can't show the trust question:
       gvfs skips host checks for local addresses. Needs another computer.
+      2026-12-05 (automated, test desktop): gvfs tells ssh to skip the
+      check for local addresses, so the question can't come up without
+      another computer; a stand-in for gio asking it as gio does
+      (choices numbered from 1) was answered and connected, now with a
+      test, and glib's source confirms the numbering CargoHatch sends
+      back.
 - [x] The share is in the folder tree with the drives; Eject Drive on it
       disconnects it.
       2026-12-05 (automated, test desktop): "share on localhost" with the drives;
@@ -293,8 +299,14 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### FIND-05: quick searches from the index (v0.9.0)
 
-- [ ] Find a word across your whole home folder twice, with and without
+- [x] Find a word across your whole home folder twice, with and without
       Quick (from the index): the same files, the quick one sooner.
+      2026-12-05 (automated, test desktop): "plan" in a test home of
+      about 300 files (a copy of this repository plus a few made-up plan
+      files): the same 5 both ways, matching find, each in 0.1 s; the
+      index's speed showed on / instead (0.4 s against 0.7 s, above).
+      Your real home, being far bigger, is where Quick should pull
+      ahead.
 - [x] Look in `/` with Quick ticked: done in a second or so, and nothing
       from network drives with This drive only ticked.
       2026-12-05 (automated, test desktop): with a private plocate index
@@ -434,6 +446,10 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       and a tip shows its type, size and date.
       2026-12-05 (automated, test desktop): no tooltip showed, but no tooltips
       show at all in the test desktop, so this needs your screen.
+      2026-12-05 (automated, test desktop): with the setting on, the
+      list gives photo1.jpg the tip "Type: JPEG image, Size: 137.4 kB,
+      Modified: …" (read through the test control); whether it shows
+      when the pointer rests is still yours to check.
 
 ### TAB-22: tab colour rules (v0.8.0)
 

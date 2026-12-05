@@ -11057,6 +11057,30 @@ private slots:
         w.connectToServer("smb://nas/photos");
         QTRY_COMPARE(tab->currentPath(), gvfs + "/smb-share:server=nas,share=photos");
         QCOMPARE(int(read(d + "/calls").count('\n')), calls);
+
+        // A server not seen before: gio asks whether to trust it, with its
+        // choices numbered from 1, and takes the number back.
+        write(d + "/gio", "#!/bin/sh\n"
+                          "[ \"$1 $2\" = \"mount -li\" ] && exit 0\n"
+                          "echo \"The authenticity of host 'box' can't be established.\"\n"
+                          "echo 'Key fingerprint: SHA256:abc'\n"
+                          "echo '[1] Log In Anyway'\n"
+                          "echo '[2] Cancel Login'\n"
+                          "printf 'Choice: '; read c\n"
+                          "[ \"$c\" = 1 ] && mkdir -p \"" + QFile::encodeName(gvfs) + "/sftp:host=box,user=new\" && exit 0\n"
+                          "echo 'gio: sftp://new@box/: Login dialog cancelled' >&2; exit 2\n");
+        asked.clear();
+        w.setPromptAnswerer([&](const Devices::Prompt &p) -> std::optional<QString> {
+            asked << p;
+            return QString("1");
+        });
+        w.connectToServer("sftp://new@box/");
+        QTRY_COMPARE(tab->currentPath(), gvfs + "/sftp:host=box,user=new");
+        QCOMPARE(asked.size(), 1);
+        QCOMPARE(asked.at(0).label, QString("Choice"));
+        QCOMPARE(asked.at(0).choices, QStringList({"Log In Anyway", "Cancel Login"}));
+        QVERIFY(asked.at(0).message.contains("authenticity of host 'box'"));
+        QVERIFY(asked.at(0).message.contains("SHA256:abc"));
     }
 
     void preferencesWindowChangesSettings()
