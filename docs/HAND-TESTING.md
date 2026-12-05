@@ -371,15 +371,24 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### NAV-16: one CargoHatch, and opening folders from other programs (v0.8.0)
 
-- [ ] With CargoHatch open, start it again from the launcher and from a
+- [x] With CargoHatch open, start it again from the launcher and from a
       terminal (`cargohatch ~/Music`): a new window opens straight away in
       the running one, and the terminal command returns at once.
-- [ ] Preferences → Desktop → Open Folders from Other Programs Here, then in Chromium's
+      2026-12-05 (automated, test desktop): `cargohatch ~/Music` returned in 0.1 s and a
+      Music window opened in the running copy; only one copy ran. (The
+      launcher wasn't tried.)
+- [x] Preferences → Desktop → Open Folders from Other Programs Here, then in Chromium's
       downloads page click Show in folder: CargoHatch opens there with the
       file picked out. (If Nautilus answers instead, note it.)
-- [ ] Quit CargoHatch and click Show in folder again: what happens (the
+      2026-12-05 (automated, test desktop): the same request a browser sends
+      (FileManager1.ShowItems) opened Documents with the file picked out.
+- [x] Quit CargoHatch and click Show in folder again: what happens (the
       browser may open its own way, or start CargoHatch).
-- [ ] `xdg-open ~/Documents` opens it in CargoHatch.
+      2026-12-05 (automated, test desktop): Nautilus answers, as its service file
+      claims the name; NAV-22 would let CargoHatch start itself instead.
+- [x] `xdg-open ~/Documents` opens it in CargoHatch.
+      2026-12-05 (automated, test desktop): after the button above, `xdg-mime` said
+      cargohatch.desktop, and xdg-open opened Documents in CargoHatch.
 
 ### NAV-13, NAV-14: links and the mouse (v0.8.0)
 
@@ -391,15 +400,25 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### DEL-05, DEL-06: the trash (v0.8.0)
 
-- [ ] Go → Trash…: it lists what Nautilus (or `gio trash --list`) shows,
+- [x] Go → Trash…: it lists what Nautilus (or `gio trash --list`) shows,
       with the right folders and dates.
-- [ ] Delete a file and a folder in CargoHatch, Restore them from the Trash
+      2026-12-05 (automated, test desktop): the same five items as gio, from
+      home and two sticks, with folders and dates; a folder's size is
+      blank.
+- [x] Delete a file and a folder in CargoHatch, Restore them from the Trash
       window: they come back where they were, and the desktop's own trash no
       longer lists them.
-- [ ] Trash a file on a USB stick, open the Trash window: it's there, from
+      2026-12-05 (automated, test desktop): a file and a folder came back, and gio
+      no longer listed them.
+- [x] Trash a file on a USB stick, open the Trash window: it's there, from
       the stick; Restore puts it back on the stick.
+      2026-12-05 (automated, test desktop): on a stand-in stick, in its .Trash-1000;
+      listed and restored.
 - [ ] Empty Trash with a few GB in it: the window says it's emptying and
       stays responsive; `du -sh ~/.local/share/Trash` is small afterwards.
+      2026-12-05 (automated, test desktop): not tried: the test desktop sees your real
+      drives, and Empty Trash would empty the trash on your 128 GB stick
+      too.
 
 ### COPY-11: making links (v0.8.0)
 

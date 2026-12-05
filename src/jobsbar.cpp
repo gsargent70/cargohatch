@@ -42,7 +42,7 @@ void JobsBar::rebuild() {
         row.status->setMinimumWidth(fontMetrics().averageCharWidth() * 30);
         row.pause = new QPushButton(row.widget);
         row.start = new QPushButton(tr("Start Now"), row.widget);
-        row.start->setToolTip(tr("Start it now, rather than after the job before it on the same drive"));
+        row.start->setToolTip(tr("Start it now, rather than after the job before it going to the same drive"));
         row.stop = new QPushButton(tr("Stop"), row.widget);
         row.stop->setToolTip(tr("Stop it, keeping what's done"));
         row.details = new QPushButton(tr("Details"), row.widget);
@@ -97,7 +97,7 @@ void JobsBar::update() {
         const bool paused = job->operation()->isPaused();
         QString status;
         if (job->isWaiting())
-            status = tr("Waiting for the job before it on the same drive");
+            status = tr("Waiting for the job before it going to the same drive");
         else if (paused)
             status = tr("Paused");
         else if (total > 0)

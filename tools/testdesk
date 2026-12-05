@@ -289,7 +289,7 @@ def start(base, size, servers):
               f'setpriv --inh-caps=-all,+sys_admin --ambient-caps=-all,+sys_admin '
               f'env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK -u HYPRLAND_INSTANCE_SIGNATURE '
               f'-u DBUS_SESSION_BUS_ADDRESS -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME '
-              f'-u XDG_STATE_HOME XDG_RUNTIME_DIR="{run_dir}" HOME="{HOME}" '
+              f'-u XDG_STATE_HOME -u CARGOHATCH_CONTROL -u CARGOHATCH_CONFIG XDG_RUNTIME_DIR="{run_dir}" HOME="{HOME}" '
               f'dbus-run-session -- "{sys.executable}" "{os.path.realpath(__file__)}" _agent "{base}" {size}\n')
     log = open(os.path.join(base, "agent.log"), "w")
     process = subprocess.Popen(["unshare", "-r", "-m", "--propagation", "slave", "sh", "-c", setup],

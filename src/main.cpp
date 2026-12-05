@@ -34,9 +34,9 @@ int main(int argc, char *argv[]) {
 #ifdef CARGOHATCH_TEST_CONTROL
     // Marked, so a test copy is never taken for the real one.
     app.setApplicationDisplayName("CargoHatch (test control)");
-    if (qEnvironmentVariableIsSet("CARGOHATCH_CONTROL") &&
-        !TestControl::start(qEnvironmentVariable("CARGOHATCH_CONTROL")))
-        return 1;
+    // Without it (it warns why), the program still runs as usual.
+    if (qEnvironmentVariableIsSet("CARGOHATCH_CONTROL"))
+        TestControl::start(qEnvironmentVariable("CARGOHATCH_CONTROL"));
 #endif
 
     // Matches the window to cargohatch.desktop, so the compositor (Wayland

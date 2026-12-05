@@ -96,7 +96,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->addKeywords(tr("identical same skip"));
     d->addGroup(tr("Jobs"));
     flag(tr("One job at a time on each drive"), &TabOptions::onePerDrive,
-         tr("A copy or move waits for the one before it on the same drive, as two at once are slower"));
+         tr("A copy or move waits for the one before it writing to the same drive, as two at once are slower"));
     d->addKeywords(tr("queue jobs serialise"));
     flag(tr("Open a progress window for each job"), &TabOptions::progressWindows,
          tr("Besides the jobs bar at the bottom of the window, whose Details button opens one any time"));

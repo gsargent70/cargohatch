@@ -865,6 +865,16 @@ void serve(QLocalSocket *socket) {
 bool TestControl::start(const QString &path) {
     if (s_server)
         return true;
+    // Another copy still answering there keeps it; only a socket left by
+    // one that's gone is cleared away.
+    {
+        QLocalSocket probe;
+        probe.connectToServer(path);
+        if (probe.waitForConnected(500)) {
+            qWarning().noquote() << "Test control: another copy is already listening on" << path;
+            return false;
+        }
+    }
     s_previousHandler = qInstallMessageHandler(keepMessage);
     QLocalServer::removeServer(path);
     s_server = new QLocalServer(qApp);
