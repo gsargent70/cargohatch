@@ -429,25 +429,43 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### FCMD-19, FCMD-22: Open With, and several files in one window (v0.8.0)
 
-- [ ] Select ten photos and press Enter: they open in one image viewer
+- [x] Select ten photos and press Enter: they open in one image viewer
       window (imv), not ten.
-- [ ] Right-click a PDF → Open With: the applications match what other
+      2026-12-05 (automated, test desktop): ten JPEGs, Ctrl+A, Enter: one imv with
+      all ten.
+- [x] Right-click a PDF → Open With: the applications match what other
       file managers offer, the default first, with icons. Pick another and
       it opens there.
-- [ ] Right-click a text file → Open With → Open With…: type "lib", pick
+      2026-12-05 (automated, test desktop): the same eight programs as `gio mime
+      application/pdf`, the default first, with icons. Evince and Papers are
+      both "Document Viewer", told apart only by their icons.
+- [x] Right-click a text file → Open With → Open With…: type "lib", pick
       LibreOffice Writer, tick Always open… and Open. It opens there, and
       `xdg-mime query default text/plain` now says LibreOffice Writer (set
       it back with `xdg-mime default nvim.desktop text/plain`).
-- [ ] Open With Neovim on a text file: it opens in a terminal.
+      2026-12-05 (automated, test desktop): "lib" left the LibreOffice programs,
+      Writer picked; with Always ticked, `xdg-mime` then said
+      libreoffice-writer.desktop. Writer itself went to the LibreOffice
+      already open on your desktop (through /tmp), which is why a message
+      may have appeared there; the test desktop now has its own /tmp.
+- [x] Open With Neovim on a text file: it opens in a terminal.
+      2026-12-05 (automated, test desktop): in Alacritty.
 
 ### FCMD-02: new files (v0.8.0)
 
 - [ ] Shift+F7: a text file appears, picked out, with its name ready to
       type over; Enter keeps the name you typed, and the file opens in your
       editor.
+      2026-12-05 (automated, test desktop): "New Text File" selected, typed over,
+      Enter made notes.txt. It doesn't open in an editor afterwards, and
+      the guide doesn't say it does: a question for you.
 - [ ] Put a LibreOffice document and a folder with a script in
       ~/Templates: they show under File → New File (the folder as a
       submenu) with the right icons, and the copy opens in LibreOffice.
+      2026-12-05 (automated, test desktop): Letter.odt and Scripts/run.sh show
+      under File → New File (Scripts as a submenu, with icons); choosing
+      Letter made an exact copy, named as typed. It doesn't open afterwards
+      (the same question).
 
 ### FCMD-09: checksums (v0.8.0)
 

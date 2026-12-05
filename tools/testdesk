@@ -284,8 +284,22 @@ def start(base, size, servers):
     os.makedirs(empty, exist_ok=True)
     if os.path.isdir("/etc/ssh/ssh_config.d"):
         setup += f'mount --bind "{empty}" /etc/ssh/ssh_config.d\n'
-    setup += (f'mount --rbind "{home}" "{HOME}"\n'
-              f'exec unshare --user --map-user={uid} --map-group={gid} --mount --propagation unchanged --keep-caps '
+    setup += f'mount --rbind "{home}" "{HOME}"\n'
+    # A /tmp of its own, so programs inside don't find copies of themselves
+    # running on the real desktop through sockets there (LibreOffice
+    # does): only the folder this test desktop lives in is kept, moved
+    # aside while /tmp is replaced, then put back.
+    parts = os.path.realpath(base).split("/")
+    if len(parts) > 2 and parts[1] == "tmp":
+        keep = "/".join(parts[:3])
+        hold = os.path.join(HOME, ".testdesk-tmp")
+        os.makedirs(os.path.join(home, ".testdesk-tmp"), exist_ok=True)
+        setup += (f'mount --rbind "{keep}" "{hold}"\n'
+                  'mount -t tmpfs -o mode=1777 tmpfs /tmp\n'
+                  f'mkdir -p "{keep}"\n'
+                  f'mount --rbind "{hold}" "{keep}"\n'
+                  f'umount -l "{hold}"\n')
+    setup += (f'exec unshare --user --map-user={uid} --map-group={gid} --mount --propagation unchanged --keep-caps '
               f'setpriv --inh-caps=-all,+sys_admin --ambient-caps=-all,+sys_admin '
               f'env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK -u HYPRLAND_INSTANCE_SIGNATURE '
               f'-u DBUS_SESSION_BUS_ADDRESS -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME '

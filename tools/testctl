@@ -30,7 +30,7 @@ def show(reply, raw):
     if "widgets" in reply:
         for w in reply["widgets"]:
             extras = []
-            for key in ("name", "text", "placeholder", "checked", "enabled", "focus",
+            for key in ("name", "text", "selected", "placeholder", "checked", "enabled", "focus",
                         "tabs", "current", "menus", "choices", "value", "rows", "tip"):
                 if key in w:
                     value = w[key]

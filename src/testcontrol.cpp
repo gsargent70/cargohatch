@@ -16,6 +16,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QLocalServer>
+#include <QListView>
 #include <QLocalSocket>
 #include <QMainWindow>
 #include <QMenu>
@@ -317,6 +318,9 @@ void listItems(QAbstractItemView *view, const QModelIndex &parent, int depth, in
     for (int row = 0; row < model->rowCount(parent) && out.size() < limit; ++row) {
         const QModelIndex index = model->index(row, 0, parent);
         if (tree && tree->isRowHidden(row, parent))
+            continue;
+        // A list filtered as you type hides the rows that don't match.
+        if (auto *list = qobject_cast<QListView *>(view); list && !parent.isValid() && list->isRowHidden(row))
             continue;
         if (stop && stop(index))
             return;
