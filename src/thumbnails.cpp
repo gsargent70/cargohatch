@@ -2,6 +2,7 @@
 
 #include "imageformats.h"
 
+#include <QBuffer>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -17,6 +18,7 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 
+#include <array>
 #include <atomic>
 
 namespace {
@@ -80,23 +82,73 @@ QImage fromCache(const QString &file, const QByteArray &uri, qint64 mtime) {
     return image;
 }
 
+quint32 crc32(const QByteArray &data) {
+    static const auto table = [] {
+        std::array<quint32, 256> t{};
+        for (quint32 i = 0; i < 256; ++i) {
+            quint32 c = i;
+            for (int k = 0; k < 8; ++k)
+                c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
+            t[i] = c;
+        }
+        return t;
+    }();
+    quint32 c = 0xFFFFFFFFu;
+    for (const char byte : data)
+        c = table[(c ^ quint8(byte)) & 0xFF] ^ (c >> 8);
+    return c ^ 0xFFFFFFFFu;
+}
+
+}
+
+// A PNG with these as plain (tEXt) text, just after its header. Qt
+// compresses text longer than 40 characters (zTXt), which GLib's check of
+// a thumbnail doesn't read, so GNOME's programs took every thumbnail with a
+// long path for out of date and made their own.
+QByteArray Thumbnails::withPlainText(const QByteArray &png, const QList<QPair<QByteArray, QByteArray>> &texts) {
+    static const QByteArray signature("\x89PNG\r\n\x1a\n", 8);
+    if (!png.startsWith(signature) || png.size() < 33 || png.mid(12, 4) != "IHDR")
+        return png;
+    QByteArray chunks;
+    for (const auto &[key, value] : texts) {
+        const QByteArray body = "tEXt" + key + '\0' + value;
+        const quint32 length = quint32(body.size() - 4);
+        const quint32 crc = crc32(body);
+        chunks += char(length >> 24) + QByteArray(1, char(length >> 16)) + char(length >> 8) + char(length);
+        chunks += body;
+        chunks += char(crc >> 24) + QByteArray(1, char(crc >> 16)) + char(crc >> 8) + char(crc);
+    }
+    return png.left(33) + chunks + png.mid(33);
+}
+
+namespace {
+
 void store(const QImage &image, const QString &file, const QByteArray &uri, qint64 mtime, qint64 size,
            const QString &mimeName) {
     QDir().mkpath(QFileInfo(file).path());
     QFile::setPermissions(cacheRoot(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
-    QImage copy = image.convertToFormat(QImage::Format_ARGB32);
-    copy.setText("Thumb::URI", QString::fromUtf8(uri));
-    copy.setText("Thumb::MTime", QString::number(mtime));
-    copy.setText("Thumb::Size", QString::number(size));
-    copy.setText("Thumb::Mimetype", mimeName);
-    copy.setText("Software", QStringLiteral("CargoHatch"));
+    QByteArray png;
+    {
+        QBuffer buffer(&png);
+        buffer.open(QIODevice::WriteOnly);
+        QImageWriter writer(&buffer, "png");
+        if (!writer.write(image.convertToFormat(QImage::Format_ARGB32)))
+            return;
+    }
+    png = Thumbnails::withPlainText(png, {{"Thumb::URI", uri},
+                                          {"Thumb::MTime", QByteArray::number(mtime)},
+                                          {"Thumb::Size", QByteArray::number(size)},
+                                          {"Thumb::Mimetype", mimeName.toLatin1()},
+                                          {"Software", "CargoHatch"}});
     // Written beside it and renamed, so no program reads half of one.
-    const QString part = file + QStringLiteral(".cargohatch-%1").arg(quintptr(&copy), 0, 16);
-    QImageWriter writer(part, "png");
-    if (!writer.write(copy)) {
+    const QString part = file + QStringLiteral(".cargohatch-%1").arg(quintptr(&png), 0, 16);
+    QFile out(part);
+    if (!out.open(QIODevice::WriteOnly) || out.write(png) != png.size() || !out.flush()) {
+        out.close();
         QFile::remove(part);
         return;
     }
+    out.close();
     QFile::setPermissions(part, QFile::ReadOwner | QFile::WriteOwner);
     if (!QFile::rename(part, file)) {
         QFile::remove(file);

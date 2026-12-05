@@ -10840,6 +10840,25 @@ private slots:
         QCOMPARE(stored.text("Thumb::MTime").toLongLong(), QFileInfo(picture).lastModified().toSecsSinceEpoch());
         QCOMPARE(stored.size(), QSize(128, 85));
         QCOMPARE(QFile::permissions(cached) & (QFile::ReadOther | QFile::ReadGroup), QFile::Permissions());
+        // In plain text, which is all GLib reads: compressed (as Qt writes
+        // text over 40 characters), GNOME's programs took it for out of
+        // date. GLib's own check says so where it's installed.
+        QFile png(cached);
+        QVERIFY(png.open(QIODevice::ReadOnly));
+        QVERIFY(png.readAll().contains(QByteArray("tEXtThumb::URI") + '\0' + uri));
+        png.close();
+        if (const QString gio = QStandardPaths::findExecutable("gio"); !gio.isEmpty()) {
+            QVERIFY(QDir().mkpath(d + "/xdg"));
+            QVERIFY(QFile::link(d + "/cache", d + "/xdg/thumbnails"));
+            QProcess info;
+            QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+            env.insert("XDG_CACHE_HOME", d + "/xdg");
+            info.setProcessEnvironment(env);
+            info.start(gio, {"info", "-a", "thumbnail::is-valid-normal", picture});
+            QVERIFY(info.waitForFinished(10000));
+            const QString said = QString::fromUtf8(info.readAllStandardOutput());
+            QVERIFY2(said.contains("thumbnail::is-valid-normal: TRUE"), qPrintable(said));
+        }
         // One already there for the file as it is now is used...
         QImage blue = stored;
         blue.fill(Qt::blue);

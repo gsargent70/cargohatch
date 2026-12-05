@@ -135,10 +135,20 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       line counted (video/3gpp, a comic-book type). Fixed, with a test: an
       MP4 then got its thumbnail, and a PDF did in a copy outside the test
       desktop (Evince's thumbnailer can't run inside it).
-- [ ] Thumbnails made in CargoHatch show in another program's file chooser,
+- [x] Thumbnails made in CargoHatch show in another program's file chooser,
       and the other way round.
       2026-12-05 (automated, test desktop): not shown: Nautilus makes no
       thumbnails inside the test desktop.
+      2026-12-05 (automated, test desktop): GLib's own check (gio info
+      thumbnail::is-valid) said every CargoHatch thumbnail was out of
+      date, so GNOME's programs would make their own: Qt compresses text
+      over 40 characters, which GLib doesn't read, and the file's
+      address is longer. Fixed: written as plain text, and gio now says
+      TRUE (with a test that asks gio). The other way: a thumbnail
+      written to the standard by ImageMagick (plain magenta) was the one
+      CargoHatch showed. Nautilus has gone from your system and flea
+      made none, so another program's chooser showing CargoHatch's is
+      still worth a look.
 - [x] Edit a picture and save it: its thumbnail changes.
       2026-12-05 (automated, test desktop): saved by writing a new file and renaming
       it, yes; rewritten in place (ffmpeg, the shell, many editors), no, and

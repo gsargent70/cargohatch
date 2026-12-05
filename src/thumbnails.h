@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QImage>
+#include <QList>
+#include <QPair>
 #include <QString>
 #include <QStringList>
 
@@ -30,6 +32,9 @@ QString cacheName(const QString &path);
 // so other programs make theirs again as they need them.
 qint64 cacheSize();
 bool clearCache(QString *error = nullptr);
+
+// `png` with each (key, value) as plain tEXt just after its header.
+QByteArray withPlainText(const QByteArray &png, const QList<QPair<QByteArray, QByteArray>> &texts);
 
 // For tests: the cache folder, and where thumbnailers are looked for.
 void setCacheFolder(const QString &folder);
