@@ -1579,6 +1579,16 @@ void MainWindow::setViewerBelow(bool below) {
     updateChrome();
 }
 
+void MainWindow::showEvent(QShowEvent *event) {
+    QMainWindow::showEvent(event);
+    // Once laid out at its own size, the first time: the panel's height
+    // was set against the size the window had before.
+    if (!m_utilityPlaced) {
+        m_utilityPlaced = true;
+        QTimer::singleShot(0, this, &MainWindow::placeUtility);
+    }
+}
+
 void MainWindow::placeViewer() {
     m_viewSplit->setOrientation(m_viewerBelow ? Qt::Vertical : Qt::Horizontal);
     if (!m_viewerShown)

@@ -1156,13 +1156,23 @@ void MainWindow::setUtilityShown(bool shown) {
     }
     m_utilityShown = shown;
     m_utility->setVisible(shown);
-    if (shown) {
-        const int total = m_utilitySplit->height();
-        const int size = m_utilitySize > 0 ? m_utilitySize : qMax(fontMetrics().lineSpacing() * 15, total / 3);
-        if (total > 2 * size)
-            m_utilitySplit->setSizes({total - size, size});
-    }
+    if (shown)
+        placeUtility();
     updateChrome();
+}
+
+void MainWindow::placeUtility() {
+    if (!m_utilityShown)
+        return;
+    int total = m_utilitySplit->height();
+    // Before the window is first laid out, the splitter has no size yet.
+    if (!m_utilitySplit->isVisible() || total < 300)
+        total = height() - 100;
+    const int wanted = m_utilitySize > 0 ? m_utilitySize : qMax(fontMetrics().lineSpacing() * 15, total / 3);
+    // As tall as it was, leaving the files some room: it was once kept
+    // only when it took up to half, so a taller one came back short.
+    const int size = qBound(120, wanted, qMax(120, total - 200));
+    m_utilitySplit->setSizes({qMax(0, total - size), size});
 }
 
 bool MainWindow::selectEmptyFolders() {

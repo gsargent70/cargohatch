@@ -10629,6 +10629,24 @@ private slots:
 
     // --- Jobs taking turns, and the jobs bar (COPY-07, LST-13) ------------
 
+    void utilityPanelComesBackAtItsHeight()
+    {
+        // LST-11: a panel taller than half the window came back short.
+        QTemporaryDir dir;
+        ListerState state;
+        state.sides[0].tabs << ListerState::Tab::at(canonical(dir.path()));
+        state.utility.shown = true;
+        state.utility.page = "find";
+        state.utility.size = 600;
+        MainWindow w(state);
+        w.resize(1000, 1000);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        QTRY_VERIFY(w.findChild<UtilityPanel *>()->isVisible());
+        QTRY_VERIFY2(qAbs(w.findChild<UtilityPanel *>()->height() - 600) < 40,
+                     qPrintable(QString::number(w.findChild<UtilityPanel *>()->height())));
+    }
+
     void undoingAFolderRenameTakesItsTabsBack()
     {
         // TREE-10: a tab inside a folder renamed from the tree follows the

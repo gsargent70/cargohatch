@@ -242,19 +242,37 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 - [ ] Ctrl+Shift+F in your home folder, look for a word you know is in some
       file names: results appear while it searches, and Stop stops it.
-- [ ] Look for some text inside your documents (Containing), with and
+      2026-12-05 (automated, test desktop): names with "plan" found in a made-up
+      home; too small to watch results arrive or to press Stop.
+- [x] Look for some text inside your documents (Containing), with and
       without Whole Words Only: the files listed really have it.
-- [ ] Tick Inside archives and look for a file you know is in a zip in
+      2026-12-05 (automated, test desktop): "budget": the same three files as grep;
+      with Whole Words Only, the same two as grep -w.
+- [x] Tick Inside archives and look for a file you know is in a zip in
       Downloads; double-click it to open it.
-- [ ] Search your home folder with This drive only ticked: no network
+      2026-12-05 (automated, test desktop): found secret-plan.txt in
+      Downloads/bundle.zip; double-clicking took its copy out to open (the
+      test desktop can't open single files, so the opening itself wasn't
+      seen).
+- [x] Search your home folder with This drive only ticked: no network
       drives or phones are gone into (it should stay quick).
+      2026-12-05 (automated, test desktop): the repository, on another drive inside
+      the home folder, was left out with it ticked and searched without.
 - [ ] Drag a few results into a folder on the other side, and into another
       program (an email, say).
-- [ ] Ctrl+Enter on a result shows it in its folder; Delete on a result
+      2026-12-05 (automated, test desktop): a result dragged onto the other side was
+      copied there; into another program not tried.
+- [x] Ctrl+Enter on a result shows it in its folder; Delete on a result
       moves it to the trash and takes it off the list, while the files in
       the tab stay as they were.
-- [ ] Save a search, close CargoHatch, open it again and pick the saved
+      2026-12-05 (automated, test desktop): Ctrl+Enter showed plan-b.txt picked out
+      in its folder; Delete sent plan-a.txt to the trash and off the list,
+      and the tabs stayed as they were.
+- [x] Save a search, close CargoHatch, open it again and pick the saved
       search; resize the panel and check its height comes back.
+      2026-12-05 (automated, test desktop): the saved search came back and filled
+      in. The panel's height didn't: one taller than half the window came
+      back short. Fixed (with a test); a 573-pixel panel came back at 573.
 
 ### FAV-02, FAV-03, FAV-04: recent and frequent folders (v0.8.0)
 

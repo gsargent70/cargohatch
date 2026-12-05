@@ -461,6 +461,7 @@ protected:
     void closeEvent(QCloseEvent *event) override;
     void changeEvent(QEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
+    void showEvent(QShowEvent *event) override;
 
 private:
     void createActions();
@@ -548,6 +549,8 @@ private:
     QAction *m_undo = nullptr, *m_redo = nullptr;
     void updateUndo();
     bool turn(bool undoing);
+    // The utility panel at its remembered height (LST-11).
+    void placeUtility();
     QList<QPointer<FolderTab>> m_recentTabs;
     QList<QPointer<FolderTab>> m_switcherTabs;
     TabSwitcher *m_switcher;
@@ -564,6 +567,7 @@ private:
     QString m_ejectCheckedFor, m_ejectMount;
     // Where the gio devices and shares mounted now are, to see which go.
     QStringList m_devicePaths;
+    bool m_utilityPlaced = false;
     QMenu *m_editMenu, *m_whenExistsMenu, *m_pasteLinkMenu, *m_copyNamesMenu;
     QAction *m_createFolder, *m_cut, *m_copy, *m_paste, *m_pasteSymlink, *m_pasteRelative, *m_pasteHardlink;
     QList<QAction *> m_copyNameActions;
