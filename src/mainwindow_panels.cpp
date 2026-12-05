@@ -581,6 +581,12 @@ bool MainWindow::turn(bool undoing) {
             else if (s.kind == LoggedStep::Kind::Moved || s.kind == LoggedStep::Kind::Created)
                 back[QFileInfo(s.to).path()] << QFileInfo(s.to).fileName();
         }
+        // A folder given its old name back takes the tabs in it along, as
+        // renaming it did.
+        for (const LoggedStep &s : out.inverse)
+            if (s.kind == LoggedStep::Kind::Renamed)
+                for (const auto &pair : s.names)
+                    self->followRename(s.from + '/' + pair.first, s.from + '/' + pair.second);
         for (FolderTab *tab : self->tabsByRecentUse())
             if (back.contains(tab->currentPath()))
                 tab->selectNew(back.value(tab->currentPath()));

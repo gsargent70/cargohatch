@@ -338,9 +338,11 @@ void listItems(QAbstractItemView *view, const QModelIndex &parent, int depth, in
             entry.insert(QStringLiteral("selected"), true);
         if (view->currentIndex() == index)
             entry.insert(QStringLiteral("current"), true);
-        if (rect.isValid() && view->viewport()->rect().intersects(rect))
+        // Only the part that shows: a row can run on under a scroll bar.
+        const QRect shown = rect & view->viewport()->rect();
+        if (rect.isValid() && !shown.isEmpty())
             entry.insert(QStringLiteral("rect"),
-                         rectOf(QRect(view->viewport()->mapTo(view->window(), rect.topLeft()), rect.size())));
+                         rectOf(QRect(view->viewport()->mapTo(view->window(), shown.topLeft()), shown.size())));
         out << entry;
         if (tree && tree->isExpanded(index))
             listItems(view, index, depth + 1, limit, out, stop);
@@ -730,7 +732,7 @@ QHash<QString, Command> &commands() {
         if (!blockedBy(view).isEmpty())
             return blockedReply(view);
         view->scrollTo(index);
-        QRect rect = view->visualRect(index);
+        QRect rect = view->visualRect(index) & view->viewport()->rect();
         // Not the middle of a wide first column: the name is at its left.
         const QPoint at(rect.left() + qMin(rect.width() / 2, 40), rect.center().y());
         clickAt(view->viewport(), at, args.mid(2));

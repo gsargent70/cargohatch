@@ -10629,6 +10629,27 @@ private slots:
 
     // --- Jobs taking turns, and the jobs bar (COPY-07, LST-13) ------------
 
+    void undoingAFolderRenameTakesItsTabsBack()
+    {
+        // TREE-10: a tab inside a folder renamed from the tree follows the
+        // name, and follows it back when the rename is undone.
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/old/inner");
+        MainWindow w(base + "/old/inner");
+        QTRY_COMPARE(w.activeTab()->currentPath(), base + "/old/inner");
+        const QString name = "new";
+        QVERIFY(w.renameFolder(base + "/old", &name));
+        QTRY_COMPARE(w.activeTab()->currentPath(), base + "/new/inner");
+        QVERIFY(w.undo());
+        QTRY_VERIFY(!MainWindow::isTurning());
+        QVERIFY(QFileInfo::exists(base + "/old/inner"));
+        QTRY_COMPARE(w.activeTab()->currentPath(), base + "/old/inner");
+        QVERIFY(w.redo());
+        QTRY_VERIFY(!MainWindow::isTurning());
+        QTRY_COMPARE(w.activeTab()->currentPath(), base + "/new/inner");
+    }
+
     void jobsTakeTurnsOnADrive()
     {
         QTemporaryDir dir;

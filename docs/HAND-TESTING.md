@@ -306,10 +306,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### TAB-22: tab colour rules (v0.8.0)
 
-- [ ] Preferences → Tabs → Tab Colour Rules…: the rules made from tabs' Colour
+- [x] Preferences → Tabs → Tab Colour Rules…: the rules made from tabs' Colour
       menus are listed; add one for a folder you have a tab open in, OK, and
       the tab takes the colour. Move it below a broader rule (say `~/*`) and
       the broader one wins.
+      2026-12-05 (automated, test desktop): the rule made from a tab's Colour menu
+      was listed; a red rule for ~/Documents/sc at the top coloured its tab;
+      a broader blue rule moved above it won.
 
 ### CFG-01: the preferences window (v0.8.0)
 
@@ -360,16 +363,26 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### TREE-10: changing folders from the tree (v0.8.0)
 
-- [ ] F2 on a folder in the tree, while a tab is inside it: the tab follows
+- [x] F2 on a folder in the tree, while a tab is inside it: the tab follows
       the new name, and Ctrl+Z puts the name back.
-- [ ] Delete on a folder in the tree: it goes to the trash, and the list's
+      2026-12-05 (automated, test desktop): the tab followed sc → sc2, but
+      Ctrl+Z put the folder's name back and left the tab on sc2, which was
+      gone. Fixed: undo and redo take the tabs along (with a test).
+- [x] Delete on a folder in the tree: it goes to the trash, and the list's
       selection is untouched.
+      2026-12-05 (automated, test desktop): beta went to the trash; the files
+      selected in the list stayed. (Moving the tree's cursor takes the tab
+      along, so the list then shows beta.)
 
 ### REN-12: rename with a slow click (v0.8.0)
 
-- [ ] Turn on Rename by Clicking a Selected Name. Click a file, wait, click
+- [x] Turn on Rename by Clicking a Selected Name. Click a file, wait, click
       its name: renaming starts. A quick double-click still opens it, and
       clicking to focus the window doesn't start a rename.
+      2026-12-05 (automated, test desktop): with the pointer: a slow second click
+      started renaming (name part selected); a double-click on a selected
+      folder opened it; a click that only brought the window back into
+      focus didn't rename.
 
 ### NAV-10: folders that can't be read (v0.8.0)
 
@@ -385,9 +398,12 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### NAV-09: the .. item (v0.8.0)
 
-- [ ] Turn on Show .. at the Top of the List, and in Details, List and
+- [x] Turn on Show .. at the Top of the List, and in Details, List and
       the icon modes: it's first, double-clicking goes up, and Ctrl+A,
       Ctrl+C, Delete and F2 never include it.
+      2026-12-05 (automated, test desktop): first in Details, List, both icon
+      modes and Tiles; Ctrl+A never took it; on it, Ctrl+C left the
+      clipboard alone, Delete and F2 did nothing; double-clicking went up.
 
 ### NAV-16: one CargoHatch, and opening folders from other programs (v0.8.0)
 
