@@ -9314,6 +9314,10 @@ private slots:
         QTRY_COMPARE(w->tabOptions().textSize, 100);
         QVERIFY(run("clickitem #fileDetails \"two words.txt\"")["ok"].toBool());
         QTRY_COMPARE(w->activeTab()->selectedPaths(), QStringList({base + "/two words.txt"}));
+        // A double click opens a folder.
+        QDir().mkpath(base + "/inner");
+        QTRY_VERIFY(run("clickitem #fileDetails inner double")["ok"].toBool());
+        QTRY_COMPARE(w->activeTab()->currentPath(), base + "/inner");
 
         // Grabs come from the program itself.
         QVERIFY(run("grab " + base + "/shot.png main")["ok"].toBool());
@@ -9323,6 +9327,31 @@ private slots:
         QVERIFY(!run("trigger \"View/No Such Thing\"")["ok"].toBool());
         QVERIFY(!run("key F2 #nothing")["ok"].toBool());
         QVERIFY(!run("frobnicate")["ok"].toBool());
+    }
+
+    void brokenPicturesSaySoPlainly()
+    {
+        QTemporaryDir dir;
+        QImage picture(400, 300, QImage::Format_RGB32);
+        picture.fill(Qt::darkCyan);
+        QVERIFY(picture.save(dir.filePath("good.jpg"), "jpg"));
+        QFile good(dir.filePath("good.jpg"));
+        QVERIFY(good.open(QIODevice::ReadOnly));
+        const QByteArray bytes = good.readAll();
+        // Cut inside its header: Qt knows it's a JPEG but can't read it.
+        QFile cut(dir.filePath("cut.jpg"));
+        QVERIFY(cut.open(QIODevice::WriteOnly));
+        cut.write(bytes.left(300));
+        cut.close();
+        const QString damaged =
+            QStringLiteral("This picture couldn't be read. The file may be damaged, or not finished downloading.");
+        const Preview header = Preview::load(cut.fileName());
+        QCOMPARE(header.kind, Preview::Kind::Error);
+        QCOMPARE(header.error, damaged);
+        // Nothing a JPEG reader recognises at all.
+        write(dir.filePath("noise.jpg"), QByteArray(500, 'x'));
+        const Preview noise = Preview::load(dir.filePath("noise.jpg"));
+        QCOMPARE(noise.note, damaged);
     }
 
     void emptyListSaysWhy()

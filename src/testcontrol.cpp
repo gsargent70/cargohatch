@@ -37,6 +37,7 @@
 #include <QWindow>
 
 #include <functional>
+#include <tuple>
 
 namespace {
 
@@ -71,6 +72,9 @@ QString idOf(const QWidget *widget) {
 
 // Menu and button text as a person reads it: no & markers.
 QString plain(QString text) {
+    // "Open\tEnter": the key shown after a tab isn't part of the name.
+    if (const int tab = text.indexOf('\t'); tab >= 0)
+        text.truncate(tab);
     text.remove(QRegularExpression(QStringLiteral("&(?!&)")));
     return text.replace(QStringLiteral("&&"), QStringLiteral("&"));
 }
@@ -166,12 +170,22 @@ QWidget *find(const QString &selector) {
         }
         const bool byName = selector.startsWith('#');
         const QByteArray className = key.toLatin1();
-        int seen = 0;
-        for (QWidget *widget : inOrder())
+        QList<QWidget *> found;
+        QHash<QWidget *, int> windowRank;
+        for (QWidget *widget : inOrder()) {
+            if (!windowRank.contains(widget->window()))
+                windowRank.insert(widget->window(), windowRank.size());
             if (byName ? widget->objectName() == key : widget->inherits(className.constData()))
-                if (seen++ == wanted)
-                    return widget;
-        return nullptr;
+                found << widget;
+        }
+        // Window by window, then as a person reads: top to bottom, then
+        // left to right.
+        auto place = [&windowRank](QWidget *w) {
+            const QPoint at = w->mapTo(w->window(), QPoint());
+            return std::make_tuple(windowRank.value(w->window()), at.y(), at.x());
+        };
+        std::stable_sort(found.begin(), found.end(), [&](QWidget *a, QWidget *b) { return place(a) < place(b); });
+        return wanted < found.size() ? found.at(wanted) : nullptr;
     }
     return nullptr;
 }
@@ -406,6 +420,19 @@ Qt::MouseButton buttonFrom(const QStringList &words) {
     return Qt::LeftButton;
 }
 
+// Input goes to a window as if a person had clicked into it first: the
+// window is made active (keyboard shortcuts only work in the active
+// window), unless a menu is open over it.
+void activate(QWidget *widget) {
+    if (!widget || QApplication::activePopupWidget())
+        return;
+    QWidget *window = widget->window();
+    if (window != QApplication::activeWindow()) {
+        window->activateWindow();
+        QCoreApplication::processEvents();
+    }
+}
+
 void later(std::function<void()> work) {
     QTimer::singleShot(0, qApp, std::move(work));
 }
@@ -420,10 +447,12 @@ void clickAt(QWidget *target, QPoint at, const QStringList &words) {
     later([guard, at, button, modifiers, twice] {
         if (!guard)
             return;
-        if (twice)
+        activate(guard.data());
+        // mouseDClick is only the second click; a person's double click
+        // starts with a whole first one.
+        QTest::mouseClick(guard.data(), button, modifiers, at);
+        if (twice && guard)
             QTest::mouseDClick(guard.data(), button, modifiers, at);
-        else
-            QTest::mouseClick(guard.data(), button, modifiers, at);
         // The desktop turns a right click into a request for a menu; input
         // made here doesn't get that, so it's sent as well.
         if (button == Qt::RightButton && guard) {
@@ -547,6 +576,9 @@ QHash<QString, Command> &commands() {
             QWidget *widget = find(target);
             if (!widget)
                 widget = defaultWindow();
+            activate(widget);
+            if (target == QLatin1String("focus") && QApplication::focusWidget() && !QApplication::activePopupWidget())
+                widget = QApplication::focusWidget();
             if (widget)
                 QTest::keySequence(widget, keys);
         });
@@ -559,7 +591,13 @@ QHash<QString, Command> &commands() {
         if (target != QLatin1String("focus") && !find(target))
             return failure(QStringLiteral("No such widget."));
         later([text, target] {
-            if (QWidget *widget = find(target))
+            QWidget *widget = find(target);
+            if (!widget)
+                widget = defaultWindow();
+            activate(widget);
+            if (target == QLatin1String("focus") && QApplication::focusWidget() && !QApplication::activePopupWidget())
+                widget = QApplication::focusWidget();
+            if (widget)
                 QTest::keyClicks(widget, text);
         });
         return reply({{QStringLiteral("queued"), true}});
@@ -576,6 +614,7 @@ QHash<QString, Command> &commands() {
         later([guard, text] {
             if (!guard)
                 return;
+            activate(guard.data());
             guard->setFocus(Qt::OtherFocusReason);
             if (auto *edit = qobject_cast<QLineEdit *>(guard.data()))
                 edit->selectAll();
@@ -672,6 +711,7 @@ QHash<QString, Command> &commands() {
         later([guard, notches, modifiers] {
             if (!guard)
                 return;
+            activate(guard.data());
             const QPointF at = guard->rect().center();
             QWheelEvent event(at, guard->mapToGlobal(at), QPoint(), QPoint(0, 120 * notches), Qt::NoButton,
                               modifiers, Qt::NoScrollPhase, false);
@@ -691,6 +731,14 @@ QHash<QString, Command> &commands() {
             return failure(QStringLiteral("Couldn't save %1.").arg(args.value(0)));
         return reply({{QStringLiteral("file"), args.value(0)},
                       {QStringLiteral("size"), QJsonArray{picture.width(), picture.height()}}});
+    });
+
+    table.insert(QStringLiteral("activate"), [](const QStringList &args) {
+        QWidget *widget = find(args.value(0));
+        if (!widget)
+            return failure(QStringLiteral("No such widget."));
+        activate(widget);
+        return reply({});
     });
 
     table.insert(QStringLiteral("resize"), [](const QStringList &args) {

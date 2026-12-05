@@ -517,7 +517,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | CFG-18 | An AppImage for other distributions, built by the release workflow beside the Arch package | A | M | Idea | Bundles Qt, so programs CargoHatch starts (open with, terminals) must get the system's environment back, not the AppImage's; follows the desktop's Qt theme less well. Was IDEA-29 |
 | CFG-19 | A Flatpak | A | M | Idea | Its sandbox works against a file manager: it needs the whole file system, and opening files in other programs or a terminal needs to reach past the sandbox. Doubtful. Was IDEA-30 |
 | CFG-20 | Alt-click a tool bar button or menu item to edit it, and an Alt key mode for editing tool bars | L | S | Idea | Split from CFG-13; needs editable tool bars (CUST-01) |
-| CFG-21 | A test-control build for running the hand checks by script: list what's on screen, press keys and click inside the program, run menu commands, save window pictures (docs/TEST-CONTROL.md) | L | M | Done (unreleased) | Never in the package (`bin/build --test-control`). Was IDEA-32 |
+| CFG-21 | A test-control build for running the hand checks by script: list what's on screen, press keys and click inside the program, run menu commands, save window pictures (docs/TEST-CONTROL.md) | L | M | Done (unreleased, 5b6d6e0) | Never in the package (`bin/build --test-control`). Was IDEA-32 |
 | CFG-22 | A test desktop and stand-in hardware for the hand checks: a nested desktop for drag and drop and other programs, a loop-image USB stick, local SFTP and Samba servers | L | M | Planned | Follows CFG-21. Was IDEA-32 |
 
 ---
@@ -532,7 +532,7 @@ Agreed 2026-12-02. Version 1.0 means CargoHatch is safe and complete enough to b
 - [x] **Quick pictures** (done): VIEW-10 (the freedesktop thumbnail cache, shared with other file managers).
 - [x] **Network shares** (done): NET-14 (smb://, sftp:// and nfs:// through the desktop's own connections).
 - [ ] **Tried by hand**: everything under "To test" in [HAND-TESTING.md](HAND-TESTING.md) checked on a real desktop, with CLIP-07 (the clipboard against other file managers).
-- [ ] **A polish pass** (under way, 2026-12-03): a review as a first-time user (first start, the everyday jobs, settings, failures and recovering from them), tidying what it finds. Done in v0.9.5: the main window's code split into four files (94d7d68), and the file operations and folder tab split too (d2068e5); empty lists say why, the column headings reach the edge, and a damaged picture is called that (b9b73f1); new windows show the folder tree (e32627a); the text size (VIEW-16, 8157a27); the Settings menu kept to the choices changed most (cc6efb4).
+- [ ] **A polish pass** (under way, 2026-12-03): a review as a first-time user (first start, the everyday jobs, settings, failures and recovering from them), tidying what it finds. Done in v0.9.5: the main window's code split into four files (94d7d68), and the file operations and folder tab split too (d2068e5); empty lists say why, the column headings reach the edge, and a damaged picture is called that (b9b73f1); new windows show the folder tree (e32627a); the text size (VIEW-16, 8157a27); the Settings menu kept to the choices changed most (cc6efb4). Since: a picture whose data can't be decoded is called damaged too, not given Qt's own words, found by the test-control build (CFG-21).
 
 **Good to have**
 

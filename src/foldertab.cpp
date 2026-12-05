@@ -243,6 +243,7 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     errorLayout->addLayout(errorButtons);
     m_readError->hide();
     m_emptyNote = new QLabel(m_views);
+    m_emptyNote->setObjectName(QStringLiteral("emptyNote"));
     m_emptyNote->setAlignment(Qt::AlignCenter);
     m_emptyNote->setWordWrap(true);
     m_emptyNote->setTextFormat(Qt::RichText);

@@ -20,28 +20,48 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### The 1.0 polish pass (v0.9.5)
 
-- [ ] Open an empty folder: the list says **This folder is empty** with a
-      hint, and right-clicking or dropping files on that spot still works.
+- [x] Open an empty folder: the list says **This folder is empty** with a
+      hint, and right-clicking on that spot still works.
       A folder with only dotfiles says they're hidden; a filter that
       matches nothing says so.
-- [ ] A wide window in Details: the column headings run to the right edge
+      2026-12-04 (automated): all three messages read right, and a right-click on
+      the message gives the folder's menu.
+- [ ] Drop files from Nautilus onto an empty folder's message: they land
+      in the folder.
+- [x] A wide window in Details: the column headings run to the right edge
       instead of stopping after the last column, in a dark and a light
       theme.
-- [ ] Ctrl+= and Ctrl+- in a file list, and Ctrl with the mouse wheel:
+      2026-12-04 (automated): 1700 px wide, Always dark and Always light: the
+      heading bar reaches the edge in both.
+- [x] Ctrl+= and Ctrl+- in a file list, and Ctrl with the mouse wheel:
       the text in both sides and the folder tree grows and shrinks, the
       small icons with it, and columns keep their proportions. Ctrl+0 puts
       it back. Quit and start again: the size is kept.
-- [ ] Preferences → Appearance: the theme and text size are there, and
+      2026-12-04 (automated): with two sides, Ctrl+= twice took both lists and
+      the tree to 125% (every column 1.2 times as wide, icons bigger);
+      Ctrl+wheel over a list went down a step; after File → Quit and a new
+      start it was still 125%; Ctrl+0 put it back.
+- [x] Preferences → Appearance: the theme and text size are there, and
       **Reset Appearance** puts only those two back.
-- [ ] The Settings menu: Preferences…, When Names Are Taken, When
+      2026-12-04 (automated): Reset is greyed out at the defaults; after Always
+      dark, 125% and turning on Add Up Folder Sizes Automatically, Reset
+      put back the theme and size and left the folder sizes on.
+- [x] The Settings menu: Preferences…, When Names Are Taken, When
       Dropping Files and Add Up Folder Sizes Automatically, and nothing
       else. Folder Tree Options… is still in the tree's right-click menu.
-- [ ] Start once with a new settings file
+      2026-12-04 (automated): both as described.
+- [x] Start once with a new settings file
       (`cargohatch --separate --config /tmp/fresh.ini`): the window opens
       with the folder tree showing. Your usual windows are as they were.
-- [ ] A picture that's cut short (copy the first half of a JPEG with
-      `head -c 20000 photo.jpg > broken.jpg`): the viewer pane says it may
+      2026-12-04 (automated): a new settings file opens with the tree showing
+      (View → Folder Tree ticked).
+- [x] A picture that's cut short (copy the start of a JPEG with
+      `head -c 300 photo.jpg > broken.jpg`): the viewer pane says it may
       be damaged, not that the kind can't be shown.
+      2026-12-04 (automated): a JPEG cut in half shows its top half with
+      grey below, as other viewers do. One cut inside its header said
+      "This image can't be read: Unable to read image data" (Qt's own
+      words); now it says it may be damaged, with a test.
 
 ### NAV-15, NAV-19: eject news you can't miss (v0.9.5)
 

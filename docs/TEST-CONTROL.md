@@ -26,7 +26,8 @@ tools/testrun --stop /tmp/ch-test
 `cache/` (thumbnails) and `state/` (history) as the XDG folders. It runs
 with `--separate`, so it never hands over to a CargoHatch already running.
 It runs offscreen unless `--wayland` comes first, so nothing appears on the
-desktop. `--stop` stops only the copy whose environment names that folder's
+desktop; the offscreen screen is 1920×1080 unless `--screen 2560x1440@1.5`
+(say) comes first. `--stop` stops only the copy whose environment names that folder's
 socket.
 
 ## The client
@@ -53,9 +54,9 @@ Commands that act on a widget take one of:
 | `#name`, `#name@1` | a widget by its object name; `@N` picks the Nth, counting from 0 |
 | `.Class`, `.Class@2` | a widget of that class (or a subclass) |
 
-Widgets are counted window by window (the active one first), parents
-before children. The main parts have names: `#fileDetails` and `#fileIcons`
-(a side's list, `@1` for the right side), `#location`, `#folderTree`,
+Widgets are counted window by window (the active one first), then as a
+person reads: top to bottom, then left to right. The main parts have names: `#fileDetails` and `#fileIcons`
+(a side's list, `@1` for the right or lower side), `#location`, `#emptyNote`, `#folderTree`,
 `#viewerPane`, `#utilityPanel`, `#findPanel`, `#jobsBar`, `#sides`.
 
 ## Commands
@@ -70,6 +71,7 @@ Every reply is one line of JSON with `"ok"`; failures say why in `"error"`.
 | `items [view] [max]` | a list's or tree's columns (with widths) and rows as shown: text, selected, current, place |
 | `actions [window\|popup]` | every menu command as `Menu/Submenu/Command`, with keys, greyed out and ticks |
 | `trigger "View/Bigger Text" [window]` | runs a menu command; with a menu open, clicks its item instead (a submenu opens, for the next `trigger`) |
+| `activate widget` | makes its window the active one |
 | `key "Ctrl+=" [widget]` | presses keys (Qt's names; a comma between keys pressed in turn) |
 | `type "text" [widget]` | types text |
 | `settext widget "text"` | selects what's in a field and types over it |
@@ -84,6 +86,10 @@ Every reply is one line of JSON with `"ok"`; failures say why in `"error"`.
 | `settle [ms]` | answers after a while (200 ms), once queued input has happened |
 | `wait ms COMMAND…` | repeats a command every 50 ms until it succeeds, e.g. `wait 2000 widgets popup` |
 | `quit` | ends the program at once; `trigger File/Quit` quits as a person does, saving the windows |
+
+Keys, typing, clicks and the wheel go to a window as if a person had
+clicked into it first: it's made the active window (shortcuts only work
+there), unless a menu is open.
 
 Input (`trigger`, `key`, `type`, `settext`, `choose`, `click`,
 `clickitem`, `wheel`, `close`, `quit`) is queued and answered at once, as

@@ -3,12 +3,14 @@
 # own, so the real settings, trash, history, cache and thumbnails are never
 # touched (docs/TEST-CONTROL.md).
 #
-#   tools/testrun DIR [--wayland] [ARGS...]   start; prints the PID
+#   tools/testrun DIR [--wayland | --screen WxH[@SCALE]] [ARGS...]
+#                                             start; prints the PID
 #   tools/testrun --stop DIR                  stop that copy (by its PID)
 #
 # DIR gets config/, data/, cache/, state/, cargohatch.ini, control.sock,
 # log and pid. Without --wayland it runs offscreen: nothing shows on the
-# desktop, and windows are seen with testctl's grab.
+# desktop, and windows are seen with testctl's grab. The offscreen screen
+# is 1920x1080 at scale 1 unless --screen says otherwise (e.g. 2560x1440@1.5).
 set -eu
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 
@@ -28,12 +30,22 @@ fi
 
 DIR="$(mkdir -p "$1" && realpath "$1")"
 shift
-PLATFORM=offscreen
-if [ "${1:-}" = "--wayland" ]; then
-    PLATFORM=wayland
-    shift
-fi
 mkdir -p "$DIR/config" "$DIR/data" "$DIR/cache" "$DIR/state"
+SCREEN=1920x1080@1
+case "${1:-}" in
+    --wayland) PLATFORM=wayland; shift ;;
+    --screen) SCREEN="$2"; shift 2 ;;
+esac
+if [ -z "${PLATFORM:-}" ]; then
+    SIZE="${SCREEN%@*}"
+    SCALE=1
+    case "$SCREEN" in *@*) SCALE="${SCREEN#*@}" ;; esac
+    cat > "$DIR/screen.json" <<JSON
+{"screens": [{"name": "Test", "x": 0, "y": 0, "width": ${SIZE%x*}, "height": ${SIZE#*x},
+  "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": $SCALE}]}
+JSON
+    PLATFORM="offscreen:configfile=$DIR/screen.json"
+fi
 rm -f "$DIR/control.sock"
 XDG_CONFIG_HOME="$DIR/config" XDG_DATA_HOME="$DIR/data" XDG_CACHE_HOME="$DIR/cache" \
 XDG_STATE_HOME="$DIR/state" CARGOHATCH_CONTROL="$DIR/control.sock" \

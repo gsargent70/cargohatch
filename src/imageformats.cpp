@@ -4,6 +4,7 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QFileInfo>
+#include <QDebug>
 #include <QImageReader>
 #include <QProcess>
 #include <QRegularExpression>
@@ -263,7 +264,10 @@ Result read(const QString &path, const QString &mimeName, int maxSide) {
             reader.setScaledSize(size.scaled(maxSide, maxSide, Qt::KeepAspectRatio));
         r.image = reader.read();
         if (r.image.isNull()) {
-            r.error = tr("This image can't be read: %1").arg(reader.errorString());
+            // Qt knows the kind but not this file's data: the reader's own
+            // words ("Unable to read image data") mean nothing to a person.
+            r.error = tr("This picture couldn't be read. The file may be damaged, or not finished downloading.");
+            qInfo().noquote() << path << ':' << reader.errorString();
             return r;
         }
         if (!r.fullSize.isValid())
