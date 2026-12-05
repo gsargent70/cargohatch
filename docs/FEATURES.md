@@ -24,10 +24,11 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
-Empty since 2026-12-01: every idea so far has been sorted into its section. The next new one is IDEA-32.
+The next new one is IDEA-33.
 
 | ID | Idea | Notes |
 |---|---|---|
+| IDEA-32 | A test-control mode (a build that's off by default) and a nested test desktop, so most hand-testing items can be run without a person: in-app commands and window grabs, a stand-in USB stick (loop image) and local SFTP/Samba servers | Proposed 2026-12-04 |
 
 ---
 
