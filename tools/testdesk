@@ -34,6 +34,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 
 REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
@@ -162,11 +163,17 @@ def agent(base, size):
             reply = {"ok": True}
             try:
                 if what == "run":
-                    done = subprocess.run(request["argv"], env=dict(env, **request.get("env", {})),
-                                          capture_output=True, timeout=request.get("timeout", 120),
-                                          cwd=request.get("cwd") or None)
-                    reply.update(rc=done.returncode, stdout=done.stdout.decode(errors="replace"),
-                                 stderr=done.stderr.decode(errors="replace"))
+                    # Output goes to files, not pipes: a program the command
+                    # starts (gio open starting a viewer) would keep a pipe
+                    # open, and the answer would wait for it.
+                    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+                        done = subprocess.run(request["argv"], env=dict(env, **request.get("env", {})),
+                                              stdout=out, stderr=err, timeout=request.get("timeout", 120),
+                                              cwd=request.get("cwd") or None)
+                        out.seek(0)
+                        err.seek(0)
+                        reply.update(rc=done.returncode, stdout=out.read().decode(errors="replace"),
+                                     stderr=err.read().decode(errors="replace"))
                 elif what == "bg":
                     log = open(os.path.join(logs, request["name"] + ".log"), "a")
                     child = subprocess.Popen(request["argv"], env=dict(env, **request.get("env", {})),
@@ -366,7 +373,9 @@ def main():
         if os.path.exists(control):
             os.unlink(control)
         reply = ask(base, {"do": "bg", "name": "cargohatch", "argv": [os.path.join(REPO, "build/tc/cargohatch")] + rest,
-                           "env": {"CARGOHATCH_CONTROL": control}})
+                           # The test desktop's portal has nothing behind it for
+                           # opening files, so Qt opens them with xdg-open.
+                           "env": {"CARGOHATCH_CONTROL": control, "QT_NO_XDG_DESKTOP_PORTAL": "1"}})
         if not reply["ok"]:
             fail(reply["error"])
         for _ in range(100):

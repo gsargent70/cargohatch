@@ -9417,6 +9417,15 @@ private slots:
         QVERIFY(run("grab " + base + "/shot.png main")["ok"].toBool());
         QVERIFY(!QImage(base + "/shot.png").isNull());
 
+        // A wide checkbox is clicked on its box, not past its label.
+        {
+            QCheckBox wide("Short", w);
+            wide.setGeometry(0, 0, 600, 24);
+            wide.show();
+            QVERIFY(run("click w" + QString::number(quintptr(&wide), 16))["ok"].toBool());
+            QTRY_VERIFY(wide.isChecked());
+        }
+
         // A window waiting for an answer keeps input from the one behind it.
         {
             QMessageBox question(QMessageBox::Question, "Waiting", "Well?", QMessageBox::Ok, w);

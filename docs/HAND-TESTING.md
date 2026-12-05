@@ -293,8 +293,16 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       click on a folder goes into it, on a file opens it. A double-click out
       of habit goes into a folder and stops there. Ctrl-click and
       Shift-click select. Dragging still drags rather than opening.
+      2026-12-05 (automated, test desktop): with the pointer: one click went into a
+      folder; a double-click went in and stopped (not into the folder now
+      under the pointer); Ctrl- and Shift-clicks only selected; a drag moved
+      a file into a folder. Opening a file with one click couldn't be
+      checked: opening single files doesn't work in the test desktop (its
+      portal). Worth one click on a file on yours.
 - [ ] Show details when hovering over a name: rest the pointer on a file
       and a tip shows its type, size and date.
+      2026-12-05 (automated, test desktop): no tooltip showed, but no tooltips
+      show at all in the test desktop, so this needs your screen.
 
 ### TAB-22: tab colour rules (v0.8.0)
 

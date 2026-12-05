@@ -5,7 +5,9 @@
 #include <QAbstractSpinBox>
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
+#include <QRadioButton>
 #include <QContextMenuEvent>
 #include <QDateTime>
 #include <QGroupBox>
@@ -705,6 +707,10 @@ QHash<QString, Command> &commands() {
         } else if (auto *view = qobject_cast<QAbstractItemView *>(widget)) {
             widget = view->viewport();
             at = widget->rect().center();
+        } else if (qobject_cast<QCheckBox *>(widget) || qobject_cast<QRadioButton *>(widget)) {
+            // On its box, as a person clicks it: the middle of a wide one
+            // is past its label, where a click doesn't count.
+            at = QPoint(qMin(8, widget->width() / 2), widget->height() / 2);
         }
         if (!blockedBy(widget).isEmpty())
             return blockedReply(widget);

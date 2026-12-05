@@ -137,6 +137,12 @@ tools/testservers stop /tmp/ch-srv
   programs inside.
 - It can see the real drives under `/run/media`, and the stand-in stick
   below.
+- Its own `/tmp`, holding only the folder it lives in, so programs inside
+  don't find copies of themselves on the real desktop (LibreOffice does,
+  through a socket in /tmp).
+- Its desktop portal has nothing behind it for opening files, so
+  `testdesk cargohatch` has Qt open them with `xdg-open` instead; on a
+  real desktop they go through the portal.
 
 **`tools/teststick`** makes a stand-in USB stick: a disk image attached
 through udisks (no password needed). The desktop mounts it under
