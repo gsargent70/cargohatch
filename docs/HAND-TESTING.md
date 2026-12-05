@@ -305,17 +305,29 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### CFG-01: the preferences window (v0.8.0)
 
-- [ ] Ctrl+, opens Preferences as a floating window beside the CargoHatch
+- [x] Ctrl+, opens Preferences as a floating window beside the CargoHatch
       window; it fits on screen at your scale, and the pages scroll where
       they're long (Folder tree, File lists).
-- [ ] With it open, tick a setting in the Settings menu (say Show .. at the
+      2026-12-05 (automated, test desktop): floating over the window on a
+      1920×1080 sway screen, and Folder tree and File lists scroll. Worth a
+      look on your screen and scale under Hyprland.
+- [x] With it open, tick a setting in the Settings menu (say Show .. at the
       Top of the List), then click back into Preferences: it's ticked there.
-- [ ] Change the tab position and the folder tree's style in Preferences:
+      2026-12-05 (automated, test desktop): Add Up Folder Sizes Automatically
+      from the Settings menu showed ticked in Preferences (Show .. is no
+      longer in that menu).
+- [x] Change the tab position and the folder tree's style in Preferences:
       every open window follows at once.
-- [ ] Type `trash` in the search field: only Deleting and Folder tree stay,
+      2026-12-05 (automated, test desktop): with two windows open, tabs at the
+      bottom and "Boxes and lines" reached both at once.
+- [x] Type `trash` in the search field: only Deleting and Folder tree stay,
       showing only the trash settings. Clear it and everything is back.
-- [ ] Image Converters…, Tab Sizes… and Edit Favourites… open over the
+      2026-12-05 (automated, test desktop): as described; clearing it brought all
+      twelve pages back.
+- [x] Image Converters…, Tab Sizes… and Edit Favourites… open over the
       Preferences window, not behind it.
+      2026-12-05 (automated, test desktop): each opened floating, with the focus,
+      above Preferences.
 
 ### COPY-23: the folder chooser over its window (v0.8.0)
 
@@ -469,22 +481,32 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### FCMD-09: checksums (v0.8.0)
 
-- [ ] Download an ISO (Arch's, say) and its SHA256SUMS or the checksum on
+- [x] Download an ISO (Arch's, say) and its SHA256SUMS or the checksum on
       its page. File → Checksums… on the ISO: the percentage moves, and
       pasting the checksum says it matches. Compare against
       `sha256sum` in a terminal.
-- [ ] Copy with several files, paste into a text file, and run
+      2026-12-05 (automated, test desktop): a 200 MB file: the same SHA-256 as
+      sha256sum; pasting it said "Matches", one changed digit said it
+      doesn't. (Too quick to watch the percentage.)
+- [x] Copy with several files, paste into a text file, and run
       `sha256sum -c` on it in that folder: every file is OK.
+      2026-12-05 (automated, test desktop): three files, Copy, pasted into
+      sums.txt: sha256sum -c said OK for each.
 - [ ] Close the window half way through a big file: the drive goes quiet.
 
 ### FCMD-03: changing access, group and dates (v0.8.0)
 
-- [ ] Properties on a script you wrote: tick Run for the owner, Apply, and
+- [x] Properties on a script you wrote: tick Run for the owner, Apply, and
       run it from a terminal. Untick it again and it refuses to run.
-- [ ] A folder of your own: untick Everyone else's Read and Open with
+      2026-12-05 (automated, test desktop): on, it ran; off, "Permission
+      denied".
+- [x] A folder of your own: untick Everyone else's Read and Open with
       Change everything inside the folders too, Apply, and check with
       `ls -lR` that the folders and files inside changed and the files that
       could run still can.
+      2026-12-05 (automated, test desktop): ls -lR showed others' read gone on
+      every file and folder, Open gone on the folders, and the script
+      still ran.
 - [X] Set the modified date on a photo, and check the list's Modified
       column and `stat` agree.
 - [X] Properties on /etc: it shows words, no boxes.
