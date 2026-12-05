@@ -338,6 +338,8 @@ void listItems(QAbstractItemView *view, const QModelIndex &parent, int depth, in
             entry.insert(QStringLiteral("selected"), true);
         if (view->currentIndex() == index)
             entry.insert(QStringLiteral("current"), true);
+        if (const QVariant check = index.data(Qt::CheckStateRole); check.isValid())
+            entry.insert(QStringLiteral("checked"), check.toInt() == Qt::Checked);
         // Only the part that shows: a row can run on under a scroll bar.
         const QRect shown = rect & view->viewport()->rect();
         if (rect.isValid() && !shown.isEmpty())
@@ -560,7 +562,10 @@ QHash<QString, Command> &commands() {
             return failure(QStringLiteral("Say which command."));
         const QStringList path = args.first().split('/');
         if (auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget()); menu && args.size() < 2) {
-            QAction *action = findAction(menu->actions(), path.mid(0, 1));
+            // The whole text first: an item can have a path in its name.
+            QAction *action = findAction(menu->actions(), {args.first()});
+            if (!action)
+                action = findAction(menu->actions(), path.mid(0, 1));
             if (!action)
                 return failure(QStringLiteral("The open menu has no “%1”.").arg(path.first()));
             if (!action->isEnabled())

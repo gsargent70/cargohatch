@@ -45,6 +45,8 @@ def show(reply, raw):
         print(f"{reply['class']} {reply['id']} columns: {cols}")
         for item in reply["items"]:
             marks = ("S" if item.get("selected") else " ") + ("C" if item.get("current") else " ")
+            if "checked" in item:
+                marks += "[x]" if item["checked"] else "[ ]"
             where = " @%d,%d" % tuple(item["rect"][:2]) if "rect" in item else ""
             print(f"{marks} {'  ' * item.get('depth', 0)}{' | '.join(item['text'])}{where}")
     elif "actions" in reply:

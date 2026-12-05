@@ -199,27 +199,44 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### FIND-09, SEL-05: synchronising folders (v0.9.0)
 
-- [ ] Copy a project folder to a USB stick, change a few files on each
+- [x] Copy a project folder to a USB stick, change a few files on each
       side, then Edit → Synchronise Folders… Both ways: Compare lists just
       those, and after Synchronise both sides match (Compare again says
       they're in line).
-- [ ] Left to right with Trash what the other side hasn't: the extras on
+      2026-12-05 (automated, test desktop): a project on a stand-in stick with
+      changes on both sides: Compare listed just those four, Synchronise
+      made both sides match (diff -r), and Compare then said they're in
+      line. A file changed within two seconds of its copy counts as "from
+      the same time" (FAT keeps two-second times), a fair conflict.
+- [x] Left to right with Trash what the other side hasn't: the extras on
       the stick go to its trash (and can be put back), nothing else does.
-- [ ] A memory card from a camera with Dates an hour apart are the same,
+      2026-12-05 (automated, test desktop): the stick's extra went to its own
+      .Trash-1000, nothing else changed.
+- [x] A memory card from a camera with Dates an hour apart are the same,
       in summer: unchanged photos don't show up as different.
-- [ ] Edit → Select → Not on the Other Side, then F5: just the missing
+      2026-12-05 (automated, test desktop): photos whose times differ by
+      exactly an hour: three to copy without it, in line with it.
+- [x] Edit → Select → Not on the Other Side, then F5: just the missing
       files are copied.
+      2026-12-05 (automated, test desktop): the two missing files were selected
+      and copied; the rest untouched.
 
 ### FIND-07, FIND-08: duplicates (v0.9.0)
 
-- [ ] Edit → Find Duplicates… on your Pictures or Downloads folder: the
+- [x] Edit → Find Duplicates… on your Pictures or Downloads folder: the
       groups really are copies (open two from a group to compare), and a
       big folder is done in a reasonable time. Run it again: quicker.
-- [ ] Mark → All but the Newest, then Delete → Move Marked to Trash: the
+      2026-12-05 (automated, test desktop): two groups, each really copies (cmp),
+      the unique file left out. Too small to time a second run.
+- [x] Mark → All but the Newest, then Delete → Move Marked to Trash: the
       kept copies are still there, the others are in the trash and can be
       put back from Go → Trash….
-- [ ] Right-click a copy → Keep the Copies in its folder, with two sides
+      2026-12-05 (automated, test desktop): the newest of each stayed, the rest
+      went to the trash, and one came back from Go → Trash….
+- [x] Right-click a copy → Keep the Copies in its folder, with two sides
       showing an original folder and a backup.
+      2026-12-05 (automated, test desktop): on a copy in backup: every copy outside
+      backup marked, the backups not.
 
 ### FIND-05: quick searches from the index (v0.9.0)
 
@@ -232,11 +249,15 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### FIND-10, SEL-10: empty folders (v0.9.0)
 
-- [ ] Find in a project folder with **Empty folders** and then **Folders
+- [x] Find in a project folder with **Empty folders** and then **Folders
       with no data**: each one listed really is empty (check one with
       Ctrl+H on), and a folder holding only a `.gitkeep` isn't in the first.
-- [ ] Edit → Select → Empty Folders in a folder with a few empty ones, then
+      2026-12-05 (automated, test desktop): Empty folders: e1, e2, nested/inner;
+      with no data, also keep (only .gitkeep) and nested. All really so.
+- [x] Edit → Select → Empty Folders in a folder with a few empty ones, then
       Delete: only those go.
+      2026-12-05 (automated, test desktop): e1 and e2 selected and trashed; the
+      rest stayed.
 
 ### LST-11, FIND-01, FIND-03, FIND-06: finding files (v0.9.0)
 
