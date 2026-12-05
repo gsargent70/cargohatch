@@ -801,10 +801,15 @@ void FolderTab::setOpener(Opener o) {
 }
 
 bool FolderTab::openFile(const QString &path) {
-    return opener ? opener(path) : QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+    // A collection's member is a link: the photo itself opens, so an
+    // editor that saves by replacing the file changes the photo rather than
+    // the link.
+    const QString real = Collections::resolve({path}).value(0, path);
+    return opener ? opener(real) : QDesktopServices::openUrl(QUrl::fromLocalFile(real));
 }
 
-void FolderTab::openFiles(const QStringList &files, QStringList *failed) {
+void FolderTab::openFiles(const QStringList &linksOrFiles, QStringList *failed) {
+    const QStringList files = Collections::resolve(linksOrFiles);
     if (opener || files.size() < 2) {
         for (const QString &file : files)
             if (!openFile(file))

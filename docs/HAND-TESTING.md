@@ -219,12 +219,18 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       2026-12-05 (automated, test desktop): from the Edit menu (the same
       submenu): photos from two folders in "Holiday", opened from Go →
       Collections and listed under Collections in the tree.
-- [ ] In the collection: double-click opens the photo, F5 to the other side
+- [x] In the collection: double-click opens the photo, F5 to the other side
       copies the real photo (not a link), Delete takes it out of the
       collection and the photo is still in its folder.
       2026-12-05 (automated, test desktop): F5 copied the real photo (a file, not
       a link); Delete took it out and the photo stayed. Opening wasn't
       seen (the test desktop can't open single files).
+      2026-12-05 (automated, test desktop): a double-click opened it,
+      but by the collection's link
+      (~/.local/share/cargohatch/collections/Holiday/photo1.jpg), so an
+      editor that saves by replacing the file would have changed a copy
+      in the collection, not the photo. Fixed: it opens the photo
+      itself, with Open With too (with a test).
 - [x] Drag files from another folder onto the collection's tab: they're
       added, not copied (the folder's size in the data folder stays tiny).
       2026-12-05 (automated, test desktop): a photo dragged onto the Holiday tab
@@ -406,7 +412,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### CFG-13: single click and hover details (v0.8.0)
 
-- [ ] Preferences → Mouse and keyboard → A single click opens items: one
+- [x] Preferences → Mouse and keyboard → A single click opens items: one
       click on a folder goes into it, on a file opens it. A double-click out
       of habit goes into a folder and stops there. Ctrl-click and
       Shift-click select. Dragging still drags rather than opening.
@@ -416,6 +422,9 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       a file into a folder. Opening a file with one click couldn't be
       checked: opening single files doesn't work in the test desktop (its
       portal). Worth one click on a file on yours.
+      2026-12-05 (automated, test desktop): one click on photo3.jpg
+      opened it (in a stand-in app the test desktop sets as the default
+      for pictures); a Ctrl-click only selected.
 - [ ] Show details when hovering over a name: rest the pointer on a file
       and a tip shows its type, size and date.
       2026-12-05 (automated, test desktop): no tooltip showed, but no tooltips

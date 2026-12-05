@@ -410,9 +410,11 @@ def main():
         if os.path.exists(control):
             os.unlink(control)
         reply = ask(base, {"do": "bg", "name": "cargohatch", "argv": [os.path.join(REPO, "build/tc/cargohatch")] + rest,
-                           # The test desktop's portal has nothing behind it for
-                           # opening files, so Qt opens them with xdg-open.
-                           "env": {"CARGOHATCH_CONTROL": control, "QT_NO_XDG_DESKTOP_PORTAL": "1"}})
+                           # The test desktop's portal asks which application
+                           # opens a file, in a window it can't show, so the
+                           # test build opens files with xdg-open instead.
+                           "env": {"CARGOHATCH_CONTROL": control, "QT_NO_XDG_DESKTOP_PORTAL": "1",
+                                   "CARGOHATCH_OPENER": "xdg-open"}})
         if not reply["ok"]:
             fail(reply["error"])
         for _ in range(100):

@@ -143,9 +143,10 @@ tools/testservers stop /tmp/ch-srv
 - Its own `/tmp`, holding only the folder it lives in, so programs inside
   don't find copies of themselves on the real desktop (LibreOffice does,
   through a socket in /tmp).
-- Its desktop portal has nothing behind it for opening files, so
-  `testdesk cargohatch` has Qt open them with `xdg-open` instead; on a
-  real desktop they go through the portal.
+- Its desktop portal would ask which application opens a file, in a
+  window it can't show, so `testdesk cargohatch` has the test build open
+  files with `xdg-open` instead (`CARGOHATCH_OPENER`, only in the test
+  build); on a real desktop they go through the portal.
 
 **`tools/teststick`** makes a stand-in USB stick: a disk image attached
 through udisks (no password needed). The desktop mounts it under

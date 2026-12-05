@@ -2415,7 +2415,7 @@ QMenu *MainWindow::contextMenu(bool onItems) {
 
 bool MainWindow::openWith(const Applications::App &app, const QStringList &files) {
     QString error;
-    if (!Applications::launch(app, files, &error)) {
+    if (!Applications::launch(app, Collections::resolve(files), &error)) {
         activeTab()->showError(error);
         return false;
     }

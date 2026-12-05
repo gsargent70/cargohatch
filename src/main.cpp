@@ -23,7 +23,9 @@
 #include "theme.h"
 #include "translator.h"
 #ifdef CARGOHATCH_TEST_CONTROL
+#include "foldertab.h"
 #include "testcontrol.h"
+#include <QProcess>
 #endif
 
 int main(int argc, char *argv[]) {
@@ -37,6 +39,11 @@ int main(int argc, char *argv[]) {
     // Without it (it warns why), the program still runs as usual.
     if (qEnvironmentVariableIsSet("CARGOHATCH_CONTROL"))
         TestControl::start(qEnvironmentVariable("CARGOHATCH_CONTROL"));
+    // Files opened with this program instead of through the desktop
+    // portal, which asks which application to use, in a window a test
+    // desktop without the portal's own can't show.
+    if (const QString opener = qEnvironmentVariable("CARGOHATCH_OPENER"); !opener.isEmpty())
+        FolderTab::setOpener([opener](const QString &path) { return QProcess::startDetached(opener, {path}); });
 #endif
 
     // Matches the window to cargohatch.desktop, so the compositor (Wayland

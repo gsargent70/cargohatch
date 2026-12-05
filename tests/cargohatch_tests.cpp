@@ -10427,6 +10427,18 @@ private slots:
         // From the collection, a copy is of the file itself.
         FolderTab *coll = w.display(1)->currentTab();
         QTRY_COMPARE(coll->model()->rowCount(), 2);
+        // Opening a member opens the file itself, not the link, so an
+        // editor that saves by replacing the file changes the real one.
+        QStringList opened;
+        FolderTab::setOpener([&](const QString &path) {
+            opened << path;
+            return true;
+        });
+        coll->openName("one.txt");
+        QStringList failed;
+        FolderTab::openFiles({keep + "/two.txt", keep + "/one.txt"}, &failed);
+        FolderTab::setOpener({});
+        QCOMPARE(opened, QStringList({d + "/files/one.txt", d + "/files/two.txt", d + "/files/one.txt"}));
         // Date Added is the link's own date.
         QVERIFY(!coll->model()->text(coll->model()->rowOf("one.txt"), Column::Added).isEmpty());
         QVERIFY(tab->model()->text(tab->model()->rowOf("one.txt"), Column::Added).isEmpty());
