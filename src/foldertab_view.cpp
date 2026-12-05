@@ -429,6 +429,8 @@ void FolderTab::focusName(const QString &name) {
 }
 
 void FolderTab::startRename() {
+    // Renaming it again later doesn't open it.
+    m_openAfterRename.clear();
     if (refuseIfReadOnly())
         return;
     QModelIndex index = fileView()->currentIndex();
@@ -486,6 +488,12 @@ QString FolderTab::renameOnDisk(const QString &folder, const QString &oldName, c
 
 bool FolderTab::renameItem(const QString &oldName, const QString &rawNewName) {
     const QString newName = rawNewName.trimmed();
+    // FCMD-02: a new file opens once its name is confirmed. After the
+    // editor has closed, so the program comes up over a settled list.
+    const bool openIt = !m_openAfterRename.isEmpty() && oldName == m_openAfterRename;
+    auto openNamed = [this](const QString &name) {
+        QTimer::singleShot(0, this, [this, name] { openName(name); });
+    };
     if (m_inArchive) {
         QString error;
         if (newName.isEmpty())
@@ -500,14 +508,25 @@ bool FolderTab::renameItem(const QString &oldName, const QString &rawNewName) {
             setError(error);
             return false;
         }
-        if (newName != oldName)
+        if (openIt)
+            m_openAfterRename.clear();
+        if (newName != oldName) {
             emit archiveRenameRequested({qMakePair(oldName, newName)});
+            if (openIt)
+                m_openWhenListed = newName;
+        } else if (openIt) {
+            openNamed(oldName);
+        }
         return true;
     }
     const QString error = renameOnDisk(m_path, oldName, newName);
     if (!error.isEmpty()) {
         setError(error);
         return false;
+    }
+    if (openIt) {
+        m_openAfterRename.clear();
+        openNamed(newName);
     }
     if (newName == oldName)
         return true;

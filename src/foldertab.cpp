@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <QDesktopServices>
+#include <QMimeDatabase>
 #include <QDir>
 #include <QEvent>
 #include <QFileIconProvider>
@@ -454,6 +455,8 @@ bool FolderTab::redirectIfLocked(const QString &rawPath, const QString &sent) {
 }
 
 bool FolderTab::navigate(const QString &rawPath, bool record) {
+    m_openAfterRename.clear();
+    m_openWhenListed.clear();
     QString error;
     const QString path = checkFolder(rawPath, &error);
     if (path.isEmpty()) {
@@ -755,17 +758,25 @@ void FolderTab::setGlobalFilter(const GlobalFilter &filter) {
     countItems();
 }
 
-void FolderTab::selectNew(const QStringList &names, bool rename) {
+void FolderTab::selectNew(const QStringList &names, bool rename, bool openAfterNaming) {
     m_pendingSelection = names;
     m_renamePending = rename;
+    m_openPending = openAfterNaming;
     m_model->refresh();
 }
 
 void FolderTab::selectPending() {
+    if (!m_openWhenListed.isEmpty() && m_model->rowOf(m_openWhenListed) >= 0) {
+        const QString name = m_openWhenListed;
+        m_openWhenListed.clear();
+        openName(name);
+    }
     const QStringList names = m_pendingSelection;
     const bool rename = m_renamePending;
+    const bool open = m_openPending;
     m_pendingSelection.clear();
     m_renamePending = false;
+    m_openPending = false;
     if (names.isEmpty())
         return;
     QStringList showing;
@@ -783,8 +794,11 @@ void FolderTab::selectPending() {
     if (!showing.isEmpty()) {
         selectNames(showing);
         fileView()->scrollTo(fileView()->currentIndex());
-        if (rename && showing.size() == 1)
+        if (rename && showing.size() == 1) {
             startRename();
+            if (open)
+                m_openAfterRename = showing.first();
+        }
     } else if (hidden > 0) {
         setError(hidden == 1 ? why : tr("The new items are hidden or filtered out here."));
     }
@@ -797,10 +811,15 @@ QString FolderTab::highlightedFolder() const {
 
 namespace {
 FolderTab::Opener opener;
+FolderTab::Opener desktopOpener;
 } // namespace
 
 void FolderTab::setOpener(Opener o) {
     opener = std::move(o);
+}
+
+void FolderTab::setDesktopOpener(Opener o) {
+    desktopOpener = std::move(o);
 }
 
 bool FolderTab::openFile(const QString &path) {
@@ -808,7 +827,18 @@ bool FolderTab::openFile(const QString &path) {
     // editor that saves by replacing the file changes the photo rather than
     // the link.
     const QString real = Collections::resolve({path}).value(0, path);
-    return opener ? opener(real) : QDesktopServices::openUrl(QUrl::fromLocalFile(real));
+    if (opener)
+        return opener(real);
+    // An empty file, such as a new one from File → New File, is typed here
+    // by its name; the desktop's own tools call it "empty" and so offer no
+    // program, or a web browser, for it.
+    const QFileInfo info(real);
+    if (info.isFile() && info.size() == 0) {
+        const Applications::App app = Applications::defaultFor(QMimeDatabase().mimeTypeForFile(info).name());
+        if (app.isValid())
+            return Applications::launch(app, {real});
+    }
+    return desktopOpener ? desktopOpener(real) : QDesktopServices::openUrl(QUrl::fromLocalFile(real));
 }
 
 void FolderTab::openFiles(const QStringList &linksOrFiles, QStringList *failed) {

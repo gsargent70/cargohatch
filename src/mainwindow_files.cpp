@@ -549,7 +549,7 @@ bool MainWindow::newFile(const QString &templateFile) {
             tab->showError(tr("%1 couldn't be made.").arg(name));
             return false;
         }
-        selectCreated(startOperation(new FileOperation(FileOperation::Kind::Copy, {made}, folder), tab), tab, true);
+        selectCreated(startOperation(new FileOperation(FileOperation::Kind::Copy, {made}, folder), tab), tab, true, true);
         return true;
     }
     const QString name = QFileInfo::exists(folder + '/' + wanted) || QFileInfo(folder + '/' + wanted).isSymLink()
@@ -575,15 +575,15 @@ bool MainWindow::newFile(const QString &templateFile) {
         return false;
     }
     OperationLog::instance()->record(tr("New File"), {LoggedStep::created(path)});
-    tab->selectNew({name}, true);
+    tab->selectNew({name}, true, true);
     return true;
 }
 
-void MainWindow::selectCreated(OperationRunner *runner, FolderTab *tab, bool rename) {
+void MainWindow::selectCreated(OperationRunner *runner, FolderTab *tab, bool rename, bool openAfterNaming) {
     const QString folder = tab->currentPath();
     const QStringList before = tab->selectedPaths();
     QPointer<FolderTab> guard = tab;
-    connect(runner, &OperationRunner::finished, tab, [guard, folder, before, rename](FileOperation *op) {
+    connect(runner, &OperationRunner::finished, tab, [guard, folder, before, rename, openAfterNaming](FileOperation *op) {
         if (!guard || guard->currentPath() != folder)
             return;
         // Unless the user has picked something else in the meantime.
@@ -595,7 +595,7 @@ void MainWindow::selectCreated(OperationRunner *runner, FolderTab *tab, bool ren
             if (QFileInfo(path).path() == folder)
                 names << QFileInfo(path).fileName();
         if (!names.isEmpty())
-            guard->selectNew(names, rename);
+            guard->selectNew(names, rename, openAfterNaming);
     });
 }
 

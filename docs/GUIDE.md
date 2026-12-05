@@ -1571,8 +1571,10 @@ folder (`~/Templates`, or wherever the desktop's user folders put it), with
 folders in it as submenus: choosing one makes a copy of it here, renamed the
 same way. Put a blank letter, a spreadsheet or a script you start from
 there, and it's a click away; **Open the Templates Folder** goes there. While
-it's empty the menu says "Files in Templates show here". New files work
-inside zip, 7z and tar archives too.
+it's empty the menu says "Files in Templates show here". Press Enter on the
+name, changed or not, and the new file opens in its usual program, ready to
+fill in; press Escape to keep it without opening it. New files work inside
+zip, 7z and tar archives too.
 
 **File → Open Terminal Here** (Shift+F4) opens your terminal in the current
 folder. Right-click a folder, in the list or the tree, to **Open in

@@ -122,6 +122,10 @@ public:
     // any that couldn't be opened go in `failed`.
     static void openFiles(const QStringList &files, QStringList *failed);
     static void setOpener(Opener opener);
+    // Only the last step, handing a file to the desktop: the test build
+    // passes files to xdg-open with it, as the desktop portal there can't
+    // ask which program to use.
+    static void setDesktopOpener(Opener opener);
     // Asked first when a file is opened, with its type; true if it saw to
     // it, such as a picture shown in the image viewer (VWR-02).
     using FileHandler = std::function<bool(const QString &path, const QString &mimeName)>;
@@ -218,7 +222,9 @@ public:
     // and scrolls to them. Says so if they are hidden.
     // Selects `names` once they show; `rename` then starts renaming the
     // first, as for a new file (FCMD-02).
-    void selectNew(const QStringList &names, bool rename = false);
+    // `openAfterNaming`: once the one new item's name is confirmed (Enter),
+    // it opens, as a new file from File → New File does (FCMD-02).
+    void selectNew(const QStringList &names, bool rename = false, bool openAfterNaming = false);
     // Keeps the current selection for reselectPrevious(); the select
     // commands and file operations call this before changing it.
     void rememberSelection();
@@ -417,6 +423,11 @@ private:
     void updateEmptyNote();
     void placeEmptyNote();
     bool m_renamePending = false;
+    bool m_openPending = false;
+    // FCMD-02: the new item whose name is being typed, to open once it's
+    // confirmed; and, in an archive, the name to open once the list has it.
+    QString m_openAfterRename;
+    QString m_openWhenListed;
     // REN-12: the item pressed while it was the only one selected, and
     // the timer that renames it unless a double-click comes first.
     QPersistentModelIndex m_clickedSelected;

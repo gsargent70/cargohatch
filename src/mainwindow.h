@@ -489,7 +489,7 @@ private:
     // Selects what `runner` makes in `tab`'s folder, unless the user has
     // selected something else meanwhile.
     void fillNewFileMenu();
-    void selectCreated(OperationRunner *runner, FolderTab *tab, bool rename = false);
+    void selectCreated(OperationRunner *runner, FolderTab *tab, bool rename = false, bool openAfterNaming = false);
     // Asks, if the options say to, before the trash or a permanent delete.
     bool confirmRemoval(const QStringList &paths, bool permanently);
     // Shows `message` in the status bar for a few seconds.

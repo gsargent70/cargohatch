@@ -679,19 +679,26 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### FCMD-02: new files (v0.8.0)
 
-- [ ] Shift+F7: a text file appears, picked out, with its name ready to
+- [x] Shift+F7: a text file appears, picked out, with its name ready to
       type over; Enter keeps the name you typed, and the file opens in your
       editor.
       2026-12-05 (automated, test desktop): "New Text File" selected, typed over,
       Enter made notes.txt. It doesn't open in an editor afterwards, and
       the guide doesn't say it does: a question for you.
-- [ ] Put a LibreOffice document and a folder with a script in
+      2026-12-05 (automated, test desktop): after your yes to FCMD-02:
+      named "shopping.txt" and Enter, it opened in the text program set
+      as the default (a stand-in), not the web browser that xdg-open and
+      GIO offer for an empty file; Escape left a new file unopened.
+- [x] Put a LibreOffice document and a folder with a script in
       ~/Templates: they show under File → New File (the folder as a
       submenu) with the right icons, and the copy opens in LibreOffice.
       2026-12-05 (automated, test desktop): Letter.odt and Scripts/run.sh show
       under File → New File (Scripts as a submenu, with icons); choosing
       Letter made an exact copy, named as typed. It doesn't open afterwards
       (the same question).
+      2026-12-05 (automated, test desktop): Letter (an .odt template)
+      chosen from File → New File, Enter on its name: the copy opened in
+      the program set for OpenDocument text.
 
 ### FCMD-09: checksums (v0.8.0)
 

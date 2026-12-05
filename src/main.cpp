@@ -43,7 +43,7 @@ int main(int argc, char *argv[]) {
     // portal, which asks which application to use, in a window a test
     // desktop without the portal's own can't show.
     if (const QString opener = qEnvironmentVariable("CARGOHATCH_OPENER"); !opener.isEmpty())
-        FolderTab::setOpener([opener](const QString &path) { return QProcess::startDetached(opener, {path}); });
+        FolderTab::setDesktopOpener([opener](const QString &path) { return QProcess::startDetached(opener, {path}); });
 #endif
 
     // Matches the window to cargohatch.desktop, so the compositor (Wayland

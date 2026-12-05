@@ -8803,15 +8803,42 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(&w));
         FolderTab *tab = w.activeTab();
         QTRY_COMPARE(tab->itemCount(), 0);
+        QStringList opened;
+        FolderTab::setOpener([&](const QString &path) {
+            opened << path;
+            return true;
+        });
+        auto editor = [tab]() -> QLineEdit * {
+            QLineEdit *e = tab->fileView()->findChild<QLineEdit *>();
+            return e && e->isVisible() ? e : nullptr;
+        };
         // An empty text file, picked out and being renamed.
         QVERIFY(w.newFile());
-        QTRY_VERIFY(tab->fileView()->findChild<QLineEdit *>());
+        QTRY_VERIFY(editor());
         QCOMPARE(QFileInfo(dir.path() + "/New Text File.txt").size(), 0);
         QCOMPARE(tab->selectedPaths().size(), 1);
-        QTest::keyClick(tab->fileView()->findChild<QLineEdit *>(), Qt::Key_Escape);
-        QTRY_VERIFY(!tab->fileView()->findChild<QLineEdit *>() || !tab->fileView()->findChild<QLineEdit *>()->isVisible());
+        // Escape leaves it unopened.
+        QTest::keyClick(editor(), Qt::Key_Escape);
+        QTRY_VERIFY(!editor());
+        QTest::qWait(50);
+        QVERIFY(opened.isEmpty());
+        // Named and confirmed, it opens (FCMD-02).
         QVERIFY(w.newFile());
         QTRY_VERIFY(QFileInfo::exists(dir.path() + "/New Text File (2).txt"));
+        QTRY_VERIFY(editor());
+        editor()->setText("notes.txt");
+        QTest::keyClick(editor(), Qt::Key_Return);
+        QTRY_COMPARE(opened, QStringList({dir.path() + "/notes.txt"}));
+        QVERIFY(QFileInfo::exists(dir.path() + "/notes.txt"));
+        // Renaming it again later doesn't.
+        tab->selectNames({"notes.txt"});
+        tab->startRename();
+        QTRY_VERIFY(editor());
+        editor()->setText("notes2.txt");
+        QTest::keyClick(editor(), Qt::Key_Return);
+        QTRY_VERIFY(QFileInfo::exists(dir.path() + "/notes2.txt"));
+        QTest::qWait(50);
+        QCOMPARE(opened.size(), 1);
         // The templates are in the menu, folders as submenus, without
         // .desktop files.
         QMenu *menu = w.contextMenu(false);
@@ -8834,6 +8861,12 @@ private slots:
         letter->trigger();
         delete menu;
         QTRY_COMPARE(read(dir.path() + "/Letter.md"), QByteArray("# Dear"));
+        // A copy of a template opens too, once Enter keeps its name.
+        QTRY_VERIFY(editor());
+        QTest::keyClick(editor(), Qt::Key_Return);
+        QTRY_COMPARE(opened.size(), 2);
+        QCOMPARE(opened.last(), dir.path() + "/Letter.md");
+        FolderTab::setOpener({});
         // A read-only folder says so.
         QVERIFY(::chmod(QFile::encodeName(dir.path()).constData(), 0555) == 0);
         QVERIFY(!w.newFile(home.path() + "/Patterns/Letter.md"));
@@ -8864,11 +8897,38 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(&w));
         FolderTab *tab = w.activeTab();
         QTRY_COMPARE(tab->itemCount(), 1);
+        QStringList opened;
+        FolderTab::setOpener([&](const QString &path) {
+            opened << path;
+            return true;
+        });
         QVERIFY(w.newFile());
         QTRY_COMPARE(tab->itemCount(), 2);
         QCOMPARE(namesIn(zip), QStringList({"docs/New Text File.txt", "docs/a.txt"}));
         QTRY_VERIFY(tab->fileView()->findChild<QLineEdit *>());
+        // Named, it's renamed inside the zip, then opened from it.
+        QLineEdit *edit = tab->fileView()->findChild<QLineEdit *>();
+        edit->setText("todo.txt");
+        QTest::keyClick(edit, Qt::Key_Return);
+        QTRY_COMPARE(namesIn(zip), QStringList({"docs/a.txt", "docs/todo.txt"}));
+        QTRY_COMPARE(opened.size(), 1);
+        QCOMPARE(QFileInfo(opened.first()).fileName(), QString("todo.txt"));
+        FolderTab::setOpener({});
         qputenv("XDG_CACHE_HOME", before);
+    }
+
+    void emptyFilesOpenByTheirName()
+    {
+        // The desktop's tools call an empty file "empty" and offer nothing
+        // (or a browser) for it; it opens with what its name says it is.
+        FakeApps apps;
+        QTemporaryDir dir;
+        write(dir.path() + "/New Text File.txt", "");
+        QVERIFY(FolderTab::openFile(dir.path() + "/New Text File.txt"));
+        QCOMPARE(apps.started.size(), 1);
+        QVERIFY(apps.started.first().first.contains(dir.path() + "/New Text File.txt"));
+        // A text program (the editor, in a terminal), not the web browser.
+        QVERIFY(!apps.started.first().first.contains("web"));
     }
 
     void applicationsOpenFiles()

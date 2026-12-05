@@ -210,7 +210,7 @@ void RenameDelegate::setModelData(QWidget *widget, QAbstractItemModel *, const Q
     if (!widget->property(kIndexProperty).isValid())
         return;
     const QString name = static_cast<QLineEdit *>(widget)->text();
-    if (m_renamer && name != index.data(Qt::EditRole).toString())
+    if (m_renamer && (name != index.data(Qt::EditRole).toString() || widget->property("confirmed").toBool()))
         m_renamer(index, name);
 }
 
@@ -238,6 +238,11 @@ bool RenameDelegate::eventFilter(QObject *watched, QEvent *event) {
     }
     if (editor && event->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent *>(event);
+        // Enter confirms the name even when it's unchanged, which matters
+        // for a new file that opens once named (FCMD-02); leaving the
+        // field some other way doesn't.
+        if (key->key() == Qt::Key_Return || key->key() == Qt::Key_Enter)
+            editor->setProperty("confirmed", true);
         // REN-02: renames, and goes on to the next item or the one before.
         const auto mods = key->modifiers() & ~Qt::KeypadModifier;
         int step = 0;
