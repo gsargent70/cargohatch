@@ -98,12 +98,65 @@ it may open a window that waits for an answer. Follow it with `settle` or
 change happens: while a menu is open, `wait … popup` succeeds at once, so
 settle after opening a submenu.
 
+## The test desktop, a stand-in stick and servers
+
+For checks that need other programs, drives or servers (CFG-22):
+
+```sh
+tools/testservers start /tmp/ch-srv           # Samba and SFTP on localhost
+tools/testdesk start /tmp/ch-desk --servers /tmp/ch-srv
+tools/testdesk cargohatch /tmp/ch-desk        # the test build, inside
+export CARGOHATCH_CONTROL=/tmp/ch-desk/control.sock
+tools/testctl windows
+tools/testdesk bg /tmp/ch-desk -- nautilus    # another program beside it
+tools/testdesk shot /tmp/ch-desk /tmp/screen.png
+tools/testdesk stop /tmp/ch-desk
+tools/testservers stop /tmp/ch-srv
+```
+
+**`tools/testdesk`** runs a sway session with no screen (it needs the
+`sway` package) in a namespace of its own:
+
+- Its home folder is `DIR/home`, made up, so `~/.ssh`, the trash, recent
+  files, settings and other programs' state are all stand-ins. The
+  repository shows inside at its usual place, read-only.
+- It has its own session bus. A stand-in notification service writes down
+  each desktop notification (`tools/testdesk notifications DIR`), and gvfs
+  runs there, with its FUSE folder, so shares open as paths.
+- It has no real input devices, so it holds a virtual keyboard open (so
+  windows get the keyboard) and a virtual pointer (`tools/testpointer`).
+  `tools/testdesk keys DIR -- -M ctrl l -m ctrl` types as `wtype` does, and
+  `tools/testdesk pointer DIR "movein CargoHatch 270 140" "click" "sleep 60"
+  "click"` moves and clicks, here a double click at a place in the window
+  as `testctl` gives it. Press, a few moves and release make a drag, so
+  drag and drop between programs can be tried. Both only reach the
+  programs inside.
+- It can see the real drives under `/run/media`, and the stand-in stick
+  below.
+
+**`tools/teststick`** makes a stand-in USB stick: a disk image attached
+through udisks (no password needed). The desktop mounts it under
+`/run/media` like a real stick, so it shows up in the real desktop too
+while it's plugged in. `yank` pulls it out without ejecting.
+
+```sh
+tools/teststick make /tmp/stick.img 256M STICK   # vfat; or exfat, ext4
+tools/teststick plug /tmp/stick.img              # prints /dev/loopN /run/media/…/STICK
+tools/teststick yank /tmp/stick.img
+tools/teststick unplug /tmp/stick.img
+```
+
+**`tools/testservers`** runs Samba (port 4450, share `share`, this user
+with password `secret1`) and SFTP (port 2222, key login only) as this user,
+on localhost only; port 4451 has nothing on it. `stop DIR smb` drops one
+while it's in use.
+
 ## What it can't do
 
 Input made inside the program isn't the desktop's: drag and drop with other
-programs, the desktop's own windows (the folder chooser), and how the
-window manager places windows need a real or nested desktop. Video frames
-aren't in grabs.
+programs needs the test desktop. Omarchy's own windows (its folder
+chooser), how Hyprland places windows, phones and cameras, and how things
+feel on the real screen still need a person. Video frames aren't in grabs.
 
 ## Example
 

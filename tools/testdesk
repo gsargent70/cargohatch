@@ -1,0 +1,404 @@
+#!/usr/bin/env python3
+"""A test desktop for the hand checks (docs/TEST-CONTROL.md): a sway session
+with no screen, in a namespace of its own whose home folder is a made-up
+one, with its own session bus. Nothing in it reaches the real desktop,
+settings, keys or trash, and keys typed into it can only land in it.
+
+  tools/testdesk start DIR [--size WxH] [--servers SRVDIR]
+  tools/testdesk run DIR -- COMMAND...      run inside; prints its output
+  tools/testdesk bg DIR [--name N] -- COMMAND...
+                                            start a program inside; prints its PID
+  tools/testdesk cargohatch DIR [ARGS...]   start the test-control build inside,
+                                            listening on DIR/control.sock
+  tools/testdesk pointer DIR "move X Y" "movein TITLE X Y" "press" "release"
+                            "click right" "wheel -1" "sleep 300"
+                                            move and click the pointer; movein is
+                                            inside the window whose title has TITLE
+  tools/testdesk keys DIR -- WTYPE-ARGS...  type, as wtype does (e.g. -M ctrl l -m ctrl)
+  tools/testdesk shot DIR FILE.png          a picture of the whole test screen
+  tools/testdesk notifications DIR          desktop notifications sent so far
+  tools/testdesk stop DIR
+
+DIR must be short (sockets live in it; under about 60 characters, a link
+will do). DIR/home is the home folder inside; the CargoHatch repository is
+shown inside at its usual place, read-only. --servers copies the SFTP key
+from tools/testservers' folder, so sftp:// logins work (the host key is
+still unknown, so the first connection asks to trust it).
+"""
+import json
+import os
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+HOME = os.path.expanduser("~")
+
+
+def fail(message):
+    print(message, file=sys.stderr)
+    sys.exit(1)
+
+
+# ----- inside: the agent that owns the session ---------------------------
+
+def notifyd(log_path):
+    """Stands in for the desktop's notification service, writing down each
+    notification as one JSON line."""
+    import gi
+    gi.require_version("Gio", "2.0")
+    from gi.repository import Gio, GLib
+
+    xml = """<node><interface name="org.freedesktop.Notifications">
+      <method name="Notify"><arg type="s" direction="in"/><arg type="u" direction="in"/>
+        <arg type="s" direction="in"/><arg type="s" direction="in"/><arg type="s" direction="in"/>
+        <arg type="as" direction="in"/><arg type="a{sv}" direction="in"/><arg type="i" direction="in"/>
+        <arg type="u" direction="out"/></method>
+      <method name="CloseNotification"><arg type="u" direction="in"/></method>
+      <method name="GetCapabilities"><arg type="as" direction="out"/></method>
+      <method name="GetServerInformation"><arg type="s" direction="out"/><arg type="s" direction="out"/>
+        <arg type="s" direction="out"/><arg type="s" direction="out"/></method>
+      <signal name="NotificationClosed"><arg type="u"/><arg type="u"/></signal>
+      <signal name="ActionInvoked"><arg type="u"/><arg type="s"/></signal>
+    </interface></node>"""
+    node = Gio.DBusNodeInfo.new_for_xml(xml)
+    counter = [0]
+
+    def call(connection, sender, path, interface, method, params, invocation):
+        if method == "Notify":
+            app, _replaces, icon, summary, body, actions, _hints, timeout = params.unpack()
+            counter[0] += 1
+            with open(log_path, "a") as log:
+                log.write(json.dumps({"time": time.strftime("%H:%M:%S"), "app": app, "icon": icon,
+                                      "summary": summary, "body": body, "actions": actions,
+                                      "timeout": timeout}) + "\n")
+            invocation.return_value(GLib.Variant("(u)", (counter[0],)))
+        elif method == "GetCapabilities":
+            invocation.return_value(GLib.Variant("(as)", (["body", "actions", "icon-static"],)))
+        elif method == "GetServerInformation":
+            invocation.return_value(GLib.Variant("(ssss)", ("testdesk", "cargohatch", "1", "1.2")))
+        else:
+            invocation.return_value(None)
+
+    def acquired(connection, name):
+        connection.register_object("/org/freedesktop/Notifications", node.interfaces[0], call, None, None)
+
+    Gio.bus_own_name(Gio.BusType.SESSION, "org.freedesktop.Notifications", Gio.BusNameOwnerFlags.NONE,
+                     acquired, None, None)
+    GLib.MainLoop().run()
+
+
+def agent(base, size):
+    run_dir = os.path.join(base, "run")
+    logs = os.path.join(base, "logs")
+    os.makedirs(logs, exist_ok=True)
+    env = dict(os.environ)
+    width, height = size.split("x")
+    with open(os.path.join(base, "sway.conf"), "w") as conf:
+        conf.write(f"output HEADLESS-1 resolution {width}x{height} position 0 0\n"
+                   "default_border normal\nfocus_follows_mouse no\n"
+                   "xwayland disable\n")
+    sway_env = dict(env, WLR_BACKENDS="headless", WLR_LIBINPUT_NO_DEVICES="1", WLR_RENDERER="pixman")
+    sway = subprocess.Popen(["sway", "-c", os.path.join(base, "sway.conf")], env=sway_env,
+                            stdout=open(os.path.join(logs, "sway.log"), "w"), stderr=subprocess.STDOUT)
+    display = None
+    for _ in range(100):
+        sockets = [n for n in os.listdir(run_dir) if n.startswith("wayland-") and not n.endswith(".lock")]
+        swaysock = [n for n in os.listdir(run_dir) if n.startswith("sway-ipc")]
+        if sockets and swaysock:
+            display = sockets[0]
+            break
+        if sway.poll() is not None:
+            break
+        time.sleep(0.1)
+    if not display:
+        sys.exit("sway didn't start; see " + os.path.join(logs, "sway.log"))
+    env.update(WAYLAND_DISPLAY=display, SWAYSOCK=os.path.join(run_dir, swaysock[0]),
+               XDG_SESSION_TYPE="wayland", XDG_CURRENT_DESKTOP="sway", QT_QPA_PLATFORM="wayland",
+               GDK_BACKEND="wayland", GSK_RENDERER="cairo", NO_AT_BRIDGE="1", QT_FORCE_STDERR_LOGGING="1")
+    children = [sway]
+    # Programs the session bus starts by itself (portals, gvfs) need these too.
+    subprocess.run(["dbus-update-activation-environment", "WAYLAND_DISPLAY", "SWAYSOCK", "XDG_SESSION_TYPE",
+                    "XDG_CURRENT_DESKTOP", "QT_QPA_PLATFORM", "GDK_BACKEND", "GSK_RENDERER", "NO_AT_BRIDGE"],
+                   env=env, check=False)
+    children.append(subprocess.Popen([sys.executable, os.path.realpath(__file__), "_notifyd",
+                                      os.path.join(base, "notifications.log")], env=env,
+                                     stdout=open(os.path.join(logs, "notifyd.log"), "w"),
+                                     stderr=subprocess.STDOUT))
+    # The session has no real input devices, so without these no window
+    # would get the keyboard, and nothing could be pointed at: a virtual
+    # keyboard held for as long as the session runs (wtype, waiting), and a
+    # virtual pointer fed from DIR/pointer.fifo (tools/testpointer).
+    children.append(subprocess.Popen(["wtype", "-s", "2000000000", "-k", "F24"], env=env,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+    fifo = os.path.join(base, "pointer.fifo")
+    if not os.path.exists(fifo):
+        os.mkfifo(fifo, 0o600)
+    children.append(subprocess.Popen([os.path.join(base, "bin", "testpointer")], env=env,
+                                     stdin=open(fifo, "r+b", buffering=0),
+                                     stdout=open(os.path.join(logs, "pointer.log"), "w"), stderr=subprocess.STDOUT))
+    with open(os.path.join(base, "env.json"), "w") as out:
+        json.dump({k: env[k] for k in ("WAYLAND_DISPLAY", "SWAYSOCK", "DBUS_SESSION_BUS_ADDRESS",
+                                        "XDG_RUNTIME_DIR", "HOME")}, out)
+
+    path = os.path.join(base, "agent.sock")
+    if os.path.exists(path):
+        os.unlink(path)
+    server = socket.socket(socket.AF_UNIX)
+    server.bind(path)
+    os.chmod(path, 0o600)
+    server.listen()
+    running = True
+    while running:
+        conn, _ = server.accept()
+        with conn:
+            request = json.loads(conn.makefile("rb").readline())
+            what = request["do"]
+            reply = {"ok": True}
+            try:
+                if what == "run":
+                    done = subprocess.run(request["argv"], env=dict(env, **request.get("env", {})),
+                                          capture_output=True, timeout=request.get("timeout", 120),
+                                          cwd=request.get("cwd") or None)
+                    reply.update(rc=done.returncode, stdout=done.stdout.decode(errors="replace"),
+                                 stderr=done.stderr.decode(errors="replace"))
+                elif what == "bg":
+                    log = open(os.path.join(logs, request["name"] + ".log"), "a")
+                    child = subprocess.Popen(request["argv"], env=dict(env, **request.get("env", {})),
+                                             stdout=log, stderr=subprocess.STDOUT,
+                                             cwd=request.get("cwd") or None, start_new_session=True)
+                    children.append(child)
+                    reply.update(pid=child.pid, log=log.name)
+                elif what == "stop":
+                    running = False
+            except Exception as error:  # reported to the client, not fatal here
+                reply = {"ok": False, "error": str(error)}
+            conn.sendall(json.dumps(reply).encode() + b"\n")
+    for child in reversed(children):
+        if child.poll() is None:
+            try:
+                os.killpg(child.pid, signal.SIGTERM) if child is not sway else child.terminate()
+            except ProcessLookupError:
+                pass
+    for child in children:
+        try:
+            child.wait(5)
+        except subprocess.TimeoutExpired:
+            child.kill()
+
+
+# ----- outside: starting it and talking to it ----------------------------
+
+def ask(base, request):
+    conn = socket.socket(socket.AF_UNIX)
+    try:
+        conn.connect(os.path.join(base, "agent.sock"))
+    except OSError:
+        fail(f"No test desktop is running in {base}.")
+    conn.sendall(json.dumps(request).encode() + b"\n")
+    return json.loads(conn.makefile("rb").readline())
+
+
+def window_origin(base, title):
+    """Where the contents of the window whose title has `title` start on
+    the test screen."""
+    reply = ask(base, {"do": "run", "argv": ["swaymsg", "-r", "-t", "get_tree"]})
+    found = []
+
+    def walk(node):
+        if node.get("pid") and title in (node.get("name") or ""):
+            found.append(node)
+        for child in node.get("nodes", []) + node.get("floating_nodes", []):
+            walk(child)
+
+    walk(json.loads(reply["stdout"]))
+    if not found:
+        fail(f"No window's title has “{title}”.")
+    node = found[0]
+    return node["rect"]["x"] + node["window_rect"]["x"], node["rect"]["y"] + node["window_rect"]["y"]
+
+
+def make_home(base, servers):
+    home = os.path.join(base, "home")
+    for folder in ("Desktop", "Documents", "Downloads", "Music", "Pictures", "Public", "Templates", "Videos",
+                   ".ssh", ".config"):
+        os.makedirs(os.path.join(home, folder), exist_ok=True)
+    os.chmod(os.path.join(home, ".ssh"), 0o700)
+    with open(os.path.join(home, ".config", "user-dirs.dirs"), "w") as dirs:
+        for key, folder in (("DESKTOP", "Desktop"), ("DOCUMENTS", "Documents"), ("DOWNLOAD", "Downloads"),
+                            ("MUSIC", "Music"), ("PICTURES", "Pictures"), ("PUBLICSHARE", "Public"),
+                            ("TEMPLATES", "Templates"), ("VIDEOS", "Videos")):
+            dirs.write(f'XDG_{key}_DIR="$HOME/{folder}"\n')
+    if servers:
+        key = os.path.join(servers, "sftp", "client_key")
+        if not os.path.exists(key):
+            fail(f"{key} isn't there; start tools/testservers first.")
+        for suffix in ("", ".pub"):
+            target = os.path.join(home, ".ssh", "id_ed25519" + suffix)
+            shutil.copyfile(key + suffix, target)
+            os.chmod(target, 0o600)
+    # Where the repository shows inside, so the test build can be run.
+    if REPO.startswith(HOME + "/"):
+        os.makedirs(os.path.join(home, os.path.relpath(REPO, HOME)), exist_ok=True)
+    return home
+
+
+def start(base, size, servers):
+    path = os.path.join(base, "agent.sock")
+    if os.path.exists(path):
+        probe = socket.socket(socket.AF_UNIX)
+        try:
+            probe.connect(path)
+            fail(f"A test desktop is already running in {base}.")
+        except OSError:
+            os.unlink(path)  # left from one that's stopped
+        finally:
+            probe.close()
+    if shutil.which("sway") is None:
+        fail("sway isn't installed (sudo pacman -S sway).")
+    home = make_home(base, servers)
+    subprocess.run([os.path.join(REPO, "tools", "testpointer", "build.sh"), os.path.join(base, "bin")],
+                   check=True, stdout=subprocess.DEVNULL)
+    run_dir = os.path.join(base, "run")
+    os.makedirs(run_dir, mode=0o700, exist_ok=True)
+    uid, gid = os.getuid(), os.getgid()
+    repo_inside = os.path.join(home, os.path.relpath(REPO, HOME)) if REPO.startswith(HOME + "/") else ""
+    # As root of a user namespace: show the made-up home in place of the
+    # real one (with the repository read-only inside it); then as this user
+    # again, in a namespace inside that, run the session. That inner
+    # namespace has a mount namespace of its own and keeps only the right
+    # to mount there, which gvfs needs for its FUSE folder (sftp:// and
+    # smb:// shares as paths); file permissions still apply as usual.
+    setup = "set -e\n"
+    if repo_inside:
+        setup += f'mount --bind "{REPO}" "{repo_inside}"\nmount -o remount,bind,ro "{repo_inside}"\n'
+    setup += (f'mount --rbind "{home}" "{HOME}"\n'
+              f'exec unshare --user --map-user={uid} --map-group={gid} --mount --keep-caps '
+              f'setpriv --inh-caps=-all,+sys_admin --ambient-caps=-all,+sys_admin '
+              f'env -u WAYLAND_DISPLAY -u DISPLAY -u SWAYSOCK -u HYPRLAND_INSTANCE_SIGNATURE '
+              f'-u DBUS_SESSION_BUS_ADDRESS -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME '
+              f'-u XDG_STATE_HOME XDG_RUNTIME_DIR="{run_dir}" HOME="{HOME}" '
+              f'dbus-run-session -- "{sys.executable}" "{os.path.realpath(__file__)}" _agent "{base}" {size}\n')
+    log = open(os.path.join(base, "agent.log"), "w")
+    process = subprocess.Popen(["unshare", "-r", "-m", "--propagation", "slave", "sh", "-c", setup],
+                               stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+    with open(os.path.join(base, "pid"), "w") as out:
+        out.write(str(process.pid))
+    for _ in range(150):
+        if os.path.exists(os.path.join(base, "agent.sock")):
+            print(process.pid)
+            return
+        if process.poll() is not None:
+            break
+        time.sleep(0.1)
+    fail(f"The test desktop didn't start; see {base}/agent.log and {base}/logs/.")
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) >= 2 and args[0] == "_agent":
+        return agent(args[1], args[2])
+    if len(args) >= 2 and args[0] == "_notifyd":
+        return notifyd(args[1])
+    if len(args) < 2:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    what, base = args[0], os.path.abspath(args[1])
+    rest = args[2:]
+    if len(base) > 60:
+        fail(f"{base} is too long for the sockets in it; use a shorter path or a link.")
+    if what == "start":
+        size, servers = "1920x1080", None
+        while rest:
+            if rest[0] == "--size":
+                size, rest = rest[1], rest[2:]
+            elif rest[0] == "--servers":
+                servers, rest = os.path.abspath(rest[1]), rest[2:]
+            else:
+                fail(f"Unknown option {rest[0]}")
+        os.makedirs(base, exist_ok=True)
+        start(base, size, servers)
+    elif what in ("run", "bg"):
+        name = "program"
+        if rest[:1] == ["--name"]:
+            name, rest = rest[1], rest[2:]
+        if rest[:1] == ["--"]:
+            rest = rest[1:]
+        if not rest:
+            fail("Say what to run, after --.")
+        reply = ask(base, {"do": what, "argv": rest, "name": name, "cwd": os.getcwd()})
+        if not reply["ok"]:
+            fail(reply["error"])
+        if what == "bg":
+            print(reply["pid"])
+            return 0
+        sys.stdout.write(reply["stdout"])
+        sys.stderr.write(reply["stderr"])
+        return reply["rc"]
+    elif what == "cargohatch":
+        control = os.path.join(base, "control.sock")
+        if os.path.exists(control):
+            os.unlink(control)
+        reply = ask(base, {"do": "bg", "name": "cargohatch", "argv": [os.path.join(REPO, "build/tc/cargohatch")] + rest,
+                           "env": {"CARGOHATCH_CONTROL": control}})
+        if not reply["ok"]:
+            fail(reply["error"])
+        for _ in range(100):
+            if os.path.exists(control):
+                break
+            time.sleep(0.1)
+        print(reply["pid"])
+    elif what == "pointer":
+        # Each argument is one command for tools/testpointer: "move 100 200",
+        # "press", "release", "click right", "wheel -1", "sleep 300".
+        lines = []
+        for command in rest:
+            # "movein TITLE X Y": X, Y inside the window whose title has TITLE,
+            # as testctl's widgets and items give them.
+            if command.startswith("movein "):
+                words = command.split()
+                title, x, y = " ".join(words[1:-2]), int(words[-2]), int(words[-1])
+                left, top = window_origin(base, title)
+                command = f"move {left + x} {top + y}"
+            lines.append(command)
+        with open(os.path.join(base, "pointer.fifo"), "w") as fifo:
+            for command in lines:
+                fifo.write(command + "\n")
+        time.sleep(0.05 * len(rest) + 0.2)
+    elif what == "keys":
+        if rest[:1] == ["--"]:
+            rest = rest[1:]
+        reply = ask(base, {"do": "run", "argv": ["wtype"] + rest})
+        if not reply["ok"] or reply["rc"]:
+            fail(reply.get("error") or reply["stderr"])
+    elif what == "shot":
+        target = os.path.abspath(rest[0])
+        reply = ask(base, {"do": "run", "argv": ["grim", target]})
+        if not reply["ok"] or reply["rc"]:
+            fail(reply.get("error") or reply["stderr"])
+        print(target)
+    elif what == "notifications":
+        path = os.path.join(base, "notifications.log")
+        if os.path.exists(path):
+            sys.stdout.write(open(path).read())
+    elif what == "stop":
+        ask(base, {"do": "stop"})
+        pid = int(open(os.path.join(base, "pid")).read())
+        for _ in range(50):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.1)
+        print("Stopped")
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,110 @@
+#!/bin/sh
+# Stand-in network servers for the hand checks (docs/TEST-CONTROL.md), run
+# as this user on localhost only:
+#   Samba on port 4450, share "share", this user with password "secret1"
+#   SSH/SFTP on port 2222, logging in with DIR/client_key (no passwords:
+#   only root can check those)
+#
+#   tools/testservers start DIR [smb|sftp]   start both, or one
+#   tools/testservers stop DIR [smb|sftp]    stop both, or one (a share
+#                                            that drops while it's shown)
+#
+# DIR holds the files each server shares (DIR/smb/share, DIR/sftp/home),
+# their settings, keys and logs. Samba's sockets must have short paths,
+# so DIR must be short too (under about 50 characters; a link will do).
+# Port 4451 has nothing on it, for a server that's off.
+set -eu
+
+[ $# -ge 2 ] || { sed -n '2,15p' "$0" >&2; exit 2; }
+cmd="$1"
+DIR="$2"
+which="${3:-both}"
+[ "${#DIR}" -le 50 ] || { echo "$DIR is too long for Samba's sockets; use a shorter path or a link." >&2; exit 2; }
+mkdir -p "$DIR"
+USER_NAME="$(id -un)"
+
+start_smb() {
+    S="$DIR/smb"
+    mkdir -p "$S/private" "$S/lock" "$S/state" "$S/cache" "$S/pid" "$S/ncalrpc" "$S/share" "$S/log"
+    cat > "$S/smb.conf" <<CONF
+[global]
+  smb ports = 4450
+  bind interfaces only = yes
+  interfaces = lo
+  private dir = $S/private
+  lock directory = $S/lock
+  state directory = $S/state
+  cache directory = $S/cache
+  pid directory = $S/pid
+  ncalrpc dir = $S/ncalrpc
+  log file = $S/log/smbd.log
+  passdb backend = tdbsam:$S/private/passdb.tdb
+  server role = standalone server
+  map to guest = never
+  disable spoolss = yes
+  load printers = no
+  workgroup = TEST
+[share]
+  path = $S/share
+  read only = no
+CONF
+    pdbedit -s "$S/smb.conf" -u "$USER_NAME" >/dev/null 2>&1 ||
+        printf 'secret1\nsecret1\n' | pdbedit -s "$S/smb.conf" -a -u "$USER_NAME" -t >/dev/null
+    smbd -s "$S/smb.conf" --foreground --no-process-group --debug-stdout -d1 > "$S/log/out" 2>&1 &
+    echo $! > "$S/smbd.pid"
+    for _ in $(seq 50); do ss -ltn | grep -q '127.0.0.1:4450 ' && break; sleep 0.1; done
+    echo "Samba: smb://localhost:4450/share ($USER_NAME, secret1), pid $(cat "$S/smbd.pid")"
+}
+
+start_sftp() {
+    S="$DIR/sftp"
+    mkdir -p "$S/home"
+    [ -f "$S/host_key" ] || ssh-keygen -q -t ed25519 -N '' -f "$S/host_key"
+    [ -f "$S/client_key" ] || ssh-keygen -q -t ed25519 -N '' -f "$S/client_key"
+    cp "$S/client_key.pub" "$S/authorized_keys"
+    chmod 600 "$S/authorized_keys"
+    cat > "$S/sshd_config" <<CONF
+Port 2222
+ListenAddress 127.0.0.1
+HostKey $S/host_key
+PidFile $S/sshd.pid
+AuthorizedKeysFile $S/authorized_keys
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+UsePAM no
+StrictModes no
+Subsystem sftp internal-sftp
+AllowUsers $USER_NAME
+CONF
+    /usr/bin/sshd -f "$S/sshd_config" -E "$S/sshd.log"
+    for _ in $(seq 50); do [ -s "$S/sshd.pid" ] && break; sleep 0.1; done
+    echo "SFTP: sftp://$USER_NAME@localhost:2222$S/home (key $S/client_key), pid $(cat "$S/sshd.pid")"
+}
+
+# Only our own: the process must have been started with this folder's settings.
+stop_pid() {
+    PIDFILE="$1"
+    MARK="$2"
+    [ -f "$PIDFILE" ] || return 0
+    PID="$(cat "$PIDFILE")"
+    if tr '\0' ' ' < "/proc/$PID/cmdline" 2>/dev/null | grep -qF "$MARK"; then
+        kill "$PID"
+        echo "Stopped $PID"
+    fi
+    rm -f "$PIDFILE"
+}
+
+case "$cmd" in
+start)
+    [ "$which" = sftp ] || start_smb
+    [ "$which" = smb ] || start_sftp
+    ;;
+stop)
+    [ "$which" = sftp ] || stop_pid "$DIR/smb/smbd.pid" "$DIR/smb/smb.conf"
+    [ "$which" = smb ] || stop_pid "$DIR/sftp/sshd.pid" "$DIR/sftp/sshd_config"
+    ;;
+*)
+    sed -n '2,15p' "$0" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,82 @@
+#!/bin/sh
+# A stand-in USB stick for the hand checks (docs/TEST-CONTROL.md): a disk
+# image attached as a loop device through udisks, which needs no password
+# for the user at the desktop. The desktop mounts it under /run/media like
+# a real stick, and CargoHatch shows and ejects it like one.
+#
+#   tools/teststick make IMAGE SIZE [LABEL] [vfat|exfat|ext4]
+#                                    a new empty stick (SIZE as for truncate: 64M)
+#   tools/teststick plug IMAGE       attach it (the desktop mounts it); prints where
+#   tools/teststick mount IMAGE      mount it, if it's attached but not mounted
+#   tools/teststick yank IMAGE       pull it out without ejecting: unmounted at
+#                                    once (files still open stay usable, new
+#                                    ones fail, as on a stick that's gone)
+#   tools/teststick unplug IMAGE     unmount if needed, and detach
+#   tools/teststick where IMAGE      the device and where it's mounted
+set -eu
+
+device() { losetup -j "$1" | head -n1 | cut -d: -f1; }
+mountpoint_of() { findmnt -n -o TARGET --source "$1" 2>/dev/null | head -n1; }
+
+cmd="${1:-}"
+[ $# -ge 2 ] || { sed -n '2,15p' "$0" >&2; exit 2; }
+IMAGE="$(realpath "$2")"
+
+case "$cmd" in
+make)
+    SIZE="$3"
+    LABEL="${4:-TESTSTICK}"
+    FS="${5:-vfat}"
+    rm -f "$IMAGE"
+    truncate -s "$SIZE" "$IMAGE"
+    case "$FS" in
+        vfat) mkfs.vfat -n "$LABEL" "$IMAGE" >/dev/null ;;
+        exfat) mkfs.exfat -L "$LABEL" "$IMAGE" >/dev/null ;;
+        ext4) mkfs.ext4 -q -L "$LABEL" -E root_owner="$(id -u):$(id -g)" "$IMAGE" ;;
+        *) echo "Unknown file system $FS" >&2; exit 2 ;;
+    esac
+    echo "$IMAGE"
+    ;;
+plug)
+    [ -z "$(device "$IMAGE")" ] || { echo "Already attached as $(device "$IMAGE")" >&2; exit 1; }
+    udisksctl loop-setup --no-user-interaction -f "$IMAGE" >/dev/null
+    DEV="$(device "$IMAGE")"
+    # The desktop usually mounts it by itself; wait for that, then mount it
+    # here if it didn't.
+    for _ in $(seq 30); do
+        [ -n "$(mountpoint_of "$DEV")" ] && break
+        sleep 0.2
+    done
+    [ -n "$(mountpoint_of "$DEV")" ] || udisksctl mount --no-user-interaction -b "$DEV" >/dev/null
+    echo "$DEV $(mountpoint_of "$DEV")"
+    ;;
+mount)
+    DEV="$(device "$IMAGE")"
+    [ -n "$DEV" ] || { echo "Not attached" >&2; exit 1; }
+    [ -n "$(mountpoint_of "$DEV")" ] || udisksctl mount --no-user-interaction -b "$DEV" >/dev/null
+    echo "$DEV $(mountpoint_of "$DEV")"
+    ;;
+yank)
+    DEV="$(device "$IMAGE")"
+    [ -n "$DEV" ] || { echo "Not attached" >&2; exit 1; }
+    [ -z "$(mountpoint_of "$DEV")" ] || udisksctl unmount --no-user-interaction --force -b "$DEV" >/dev/null
+    udisksctl loop-delete --no-user-interaction -b "$DEV"
+    echo "Pulled out $DEV"
+    ;;
+unplug)
+    DEV="$(device "$IMAGE")"
+    [ -n "$DEV" ] || { echo "Not attached"; exit 0; }
+    [ -z "$(mountpoint_of "$DEV")" ] || udisksctl unmount --no-user-interaction -b "$DEV" >/dev/null
+    udisksctl loop-delete --no-user-interaction -b "$DEV"
+    echo "Unplugged $DEV"
+    ;;
+where)
+    DEV="$(device "$IMAGE")"
+    [ -n "$DEV" ] || { echo "Not attached"; exit 1; }
+    echo "$DEV $(mountpoint_of "$DEV")"
+    ;;
+*)
+    sed -n '2,15p' "$0" >&2
+    exit 2
+    ;;
+esac

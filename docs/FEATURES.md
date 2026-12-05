@@ -518,7 +518,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | CFG-19 | A Flatpak | A | M | Idea | Its sandbox works against a file manager: it needs the whole file system, and opening files in other programs or a terminal needs to reach past the sandbox. Doubtful. Was IDEA-30 |
 | CFG-20 | Alt-click a tool bar button or menu item to edit it, and an Alt key mode for editing tool bars | L | S | Idea | Split from CFG-13; needs editable tool bars (CUST-01) |
 | CFG-21 | A test-control build for running the hand checks by script: list what's on screen, press keys and click inside the program, run menu commands, save window pictures (docs/TEST-CONTROL.md) | L | M | Done (unreleased, 5b6d6e0) | Never in the package (`bin/build --test-control`). Was IDEA-32 |
-| CFG-22 | A test desktop and stand-in hardware for the hand checks: a nested desktop for drag and drop and other programs, a loop-image USB stick, local SFTP and Samba servers | L | M | Planned | Follows CFG-21. Was IDEA-32 |
+| CFG-22 | A test desktop and stand-in hardware for the hand checks: a nested desktop for drag and drop and other programs, a loop-image USB stick, local SFTP and Samba servers | L | M | Done (unreleased) | tools/testdesk (sway with no screen, its own home and session bus, a virtual keyboard and tools/testpointer), tools/teststick, tools/testservers. Was IDEA-32 |
 
 ---
 
