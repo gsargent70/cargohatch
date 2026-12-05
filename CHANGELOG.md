@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.9.6 (2026-12-05)
+
+More of the polish pass on the way to 1.0, from running nearly every hand
+check by script in a test desktop. No new dependencies.
+
+- Disk images the desktop mounted (ISOs, .img files) can be ejected like
+  a stick (NAV-21).
+- Copies take turns only on the drive they write to, so copies from your
+  home folder to two sticks run side by side (COPY-25).
+- Files dragged from another program into an open zip, 7z or tar are
+  added to it; they used to be refused. The status bar now calls only
+  archives that can't be changed read only.
+- A file opened from a collection opens as itself, not as the
+  collection's link, so an editor that saves by replacing the file
+  changes the real one. Open With and dragging out do the same.
+- Thumbnails are written so GNOME's programs accept them as current, and
+  videos and PDFs get thumbnails from every thumbnailer installed.
+  Files written in place show their new size, date and thumbnail.
+- Typing an sftp:// or smb:// address in the location bar connects.
+  Ejecting a share says it's disconnected and closes its tabs; tabs on a
+  stick, phone or share that goes away close and say why; a folder on a
+  dropped share says it can't be reached, with Try Again.
+- Copies say when the drive is full, or when the stick or share they were
+  writing to has gone, instead of a system error.
+- Ctrl+Shift+Z redoes. Undoing a folder's rename takes the tabs in it
+  along. The utility panel comes back at its height.
+- A zip keeps its comment when it's changed.
+- Searching the whole computer passes by /proc and /sys. The Find, Select
+  Matching and Copy Names As boxes offer earlier entries in a list rather
+  than filling them in as you type.
+- Extract To names the archives it extracts; the folder window for a new
+  side has a Choose button.
+- The launcher entry names one main menu category, so menus list
+  CargoHatch once.
+
 ## 0.9.5 (2026-12-03)
 
 A polish pass on the way to 1.0, looking at CargoHatch as someone opening
