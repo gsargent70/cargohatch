@@ -7,6 +7,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QIODevice>
 #include <QString>
 #include <QStringList>
@@ -57,6 +58,19 @@ inline QString writeError(const QIODevice &device) {
     if ((reason.isEmpty() || reason == QLatin1String("Unknown error")) && error != 0)
         return QString::fromLocal8Bit(std::strerror(error));
     return reason;
+}
+
+// A write that failed because the folder it was going into vanished (a
+// stick pulled out, a share dropped) says so, rather than "No such file".
+inline QString orGone(const QString &reason, const QString &target) {
+    const QString folder = QFileInfo(target).absolutePath();
+    if (!folder.isEmpty() && !QFileInfo::exists(folder))
+        return QCoreApplication::translate("FileOperation", "the drive or folder it was going to isn't there any more");
+    return reason;
+}
+
+inline QString writeError(const QIODevice &device, const QString &target) {
+    return orGone(writeError(device), target);
 }
 
 inline QStringList entriesOf(const QString &folder) {

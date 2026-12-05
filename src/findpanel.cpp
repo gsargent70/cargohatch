@@ -8,10 +8,12 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCompleter>
 #include <QDateTime>
 #include <QDir>
 #include <QEvent>
 #include <QFileIconProvider>
+#include <QFontMetrics>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -209,6 +211,9 @@ FindPanel::FindPanel(QSettings *settings, QWidget *parent)
     setObjectName("findPanel");
     m_name->setEditable(true);
     m_name->setInsertPolicy(QComboBox::NoInsert);
+    // Earlier entries are offered in a list as you type rather than filled
+    // in, so typing a shorter one and pressing Enter uses what was typed.
+    m_name->completer()->setCompletionMode(QCompleter::PopupCompletion);
     m_name->setMinimumContentsLength(18);
     m_name->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     m_name->setObjectName("findName");
@@ -538,7 +543,17 @@ void FindPanel::updateStatus() {
     if (!m_error.isEmpty()) {
         text = m_error;
     } else if (isSearching()) {
-        text = tr("Looking in %1… %n found", nullptr, count).arg(shortPath(m_finder->searching()));
+        const QString folder = shortPath(m_finder->searching());
+        if (folder.isEmpty()) {
+            text = tr("Looking… %n found", nullptr, count);
+        } else {
+            // The folder gives way (shortened in the middle), so a deep one
+            // doesn't push the count out of sight.
+            const QString rest = tr("Looking in %1… %n found", nullptr, count);
+            const QFontMetrics metrics(m_status->font());
+            const int room = m_status->width() - metrics.horizontalAdvance(QString(rest).replace("%1", QString()));
+            text = rest.arg(metrics.elidedText(folder, Qt::ElideMiddle, qMax(room, 80)));
+        }
     } else if (m_started == 0) {
         text = tr("Type a name or some text to look for, then press Enter.");
     } else if (m_full) {

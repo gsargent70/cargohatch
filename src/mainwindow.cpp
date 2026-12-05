@@ -254,12 +254,19 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
             activateSide(side);
     });
     qApp->installEventFilter(this);
-    connect(MountWatcher::instance(), &MountWatcher::removed, this, &MainWindow::closeTabsOn);
+    connect(MountWatcher::instance(), &MountWatcher::removed, this, [this](const QStringList &points) {
+        QStringList names;
+        for (const QString &point : points)
+            names << QFileInfo(point).fileName();
+        sayDrivesGone(points, names);
+    });
     // Phones, cameras and network shares are folders in gvfs's one mount,
     // so their going is told by gio rather than the mount table.
     for (const Devices::Device &device : Devices::Watcher::instance()->devices())
-        if (device.mounted)
+        if (device.mounted) {
             m_devicePaths << device.path;
+            m_deviceNames.insert(device.path, device.name);
+        }
     connect(Devices::Watcher::instance(), &Devices::Watcher::changed, this, [this] {
         QStringList present;
         for (const Devices::Device &device : Devices::Watcher::instance()->devices())
@@ -269,9 +276,16 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         for (const QString &path : std::as_const(m_devicePaths))
             if (!present.contains(path))
                 gone << path;
+        QStringList names;
+        for (const QString &path : std::as_const(gone))
+            names << m_deviceNames.value(path, QFileInfo(path).fileName());
         m_devicePaths = present;
+        m_deviceNames.clear();
+        for (const Devices::Device &device : Devices::Watcher::instance()->devices())
+            if (device.mounted)
+                m_deviceNames.insert(device.path, device.name);
         if (!gone.isEmpty())
-            closeTabsOn(gone);
+            sayDrivesGone(gone, names);
     });
 
     if (m_manager)
@@ -839,7 +853,7 @@ void MainWindow::chooseDualFolder() {
     const QString start = m_options.dualFolder.isEmpty() ? tab->currentPath()
                                                          : FolderAliases::expand(m_options.dualFolder, QDir::homePath());
     ChooseFolderDialog dialog(tr("Folder for the New Side"), start, tab->currentPath(), folderPicker(), this);
-    dialog.setPrompt(tr("Folder the new side opens in:"));
+    dialog.setPrompt(tr("Folder the new side opens in:"), tr("Choose"));
     dialog.setCompletionOptions(m_options.completionOptions());
     if (dialog.exec() != QDialog::Accepted || dialog.folder().isEmpty())
         return;
@@ -1052,7 +1066,9 @@ void MainWindow::ejectDrive(const QString &path) {
     const Devices::Device phone = Devices::Watcher::instance()->deviceFor(path);
     if (!phone.uri.isEmpty()) {
         showBriefly(tr("Ejecting %1…").arg(phone.name));
+        m_ejecting.insert(phone.path);
         Devices::Watcher::instance()->eject(path, this, [this, phone](const QString &error) {
+            QTimer::singleShot(5000, this, [this, phone] { m_ejecting.remove(phone.path); });
             if (error.isEmpty()) {
                 // A share isn't unplugged: it's let go of.
                 const bool share = Devices::isRemoteAddress(phone.uri);
@@ -1130,7 +1146,10 @@ void MainWindow::ejectNow(const QString &mountPoint, const QString &device, cons
     showBriefly(tr("Ejecting %1…").arg(name));
     static UDisksEjector udisks;
     DriveEjector *ejector = m_ejector ? m_ejector : &udisks;
+    m_ejecting.insert(mountPoint);
     ejector->eject(device, this, [this, mountPoint, name](const DriveEjector::Result &result) {
+        // The mount table may be read a moment after the eject finishes.
+        QTimer::singleShot(5000, this, [this, mountPoint] { m_ejecting.remove(mountPoint); });
         if (result.ok) {
             // Said on the desktop too: it matters once the window is out of
             // mind, and a status line is easy to miss.
@@ -1155,11 +1174,30 @@ void MainWindow::ejectNow(const QString &mountPoint, const QString &device, cons
     });
 }
 
-void MainWindow::closeTabsOn(const QStringList &mountPoints) {
+void MainWindow::sayDrivesGone(const QStringList &mountPoints, const QStringList &names) {
+    // Tabs closing by themselves would be a mystery when a drive was pulled
+    // out (or a share dropped) rather than ejected from here, so say why.
+    if (closeTabsOn(mountPoints) == 0)
+        return;
+    QStringList unexpected;
+    for (int i = 0; i < mountPoints.size(); ++i)
+        if (!m_ejecting.contains(mountPoints[i]))
+            unexpected << names.value(i);
+    if (unexpected.isEmpty())
+        return;
+    statusBar()->showMessage(unexpected.size() == 1
+                                 ? tr("%1 was removed, so the tabs showing it were closed.").arg(unexpected.first())
+                                 : tr("%1 were removed, so the tabs showing them were closed.")
+                                       .arg(QLocale().createSeparatedList(unexpected)),
+                             15000);
+}
+
+int MainWindow::closeTabsOn(const QStringList &mountPoints) {
     // Go > Eject This Drive looks again.
     m_ejectCheckedFor.clear();
     if (!m_options.closeTabsOnEject)
-        return;
+        return 0;
+    int closed = 0;
     auto gone = [&mountPoints](const QString &path) {
         for (const QString &point : mountPoints)
             if (path == point || path.startsWith(point.endsWith('/') ? point : point + '/'))
@@ -1172,6 +1210,7 @@ void MainWindow::closeTabsOn(const QStringList &mountPoints) {
             FolderTab *tab = display->tab(i);
             if (!gone(tab->currentPath()))
                 continue;
+            ++closed;
             if (display->tabCount() > 1) {
                 display->closeTab(i, true);
             } else {
@@ -1182,6 +1221,7 @@ void MainWindow::closeTabsOn(const QStringList &mountPoints) {
             }
         }
     }
+    return closed;
 }
 
 void MainWindow::splitTabs(int side, int index, bool newWindow) {

@@ -323,6 +323,13 @@ int Finder::foldersSearched() const {
     return m_state ? m_state->folders.load() : 0;
 }
 
+bool Finder::passesBy(const QString &folder) {
+    // The kernel's own folders hold no files of anyone's, only thousands of
+    // entries for each running program, so a search of the whole computer
+    // passes them by (one started inside them still looks there).
+    return folder == QLatin1String("/proc") || folder == QLatin1String("/sys");
+}
+
 QString Finder::searching() const {
     if (!m_state)
         return {};
@@ -430,6 +437,8 @@ void Finder::search(const FindQuery &query, const std::function<void(const FindR
             if (::lstat(QFile::encodeName(sub).constData(), &st) != 0)
                 continue;
             if (query.oneDrive && st.st_dev != device)
+                continue;
+            if (passesBy(sub))
                 continue;
             searchFolder(sub, device);
         }

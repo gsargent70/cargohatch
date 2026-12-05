@@ -338,6 +338,10 @@ void listItems(QAbstractItemView *view, const QModelIndex &parent, int depth, in
             entry.insert(QStringLiteral("selected"), true);
         if (view->currentIndex() == index)
             entry.insert(QStringLiteral("current"), true);
+        // What resting the pointer on it shows (tooltips can't be shown
+        // everywhere a test runs).
+        if (const QString tip = index.data(Qt::ToolTipRole).toString(); !tip.isEmpty())
+            entry.insert(QStringLiteral("tip"), tip);
         if (const QVariant check = index.data(Qt::CheckStateRole); check.isValid())
             entry.insert(QStringLiteral("checked"), check.toInt() == Qt::Checked);
         // Only the part that shows: a row can run on under a scroll bar.

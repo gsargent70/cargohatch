@@ -82,11 +82,18 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### COPY-01: the folder windows say what they're for (v0.9.5)
 
-- [ ] **Copy To…** (Shift+F5) with one file selected: the window says
+- [x] **Copy To…** (Shift+F5) with one file selected: the window says
       Copy “name” to: and its button is **Copy**. With several selected,
       **Move To…** says Move 3 items to: and its button is **Move**.
-- [ ] **Links To…**, **Extract To…** and the folder for the new side say
+      2026-12-05 (automated): Copy “one.txt” to: [Copy];
+      Move 3 items to: [Move].
+- [x] **Links To…**, **Extract To…** and the folder for the new side say
       what they're for in the same way.
+      2026-12-05 (automated): Links To said Make links to
+      “two.txt” in: [Make Links]. Extract To only said "Extract to:";
+      fixed to Extract “arc.zip” to: (with a test). The new side's
+      folder window said "Folder the new side opens in:" with OK; its
+      button now says Choose.
 
 ### NET-14: network shares (v0.9.0)
 
@@ -269,10 +276,19 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 - [ ] Find a word across your whole home folder twice, with and without
       Quick (from the index): the same files, the quick one sooner.
-- [ ] Look in `/` with Quick ticked: done in a second or so, and nothing
+- [x] Look in `/` with Quick ticked: done in a second or so, and nothing
       from network drives with This drive only ticked.
-- [ ] A file made today isn't found with Quick until the index is brought
+      2026-12-05 (automated, test desktop): with a private plocate index
+      of the whole test computer, made while a Samba share was
+      connected: looking for "license" in / with Quick and This drive
+      only took 0.4 s, without Quick 0.7 s; both found the same 7,645,
+      the same as find -xdev (leaving out hidden items, as the panel
+      does), and nothing from the share.
+- [x] A file made today isn't found with Quick until the index is brought
       up to date (`sudo updatedb`), and is found without it.
+      2026-12-05 (automated, test desktop): plan-newer.txt made after
+      the index: not found with Quick, found without it; found with
+      Quick once the index was made again.
 
 ### FIND-10, SEL-10: empty folders (v0.9.0)
 
@@ -288,10 +304,19 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### LST-11, FIND-01, FIND-03, FIND-06: finding files (v0.9.0)
 
-- [ ] Ctrl+Shift+F in your home folder, look for a word you know is in some
+- [x] Ctrl+Shift+F in your home folder, look for a word you know is in some
       file names: results appear while it searches, and Stop stops it.
       2026-12-05 (automated, test desktop): names with "plan" found in a made-up
       home; too small to watch results arrive or to press Stop.
+      2026-12-05 (automated, test desktop): a search of all of / without
+      This drive only: results arrived in steps (720, 3,453, 5,261 …)
+      with the folder shown, and Stop stopped it ("Stopped: 7,928
+      found."). Fixed on the way: it went through /proc and /sys (now
+      passed by); the status line showed folders so long the count was
+      pushed out of sight (now shortened in the middle); and typing the
+      start of an earlier name filled in the rest, so Enter looked for
+      that instead (now offered in a list; also in Select Matching and
+      Copy Names As). With tests.
 - [x] Look for some text inside your documents (Containing), with and
       without Whole Words Only: the files listed really have it.
       2026-12-05 (automated, test desktop): "budget": the same three files as grep;
@@ -340,6 +365,11 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       2026-12-05 (automated, test desktop): ticking wrote
       ~/.config/autostart/cargohatch.desktop (Exec=cargohatch), unticking
       removed it. Logging in and out is yours.
+      2026-12-05 (automated): the entry fed to systemd's own autostart
+      generator (as your session does at login) makes
+      app-cargohatch@autostart.service running /usr/bin/cargohatch, in
+      xdg-desktop-autostart.target, which uwsm starts after the desktop
+      is up on yours. Only the real log-in is left.
 - [x] Choose **Every window open when it last ended**, open two windows,
       then log out (or reboot) without quitting CargoHatch: both come back
       at the next start, in their folders.
@@ -467,9 +497,16 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### NAV-10: folders that can't be read (v0.8.0)
 
-- [ ] Open /root: the panel says you don't have permission, Go Up works.
-- [ ] Browse a USB stick, pull it out without ejecting: the list says the
+- [x] Open /root: the panel says you don't have permission, Go Up works.
+      2026-12-05 (automated): the panel said "You don't
+      have permission to see what's in this folder." with Try Again and
+      Go Up; Go Up went to /.
+- [x] Browse a USB stick, pull it out without ejecting: the list says the
       folder isn't there any more (or the tab closes, as before).
+      2026-12-05 (automated, test desktop): a stand-in stick pulled out
+      while shown: the tab closed, with no word why. Fixed: the status
+      bar says "YANKME was removed, so the tabs showing it were closed."
+      (not after an eject from here; with tests).
 - [x] A network share that drops while shown: the panel, then Try Again
       once it's back.
       2026-12-05 (automated, test desktop): Samba stopped while its share was
@@ -538,11 +575,18 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       the stick; Restore puts it back on the stick.
       2026-12-05 (automated, test desktop): on a stand-in stick, in its .Trash-1000;
       listed and restored.
-- [ ] Empty Trash with a few GB in it: the window says it's emptying and
+- [x] Empty Trash with a few GB in it: the window says it's emptying and
       stays responsive; `du -sh ~/.local/share/Trash` is small afterwards.
       2026-12-05 (automated, test desktop): not tried: the test desktop sees your real
       drives, and Empty Trash would empty the trash on your 128 GB stick
       too.
+      2026-12-05 (automated, test desktop): your drives hidden from the
+      test desktop first. 30,000 small files and 3 GB in the trash, plus
+      one on a stand-in stick: "Delete all 9 items in the trash for
+      good?", then "Emptying the trash…" and "The trash is empty." in
+      0.3 s (a RAM disk, so too quick to watch); the window answered
+      within 19 ms throughout, and every trash was empty afterwards, the
+      stick's too.
 
 ### COPY-11: making links (v0.8.0)
 
@@ -608,7 +652,10 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       `sha256sum -c` on it in that folder: every file is OK.
       2026-12-05 (automated, test desktop): three files, Copy, pasted into
       sums.txt: sha256sum -c said OK for each.
-- [ ] Close the window half way through a big file: the drive goes quiet.
+- [x] Close the window half way through a big file: the drive goes quiet.
+      2026-12-05 (automated, test desktop): Checksums on a 12 GB file,
+      closed part way: reading stopped within 0.3 s (the program's read
+      count didn't move over the next 2 s) and the file was let go.
 
 ### FCMD-03: changing access, group and dates (v0.8.0)
 
@@ -750,9 +797,17 @@ The tests only see made-up `gio` output, so these matter most.
       Windows Explorer): everything else is still there and opens.
       2026-12-05 (automated, test desktop): 7-Zip listed the new names and not the
       deleted folder; unzip -t found no errors and the contents were right.
-- [ ] Add a file to a large archive (a few hundred MB) on a USB stick, and
+- [x] Add a file to a large archive (a few hundred MB) on a USB stick, and
       pull the stick out part way (or cancel): the archive is still the
       old one, whole, when the stick goes back in.
+      2026-12-05 (automated, test desktop): a 400 MB zip on a stand-in
+      stick (exFAT). Stop part way: the zip was the old one (same
+      SHA-256), and the temporary copy beside it was removed. Stick
+      pulled out part way: when it went back in the zip was the old one,
+      whole (unzip -t), but a full-size temporary copy (big.zip.XXXXXX)
+      was left beside it, as there was nothing to remove it from. The
+      message said "No such file or directory"; it now says the drive or
+      folder it was going to isn't there any more (with a test).
 - [x] Add a file to a password-protected zip you have: it asks for the
       password, and the archive still asks for it in other programs.
       2026-12-05 (automated, test desktop): asked on the way in; the file added was

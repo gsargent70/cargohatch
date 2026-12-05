@@ -132,7 +132,9 @@ public slots:
     void splitTabs(int side, int index, bool newWindow);
     // TAB-20: tabs showing a folder in or under any of `mountPoints`, which
     // have gone, close; a side's last tab goes home instead.
-    void closeTabsOn(const QStringList &mountPoints);
+    // Returns how many tabs it closed or sent home.
+    int closeTabsOn(const QStringList &mountPoints);
+    void sayDrivesGone(const QStringList &mountPoints, const QStringList &names);
     // Changes the tab options of every window.
     void setTabOptions(const TabOptions &options);
     // Applies them to this window only; the manager calls this.
@@ -567,6 +569,9 @@ private:
     QString m_ejectCheckedFor, m_ejectMount;
     // Where the gio devices and shares mounted now are, to see which go.
     QStringList m_devicePaths;
+    // Drives being ejected from here, whose going is no surprise.
+    QSet<QString> m_ejecting;
+    QHash<QString, QString> m_deviceNames; // gvfs folder -> its name
     bool m_utilityPlaced = false;
     QMenu *m_editMenu, *m_whenExistsMenu, *m_pasteLinkMenu, *m_copyNamesMenu;
     QAction *m_createFolder, *m_cut, *m_copy, *m_paste, *m_pasteSymlink, *m_pasteRelative, *m_pasteHardlink;

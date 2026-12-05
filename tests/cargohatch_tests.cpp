@@ -1910,6 +1910,11 @@ private slots:
         QTRY_COMPARE(w.statusBar()->currentMessage(), QString("STICK can be removed safely"));
         // Said on the desktop too, where it isn't missed.
         QVERIFY(s_notified.contains("STICK can be removed safely"));
+        // Its tabs closing afterwards is expected, so that isn't explained
+        // over the message.
+        emit MountWatcher::instance()->removed({drive});
+        QTRY_VERIFY(w.activeTab()->currentPath() != drive);
+        QCOMPARE(w.statusBar()->currentMessage(), QString("STICK can be removed safely"));
 
         fake.result.removable = false;
         w.ejectMount(drive, "/dev/sdz1", "DATA");
@@ -5580,10 +5585,11 @@ private slots:
         const QString folder = canonical(dir.path());
         write(folder + "/a.txt", "a");
         write(folder + "/b.txt", "b");
+        write(folder + "/c.zip", "not really a zip");
         MainWindow w(folder);
         FolderTab *tab = w.activeTab();
-        QTRY_COMPARE(tab->itemCount(), 2);
-        auto said = [&](bool move) {
+        QTRY_COMPARE(tab->itemCount(), 3);
+        auto said = [&](const std::function<void()> &open) {
             QString text;
             QTimer::singleShot(200, &w, [&] {
                 if (auto *d = qobject_cast<ChooseFolderDialog *>(QApplication::activeModalWidget())) {
@@ -5597,15 +5603,20 @@ private slots:
                     d->reject();
                 }
             });
-            w.copySelectionTo(move);
+            open();
             return text;
         };
         tab->selectNames({"a.txt"});
-        QString text = said(false);
+        QString text = said([&] { w.copySelectionTo(false); });
         QVERIFY2(text.contains(QStringLiteral("Copy “a.txt” to:")) && text.contains("[Copy]"), qPrintable(text));
         tab->selectNames({"a.txt", "b.txt"});
-        text = said(true);
+        text = said([&] { w.copySelectionTo(true); });
         QVERIFY2(text.contains("Move 2 items to:") && text.contains("[Move]"), qPrintable(text));
+        text = said([&] { w.linkSelectionTo(); });
+        QVERIFY2(text.contains("Make links to 2 items in:") && text.contains("[Make Links]"), qPrintable(text));
+        tab->selectNames({"c.zip"});
+        text = said([&] { w.extractSelection(MainWindow::ExtractTo::Chosen); });
+        QVERIFY2(text.contains(QStringLiteral("Extract “c.zip” to:")) && text.contains("[Extract]"), qPrintable(text));
     }
 
     // --- LST-08, TREE-01, TREE-03, TREE-04 --------------------------------
@@ -5760,6 +5771,10 @@ private slots:
         Devices::Watcher::instance()->setDevices({});
         QTRY_COMPARE(w.display(0)->tabCount(), 1);
         QCOMPARE(w.display(0)->tab(0)->currentPath(), base);
+        // It went without being ejected from here, so the window says why
+        // the tab closed.
+        QCOMPARE(w.statusBar()->currentMessage(),
+                 QString("share on nas was removed, so the tabs showing it were closed."));
     }
 
     void treeShowsArchives()
@@ -9355,6 +9370,14 @@ private slots:
         QVERIFY(!missing.open(QIODevice::WriteOnly));
         errno = 0;
         QCOMPARE(FileOpsDetail::writeError(missing), missing.errorString());
+        // A stick pulled out (or a share dropped) part way: the folder the
+        // file was going into has gone, and that's the reason given.
+        errno = ENOENT;
+        QCOMPARE(FileOpsDetail::writeError(missing, "/nonexistent/folder/file"),
+                 QString("the drive or folder it was going to isn't there any more"));
+        QTemporaryDir dir;
+        errno = ENOENT;
+        QCOMPARE(FileOpsDetail::writeError(missing, dir.path() + "/file"), missing.errorString());
     }
 
     void everyKeyDoesOneThing()
@@ -9399,6 +9422,11 @@ private slots:
         for (const QJsonValue item : items["items"].toArray())
             names << item.toObject()["text"].toArray().first().toString();
         QCOMPARE(names, QStringList({"one.txt", "two words.txt"}));
+        // And what resting the pointer on a row would show.
+        FileModel::setDetailTips(true);
+        const QString tip = run("items #fileDetails")["items"].toArray().first().toObject()["tip"].toString();
+        FileModel::setDetailTips(false);
+        QVERIFY2(tip.startsWith("one.txt\n") && tip.contains("Size: "), qPrintable(tip));
         QStringList paths;
         for (const QJsonValue action : run("actions")["actions"].toArray())
             paths << action.toObject()["path"].toString();
@@ -9997,6 +10025,13 @@ private slots:
         QVERIFY(panel->statusText().contains("2 found"));
         // The name is remembered, and the search is there next time.
         QCOMPARE(settings.value("find/names").toStringList(), QStringList({"plan"}));
+        // Typing the start of an earlier name keeps what was typed, so
+        // Enter doesn't look for the longer, earlier one.
+        QLineEdit *nameEdit = panel->findChild<QComboBox *>("findName")->lineEdit();
+        nameEdit->clear();
+        QTest::keyClicks(nameEdit, "pl");
+        QCOMPARE(nameEdit->text(), QString("pl"));
+        nameEdit->setText("plan");
         {
             FindPanel again(&settings);
             QCOMPARE(again.query(), panel->query());
@@ -10013,6 +10048,9 @@ private slots:
         panel->findChild<QLineEdit *>("findFolder")->setText(d + "/nowhere");
         QVERIFY(!panel->find());
         QVERIFY(panel->statusText().contains("nowhere"));
+        // A search of the whole computer passes by the kernel's folders.
+        QVERIFY(Finder::passesBy("/proc") && Finder::passesBy("/sys"));
+        QVERIFY(!Finder::passesBy("/usr") && !Finder::passesBy("/proc/1"));
         panel->setFolder(d);
 
         // Enter on a folder goes there; Show in Folder picks the item out.

@@ -107,6 +107,8 @@ public:
     static bool isEmptyFolder(const QString &path, bool noData = false);
     // FIND-05: whether plocate is there to search its index.
     static bool hasIndex();
+    // Folders a search going through them doesn't go into.
+    static bool passesBy(const QString &folder);
     // The program (and its first arguments) run to read the index; for
     // tests. Empty for plocate.
     static void setLocateCommand(const QStringList &command);

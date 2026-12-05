@@ -1,6 +1,7 @@
 #include "nameformat.h"
 
 #include <QComboBox>
+#include <QCompleter>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QFileInfo>
@@ -153,6 +154,9 @@ NameFormatDialog::NameFormatDialog(const QStringList &recent, const QStringList 
     const int width = fontMetrics().averageCharWidth() * 56;
     m_format->setEditable(true);
     m_format->setInsertPolicy(QComboBox::NoInsert);
+    // Earlier entries are offered in a list as you type rather than filled
+    // in, so typing a shorter one and pressing Enter uses what was typed.
+    m_format->completer()->setCompletionMode(QCompleter::PopupCompletion);
     m_format->addItems(recent.isEmpty() ? QStringList{"{name}\\t{size}", "[{name}]({url})"} : recent);
     m_format->setFixedWidth(width);
     m_format->lineEdit()->selectAll();

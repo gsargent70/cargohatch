@@ -906,7 +906,7 @@ OperationRunner *MainWindow::extractSelection(ExtractTo where, const QString &ch
             ChooseFolderDialog dialog(tr("Extract To"),
                                       destination && !destination->isInArchive() ? destination->currentPath() : folder,
                                       folder, folderPicker(), this);
-            dialog.setPrompt(tr("Extract to:"), tr("Extract"));
+            dialog.setPrompt(tr("Extract %1 to:").arg(itemsForPrompt(sources)), tr("Extract"));
             dialog.setCompletionOptions(m_options.completionOptions());
             if (dialog.exec() != QDialog::Accepted)
                 return nullptr;

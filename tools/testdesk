@@ -4,7 +4,7 @@ with no screen, in a namespace of its own whose home folder is a made-up
 one, with its own session bus. Nothing in it reaches the real desktop,
 settings, keys or trash, and keys typed into it can only land in it.
 
-  tools/testdesk start DIR [--size WxH] [--servers SRVDIR]
+  tools/testdesk start DIR [--size WxH] [--servers SRVDIR] [--locate-dir FOLDER]
   tools/testdesk run DIR -- COMMAND...      run inside; prints its output
   tools/testdesk bg DIR [--name N] -- COMMAND...
                                             start a program inside; prints its PID
@@ -25,10 +25,17 @@ DIR must be short (sockets live in it; under about 60 characters, a link
 will do). DIR/home is the home folder inside; the CargoHatch repository is
 shown inside at its usual place, read-only. --servers copies the SFTP key
 from tools/testservers' folder, so sftp:// logins work (the host key is
-still unknown, so the first connection asks to trust it).
+still unknown, so the first connection asks to trust it). --locate-dir shows
+FOLDER inside in place of plocate's (whose index lists the real home, and
+only the locate group can read it). Make the index inside, and run it again
+to bring it up to date as `sudo updatedb` would (the home inside is a
+bind mount on a tmpfs, both of which updatedb skips by default):
+  tools/testdesk run DIR -- updatedb -l 0 --prune-bind-mounts no --prunefs "" \
+      --prunepaths "" -o /var/lib/plocate/plocate.db -U /home
 """
 import json
 import os
+import shlex
 import shutil
 import signal
 import socket
@@ -230,6 +237,21 @@ def window_origin(base, title):
     return node["rect"]["x"] + node["window_rect"]["x"], node["rect"]["y"] + node["window_rect"]["y"]
 
 
+LOCATE_DIR = "/var/lib/plocate"
+
+
+def drives_plugged_in():
+    """Where removable drives are mounted now (under /run/media or /media)."""
+    found = []
+    with open("/proc/self/mountinfo") as info:
+        for line in info:
+            target = line.split()[4]
+            target = target.encode().decode("unicode_escape").encode("latin-1").decode()
+            if target.startswith(("/run/media/", "/media/")) and target not in found:
+                found.append(target)
+    return found
+
+
 def make_home(base, servers):
     home = os.path.join(base, "home")
     for folder in ("Desktop", "Documents", "Downloads", "Music", "Pictures", "Public", "Templates", "Videos",
@@ -255,7 +277,7 @@ def make_home(base, servers):
     return home
 
 
-def start(base, size, servers):
+def start(base, size, servers, locate_db=None):
     path = os.path.join(base, "agent.sock")
     if os.path.exists(path):
         probe = socket.socket(socket.AF_UNIX)
@@ -292,6 +314,19 @@ def start(base, size, servers):
     if os.path.isdir("/etc/ssh/ssh_config.d"):
         setup += f'mount --bind "{empty}" /etc/ssh/ssh_config.d\n'
     setup += f'mount --rbind "{home}" "{HOME}"\n'
+    # Drives already plugged in stay listed but show as empty and
+    # read-only inside, so nothing there can be changed: Empty Trash, say,
+    # also empties each drive's own trash. Stand-in sticks plugged in
+    # later show as usual.
+    if locate_db:
+        os.makedirs(locate_db, exist_ok=True)
+        setup += f'mount --bind {shlex.quote(locate_db)} {LOCATE_DIR}\n'
+    # Network drives mounted on demand under /mnt are hidden altogether:
+    # a search of the whole computer would otherwise wake them.
+    if os.path.isdir("/mnt"):
+        setup += f'mount --bind "{empty}" /mnt\nmount -o remount,bind,ro /mnt\n'
+    for target in drives_plugged_in():
+        setup += f'mount --bind "{empty}" {shlex.quote(target)}\nmount -o remount,bind,ro {shlex.quote(target)}\n'
     # A /tmp of its own, so programs inside don't find copies of themselves
     # running on the real desktop through sockets there (LibreOffice
     # does): only the folder this test desktop lives in is kept, moved
@@ -341,16 +376,18 @@ def main():
     if len(base) > 60:
         fail(f"{base} is too long for the sockets in it; use a shorter path or a link.")
     if what == "start":
-        size, servers = "1920x1080", None
+        size, servers, locate_db = "1920x1080", None, None
         while rest:
             if rest[0] == "--size":
                 size, rest = rest[1], rest[2:]
             elif rest[0] == "--servers":
                 servers, rest = os.path.abspath(rest[1]), rest[2:]
+            elif rest[0] == "--locate-dir":
+                locate_db, rest = os.path.abspath(rest[1]), rest[2:]
             else:
                 fail(f"Unknown option {rest[0]}")
         os.makedirs(base, exist_ok=True)
-        start(base, size, servers)
+        start(base, size, servers, locate_db)
     elif what in ("run", "bg"):
         name = "program"
         if rest[:1] == ["--name"]:

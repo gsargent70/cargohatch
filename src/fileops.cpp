@@ -675,7 +675,7 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
     if (append) {
         out = &appendFile;
         if (!appendFile.open(QIODevice::WriteOnly | QIODevice::Append)) {
-            fail(tr("Couldn't write %1: %2").arg(target, writeError(appendFile)));
+            fail(tr("Couldn't write %1: %2").arg(target, writeError(appendFile, target)));
             advance(s.st.st_size, name);
             return false;
         }
@@ -691,7 +691,7 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
             ::chmod(path.constData(), (t.st.st_mode & 07777) | S_IWUSR);
     }
     if (!append && !save.open(QIODevice::WriteOnly)) {
-        fail(tr("Couldn't write %1: %2").arg(target, writeError(save)));
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save, target)));
         advance(s.st.st_size, name);
         return false;
     }
@@ -723,7 +723,7 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
             return false;
         }
         if (out->write(buffer) != buffer.size()) {
-            fail(tr("Couldn't write %1: %2").arg(target, writeError(*out)));
+            fail(tr("Couldn't write %1: %2").arg(target, writeError(*out, target)));
             if (!append)
                 save.cancelWriting();
             advance(s.st.st_size - copied, name);
@@ -736,7 +736,7 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
     if (append) {
         appendFile.close();
     } else if (!save.commit()) {
-        fail(tr("Couldn't write %1: %2").arg(target, writeError(save)));
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save, target)));
         return false;
     }
     keepAttributes(s, target);

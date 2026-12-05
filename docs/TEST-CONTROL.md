@@ -68,7 +68,7 @@ Every reply is one line of JSON with `"ok"`; failures say why in `"error"`.
 | `ping` | answers |
 | `windows` | the open windows, which is active, and the focus |
 | `widgets [widget]` | every visible widget in it: class, id, place in the window, and its text, ticks, choices, tabs or value |
-| `items [view] [max]` | a list's or tree's columns (with widths) and rows as shown: text, selected, current, place |
+| `items [view] [max]` | a list's or tree's columns (with widths) and rows as shown: text, selected, current, tooltip, place |
 | `actions [window\|popup]` | every menu command as `Menu/Submenu/Command`, with keys, greyed out and ticks |
 | `trigger "View/Bigger Text" [window]` | runs a menu command; with a menu open, clicks its item instead (a submenu opens, for the next `trigger`) |
 | `activate widget` | makes its window the active one |
@@ -135,8 +135,11 @@ tools/testservers stop /tmp/ch-srv
   as `testctl` gives it. Press, a few moves and release make a drag, so
   drag and drop between programs can be tried. Both only reach the
   programs inside.
-- It can see the real drives under `/run/media`, and the stand-in stick
-  below.
+- Drives already plugged in are still listed, but show as empty and
+  read-only inside, so nothing on them can change (Empty Trash also
+  empties each drive's own trash). Stand-in sticks plugged in later
+  (below) show as usual. `/mnt`, where network drives are often mounted
+  on demand, shows as empty.
 - Its own `/tmp`, holding only the folder it lives in, so programs inside
   don't find copies of themselves on the real desktop (LibreOffice does,
   through a socket in /tmp).

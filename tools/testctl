@@ -48,7 +48,8 @@ def show(reply, raw):
             if "checked" in item:
                 marks += "[x]" if item["checked"] else "[ ]"
             where = " @%d,%d" % tuple(item["rect"][:2]) if "rect" in item else ""
-            print(f"{marks} {'  ' * item.get('depth', 0)}{' | '.join(item['text'])}{where}")
+            tip = "  tip=" + json.dumps(item["tip"], ensure_ascii=False) if "tip" in item else ""
+            print(f"{marks} {'  ' * item.get('depth', 0)}{' | '.join(item['text'])}{where}{tip}")
     elif "actions" in reply:
         for a in reply["actions"]:
             flags = []

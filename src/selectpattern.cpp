@@ -2,6 +2,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCompleter>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -61,6 +62,9 @@ SelectPatternDialog::SelectPatternDialog(const QStringList &recent, QWidget *par
     setWindowTitle(tr("Select Matching"));
     m_text->setEditable(true);
     m_text->setInsertPolicy(QComboBox::NoInsert);
+    // Earlier entries are offered in a list as you type rather than filled
+    // in, so typing a shorter one and pressing Enter uses what was typed.
+    m_text->completer()->setCompletionMode(QCompleter::PopupCompletion);
     m_text->addItems(recent);
     m_text->setMinimumWidth(fontMetrics().averageCharWidth() * 40);
     m_text->lineEdit()->setPlaceholderText(tr("*.jpg;*.png"));
