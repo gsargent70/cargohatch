@@ -159,9 +159,13 @@ QList<FileEntry> FileModel::readFolder(const QString &path, QString *error) {
         const QByteArray name = QFile::encodeName(path);
         DIR *dir = opendir(name.constData());
         if (!dir) {
-            *error = errno == ENOENT || errno == ENOTDIR ? tr("This folder isn't there any more.")
-                     : errno == EACCES                    ? tr("You don't have permission to see what's in this folder.")
-                                                          : tr("This folder couldn't be read: %1").arg(QString::fromLocal8Bit(strerror(errno)));
+            const int why = errno;
+            *error = why == ENOENT || why == ENOTDIR ? tr("This folder isn't there any more.")
+                     : why == EACCES                ? tr("You don't have permission to see what's in this folder.")
+                     // A share or drive that's gone away answers like this.
+                     : why == EIO || why == ENOTCONN || why == EHOSTDOWN || why == EHOSTUNREACH || why == ETIMEDOUT
+                         ? tr("This folder can't be reached: the share or drive it's on may have gone away.")
+                         : tr("This folder couldn't be read: %1").arg(QString::fromLocal8Bit(strerror(why)));
             return {};
         }
         closedir(dir);

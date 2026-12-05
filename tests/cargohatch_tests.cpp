@@ -9251,7 +9251,7 @@ private slots:
     {
         QTemporaryDir dir;
         const QString base = canonical(dir.path());
-        QDir().mkpath(base + "/shut");
+        QDir().mkpath(base + "/shut/inner");
         QDir().mkpath(base + "/going");
         write(base + "/shut/a.txt", "a");
         QVERIFY(::chmod(QFile::encodeName(base + "/shut").constData(), 0) == 0);
@@ -9264,10 +9264,17 @@ private slots:
         QVERIFY(tab->openPath(base + "/shut"));
         QTRY_COMPARE(tab->readError(), QString("You don't have permission to see what's in this folder."));
         QCOMPARE(tab->currentPath(), base + "/shut");
+        // One inside it can't even be looked at: gone into too, not called
+        // missing (as a share that's dropped isn't).
+        QVERIFY(tab->openPath(base + "/shut/inner"));
+        QTRY_COMPARE(tab->currentPath(), base + "/shut/inner");
+        QTRY_COMPARE(tab->readError(), QString("You don't have permission to see what's in this folder."));
+        QVERIFY(tab->openPath(base + "/shut"));
+        QTRY_COMPARE(tab->currentPath(), base + "/shut");
         // Sorted out, Try Again shows it.
         QVERIFY(::chmod(QFile::encodeName(base + "/shut").constData(), 0755) == 0);
         tab->retryRead();
-        QTRY_COMPARE(tab->itemCount(), 1);
+        QTRY_COMPARE(tab->itemCount(), 2);
         QVERIFY(tab->readError().isEmpty());
         // A folder taken away while it's shown says so.
         QVERIFY(tab->openPath(base + "/going"));

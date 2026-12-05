@@ -375,6 +375,18 @@ QString FolderTab::checkFolder(const QString &rawPath, QString *error) {
             error->clear();
         return inner.isEmpty() ? file.canonicalFilePath() : file.canonicalFilePath() + '/' + inner;
     }
+    if (!path.isEmpty() && !info.exists()) {
+        // Missing, or only out of reach: a share that's dropped (an
+        // input/output error) or a folder inside one that can't be opened.
+        // Those are gone into, and the list says why, with Try Again
+        // (NAV-10).
+        struct stat st;
+        if (::stat(QFile::encodeName(path).constData(), &st) != 0 && errno != ENOENT && errno != ENOTDIR) {
+            if (error)
+                error->clear();
+            return QDir::cleanPath(path);
+        }
+    }
     if (path.isEmpty() || !info.exists())
         message = tr("%1 does not exist.").arg(path);
     else if (!info.isDir())

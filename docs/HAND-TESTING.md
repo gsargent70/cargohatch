@@ -68,12 +68,17 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### NAV-15, NAV-19: eject news you can't miss (v0.9.5)
 
-- [ ] Eject a USB stick: besides the status bar, a desktop notification
+- [x] Eject a USB stick: besides the status bar, a desktop notification
       says it can be removed safely.
-- [ ] With a file from the stick open in Neovim with unsaved changes, eject:
+      2026-12-05 (automated, test desktop): "STICKA can be removed safely" in the status
+      bar and as a desktop notification, and its tab moved home.
+- [x] With a file from the stick open in Neovim with unsaved changes, eject:
       the warning lists it, on screen, and **Cancel** keeps the stick
       mounted. (Open LibreOffice files with a double-click or File → Open;
       dragging one into Writer pastes it instead of opening it.)
+      2026-12-05 (automated, test desktop): a stand-in stick (a disk image, which
+      can now be ejected: NAV-21) with notes.txt changed in Neovim: the
+      warning listed it, Cancel kept it mounted.
 
 ### COPY-01: the folder windows say what they're for (v0.9.5)
 
@@ -85,16 +90,30 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### NET-14: network shares (v0.9.0)
 
-- [ ] File → Connect to Server… with a real Windows or Samba share (a NAS):
+- [x] File → Connect to Server… with a real Windows or Samba share (a NAS):
       the login window comes up, a wrong password says so and asks again,
       the right one opens the share.
+      2026-12-05 (automated, test desktop): a local Samba share: the login window,
+      a wrong password said "That didn't work…" and asked again, the right
+      one opened it. Not a NAS, so worth a try on yours.
 - [ ] Ctrl+L, type `sftp://you@another-computer/`: a server not seen before
       asks whether to trust it; then its files show.
-- [ ] The share is in the folder tree with the drives; Eject Drive on it
+      2026-12-05 (automated, test desktop): typing an sftp:// address in the location
+      bar did nothing (it was taken for a folder); fixed, and it then
+      connected. A server on this computer can't show the trust question:
+      gvfs skips host checks for local addresses. Needs another computer.
+- [x] The share is in the folder tree with the drives; Eject Drive on it
       disconnects it.
+      2026-12-05 (automated, test desktop): "share on localhost" with the drives;
+      Eject Drive disconnected it, but said it "can be unplugged now" with a
+      phone icon and left its tab on the gone folder. Fixed: it says
+      "Disconnected from …" and the tab closes. Its tab, title and location
+      bar show gvfs's folder name (NET-15).
 - [X] A share already connected in another file manager opens at once.
-- [ ] An address of a server that's off: after three tries it gives up and
+- [x] An address of a server that's off: after three tries it gives up and
       says so.
+      2026-12-05 (automated, test desktop): smb:// on a port with nothing there:
+      "Failed to mount Windows share: Connection refused" straight away.
 
 ### VIEW-10: thumbnails from the shared cache (v0.9.0)
 
@@ -111,12 +130,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [X] Start two big copies onto the same USB stick: the second waits in the
       jobs bar and starts when the first is done; Start Now starts it at
       once.
-- [ ] A copy onto another drive at the same time starts straight away.
+- [x] A copy onto another drive at the same time starts straight away.
       2026-12-05 (automated, test desktop): it waited ("Waiting for the job before
       it on the same drive"), because both copies read from the home
       folder's drive and a job counts the drive it reads from too. Start
       Now sent it at once. Whether reading from the same drive should make
       it wait is a question for you (IDEA-34).
+      2026-12-05, after COPY-25: copies to two sticks ran side by side.
 - [X] Pause, Resume and Stop in the bar; Details opens the progress window.
 - [X] Quit while a job is paused: CargoHatch closes, keeping what was done.
 
@@ -336,8 +356,12 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [ ] Open /root: the panel says you don't have permission, Go Up works.
 - [ ] Browse a USB stick, pull it out without ejecting: the list says the
       folder isn't there any more (or the tab closes, as before).
-- [ ] A network share that drops while shown: the panel, then Try Again
+- [x] A network share that drops while shown: the panel, then Try Again
       once it's back.
+      2026-12-05 (automated, test desktop): Samba stopped while its share was
+      shown: opening a folder said "…/sub2 does not exist." in the status
+      bar. Fixed: the panel says it can't be reached, and Try Again worked
+      once Samba was back (with a test).
 
 ### NAV-09: the .. item (v0.8.0)
 
@@ -438,8 +462,9 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       going to another folder part way doesn't leave the drive busy.
 - [X] Copy a big file into one of the added-up folders from the other side:
       its size goes up when the copy finishes.
-- [ ] On a network share with the automatic setting on: folders stay blank,
+- [x] On a network share with the automatic setting on: folders stay blank,
       and Ctrl+Shift+S still adds them up when asked.
+      2026-12-05 (automated, test desktop): as described, on a local Samba share.
 
 ### FCMD-13: Properties (v0.8.0)
 
