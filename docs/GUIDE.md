@@ -809,7 +809,9 @@ it's worth saving your work before ejecting all the same.
 If a program still has a file or folder open on the drive, it can't be
 ejected; CargoHatch lists the programs using it, so you know what to close
 first. Only drives of their own can be ejected: not the one with the system
-or your home folder, and not network shares.
+or your home folder. A disk image the desktop opened for you (an ISO or a
+.img file, under /run/media) is ejected the same way, which lets go of the
+image; a network share is disconnected (see above).
 
 ## Seeing your files
 
@@ -1324,8 +1326,10 @@ far it's got, and **Pause**, **Stop** (which keeps what's done) and
 **Details**. The bar goes once they're all done.
 
 Big jobs (copies, moves, extracting, making archives) take turns: one that
-uses a drive another is already working on waits until that one's done,
-as two at once on one drive are slower than one after the other. The bar
+writes to a drive another is already writing to waits until that one's
+done, as two at once on one drive are slower than one after the other.
+Reading from the same drive doesn't count, so copies from your home folder
+to two USB sticks run side by side. The bar
 says it's waiting, with **Start Now** to start it anyway. **Preferences →
 Copying and moving → Jobs** turns that off (**One job at a time on each
 drive**).

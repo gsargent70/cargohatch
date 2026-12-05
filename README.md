@@ -76,7 +76,7 @@ still change between versions.
 **Working with files**
 - Copy or move to the other side, to any folder you type or pick, or
   duplicate in place. Jobs show in a bar along the bottom, where they can be
-  paused or stopped, and big ones on the same drive take turns. Each has a
+  paused or stopped, and big ones going to the same drive take turns. Each has a
   progress window with speed and time left, to pause, skip or leave to run
   unattended.
 - When a name is taken, CargoHatch asks and shows both items side by side.

@@ -8,8 +8,9 @@ class OperationRunner;
 
 // COPY-07: every file operation under way, in the order they were started.
 // Big ones (copies, moves, extracting, making archives) wait their turn when
-// one already running uses the same drive, as two at once on one disk are
-// slower than one after the other. LST-13's jobs bar lists them.
+// one already running writes to the same drive, as two at once on one disk
+// are slower than one after the other; reading from the same drive doesn't
+// count. LST-13's jobs bar lists them.
 class Jobs : public QObject {
     Q_OBJECT
 

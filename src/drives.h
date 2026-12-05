@@ -13,8 +13,9 @@ namespace Drives {
 bool isSystemFolder(const QString &mountPoint);
 
 // Whether a disk mounted at `mountPoint` from `device` is one that can be
-// ejected: a real disk (not a share, a loop file or the like), mounted
-// somewhere of its own, not holding the system or `homeMount`.
+// ejected: a real disk (not a share or the like), mounted somewhere of its
+// own, not holding the system or `homeMount`; or a disk image the desktop
+// mounted under /run/media or /media.
 bool isEjectable(const QString &mountPoint, const QString &device, const QString &homeMount);
 
 // The mount point of the drive `path` is on, if it can be ejected; empty

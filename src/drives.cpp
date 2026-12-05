@@ -37,6 +37,7 @@ const QString kBlock = QStringLiteral("org.freedesktop.UDisks2.Block");
 const QString kFilesystem = QStringLiteral("org.freedesktop.UDisks2.Filesystem");
 const QString kEncrypted = QStringLiteral("org.freedesktop.UDisks2.Encrypted");
 const QString kDrive = QStringLiteral("org.freedesktop.UDisks2.Drive");
+const QString kLoop = QStringLiteral("org.freedesktop.UDisks2.Loop");
 
 // udisks gives paths as NUL-terminated byte arrays.
 QString bytesPath(const QVariant &value) {
@@ -79,6 +80,8 @@ private:
     QStringList m_unmount; // filesystems, in order
     QStringList m_lock;    // encrypted containers to close after
     QString m_drive;
+    // A disk image's loop device, let go of once it's unmounted.
+    QString m_loop;
     bool m_powerOff = false, m_eject = false;
 
     void send(const QDBusMessage &call, std::function<void(const QDBusMessage &)> next) {
@@ -132,6 +135,8 @@ private:
             return drive;
         };
         m_drive = driveOf(block);
+        if (objects.value(QDBusObjectPath(block)).contains(kLoop))
+            m_loop = block;
         if (m_drive.isEmpty() || m_drive == "/") {
             m_unmount << block;
         } else {
@@ -154,9 +159,10 @@ private:
         if (dryRun) {
             DriveEjector::Result result;
             result.ok = true;
-            result.error = QStringLiteral("unmount %1; lock %2; drive %3%4").arg(
+            result.error = QStringLiteral("unmount %1; lock %2; drive %3%4%5").arg(
                 m_unmount.join(','), m_lock.join(','), m_drive,
-                m_powerOff ? QStringLiteral(" power off") : m_eject ? QStringLiteral(" eject") : QString());
+                m_powerOff ? QStringLiteral(" power off") : m_eject ? QStringLiteral(" eject") : QString(),
+                m_loop.isEmpty() ? QString() : QStringLiteral("; detach ") + m_loop);
             return finish(result);
         }
         next();
@@ -175,6 +181,24 @@ private:
             QDBusMessage call = QDBusMessage::createMethodCall(kService, path, kEncrypted, "Lock");
             call << options;
             return send(call, [self = shared_from_this()](const QDBusMessage &) { self->next(); });
+        }
+        if (!m_loop.isEmpty()) {
+            // Images mounted by the desktop are often set to let go of
+            // their loop device by themselves once unmounted; if it's gone
+            // already, that's done.
+            const QString path = m_loop;
+            m_loop.clear();
+            QDBusMessage call = QDBusMessage::createMethodCall(kService, path, kLoop, "Delete");
+            call << options;
+            auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::systemBus().asyncCall(call, 60000));
+            QObject::connect(watcher, &QDBusPendingCallWatcher::finished, watcher,
+                             [self = shared_from_this()](QDBusPendingCallWatcher *w) {
+                                 w->deleteLater();
+                                 DriveEjector::Result result;
+                                 result.ok = result.removable = true;
+                                 self->finish(result);
+                             });
+            return;
         }
         if (m_powerOff || m_eject) {
             const QString method = m_powerOff ? "PowerOff" : "Eject";
@@ -209,8 +233,12 @@ bool Drives::isSystemFolder(const QString &mountPoint) {
 }
 
 bool Drives::isEjectable(const QString &mountPoint, const QString &device, const QString &homeMount) {
-    if (!device.startsWith("/dev/") || device.startsWith("/dev/loop") || device.startsWith("/dev/zram"))
+    if (!device.startsWith("/dev/") || device.startsWith("/dev/zram"))
         return false;
+    // A disk image (an ISO, a .img) the desktop mounted is ejected like a
+    // stick; other loop devices (snaps, images mounted by hand) are left be.
+    if (device.startsWith("/dev/loop"))
+        return isUnder(mountPoint, "/run/media") || isUnder(mountPoint, "/media");
     // Places drives are put for the user are fine, even under /run.
     const bool forUser = isUnder(mountPoint, "/run/media") || isUnder(mountPoint, "/media") || isUnder(mountPoint, "/mnt");
     return mountPoint != homeMount && (forUser || (!isSystemFolder(mountPoint) && !isUnder(mountPoint, "/run")));

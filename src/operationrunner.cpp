@@ -171,10 +171,8 @@ OperationRunner::OperationRunner(FileOperation *operation, QWidget *window)
         operation->cancel();
     });
 
-    // COPY-07: the drives it uses, each as the nearest folder that's there.
-    QStringList places = operation->sources();
-    places << operation->destination() << operation->targets();
-    for (QString place : std::as_const(places)) {
+    // COPY-07: the drives it writes to, each as the nearest folder that's there.
+    for (QString place : turnPlaces(operation)) {
         if (place.isEmpty())
             continue;
         QString archive;
@@ -193,6 +191,14 @@ OperationRunner::OperationRunner(FileOperation *operation, QWidget *window)
     } else {
         begin();
     }
+}
+
+QStringList OperationRunner::turnPlaces(const FileOperation *operation) {
+    QStringList places;
+    for (const QString &place : QStringList{operation->destination()} + operation->targets())
+        if (!place.isEmpty())
+            places << place;
+    return places.isEmpty() ? operation->sources() : places;
 }
 
 bool OperationRunner::takesTurns() const {

@@ -1861,6 +1861,11 @@ private slots:
         QVERIFY(!isEjectable("/run/user/1000/gvfs", "gvfsd-fuse", "/"));
         QVERIFY(!isEjectable("/mnt/nas", "//nas/share", "/"));
         QVERIFY(!isEjectable("/mnt/image", "/dev/loop0", "/"));
+        // Disk images the desktop mounted are ejected like sticks; snaps
+        // aren't.
+        QVERIFY(isEjectable("/run/media/me/ISO", "/dev/loop0", "/"));
+        QVERIFY(isEjectable("/media/me/IMAGE", "/dev/loop3", "/"));
+        QVERIFY(!isEjectable("/var/lib/snapd/snap/core/1", "/dev/loop2", "/"));
         // Where the tests run is no drive of its own.
         QTemporaryDir dir;
         QVERIFY(Drives::ejectableMount(dir.path()).isEmpty());
@@ -5708,6 +5713,53 @@ private slots:
         QCOMPARE(model.data(root).toString(), QString("Test Phone"));
         Devices::Watcher::instance()->setDevices({});
         QTRY_VERIFY(model.path(model.rootFor(dir.path() + "/phone")) != dir.path() + "/phone");
+    }
+
+    void addressesTypedInTheLocationBarConnect()
+    {
+        // Through the location bar, as a person types it: it once took
+        // "sftp://…" for a folder inside the one shown.
+        QCOMPARE(FolderAliases::expand("sftp://me@host/home", "/tmp"), QString("sftp://me@host/home"));
+        QCOMPARE(FolderAliases::expand("smb://nas/photos", "/tmp"), QString("smb://nas/photos"));
+        QTemporaryDir dir;
+        // Never the real gio: it would try to connect.
+        write(dir.path() + "/gio", "#!/bin/sh\nexit 2\n");
+        QFile::setPermissions(dir.path() + "/gio", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        Devices::setGioCommand(dir.path() + "/gio");
+        MainWindow w(canonical(dir.path()));
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        QSignalSpy asked(w.display(0), &FileDisplay::remoteRequested);
+        QTest::keyClick(w.activeTab()->detailsView(), Qt::Key_L, Qt::ControlModifier);
+        QWidget *field = QApplication::focusWidget();
+        QVERIFY(qobject_cast<QLineEdit *>(field));
+        QTest::keyClicks(field, "sftp://me@host/home");
+        QTest::keyClick(field, Qt::Key_Return);
+        QTRY_COMPARE(asked.size(), 1);
+        QCOMPARE(asked.first().at(1).toString(), QString("sftp://me@host/home"));
+        QTest::qWait(200);
+        Devices::setGioCommand({});
+    }
+
+    void tabsOnAGoneShareClose()
+    {
+        // A share (or phone) is a folder in gvfs's mount, so its going is
+        // heard from gio, not the mount table.
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/share/docs");
+        Devices::Device share;
+        share.name = "share on nas";
+        share.uri = "smb://nas/share/";
+        share.path = base + "/share";
+        share.mounted = true;
+        Devices::Watcher::instance()->setDevices({share});
+        MainWindow w(base);
+        w.display(0)->addTab(base + "/share/docs");
+        QCOMPARE(w.display(0)->tabCount(), 2);
+        Devices::Watcher::instance()->setDevices({});
+        QTRY_COMPARE(w.display(0)->tabCount(), 1);
+        QCOMPARE(w.display(0)->tab(0)->currentPath(), base);
     }
 
     void treeShowsArchives()
@@ -10626,6 +10678,10 @@ private slots:
         five->stop();
         QVERIFY(fiveDone.wait(5000));
         QVERIFY(!QFileInfo::exists(d + "/to2/b.txt"));
+        // Only where a job writes counts: copies from one drive to two
+        // others run at once.
+        FileOperation toStick(FileOperation::Kind::Copy, {"/home/me/a.txt"}, "/run/media/me/STICK");
+        QCOMPARE(OperationRunner::turnPlaces(&toStick), QStringList({"/run/media/me/STICK"}));
         // Off, nothing waits.
         Jobs::instance()->setOnePerDrive(false);
         OperationRunner *six = OperationRunner::start(new FileOperation(FileOperation::Kind::Copy, {d + "/b.txt"}, d + "/to3"), &w);

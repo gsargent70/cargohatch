@@ -29,8 +29,6 @@ The next new one is IDEA-36.
 | ID | Idea | Notes |
 |---|---|---|
 | IDEA-33 | The operations log's rows name what each operation was on ("Copy project to out", "Delete move2.txt"); now the row says "Copy" and the files are under its arrow | Seen in the hand checks 2026-12-05 |
-| IDEA-34 | Jobs take turns only on the drive they write to, not one they read from, so copies from the home folder to two sticks run at once (now the second waits). A slow source disk is the case for keeping it | Question from the hand checks 2026-12-05 (COPY-07) |
-| IDEA-35 | Eject Drive for disk images mounted under /run/media (ISOs, .img files): unmount and detach the loop device, as Nautilus does; loop devices elsewhere (snaps) stay out. Also lets the test desktop's stand-in stick test ejecting | Question from the hand checks 2026-12-05 (NAV-15) |
 
 ---
 
@@ -129,6 +127,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | NAV-18 | Typing or passing a **file's path** opens its folder with the file selected | L | S | Done v0.2.0 | Was IDEA-12. In the location bar, on the command line, and for locked tabs. A hidden file says why it can't be seen |
 | NAV-19 | **Warn before ejecting a drive with files open in an editor**: before Eject (NAV-15), look for Neovim/Vim swap files naming files on the drive, LibreOffice and Emacs lock files on it, and programs started with a file from it; ask "may have unsaved changes — Eject anyway?" | L | S | Done v0.5.0 | From testing NAV-15 on 2026-11-29. Drives::openWork, run off the main thread before ejecting: Neovim/Vim swap files in their swap folders (path with / as %) or beside the file, read for the editor's pid (alive only) and the unsaved flag (byte 1007 = 0x55, checked against real nvim); LibreOffice locks (while soffice runs), Emacs lock links (pid alive), and processes whose arguments name a file on the drive. Saved files don't count. Asks Eject Anyway / Cancel. OmaWrite leaves no sign |
 | NAV-20 | The location bar's › menus: a choice whether to list system folders, favourites and empty drives | L | S | Idea | Split from NAV-04, whose archive part is done |
+| NAV-21 | Eject disk images the desktop mounted under /run/media or /media (ISOs, .img files): unmount and let go of the loop device; other loop devices (snaps) stay out | L | S | Done (unreleased) | Was IDEA-35, agreed 2026-12-05; also lets the test desktop's stand-in stick test ejecting |
 
 ## 4. File display: view modes and columns (VIEW)
 
@@ -248,6 +247,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | COPY-22 | **Drag and drop**: drag files to the other side, a tab, a folder, the folder tree, the location bar, another window or another program. Ctrl copies, Shift moves, Ctrl+Shift links, Alt asks; the status bar says what letting go will do | L | M | Done v0.2.0 | Was IDEA-18. With no key: moves on the same drive, copies between drives and from other programs, or as Edit → When Dropping Files says. Holding files over a tab shows it. For other programs the key must be down as the drag starts (Wayland fixes what a drag offers then). Tested by hand on Hyprland, within CargoHatch and with Flea and Nautilus (2026-11-25). Spring-loaded folders and the rest stay in COPY-20 |
 | COPY-23 | Open the desktop's folder chooser on top of the CargoHatch window (pass the window handle to the portal) | L | S | Done v0.8.0 | The portal's folder chooser is told which window it belongs to ("wayland:" plus an xdg-foreign handle, which Hyprland supports), so it opens over the Copy To…, Extract To… and other windows that ask for it. Qt only offers this privately, so it's looked up as the program runs and used only with the exact Qt it was built against; otherwise the chooser opens as before |
 | COPY-24 | When a drive goes away part way through a file, clear the half-written temporary file once it's back (Try Again or the end of the job); now it's left as name.XXXXXX | L | S | Idea | A bug from the hand checks 2026-12-05: QSaveFile can't remove it while the drive is gone, and doesn't say its name, so CargoHatch would name its own temporary files |
+| COPY-25 | Jobs take turns only on the drive they write to, not one they read from, so copies from the home folder to two sticks run side by side | L | S | Done (unreleased) | Was IDEA-34, agreed 2026-12-05 after the hand checks |
 
 ## 10. Delete and recycle (DEL)
 
@@ -384,6 +384,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | NET-12 | Network drive credentials (`Go NETUSER/NETPASS`) | A (smb via gvfs) | M | Idea |  |
 | NET-13 | Send files by email via SMTP (SSL/TLS, auth) | L | M | Idea |  |
 | NET-14 | **Connect to a share**: type `smb://`, `sftp://` or `nfs://` in the location bar (or pick File → Connect to Server…) and CargoHatch mounts it through gio and opens it; gvfs mounts show in the tree's drives with a readable name | A (gio/gvfs) | M | Done v0.9.0 | Typing smb://, sftp://, ftp://, ftps://, dav://, davs://, nfs:// or afp:// in the location bar, or File → Connect to Server… (with the last ten addresses), mounts it with gio mount and opens its folder under gvfs's, found by the folder name gvfs gives it (so nothing waits on the server). gio's questions are answered from one login window (user, password, and domain for smb), asked again up to three times, and a question box for choices such as trusting a new server. Connected shares show with the drives in the tree, named as gio names them, and Eject Drive disconnects them. Tested against a stand-in gio; real shares are a hand test. Saving passwords in the keyring is NET-08 |
+| NET-15 | Show a share by its name ("share on nas") in its tab, the window title and the location bar, not gvfs's folder name (smb-share:server=nas,share=photos under /run/user/…/gvfs) | L | M | Idea | Seen in the hand checks 2026-12-05; the folder tree already names it |
 
 ## 18. Viewer, preview and QuickShow (VWR)
 
@@ -484,6 +485,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | TREE-08 | Breadcrumb-style root items (This PC, Network, Cloud) | A | M | Idea |  |
 | TREE-09 | Archives in the folder tree | L | S | Done v0.7.0 | The tree shows the way into an archive being browsed, as it does for an open hidden folder. Settings → Folder Tree Options → Archives (off by default) lists archive files among the folders, picked by name so reading stays quick, with an archive icon; they expand into their folders from the archive's index. Off while Open Archives as Folders is off. Archives aren't watched for changes |
 | TREE-10 | Rename, delete and create folders from the folder tree | L | M | Done v0.8.0 | In the folder tree, F2 renames the highlighted folder (asking for the name; Undo Rename takes it back), F7 makes a folder inside it, Delete trashes and Shift+Delete deletes it (asking as the list does); also on its right-click menu. Drives, home and / are refused. Tabs inside a renamed folder follow it, from the tree or the list. Ctrl+D and Ctrl+A still do nothing there |
+| TREE-11 | A drive's or share's own right-click menu in the folder tree leaves out Cut, Rename, Move to Trash and Delete Permanently, which don't apply to a whole drive | L | S | Idea | Seen in the hand checks 2026-12-05 |
 
 ## 24. Look and feel (LOOK)
 
@@ -536,7 +538,7 @@ Agreed 2026-12-02. Version 1.0 means CargoHatch is safe and complete enough to b
 - [x] **Quick pictures** (done): VIEW-10 (the freedesktop thumbnail cache, shared with other file managers).
 - [x] **Network shares** (done): NET-14 (smb://, sftp:// and nfs:// through the desktop's own connections).
 - [ ] **Tried by hand**: everything under "To test" in [HAND-TESTING.md](HAND-TESTING.md) checked on a real desktop, with CLIP-07 (the clipboard against other file managers).
-- [ ] **A polish pass** (under way, 2026-12-03): a review as a first-time user (first start, the everyday jobs, settings, failures and recovering from them), tidying what it finds. Done in v0.9.5: the main window's code split into four files (94d7d68), and the file operations and folder tab split too (d2068e5); empty lists say why, the column headings reach the edge, and a damaged picture is called that (b9b73f1); new windows show the folder tree (e32627a); the text size (VIEW-16, 8157a27); the Settings menu kept to the choices changed most (cc6efb4). Since: a picture whose data can't be decoded is called damaged too, not given Qt's own words, found by the test-control build (CFG-21); Redo by keyboard (Ctrl+Shift+Z) did nothing, as the key was listed twice, found in the test desktop (CFG-22); the delete question says "It" for one item; a full drive is called that when copying, not "Unknown error".
+- [ ] **A polish pass** (under way, 2026-12-03): a review as a first-time user (first start, the everyday jobs, settings, failures and recovering from them), tidying what it finds. Done in v0.9.5: the main window's code split into four files (94d7d68), and the file operations and folder tab split too (d2068e5); empty lists say why, the column headings reach the edge, and a damaged picture is called that (b9b73f1); new windows show the folder tree (e32627a); the text size (VIEW-16, 8157a27); the Settings menu kept to the choices changed most (cc6efb4). Since: a picture whose data can't be decoded is called damaged too, not given Qt's own words, found by the test-control build (CFG-21); Redo by keyboard (Ctrl+Shift+Z) did nothing, as the key was listed twice, found in the test desktop (CFG-22); the delete question says "It" for one item; a full drive is called that when copying, not "Unknown error"; typing an sftp:// or smb:// address in the location bar connects (it was taken for a folder); ejecting a share says it's disconnected (not "unplugged") and closes its tabs, as tabs on a share or phone that goes away now close.
 
 **Good to have**
 

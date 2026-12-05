@@ -255,6 +255,24 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
     });
     qApp->installEventFilter(this);
     connect(MountWatcher::instance(), &MountWatcher::removed, this, &MainWindow::closeTabsOn);
+    // Phones, cameras and network shares are folders in gvfs's one mount,
+    // so their going is told by gio rather than the mount table.
+    for (const Devices::Device &device : Devices::Watcher::instance()->devices())
+        if (device.mounted)
+            m_devicePaths << device.path;
+    connect(Devices::Watcher::instance(), &Devices::Watcher::changed, this, [this] {
+        QStringList present;
+        for (const Devices::Device &device : Devices::Watcher::instance()->devices())
+            if (device.mounted)
+                present << device.path;
+        QStringList gone;
+        for (const QString &path : std::as_const(m_devicePaths))
+            if (!present.contains(path))
+                gone << path;
+        m_devicePaths = present;
+        if (!gone.isEmpty())
+            closeTabsOn(gone);
+    });
 
     if (m_manager)
         connect(m_manager, &ListerManager::windowsChanged, this, &MainWindow::updateChrome);
@@ -1036,9 +1054,13 @@ void MainWindow::ejectDrive(const QString &path) {
         showBriefly(tr("Ejecting %1…").arg(phone.name));
         Devices::Watcher::instance()->eject(path, this, [this, phone](const QString &error) {
             if (error.isEmpty()) {
-                const QString text = tr("%1 can be unplugged now.").arg(phone.name);
+                // A share isn't unplugged: it's let go of.
+                const bool share = Devices::isRemoteAddress(phone.uri);
+                const QString text = share ? tr("Disconnected from %1.").arg(phone.name)
+                                           : tr("%1 can be unplugged now.").arg(phone.name);
                 statusBar()->showMessage(text, 10000);
-                Notify::send(text, {}, QStringLiteral("phone"));
+                Notify::send(text, {}, share ? QStringLiteral("network-server") : QStringLiteral("phone"));
+                closeTabsOn({phone.path});
             }
             else
                 activeTab()->showError(error);

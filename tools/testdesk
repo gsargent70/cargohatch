@@ -277,6 +277,13 @@ def start(base, size, servers):
     setup = "set -e\n"
     if repo_inside:
         setup += f'mount --bind "{REPO}" "{repo_inside}"\nmount -o remount,bind,ro "{repo_inside}"\n'
+    # ssh refuses settings files it sees as owned by someone else, as the
+    # system's are inside (root isn't mapped), so its drop-in folder is
+    # covered with an empty one.
+    empty = os.path.join(base, "empty")
+    os.makedirs(empty, exist_ok=True)
+    if os.path.isdir("/etc/ssh/ssh_config.d"):
+        setup += f'mount --bind "{empty}" /etc/ssh/ssh_config.d\n'
     setup += (f'mount --rbind "{home}" "{HOME}"\n'
               f'exec unshare --user --map-user={uid} --map-group={gid} --mount --propagation unchanged --keep-caps '
               f'setpriv --inh-caps=-all,+sys_admin --ambient-caps=-all,+sys_admin '

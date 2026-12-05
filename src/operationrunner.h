@@ -41,6 +41,10 @@ public:
     // making archives do.
     bool takesTurns() const;
     bool sharesDriveWith(const OperationRunner *other) const;
+    // COPY-07: the places whose drives a job takes turns on: where it
+    // writes, not where it reads, so copies from one drive to two others
+    // run at once. Only when it writes nowhere else, its own.
+    static QStringList turnPlaces(const FileOperation *operation);
     // For the jobs bar (LST-13): what it's called, and how far it's got.
     QString title() const { return title(m_operation); }
     qint64 progressDone() const { return m_done; }

@@ -176,6 +176,10 @@ QString FolderAliases::expand(const QString &typed, const QString &base) {
         path = QUrl(path).toLocalFile();
     if (path.isEmpty())
         return {};
+    // An address (sftp://me@server/, smb://nas/photos) isn't a folder here.
+    static const QRegularExpression address(QStringLiteral("^[A-Za-z][A-Za-z0-9+.-]*://"));
+    if (address.match(path).hasMatch())
+        return path;
     if (path.startsWith('~')) {
         const QString filled = fillIn(path, kMaxDepth);
         if (filled != path)

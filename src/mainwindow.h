@@ -562,6 +562,8 @@ private:
     // Which drive Go > Eject This Drive would eject, worked out once per
     // folder rather than on every update.
     QString m_ejectCheckedFor, m_ejectMount;
+    // Where the gio devices and shares mounted now are, to see which go.
+    QStringList m_devicePaths;
     QMenu *m_editMenu, *m_whenExistsMenu, *m_pasteLinkMenu, *m_copyNamesMenu;
     QAction *m_createFolder, *m_cut, *m_copy, *m_paste, *m_pasteSymlink, *m_pasteRelative, *m_pasteHardlink;
     QList<QAction *> m_copyNameActions;
