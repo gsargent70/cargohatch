@@ -7,6 +7,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
+#include <QIODevice>
 #include <QString>
 #include <QStringList>
 
@@ -43,6 +44,19 @@ inline QDateTime modified(const Stat &s) {
 
 inline QString systemError() {
     return QString::fromLocal8Bit(std::strerror(errno));
+}
+
+// Why writing to `device` failed, to be called straight after the failure,
+// while errno still says. A full drive is said plainly; Qt's own reason
+// is used when it has one, the system's when Qt only has "Unknown error".
+inline QString writeError(const QIODevice &device) {
+    const int error = errno;
+    if (error == ENOSPC || error == EDQUOT)
+        return QCoreApplication::translate("FileOperation", "the drive is full");
+    const QString reason = device.errorString();
+    if ((reason.isEmpty() || reason == QLatin1String("Unknown error")) && error != 0)
+        return QString::fromLocal8Bit(std::strerror(error));
+    return reason;
 }
 
 inline QStringList entriesOf(const QString &folder) {

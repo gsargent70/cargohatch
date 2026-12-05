@@ -433,6 +433,21 @@ void activate(QWidget *widget) {
     }
 }
 
+// A window waiting for an answer blocks the others, for a person. Input
+// made here would get past it, so it's refused instead.
+QString blockedBy(const QWidget *target) {
+    QWidget *modal = QApplication::activeModalWidget();
+    if (!modal || !target || target->window() == modal || modal->isAncestorOf(target))
+        return {};
+    if (QWidget *popup = QApplication::activePopupWidget(); popup && target->window() == popup)
+        return {};
+    return modal->windowTitle().isEmpty() ? QStringLiteral("a window") : modal->windowTitle();
+}
+
+QByteArray blockedReply(const QWidget *target) {
+    return failure(QStringLiteral("“%1” is waiting for an answer first.").arg(blockedBy(target)));
+}
+
 void later(std::function<void()> work) {
     QTimer::singleShot(0, qApp, std::move(work));
 }
@@ -548,6 +563,8 @@ QHash<QString, Command> &commands() {
         auto *main = qobject_cast<QMainWindow *>(args.size() > 1 ? find(args.at(1)) : mainWindow());
         if (!main)
             return failure(QStringLiteral("No window with menus."));
+        if (!blockedBy(main).isEmpty())
+            return blockedReply(main);
         QAction *action = findAction(main->menuBar()->actions(), path);
         if (!action)
             return failure(QStringLiteral("There is no “%1”.").arg(args.first()));
@@ -572,6 +589,8 @@ QHash<QString, Command> &commands() {
         const QString target = args.value(1, QStringLiteral("focus"));
         if (target != QLatin1String("focus") && !find(target))
             return failure(QStringLiteral("No such widget."));
+        if (target != QLatin1String("focus") && !blockedBy(find(target)).isEmpty())
+            return blockedReply(find(target));
         later([keys, target] {
             QWidget *widget = find(target);
             if (!widget)
@@ -590,6 +609,8 @@ QHash<QString, Command> &commands() {
         const QString target = args.value(1, QStringLiteral("focus"));
         if (target != QLatin1String("focus") && !find(target))
             return failure(QStringLiteral("No such widget."));
+        if (target != QLatin1String("focus") && !blockedBy(find(target)).isEmpty())
+            return blockedReply(find(target));
         later([text, target] {
             QWidget *widget = find(target);
             if (!widget)
@@ -609,6 +630,8 @@ QHash<QString, Command> &commands() {
         QWidget *widget = find(args.value(0));
         if (!widget)
             return failure(QStringLiteral("No such widget."));
+        if (!blockedBy(widget).isEmpty())
+            return blockedReply(widget);
         const QPointer<QWidget> guard(widget);
         const QString text = args.value(1);
         later([guard, text] {
@@ -637,6 +660,8 @@ QHash<QString, Command> &commands() {
         auto *combo = qobject_cast<QComboBox *>(find(args.value(0)));
         if (!combo)
             return failure(QStringLiteral("That isn't a list of choices."));
+        if (!blockedBy(combo).isEmpty())
+            return blockedReply(combo);
         int index = -1;
         for (int i = 0; i < combo->count() && index < 0; ++i)
             if (sameText(combo->itemText(i), args.value(1)))
@@ -677,6 +702,8 @@ QHash<QString, Command> &commands() {
             widget = view->viewport();
             at = widget->rect().center();
         }
+        if (!blockedBy(widget).isEmpty())
+            return blockedReply(widget);
         clickAt(widget, at, words);
         return reply({{QStringLiteral("queued"), true}, {QStringLiteral("target"), idOf(widget)}});
     });
@@ -690,6 +717,8 @@ QHash<QString, Command> &commands() {
         const QModelIndex index = findItem(view, args.value(1));
         if (!index.isValid())
             return failure(QStringLiteral("There's no “%1” in that list.").arg(args.value(1)));
+        if (!blockedBy(view).isEmpty())
+            return blockedReply(view);
         view->scrollTo(index);
         QRect rect = view->visualRect(index);
         // Not the middle of a wide first column: the name is at its left.
@@ -703,6 +732,8 @@ QHash<QString, Command> &commands() {
         QWidget *widget = find(args.value(0));
         if (!widget)
             return failure(QStringLiteral("No such widget."));
+        if (!blockedBy(widget).isEmpty())
+            return blockedReply(widget);
         if (auto *view = qobject_cast<QAbstractItemView *>(widget))
             widget = view->viewport();
         const int notches = args.value(1, QStringLiteral("1")).toInt();

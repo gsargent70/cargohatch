@@ -196,7 +196,7 @@ void FileOperation::writeWithSevenZip(const QStringList &items, const QString &t
     }
     QFile list(work.path() + QStringLiteral("/.list"));
     if (!list.open(QIODevice::WriteOnly)) {
-        fail(tr("Couldn't write %1: %2").arg(target, list.errorString()));
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(list)));
         finish();
         return;
     }
@@ -332,7 +332,7 @@ void FileOperation::writeArchive(const QStringList &items, const QString &target
     QSaveFile save(target);
     save.setDirectWriteFallback(false);
     if (!save.open(QIODevice::WriteOnly)) {
-        fail(tr("Couldn't write %1: %2").arg(target, save.errorString()));
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save)));
         finish();
         return;
     }
@@ -370,7 +370,7 @@ void FileOperation::writeArchive(const QStringList &items, const QString &target
         return;
     }
     if (!save.commit()) {
-        fail(tr("Couldn't write %1: %2").arg(target, save.errorString()));
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save)));
         finish();
         return;
     }
@@ -835,7 +835,7 @@ bool FileOperation::writeEntry(Archives::Reader &reader, const QString &display,
     if (append) {
         out = &appendFile;
         if (!appendFile.open(QIODevice::WriteOnly | QIODevice::Append)) {
-            fail(tr("Couldn't write %1: %2").arg(target, appendFile.errorString()));
+            fail(tr("Couldn't write %1: %2").arg(target, writeError(appendFile)));
             advance(size, name);
             return false;
         }
@@ -846,7 +846,7 @@ bool FileOperation::writeEntry(Archives::Reader &reader, const QString &display,
         if (t.isFile() && ::access(path.constData(), W_OK) != 0)
             ::chmod(path.constData(), (t.st.st_mode & 07777) | S_IWUSR);
         if (!save.open(QIODevice::WriteOnly)) {
-            fail(tr("Couldn't write %1: %2").arg(target, save.errorString()));
+            fail(tr("Couldn't write %1: %2").arg(target, writeError(save)));
             advance(size, name);
             return false;
         }
@@ -878,7 +878,7 @@ bool FileOperation::writeEntry(Archives::Reader &reader, const QString &display,
         // Resuming: what's there already is read past.
         const qint64 from = qBound<qint64>(0, skip - copied, got);
         if (got > from && out->write(buffer.constData() + from, got - from) != got - from) {
-            fail(tr("Couldn't write %1: %2").arg(target, out->errorString()));
+            fail(tr("Couldn't write %1: %2").arg(target, writeError(*out)));
             return stop(copied);
         }
         copied += got;
@@ -888,7 +888,7 @@ bool FileOperation::writeEntry(Archives::Reader &reader, const QString &display,
     if (append) {
         appendFile.close();
     } else if (!save.commit()) {
-        fail(tr("Couldn't write %1: %2").arg(target, save.errorString()));
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save)));
         return false;
     }
     return true;
@@ -1099,7 +1099,7 @@ bool FileOperation::rewriteArchive(const Rewrite &r) {
     QSaveFile save(r.archive);
     save.setDirectWriteFallback(false);
     if (!save.open(QIODevice::WriteOnly)) {
-        fail(tr("Couldn't write %1: %2").arg(r.archive, save.errorString()));
+        fail(tr("Couldn't write %1: %2").arg(r.archive, writeError(save)));
         finish();
         return false;
     }
@@ -1252,7 +1252,7 @@ bool FileOperation::rewriteArchive(const Rewrite &r) {
     if (m_cancelled)
         return abandon();
     if (!save.commit()) {
-        fail(tr("Couldn't write %1: %2").arg(r.archive, save.errorString()));
+        fail(tr("Couldn't write %1: %2").arg(r.archive, writeError(save)));
         finish();
         return false;
     }

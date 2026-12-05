@@ -112,6 +112,11 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       jobs bar and starts when the first is done; Start Now starts it at
       once.
 - [ ] A copy onto another drive at the same time starts straight away.
+      2026-12-05 (automated, test desktop): it waited ("Waiting for the job before
+      it on the same drive"), because both copies read from the home
+      folder's drive and a job counts the drive it reads from too. Start
+      Now sent it at once. Whether reading from the same drive should make
+      it wait is a question for you (IDEA-34).
 - [X] Pause, Resume and Stop in the bar; Details opens the progress window.
 - [X] Quit while a job is paused: CargoHatch closes, keeping what was done.
 
@@ -133,17 +138,27 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 - [x] Edit → Operations Log after a while of normal use: what's listed
       matches what you did, and still shows after restarting.
       2026-12-05 (automated, test desktop): six operations, undone ones marked, the
-      same after a restart. "What" says only "Copy" or "Delete", not which
-      files (an idea in the feature list).
+      same after a restart. The row says only "Copy" or "Delete"; which
+      files is under its arrow (IDEA-33 would put it in the row).
 
 ### COPY-10: when copying goes wrong (v0.9.0)
 
-- [ ] Copy a big folder to a USB stick and pull the stick out part way:
+- [x] Copy a big folder to a USB stick and pull the stick out part way:
       the question comes up; plug it back in and Try Again.
-- [ ] Copy onto a nearly full drive: when it fills, free some room and Try
+      2026-12-05 (automated, test desktop): a stand-in stick pulled out part way
+      (forced unmount): the question came up; plugged back in, Try Again
+      finished and every file matched. But the half-written file was left
+      under a temporary name (f014.bin.cZlqUO): COPY-24.
+- [x] Copy onto a nearly full drive: when it fills, free some room and Try
       Again; or Skip All, and Copy the List at the end.
-- [ ] With Skip Files Already There on, copy a folder to the other side
+      2026-12-05 (automated, test desktop): both ways work, and the list pasted
+      right. The reason said "Unknown error"; it now says "the drive is
+      full" (with a test). Escape doesn't close that question, as it has no
+      Cancel button.
+- [x] With Skip Files Already There on, copy a folder to the other side
       twice: the second time only takes a moment and asks nothing.
+      2026-12-05 (automated, test desktop): 100 files to a stick, then again: the
+      second asked nothing and changed nothing.
 
 ### COLL-01, COLL-02, COPY-16, FIND-04: collections (v0.9.0)
 

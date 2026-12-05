@@ -87,6 +87,10 @@ Every reply is one line of JSON with `"ok"`; failures say why in `"error"`.
 | `wait ms COMMAND…` | repeats a command every 50 ms until it succeeds, e.g. `wait 2000 widgets popup` |
 | `quit` | ends the program at once; `trigger File/Quit` quits as a person does, saving the windows |
 
+While a window waits for an answer (a question, a dialog), input aimed
+at the windows behind it is refused, as it would be for a person; answer
+it first.
+
 Keys, typing, clicks and the wheel go to a window as if a person had
 clicked into it first: it's made the active window (shortcuts only work
 there), unless a menu is open.

@@ -53,6 +53,7 @@
 #include <archive_entry.h>
 #include "imageview.h"
 #include "imageconverters.h"
+#include "fileops_p.h"
 #include "imageformats.h"
 #include "foldertree.h"
 #include "foldertreemodel.h"
@@ -9277,6 +9278,22 @@ private slots:
         }
     }
 
+    void writeFailuresSayWhy()
+    {
+        // Qt's own reason is "Unknown error" when a drive fills up part way
+        // through a file; the system's (errno) is the useful one.
+        QFile file;
+        errno = ENOSPC;
+        QCOMPARE(FileOpsDetail::writeError(file), QString("the drive is full"));
+        errno = EACCES;
+        QCOMPARE(FileOpsDetail::writeError(file), QString::fromLocal8Bit(std::strerror(EACCES)));
+        // Qt's reason, when it has a real one, wins.
+        QFile missing("/nonexistent/folder/file");
+        QVERIFY(!missing.open(QIODevice::WriteOnly));
+        errno = 0;
+        QCOMPARE(FileOpsDetail::writeError(missing), missing.errorString());
+    }
+
     void everyKeyDoesOneThing()
     {
         QTemporaryDir dir;
@@ -9340,6 +9357,17 @@ private slots:
         // Grabs come from the program itself.
         QVERIFY(run("grab " + base + "/shot.png main")["ok"].toBool());
         QVERIFY(!QImage(base + "/shot.png").isNull());
+
+        // A window waiting for an answer keeps input from the one behind it.
+        {
+            QMessageBox question(QMessageBox::Question, "Waiting", "Well?", QMessageBox::Ok, w);
+            question.setWindowModality(Qt::WindowModal);
+            question.open();
+            QTRY_VERIFY(QApplication::activeModalWidget() == &question);
+            QVERIFY(!run("clickitem #fileDetails one.txt")["ok"].toBool());
+            QVERIFY(run("click modal")["ok"].toBool());
+            question.close();
+        }
 
         // Mistakes are answered, not ignored.
         QVERIFY(!run("trigger \"View/No Such Thing\"")["ok"].toBool());
