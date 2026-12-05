@@ -705,11 +705,21 @@ The tests only see made-up `gio` output, so these matter most.
 - [ ] Double-click a text file inside a zip, change it in your editor
       (Neovim, and a graphical one) and save: the status bar says it was
       saved back into the zip, and the zip has the new text.
-- [ ] Save twice more, quickly: the zip ends with the last version.
+      2026-12-05 (automated, test desktop): the private copy saved in place:
+      "renamed.txt was saved back into project.zip." and the zip had the
+      new text. (Editors themselves couldn't be started from the test
+      desktop, so try Neovim and a graphical one.)
+- [x] Save twice more, quickly: the zip ends with the last version.
+      2026-12-05 (automated, test desktop): two saves 0.3 s apart: the zip had the
+      second; a save by writing beside and renaming went back too, and the
+      zip tested clean.
 - [ ] Do the same with a picture in an image editor, and a document in
       LibreOffice, which save in their own ways.
 - [ ] Close the CargoHatch window while the editor is still open, save,
       and check the zip.
+      2026-12-05 (automated, test desktop): with only that window, closing it quit
+      CargoHatch, and a save after that never reached the zip, without a
+      word: ARC-18 asks what should happen.
 
 ### ARC-16, ARC-17: folders, duplicates and moving out (v0.7.0)
 
