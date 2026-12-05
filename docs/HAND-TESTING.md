@@ -337,11 +337,17 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 - [ ] Preferences → Desktop → Start CargoHatch when you log in, then log
       out and in: CargoHatch opens. Untick it and it doesn't next time.
-- [ ] Choose **Every window open when it last ended**, open two windows,
+      2026-12-05 (automated, test desktop): ticking wrote
+      ~/.config/autostart/cargohatch.desktop (Exec=cargohatch), unticking
+      removed it. Logging in and out is yours.
+- [x] Choose **Every window open when it last ended**, open two windows,
       then log out (or reboot) without quitting CargoHatch: both come back
       at the next start, in their folders.
-- [ ] Close a window, quit, start again: Window → Recently Closed Windows
+      2026-12-05 (automated, test desktop): two windows, then SIGTERM (what logging
+      out sends): both came back in their folders.
+- [x] Close a window, quit, start again: Window → Recently Closed Windows
       still lists it.
+      2026-12-05 (automated, test desktop): "Pictures (6 tabs)" was listed.
 
 ### CFG-07: shared settings (v0.8.0)
 
@@ -837,8 +843,11 @@ The tests only see made-up `gio` output, so these matter most.
       the image viewer.
 - [X] The image viewer (Shift+Space) full screen on your monitor: fit, zoom,
       next and previous, and back out with Esc.
-- [ ] Space for QuickShow and Space again to close it, quickly and many
+- [x] Space for QuickShow and Space again to close it, quickly and many
       times over, with the keyboard staying in the file list.
+      2026-12-05 (automated, test desktop): with the keyboard: one Space opened it,
+      the next closed it; after ten quick presses it was closed and the
+      keyboard still in the list (Down moved on).
 
 ### LST-29 and the theme: how it looks (v0.5.0)
 
@@ -875,8 +884,11 @@ The tests only see made-up `gio` output, so these matter most.
       release; `omarchy-pkg-add cargohatch` once it's in Omarchy's packages).
       CargoHatch shows in the app launcher with its icon, and the window gets
       the icon too.
-- [ ] Open two windows with some tabs, quit with Ctrl+Q and start again: the
+- [x] Open two windows with some tabs, quit with Ctrl+Q and start again: the
       windows, tabs and settings come back.
+      2026-12-05 (automated, test desktop): at every restart today (File → Quit):
+      windows, tabs and settings came back. Installing the package is
+      yours.
 
 ## Done
 
