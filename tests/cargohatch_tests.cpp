@@ -8062,6 +8062,9 @@ private slots:
         QCOMPARE(inside(zip, "moving.txt"), QByteArray("moving"));
         QVERIFY(!QFileInfo::exists(dir.path() + "/moving.txt"));
 
+        // A zip's comment stays when it's changed (it was dropped).
+        QString commentError;
+        QVERIFY(ZipDirectory::setComment(zip, "keep me", &commentError));
         // Renamed, folders implied by names too, and two names traded.
         FileOperation rename(FileOperation::Kind::RenameInArchive, {}, {});
         rename.setArchiveRenames(zip, {{"docs", "papers"}, {"deep", "deeper"}});
@@ -8070,6 +8073,7 @@ private slots:
         QCOMPARE(inside(zip, "papers/extra/sub/x.txt"), QByteArray("x"));
         QCOMPARE(inside(zip, "deeper/x/y.txt"), QByteArray("implied folders"));
         QVERIFY(!namesIn(zip).contains("docs/a.txt"));
+        QCOMPARE(ZipDirectory::read(zip).comment, QString("keep me"));
         FileOperation swap(FileOperation::Kind::RenameInArchive, {}, {});
         swap.setArchiveRenames(zip, {{"papers/a.txt", "papers/b.txt"}, {"papers/b.txt", "papers/a.txt"}});
         swap.run();

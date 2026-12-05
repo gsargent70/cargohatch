@@ -645,23 +645,34 @@ The tests only see made-up `gio` output, so these matter most.
 
 ### TREE-09: archives in the folder tree (v0.7.0)
 
-- [ ] Turn on Preferences → Folder tree → Archives, and open your
+- [x] Turn on Preferences → Folder tree → Archives, and open your
       Downloads folder in the tree: archives show with an archive icon,
       expand to their folders, and a click opens them in the file list.
-- [ ] With it off, go into a folder deep inside an archive: the tree shows
+      2026-12-05 (automated, test desktop): two zips under Downloads with archive
+      icons; one expanded to docs and pics, and selecting it opened it.
+- [x] With it off, go into a folder deep inside an archive: the tree shows
       the way there, and tidies it away when you leave.
-- [ ] Inside an archive, click › in the location bar: the folders in it
+      2026-12-05 (automated, test desktop): Downloads › project.zip › docs › sub
+      showed, and went when I left.
+- [x] Inside an archive, click › in the location bar: the folders in it
       are listed. With the setting on, › on Downloads lists its archives
       after the folders.
+      2026-12-05 (automated, test desktop): › in the zip listed its folder; on
+      Downloads, its folders and then the two zips.
 
 ### ARC-06, ARC-07: zip details and comments (v0.7.0)
 
-- [ ] In a zip you downloaded, turn on View → Columns → Packed Size, Ratio,
+- [x] In a zip you downloaded, turn on View → Columns → Packed Size, Ratio,
       CRC and Method: the numbers look sensible (pictures barely shrink,
       text a lot) and match what 7-Zip's `7z l -slt` says.
-- [ ] Add a comment with Zip Comment…, then open the zip in another
+      2026-12-05 (automated, test desktop): packed size, CRC and method the same
+      as 7z l -slt; the ratio is packed ÷ size.
+- [x] Add a comment with Zip Comment…, then open the zip in another
       program (`unzip -z`, 7-Zip, or Windows Explorer's zip properties): the
       comment shows there, and the zip still opens.
+      2026-12-05 (automated, test desktop): unzip -z and 7-Zip showed it and the zip
+      tested OK. But renaming inside the zip afterwards dropped the comment;
+      fixed (it's kept now, with a test).
 
 ### ARC-15: editing a file inside an archive (v0.7.0)
 
@@ -696,14 +707,19 @@ The tests only see made-up `gio` output, so these matter most.
 - [ ] Drag a few files from the desktop's file manager into a zip open in
       CargoHatch, then paste some in with Ctrl+V: they're added, and the
       list shows them.
-- [ ] Rename a file and a folder inside a zip with F2, and delete one. Open
+- [x] Rename a file and a folder inside a zip with F2, and delete one. Open
       the zip afterwards in another program (the archive manager, 7-Zip, or
       Windows Explorer): everything else is still there and opens.
+      2026-12-05 (automated, test desktop): 7-Zip listed the new names and not the
+      deleted folder; unzip -t found no errors and the contents were right.
 - [ ] Add a file to a large archive (a few hundred MB) on a USB stick, and
       pull the stick out part way (or cancel): the archive is still the
       old one, whole, when the stick goes back in.
-- [ ] Add a file to a password-protected zip you have: it asks for the
+- [x] Add a file to a password-protected zip you have: it asks for the
       password, and the archive still asks for it in other programs.
+      2026-12-05 (automated, test desktop): asked on the way in; the file added was
+      encrypted like the rest (7-Zip refuses it with a wrong password). It
+      didn't ask again for the add, as the password was held from browsing.
 - [X] Try a rar or ISO: changing it says it can only be read.
 
 ### ARC-12: parts and protected 7z (v0.7.0)
@@ -761,9 +777,12 @@ The tests only see made-up `gio` output, so these matter most.
       field, a chat app, the desktop's file manager) and check it arrives.
       Copy a file inside an archive with Ctrl+C and paste it in another file
       manager.
-- [ ] A password-protected zip from a real source: the password is asked on
+- [x] A password-protected zip from a real source: the password is asked on
       the way in, a wrong one asks again, and extracting doesn't ask twice.
       The same for an encrypted 7z or rar, with the `7zip` package installed.
+      2026-12-05 (automated, test desktop): a zip and a 7z with hidden names made
+      by 7-Zip (not from a real source): asked on the way in, a wrong one
+      asked again, and copying or extracting out didn't ask twice.
 - [X] **File → Extract → To a New Folder** on a big archive onto a USB stick:
       pause, resume and finish; then once more with Cancel.
 

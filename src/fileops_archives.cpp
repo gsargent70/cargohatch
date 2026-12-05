@@ -28,6 +28,7 @@
 #include <unistd.h>
 
 #include "fileops_p.h"
+#include "zipdirectory.h"
 
 using namespace FileOpsDetail;
 
@@ -1096,6 +1097,10 @@ bool FileOperation::rewriteArchive(const Rewrite &r) {
     auto finish = [&] { advance(qMax<qint64>(0, doneBefore + bytes - m_done), {}); };
 
     const QFile::Permissions permissions = QFile::permissions(r.archive);
+    // A zip's comment isn't carried by the writer: read now, put back after.
+    const QString comment = r.archive.endsWith(QLatin1String(".zip"), Qt::CaseInsensitive)
+                                ? ZipDirectory::read(r.archive).comment
+                                : QString();
     QSaveFile save(r.archive);
     save.setDirectWriteFallback(false);
     if (!save.open(QIODevice::WriteOnly)) {
@@ -1257,6 +1262,11 @@ bool FileOperation::rewriteArchive(const Rewrite &r) {
         return false;
     }
     QFile::setPermissions(r.archive, permissions);
+    if (!comment.isEmpty()) {
+        QString why;
+        if (!ZipDirectory::setComment(r.archive, comment, &why))
+            m_skipped << tr("The comment on %1 couldn't be kept: %2").arg(QFileInfo(r.archive).fileName(), why);
+    }
     Archives::forget(r.archive);
     finish();
     return true;
