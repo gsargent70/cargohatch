@@ -1112,15 +1112,17 @@ bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
 }
 
 void FolderTab::updateIcons() {
-    m_back->setIcon(Icons::arrow(Qt::LeftArrow, palette()));
-    m_forward->setIcon(Icons::arrow(Qt::RightArrow, palette()));
+    // Back points the way the language reads from: right, in Arabic.
+    const bool rtl = isRightToLeft();
+    m_back->setIcon(Icons::arrow(rtl ? Qt::RightArrow : Qt::LeftArrow, palette()));
+    m_forward->setIcon(Icons::arrow(rtl ? Qt::LeftArrow : Qt::RightArrow, palette()));
     m_up->setIcon(Icons::arrow(Qt::UpArrow, palette()));
 }
 
 void FolderTab::changeEvent(QEvent *event) {
     if (event->type() == QEvent::LanguageChange)
         retranslate();
-    else if (event->type() == QEvent::PaletteChange)
+    else if (event->type() == QEvent::PaletteChange || event->type() == QEvent::LayoutDirectionChange)
         updateIcons();
     QWidget::changeEvent(event);
 }

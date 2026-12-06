@@ -1612,6 +1612,14 @@ CargoHatch follows the Omarchy theme, changing with it, and outlines its
 menus in the theme's accent colour, unless **Preferences → Appearance →
 Theme** keeps it light or dark.
 
+CargoHatch speaks the language picked in Omarchy (**Setup → Language**),
+any of Omarchy's 50, and changes with it while it's open: menus, windows
+and messages, with dates and numbers written that language's way. Arabic,
+Hebrew, Persian and Urdu lay the window out right to left. This guide stays
+in English. In **Preferences**, the search finds settings by English words
+as well as by words in the language shown. The translations were made by
+machine; corrections are welcome.
+
 **Help → About CargoHatch** shows the version and the licence.
 
 ## Starting CargoHatch

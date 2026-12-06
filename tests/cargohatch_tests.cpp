@@ -416,6 +416,168 @@ private slots:
         QCOMPARE(translator.translate("MainWindow", "%n items", nullptr, 25), QString("%n элементов"));
     }
 
+    void shippedCataloguesTranslate()
+    {
+        // Loading a language sets the default locale and direction for the
+        // whole program; put them back for the tests after this one.
+        const auto keepLanguage = qScopeGuard([locale = QLocale(), direction = QGuiApplication::layoutDirection()] {
+            QLocale::setDefault(locale);
+            QGuiApplication::setLayoutDirection(direction);
+        });
+        // LOOK-06: each language shipped loads from the program's resources
+        // and turns the menus and counted strings into it.
+        QTemporaryDir dir;
+        const QStringList codes = QDir(":/i18n").entryList({"*.json"});
+        QVERIFY(codes.contains("da.json"));
+        for (const QString &file : codes) {
+            const QString code = file.chopped(5);
+            if (code == "en")
+                continue;
+            write(dir.path() + "/language", code.toUtf8() + "\n");
+            Translator translator(dir.path() + "/language", ":/i18n");
+            QCOMPARE(translator.language(), code);
+            // Translated, if only to the same word ("&File" in Filipino).
+            QVERIFY2(!translator.translate("MainWindow", "&File").isEmpty(), qPrintable(code));
+            for (int n : {0, 1, 2, 5, 11, 21, 102}) {
+                const QString items = translator.translate("FolderTab", "%n items", nullptr, n);
+                QVERIFY2(!items.isEmpty(), qPrintable(code + ' ' + QString::number(n)));
+            }
+        }
+    }
+
+    // The underlined letters in one menu, or along the menu bar, that more
+    // than one item uses.
+    static QStringList clashingMenuLetters(const QList<QAction *> &actions, const QString &where)
+    {
+        QStringList clashes;
+        QHash<QChar, QString> taken;
+        for (QAction *a : actions) {
+            if (a->isSeparator() || !a->isVisible())
+                continue;
+            const QString text = QString(a->text()).replace("&&", "");
+            const int at = text.indexOf('&');
+            if (at >= 0 && at + 1 < text.size()) {
+                const QChar letter = text.at(at + 1).toLower();
+                if (taken.contains(letter))
+                    clashes << QString("%1: %2 / %3").arg(where, taken.value(letter), a->text());
+                taken.insert(letter, a->text());
+            }
+            if (a->menu())
+                clashes << clashingMenuLetters(a->menu()->actions(), where + " > " + a->text());
+        }
+        return clashes;
+    }
+
+    void menusKeepTheirLettersApart()
+    {
+        // Loading a language sets the default locale and direction for the
+        // whole program; put them back for the tests after this one.
+        const auto keepLanguage = qScopeGuard([locale = QLocale(), direction = QGuiApplication::layoutDirection()] {
+            QLocale::setDefault(locale);
+            QGuiApplication::setLayoutDirection(direction);
+        });
+        // LOOK-06: the menu bar's own letters (Alt+F and so on) don't clash in
+        // English or in any language shipped. Letters inside menus are only
+        // reported, as a clash there just means pressing the letter twice.
+        QTemporaryDir dir;
+        QStringList codes{"en"};
+        for (const QString &file : QDir(":/i18n").entryList({"*.json"}))
+            if (file != "en.json")
+                codes << file.chopped(5);
+        QStringList inside, bar;
+        for (const QString &code : codes) {
+            write(dir.path() + "/language", code.toUtf8() + "\n");
+            Translator translator(dir.path() + "/language", ":/i18n");
+            QCoreApplication::installTranslator(&translator);
+            {
+                MainWindow w(dir.path());
+                const QStringList top = clashingMenuLetters(
+                    [&] {
+                        QList<QAction *> plain;
+                        for (QAction *a : w.menuBar()->actions())
+                            plain << new QAction(a->text(), &w);
+                        return plain;
+                    }(),
+                    code);
+                bar << top;
+                for (QAction *a : w.menuBar()->actions())
+                    if (a->menu())
+                        inside << clashingMenuLetters(a->menu()->actions(), code + " " + a->text());
+            }
+            QCoreApplication::removeTranslator(&translator);
+        }
+        if (!inside.isEmpty())
+            qInfo().noquote() << inside.size() << "menu letters used twice inside a menu:\n" + inside.join('\n');
+        QVERIFY2(bar.isEmpty(), qPrintable(bar.join("\n")));
+    }
+
+    void breadcrumbArrowsPointTheWayTheLanguageReads()
+    {
+        // Loading a language sets the default locale and direction for the
+        // whole program; put them back for the tests after this one.
+        const auto keepLanguage = qScopeGuard([locale = QLocale(), direction = QGuiApplication::layoutDirection()] {
+            QLocale::setDefault(locale);
+            QGuiApplication::setLayoutDirection(direction);
+        });
+        QTemporaryDir dir;
+        auto arrows = [&](const QByteArray &code) {
+            write(dir.path() + "/language", code + "\n");
+            Translator translator(dir.path() + "/language", ":/i18n");
+            Breadcrumb crumbs;
+            crumbs.setPath(dir.path());
+            // What's drawn, not just the text: bidi mirroring can flip
+            // the glyph on screen.
+            for (QToolButton *button : crumbs.findChildren<QToolButton *>())
+                if (button->text() == "›" || button->text() == "‹") {
+                    button->resize(24, 24);
+                    return button->grab().toImage().convertToFormat(QImage::Format_RGB32);
+                }
+            return QImage();
+        };
+        const QImage arabic = arrows("ar");
+        const QImage english = arrows("en");
+        QVERIFY(!arabic.isNull() && !english.isNull());
+        // Much nearer the English arrow mirrored than as it is (the glyph
+        // can sit a pixel off centre, so not exactly equal).
+        auto distance = [](const QImage &a, const QImage &b) {
+            qint64 sum = 0;
+            for (int y = 0; y < a.height(); ++y)
+                for (int x = 0; x < a.width(); ++x)
+                    sum += qAbs(qGray(a.pixel(x, y)) - qGray(b.pixel(x, y)));
+            return sum;
+        };
+        QVERIFY2(distance(arabic, english.mirrored(true, false)) * 2 < distance(arabic, english),
+                 qPrintable(QString("%1 mirrored, %2 not").arg(distance(arabic, english.mirrored(true, false))).arg(distance(arabic, english))));
+    }
+
+    void preferencesFindEnglishWordsInAnyLanguage()
+    {
+        // Loading a language sets the default locale and direction for the
+        // whole program; put them back for the tests after this one.
+        const auto keepLanguage = qScopeGuard([locale = QLocale(), direction = QGuiApplication::layoutDirection()] {
+            QLocale::setDefault(locale);
+            QGuiApplication::setLayoutDirection(direction);
+        });
+        QTemporaryDir dir;
+        write(dir.path() + "/language", "da\n");
+        Translator translator(dir.path() + "/language", ":/i18n");
+        QCoreApplication::installTranslator(&translator);
+        {
+            MainWindow w(dir.path());
+            w.showPreferences();
+            PreferencesDialog *prefs = w.preferences();
+            QVERIFY(prefs);
+            const int all = int(prefs->pages().size());
+            // "privacy" is a keyword; Danish for it is "privatliv".
+            prefs->setSearch("privacy");
+            QVERIFY(prefs->pages().size() < all && !prefs->pages().isEmpty());
+            const QStringList english = prefs->pages();
+            prefs->setSearch(QCoreApplication::translate("PreferencesDialog", "privacy history recent").section(' ', 0, 0));
+            QCOMPARE(prefs->pages(), english);
+        }
+        QCoreApplication::removeTranslator(&translator);
+    }
+
     // --- History (NAV-01) ------------------------------------------------
 
     void historyGoesBackAndForward()

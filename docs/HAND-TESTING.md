@@ -18,6 +18,26 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### LOOK-06: CargoHatch in your language (unreleased)
+
+- [ ] With CargoHatch open, run `omarchy language de` (then
+      `omarchy language en` to go back): the menus, the open windows and
+      the status bar change language straight away, and dates and
+      numbers take German separators.
+      2026-12-06 (automated, test desktop): German, Japanese, Danish and
+      Arabic started in their language with nothing clipped.
+- [ ] Try Arabic or Hebrew: the window is mirrored, the tree on the
+      right, Back points right, and the location bar's arrows point
+      leftwards along the path.
+      2026-12-06 (automated, test desktop): so in Arabic.
+- [ ] The menu letters (Alt+F and so on) open the menus in a language
+      you type in. The letters on the menu bar never clash (a test checks
+      all 50 languages); letters inside a menu may.
+- [ ] If you know someone who speaks one of the languages, ask them to
+      look it over: the translations were made by machine. Worth their
+      eye: the name of the "Power" view, the counter line in the rename
+      window, and the word chosen for a side of the window.
+
 ### ARC-18, TREE-12: quitting with archive files open, and the tree's width (v0.9.7)
 
 - [ ] Open a text file inside a zip, leave its editor open, and press

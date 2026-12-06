@@ -53,7 +53,10 @@ public:
     // The last row is only enabled while `when` holds.
     void enableWhen(std::function<bool()> when);
     // More words the last row is found by.
-    void addKeywords(const QString &words);
+    // Words a search finds the last row by: `english` (marked with
+    // QT_TR_NOOP) and its translation, so English words find it in any
+    // language.
+    void addKeywords(const char *english);
 
     // Reads every value again.
     void refresh();

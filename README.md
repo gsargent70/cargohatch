@@ -119,6 +119,7 @@ still change between versions.
 **Fits in**
 - Follows the Omarchy theme as it changes, and the theme's accent outlines
   the menus.
+- Speaks the language picked in Omarchy, any of its 50, changing with it.
 - Uses the desktop's folder chooser, your terminal (through
   `xdg-terminal-exec`) and the standard trash.
 - Every key is listed under **Help → Keyboard Shortcuts** (F1, or ? in the

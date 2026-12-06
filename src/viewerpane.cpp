@@ -640,8 +640,9 @@ void ViewerPane::retranslate() {
     m_lock->setToolTip(m_locked ? tr("Locked: keeps this file while the selection moves") : tr("Lock Viewer Pane"));
     m_fit->setToolTip(tr("Show the image at its own size, or fitted to the pane"));
     m_hexButton->setToolTip(tr("Show the bytes of the file"));
-    m_previous->setIcon(Icons::arrow(Qt::LeftArrow, palette()));
-    m_next->setIcon(Icons::arrow(Qt::RightArrow, palette()));
+    const bool rtl = isRightToLeft();
+    m_previous->setIcon(Icons::arrow(rtl ? Qt::RightArrow : Qt::LeftArrow, palette()));
+    m_next->setIcon(Icons::arrow(rtl ? Qt::LeftArrow : Qt::RightArrow, palette()));
     m_lock->setIcon(Icons::padlock(palette()));
     updateButtons();
     updateDetails();
@@ -651,7 +652,8 @@ void ViewerPane::retranslate() {
 
 void ViewerPane::changeEvent(QEvent *event) {
     QWidget::changeEvent(event);
-    if (event->type() == QEvent::LanguageChange || event->type() == QEvent::PaletteChange)
+    if (event->type() == QEvent::LanguageChange || event->type() == QEvent::PaletteChange ||
+        event->type() == QEvent::LayoutDirectionChange)
         retranslate();
 }
 

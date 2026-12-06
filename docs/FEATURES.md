@@ -500,7 +500,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | LOOK-03 | Colour blending (row/column/background) | L | M | Idea |  |
 | LOOK-04 | Icon sets (import, order, disable) | L | M | Idea |  |
 | LOOK-05 | Sound events (operation complete, errors) | L | S | Idea |  |
-| LOOK-06 | Language/translation system | L | M | Idea |  |
+| LOOK-06 | Language/translation system | L | M | Done (unreleased) | Follows the language set in Omarchy (`omarchy language`), any of its 50, live, with its plural forms, dates and numbers; Arabic, Hebrew, Persian and Urdu mirror the window (back, forward and the location bar's arrows too). Catalogues in `src/i18n/`, made by machine (native speakers' corrections welcome); `tools/i18n.py check` keeps them in step with the code; menu-bar letters never clash; Preferences search finds English words in any language. The guide stays English. |
 | LOOK-07 | **Menus outlined in the theme accent**, with visible separator lines, so an open menu stands apart from the window behind it | L | S | Done v0.2.0 | Drawn by the app style, so every menu and right-click menu has it and it follows a theme change |
 
 ## 25. Configuration and program (CFG)
@@ -546,7 +546,7 @@ Agreed 2026-12-02. Version 1.0 means CargoHatch is safe and complete enough to b
 
 **Good to have**
 
-- [ ] LOOK-06 (translations, following the language Omarchy is set to, as its own apps do).
+- [x] LOOK-06 (translations, following the language Omarchy is set to, as its own apps do): done, in all 50 of its languages.
 - [ ] The Omarchy package published (omarchy-pkgs PR #3789), so 1.0 installs with `omarchy-pkg-add cargohatch`.
 
 **Not needed for 1.0**: customisation (CUST), scripting (SCR), metadata and tags, FTP, admin mode (LST-22), viewer plugins (VWR-21, VWR-22) and the other distributions (CFG-18, CFG-19).

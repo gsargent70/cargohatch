@@ -2,6 +2,7 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QEvent>
 #include <QGroupBox>
@@ -238,9 +239,14 @@ void PreferencesDialog::enableWhen(std::function<bool()> when) {
         m_rows.last().enabled = std::move(when);
 }
 
-void PreferencesDialog::addKeywords(const QString &words) {
-    if (!m_rows.isEmpty())
-        m_rows.last().words += ' ' + simplified(words);
+void PreferencesDialog::addKeywords(const char *english) {
+    if (m_rows.isEmpty())
+        return;
+    const QString words = QString::fromUtf8(english);
+    const QString translated = QCoreApplication::translate("PreferencesDialog", english);
+    m_rows.last().words += ' ' + simplified(words);
+    if (translated != words)
+        m_rows.last().words += ' ' + simplified(translated);
 }
 
 void PreferencesDialog::refresh() {

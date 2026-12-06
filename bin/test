@@ -8,3 +8,6 @@ cd "$ROOT/build/tests"
 qmake6 "$ROOT/tests/cargohatch_tests.pro"
 make -j"$(nproc)"
 QT_QPA_PLATFORM=offscreen ./cargohatch_tests
+# The translations keep their placeholders, menu letters and plural forms
+# (LOOK-06); strings not translated yet are counted, not failed.
+python3 "$ROOT/tools/i18n.py" check

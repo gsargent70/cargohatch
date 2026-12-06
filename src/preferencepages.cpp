@@ -87,17 +87,17 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     for (int i = 0; i < int(WhenExists::Count); ++i)
         policies.append({noAmpersand(WhenExistsNames::title(WhenExists(i))), WhenExistsNames::id(WhenExists(i))});
     pick(tr("When a name is already taken:"), &TabOptions::whenExists, policies);
-    d->addKeywords(tr("replace overwrite skip rename conflict exists"));
+    d->addKeywords(QT_TR_NOOP("replace overwrite skip rename conflict exists"));
     flag(tr("Ask before merging folders"), &TabOptions::askBeforeMerging);
     flag(tr("Ask before replacing read-only files"), &TabOptions::askBeforeReplacingReadOnly,
          tr("Even when names that are taken are replaced"));
     flag(tr("Skip files already there"), &TabOptions::skipIdentical,
          tr("A file with the same name, size and date (to two seconds) is left as it is, without asking"));
-    d->addKeywords(tr("identical same skip"));
+    d->addKeywords(QT_TR_NOOP("identical same skip"));
     d->addGroup(tr("Jobs"));
     flag(tr("One job at a time on each drive"), &TabOptions::onePerDrive,
          tr("A copy or move waits for the one before it writing to the same drive, as two at once are slower"));
-    d->addKeywords(tr("queue jobs serialise"));
+    d->addKeywords(QT_TR_NOOP("queue jobs serialise"));
     flag(tr("Open a progress window for each job"), &TabOptions::progressWindows,
          tr("Besides the jobs bar at the bottom of the window, whose Details button opens one any time"));
     d->addGroup(tr("Dragging and dropping"));
@@ -105,7 +105,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     for (const QString &id : FileDrag::behaviours())
         drops.append({FileDrag::behaviourTitle(id), id});
     pick(tr("Dropping files with no key held:"), &TabOptions::dropAction, drops);
-    d->addKeywords(tr("drag drop move copy"));
+    d->addKeywords(QT_TR_NOOP("drag drop move copy"));
     d->addGroup(tr("Afterwards"));
     flag(tr("Select items copied or moved into a folder"), &TabOptions::selectArrivals,
          tr("In tabs showing the folder they went to"));
@@ -129,9 +129,9 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->addCheck(
         tr("Show hidden files"), [this] { return m_options.filter.showHidden; },
         [change](bool on) { change([&](TabOptions &o) { o.filter.showHidden = on; }); });
-    d->addKeywords(tr("dot files"));
+    d->addKeywords(QT_TR_NOOP("dot files"));
     flag(tr("Show .. at the top of the list"), &TabOptions::parentItem, tr("An item that goes up a folder"));
-    d->addKeywords(tr("parent"));
+    d->addKeywords(QT_TR_NOOP("parent"));
     flag(tr("Add up folder sizes automatically"), &TabOptions::autoFolderSizes,
          tr("Not on network drives, where it would be slow"));
     flag(tr("Open archives as folders"), &TabOptions::browseArchives, tr("Zip, 7z, tar and other archives"));
@@ -139,7 +139,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
                  tr("Names every folder hides, and whether hidden files show"));
     d->addGroup(tr("Sorting"));
     flag(tr("Sort numbers by value (2 before 10)"), &TabOptions::naturalSort);
-    d->addKeywords(tr("natural"));
+    d->addKeywords(QT_TR_NOOP("natural"));
     flag(tr("Ignore hyphens and apostrophes"), &TabOptions::wordSort);
     flag(tr("Sort names before extensions"), &TabOptions::extensionsSeparately);
     flag(tr("Keep folders in name order"), &TabOptions::foldersAlphabetical,
@@ -158,10 +158,10 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->addGroup(tr("Thumbnails"));
     flag(tr("Keep thumbnails in the shared cache"), &TabOptions::thumbnailCache,
          tr("In ~/.cache/thumbnails, where other file managers and viewers find them too, so each is made once"));
-    d->addKeywords(tr("thumbnail cache pictures previews"));
+    d->addKeywords(QT_TR_NOOP("thumbnail cache pictures previews"));
     flag(tr("Thumbnails of videos, PDFs and documents"), &TabOptions::thumbnailers,
          tr("Made by the thumbnailers other programs install, such as ffmpegthumbnailer"));
-    d->addKeywords(tr("thumbnailer video pdf"));
+    d->addKeywords(QT_TR_NOOP("thumbnailer video pdf"));
     d->addNote([] { return tr("The cache takes %1.").arg(FileModel::sizeText(Thumbnails::cacheSize())); },
                tr("thumbnail cache size"));
     d->addButton(tr("Clear the Thumbnail Cache…"), [this] {
@@ -262,7 +262,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         [this] { return Theme::appearanceId(Theme::appearanceFromId(m_options.appearance)); },
         [change](const QVariant &v) { change([&](TabOptions &o) { o.appearance = v.toString(); }); },
         tr("Following the desktop, CargoHatch takes Omarchy's colours and changes with them"));
-    d->addKeywords(tr("dark light mode colours appearance"));
+    d->addKeywords(QT_TR_NOOP("dark light mode colours appearance"));
     d->addGroup(tr("Text"));
     d->addChoice(
         tr("Text size in the lists and the folder tree:"),
@@ -275,7 +275,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         [this] { return TextSize::steps().contains(m_options.textSize) ? m_options.textSize : 100; },
         [change](const QVariant &v) { change([&](TabOptions &o) { o.textSize = v.toInt(); }); },
         tr("Ctrl+= and Ctrl+- change it from anywhere in the window, and Ctrl+0 puts it back"));
-    d->addKeywords(tr("font zoom bigger smaller larger"));
+    d->addKeywords(QT_TR_NOOP("font zoom bigger smaller larger"));
     d->addGroup(QString());
     d->addButton(
         tr("Reset Appearance"),
@@ -348,13 +348,13 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->addGroup(tr("Mouse"));
     flag(tr("A single click opens items"), &TabOptions::singleClickOpens,
          tr("Hold Ctrl or Shift to select without opening"));
-    d->addKeywords(tr("double-click"));
+    d->addKeywords(QT_TR_NOOP("double-click"));
     flag(tr("Rename by clicking a selected name"), &TabOptions::clickToRename,
          tr("A slow second click, not a double-click"));
     d->enableWhen([this] { return !m_options.singleClickOpens; });
     flag(tr("Show details when hovering over a name"), &TabOptions::detailTips,
          tr("Its type, size and date, in a tool tip"));
-    d->addKeywords(tr("tooltips"));
+    d->addKeywords(QT_TR_NOOP("tooltips"));
     flag(tr("Shift+mouse wheel goes back and forward"), &TabOptions::shiftWheelHistory);
     flag(tr("Double-clicking a tab closes it"), &TabOptions::doubleClickCloses);
     d->addGroup(tr("Keyboard"));
@@ -424,7 +424,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Wrap long lines of text"), &TabOptions::viewerWrap);
     flag(tr("Play audio and video when shown"), &TabOptions::viewerAutoPlay);
     d->addButton(tr("Folders Without Previews…"), [this, d] { editViewerExclusions(d); });
-    d->addKeywords(tr("network exclusions"));
+    d->addKeywords(QT_TR_NOOP("network exclusions"));
     d->addGroup(tr("Pictures"));
     flag(tr("Open pictures in the image viewer"), &TabOptions::picturesInViewer,
          tr("Rather than in their application"));
@@ -441,7 +441,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->addGroup(tr("Folders visited"));
     flag(tr("Remember the folders you visit"), &TabOptions::historyRecord,
          tr("For Go → Recent Folders and Favourites → Frequent Folders"));
-    d->addKeywords(tr("privacy history recent"));
+    d->addKeywords(QT_TR_NOOP("privacy history recent"));
     flag(tr("Leave out folders only passed through"), &TabOptions::historySkipTransit,
          tr("Those left again within two seconds"));
     d->enableWhen([this] { return m_options.historyRecord; });
@@ -452,7 +452,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->enableWhen([this] { return m_options.historyRecord; });
     flag(tr("Suggest the folders you open most"), &TabOptions::frequentShow,
          tr("In Favourites → Frequent Folders, leaving out those that are favourites already"));
-    d->addKeywords(tr("smart frequent learned"));
+    d->addKeywords(QT_TR_NOOP("smart frequent learned"));
     d->enableWhen([this] { return m_options.historyRecord; });
     d->addNumber(tr("Visits before a folder is suggested:"), 1, 100, QString(),
                  [this] { return m_options.frequentMinimum; },
@@ -472,7 +472,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->addGroup(tr("File operations"));
     flag(tr("Keep a log of file operations"), &TabOptions::logOperations,
          tr("What copies, moves, renames and deletes did, on the panel's Log page. Undo needs it"));
-    d->addKeywords(tr("log undo history operations"));
+    d->addKeywords(QT_TR_NOOP("log undo history operations"));
     d->addNumber(tr("Operations kept:"), 10, 100000, QString(), [this] { return m_options.logLimit; },
                  [change](int v) { change([&](TabOptions &o) { o.logLimit = v; }); });
     d->enableWhen([this] { return m_options.logOperations; });
@@ -482,25 +482,25 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         clearFoldersVisited();
         showBriefly(tr("Recent and frequent folders cleared."));
     });
-    d->addKeywords(tr("privacy history recent frequent"));
+    d->addKeywords(QT_TR_NOOP("privacy history recent frequent"));
     d->addButton(tr("Clear Closed Tabs and Windows"), [this] {
         clearClosed();
         showBriefly(tr("Closed tabs and windows forgotten."));
     });
-    d->addKeywords(tr("privacy history reopen"));
+    d->addKeywords(QT_TR_NOOP("privacy history reopen"));
     d->addButton(tr("Clear Back and Forward History"), [this] {
         clearBackAndForward();
         showBriefly(tr("Every tab's back and forward history cleared."));
     });
-    d->addKeywords(tr("privacy history"));
+    d->addKeywords(QT_TR_NOOP("privacy history"));
     d->addButton(tr("Clear Typed Patterns and Names"), [this] {
         clearTyped();
         showBriefly(tr("Patterns and names typed before cleared."));
     });
-    d->addKeywords(tr("privacy history select rename create"));
+    d->addKeywords(QT_TR_NOOP("privacy history select rename create"));
     d->addGroup(tr("Copying names"));
     flag(tr("Copy several names on one line"), &TabOptions::copyNamesOneLine);
-    d->addKeywords(tr("clipboard"));
+    d->addKeywords(QT_TR_NOOP("clipboard"));
 
     d->addPage(tr("Desktop"));
     d->addGroup(tr("Starting"));
@@ -517,7 +517,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
                 activeTab()->showError(error);
         },
         tr("Through an entry in ~/.config/autostart"));
-    d->addKeywords(tr("login autostart startup"));
+    d->addKeywords(QT_TR_NOOP("login autostart startup"));
     if (m_manager && m_settings) {
         d->addChoice(
             tr("When CargoHatch starts, open:"),
@@ -544,7 +544,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
                 });
             },
             tr("Starting it with a folder or --layout opens that instead"));
-        d->addKeywords(tr("session restore reopen"));
+        d->addKeywords(QT_TR_NOOP("session restore reopen"));
     }
     d->addGroup(tr("Other programs"));
     d->addButton(tr("Open Folders from Other Programs Here"), [this] { makeDefaultFileManager(); },
@@ -552,7 +552,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->enableWhen([] {
         return Applications::defaultFor(QStringLiteral("inode/directory")).id != QLatin1String("cargohatch.desktop");
     });
-    d->addKeywords(tr("default file manager"));
+    d->addKeywords(QT_TR_NOOP("default file manager"));
     if (m_settings) {
         d->addGroup(tr("The settings file"));
         d->addNote(

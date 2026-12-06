@@ -192,6 +192,8 @@ void Breadcrumb::rebuild() {
         // The arrow after a folder lists its sub-folders, with the next crumb
         // (real or ghost) in bold so it's easy to see where the path goes.
         auto *arrow = new QToolButton(m_crumbArea);
+        // Right-to-left languages draw it mirrored (bidi), pointing on along
+        // the path.
         arrow->setText(QStringLiteral("›"));
         arrow->setAutoRaise(true);
         arrow->setFocusPolicy(Qt::NoFocus);
@@ -359,7 +361,7 @@ void Breadcrumb::resizeEvent(QResizeEvent *event) {
 void Breadcrumb::changeEvent(QEvent *event) {
     if (event->type() == QEvent::LanguageChange)
         retranslate();
-    else if (event->type() == QEvent::PaletteChange)
+    else if (event->type() == QEvent::PaletteChange || event->type() == QEvent::LayoutDirectionChange)
         rebuild(); // Ghost crumbs take their dim color from the palette.
     QWidget::changeEvent(event);
 }
