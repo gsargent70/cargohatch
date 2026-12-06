@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.9 (2026-12-06)
+
+Fixes for changing language while CargoHatch is running. No new
+dependencies.
+
+- Switching to Arabic, Hebrew, Persian or Urdu while CargoHatch ran
+  crashed it (new in 0.9.8).
+- The folder tree's Home, File System and Favourites, the Type column, and
+  Move to Trash / Delete Permanently now change language too; they stayed
+  in the one before until CargoHatch was restarted.
+- The tabs' close buttons move to the other side when the window turns
+  round for a right-to-left language.
+
 ## 0.9.8 (2026-12-06)
 
 CargoHatch in your language. No new dependencies.

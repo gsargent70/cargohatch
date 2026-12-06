@@ -629,6 +629,7 @@ A design choice. Each step builds on the ones before. libarchive, which pacman i
 - **v0.6.0** (2026-12-01): ARC-01, ARC-04, ARC-10, ARC-11
 - **v0.7.0** (2026-12-01): ARC-02, ARC-05, ARC-13, ARC-12, ARC-03, COPY-15, ARC-14, COPY-17, ARC-17, ARC-16, ARC-15, ARC-07, ARC-06, TREE-09, NAV-04, ARC-09
 - **v0.8.0** (2026-12-02): FCMD-13, FCMD-10, FCMD-03, FCMD-09, FCMD-02, FCMD-19, FCMD-22, COPY-11, DEL-05, DEL-06, NAV-13, NAV-14, NAV-16, NAV-09, NAV-10, REN-12, REN-02, TREE-10, FAV-06, SEL-15, SORT-06, COPY-23, CFG-01, TAB-22, CFG-13, CFG-07, CFG-03, LST-36, LST-37, FAV-03, FAV-04, FAV-02
+- **v0.9.9** (2026-12-06): LOOK-06 fixes: changing language while running (a crash switching to Arabic, text left in the old language)
 - **v0.9.8** (2026-12-06): LOOK-06, CargoHatch in all 50 of Omarchy's languages
 - **v0.9.7** (2026-12-05): ARC-18, TREE-12, FCMD-02 opening new files once named, Open With naming same-named programs apart
 - **v0.9.6** (2026-12-05): NAV-21, COPY-25, CFG-21, CFG-22, and more of the 1.0 polish pass (see Road to 1.0)
