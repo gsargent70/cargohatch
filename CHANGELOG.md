@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.8 (2026-12-06)
+
+CargoHatch in your language. No new dependencies.
+
+- CargoHatch follows the language picked in Omarchy, any of its 50, and
+  changes with it while running: menus, windows, messages, plural forms,
+  dates and numbers (LOOK-06). The translations were made by machine;
+  corrections from native speakers are welcome.
+- Arabic, Hebrew, Persian and Urdu mirror the window, with Back, Forward
+  and the viewer's arrows turned round too.
+- Searching Preferences finds the English words in any language.
+- The user guide stays in English.
+
 ## 0.9.7 (2026-12-05)
 
 Answers to the questions the hand checks raised. No new dependencies.

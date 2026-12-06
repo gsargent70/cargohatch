@@ -500,7 +500,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | LOOK-03 | Colour blending (row/column/background) | L | M | Idea |  |
 | LOOK-04 | Icon sets (import, order, disable) | L | M | Idea |  |
 | LOOK-05 | Sound events (operation complete, errors) | L | S | Idea |  |
-| LOOK-06 | Language/translation system | L | M | Done (unreleased) | Follows the language set in Omarchy (`omarchy language`), any of its 50, live, with its plural forms, dates and numbers; Arabic, Hebrew, Persian and Urdu mirror the window (back, forward and the location bar's arrows too). Catalogues in `src/i18n/`, made by machine (native speakers' corrections welcome); `tools/i18n.py check` keeps them in step with the code; menu-bar letters never clash; Preferences search finds English words in any language. The guide stays English. |
+| LOOK-06 | Language/translation system | L | M | Done v0.9.8 | Follows the language set in Omarchy (`omarchy language`), any of its 50, live, with its plural forms, dates and numbers; Arabic, Hebrew, Persian and Urdu mirror the window (back, forward and the location bar's arrows too). Catalogues in `src/i18n/`, made by machine (native speakers' corrections welcome); `tools/i18n.py check` keeps them in step with the code; menu-bar letters never clash; Preferences search finds English words in any language. The guide stays English. |
 | LOOK-07 | **Menus outlined in the theme accent**, with visible separator lines, so an open menu stands apart from the window behind it | L | S | Done v0.2.0 | Drawn by the app style, so every menu and right-click menu has it and it follows a theme change |
 
 ## 25. Configuration and program (CFG)
@@ -629,6 +629,7 @@ A design choice. Each step builds on the ones before. libarchive, which pacman i
 - **v0.6.0** (2026-12-01): ARC-01, ARC-04, ARC-10, ARC-11
 - **v0.7.0** (2026-12-01): ARC-02, ARC-05, ARC-13, ARC-12, ARC-03, COPY-15, ARC-14, COPY-17, ARC-17, ARC-16, ARC-15, ARC-07, ARC-06, TREE-09, NAV-04, ARC-09
 - **v0.8.0** (2026-12-02): FCMD-13, FCMD-10, FCMD-03, FCMD-09, FCMD-02, FCMD-19, FCMD-22, COPY-11, DEL-05, DEL-06, NAV-13, NAV-14, NAV-16, NAV-09, NAV-10, REN-12, REN-02, TREE-10, FAV-06, SEL-15, SORT-06, COPY-23, CFG-01, TAB-22, CFG-13, CFG-07, CFG-03, LST-36, LST-37, FAV-03, FAV-04, FAV-02
+- **v0.9.8** (2026-12-06): LOOK-06, CargoHatch in all 50 of Omarchy's languages
 - **v0.9.7** (2026-12-05): ARC-18, TREE-12, FCMD-02 opening new files once named, Open With naming same-named programs apart
 - **v0.9.6** (2026-12-05): NAV-21, COPY-25, CFG-21, CFG-22, and more of the 1.0 polish pass (see Road to 1.0)
 - **v0.9.5** (2026-12-03): VIEW-16, and the first part of the 1.0 polish pass (see Road to 1.0)

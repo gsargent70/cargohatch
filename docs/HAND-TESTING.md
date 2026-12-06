@@ -18,7 +18,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
-### LOOK-06: CargoHatch in your language (unreleased)
+### LOOK-06: CargoHatch in your language (v0.9.8)
 
 - [ ] With CargoHatch open, run `omarchy language de` (then
       `omarchy language en` to go back): the menus, the open windows and
