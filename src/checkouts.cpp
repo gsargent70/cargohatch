@@ -52,3 +52,12 @@ void Checkouts::look(const QString &folder) {
         it->timer->start(m_settle);
     }
 }
+
+QStringList Checkouts::items() const {
+    QStringList list;
+    for (auto it = m_items.cbegin(); it != m_items.cend(); ++it)
+        if (QFileInfo::exists(it.key()))
+            list << it.value().item;
+    list.sort();
+    return list;
+}

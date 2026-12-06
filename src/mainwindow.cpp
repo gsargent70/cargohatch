@@ -361,7 +361,8 @@ ListerState MainWindow::state() const {
     s.layoutName = m_layoutName;
     s.navLock = m_navLock;
     for (int t = 0; t < 3; ++t) {
-        s.trees[t].width = m_trees[t]->isVisible() ? m_trees[t]->width() : m_trees[t]->sizeHint().width();
+        // The width it was given, not what a narrow window left it.
+        s.trees[t].width = m_trees[t]->sizeHint().width();
         if (m_options.tree.remember)
             s.trees[t].expanded = m_trees[t]->expanded();
         // The tab showing hasn't had its branches put away yet.
@@ -1495,6 +1496,8 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
     auto *widget = static_cast<QWidget *>(watched);
     if (widget->window() != this)
         return QMainWindow::eventFilter(watched, event);
+    if (event->type() == QEvent::Resize && (widget == m_outer || widget == m_panels[0] || widget == m_panels[1]))
+        QTimer::singleShot(0, this, &MainWindow::regrowTrees);
 
     if (event->type() == QEvent::KeyRelease && m_switcher->isVisible() &&
         static_cast<QKeyEvent *>(event)->key() == Qt::Key_Control) {
@@ -1593,6 +1596,13 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
 }
 
 void MainWindow::closeEvent(QCloseEvent *event) {
+    // ARC-18: closing the last window ends CargoHatch, and with it the
+    // saving back into archives. Not when quitting (asked already) or when
+    // the session ends.
+    if (m_manager && !m_manager->isQuitting() && m_manager->windows() == QList<MainWindow *>{this} && !mayQuit()) {
+        event->ignore();
+        return;
+    }
     m_closing = true;
     if (m_manager)
         m_manager->windowClosing(this);
@@ -2326,9 +2336,10 @@ QMenu *MainWindow::contextMenu(bool onItems) {
             return;
         QMenu *with = menu->addMenu(tr("Open With"));
         const QList<Applications::App> apps = Applications::forFiles(paths);
+        const QStringList labels = Applications::labels(apps);
         for (int i = 0; i < apps.size() && i < 15; ++i) {
             const Applications::App app = apps.at(i);
-            QString name = app.name;
+            QString name = labels.at(i);
             name.replace('&', "&&");
             QAction *a = with->addAction(QIcon::fromTheme(app.icon), i == 0 ? tr("%1 (default)").arg(name) : name);
             connect(a, &QAction::triggered, this, [this, app, paths] { openWith(app, paths); });

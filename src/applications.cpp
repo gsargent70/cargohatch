@@ -1,4 +1,5 @@
 #include "applications.h"
+#include <QSet>
 
 #include <QCoreApplication>
 #include <QDir>
@@ -11,6 +12,7 @@
 #include <QMimeDatabase>
 #include <QProcess>
 #include <QSaveFile>
+#include <QSet>
 #include <QStandardPaths>
 #include <QUrl>
 
@@ -304,6 +306,44 @@ QList<App> forType(const QString &mimeName) {
     std::sort(found.begin() + std::min<qsizetype>(firstOthers, found.size()), found.end(),
               [](const App &a, const App &b) { return QString::localeAwareCompare(a.name, b.name) < 0; });
     return found;
+}
+
+QStringList labels(const QList<App> &apps) {
+    // "org.gnome.Papers.desktop" gives "Papers"; failing that, the program.
+    auto word = [](const App &app, bool fromCommand) {
+        if (!fromCommand) {
+            QString id = app.id;
+            if (id.endsWith(QLatin1String(".desktop")))
+                id.chop(8);
+            return id.section('.', -1);
+        }
+        const QString program = QProcess::splitCommand(app.exec).value(0);
+        return QFileInfo(program).fileName();
+    };
+    QHash<QString, QList<int>> byName;
+    for (int i = 0; i < apps.size(); ++i)
+        byName[apps.at(i).name.toCaseFolded()] << i;
+    QStringList out;
+    for (const App &app : apps)
+        out << app.name;
+    for (const QList<int> &same : std::as_const(byName)) {
+        if (same.size() < 2)
+            continue;
+        // The id's last word, unless that doesn't tell them apart.
+        bool fromCommand = false;
+        QSet<QString> seen;
+        for (int i : same)
+            if (!word(apps.at(i), false).isEmpty())
+                seen.insert(word(apps.at(i), false).toCaseFolded());
+        if (seen.size() < same.size())
+            fromCommand = true;
+        for (int i : same) {
+            const QString extra = word(apps.at(i), fromCommand);
+            if (!extra.isEmpty() && extra.compare(apps.at(i).name, Qt::CaseInsensitive) != 0)
+                out[i] = QStringLiteral("%1 (%2)").arg(apps.at(i).name, extra);
+        }
+    }
+    return out;
 }
 
 QList<App> forFiles(const QStringList &files) {

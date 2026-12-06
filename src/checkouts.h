@@ -20,6 +20,9 @@ public:
     // Watches `copy`, the private copy of `item`, a path inside an archive.
     void add(const QString &copy, const QString &item);
     int count() const { return int(m_items.size()); }
+    // ARC-18: the archive paths of the files handed out whose copies are
+    // still there, which a program may still have open.
+    QStringList items() const;
     // How long to wait after the last change before putting it back, as
     // saving can take several writes.
     void setSettleTime(int milliseconds) { m_settle = milliseconds; }

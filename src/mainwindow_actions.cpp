@@ -187,6 +187,8 @@ void MainWindow::createActions() {
     m_closeWindow = action(m_fileMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_W)}, [this] { close(); });
     m_fileMenu->addSeparator();
     m_quit = action(m_fileMenu, {QKeySequence::Quit}, [this] {
+        if (!mayQuit())
+            return;
         if (m_manager)
             m_manager->quit(this);
         else

@@ -34,10 +34,11 @@ OpenWithDialog::OpenWithDialog(const QStringList &files, const QString &mimeName
     for (const Applications::App &app : Applications::all())
         if (std::none_of(suited.cbegin(), suited.cend(), [&](const auto &s) { return s.id == app.id; }))
             m_apps << app;
+    const QStringList labels = Applications::labels(m_apps);
     for (int i = 0; i < m_apps.size(); ++i) {
         const Applications::App &app = m_apps.at(i);
         auto *item = new QListWidgetItem(QIcon::fromTheme(app.icon, QIcon::fromTheme(QStringLiteral("application-x-executable"))),
-                                         app.name, m_list);
+                                         labels.at(i), m_list);
         item->setData(Qt::UserRole, i);
         item->setToolTip(app.id);
         if (i < suited.size()) {
@@ -78,7 +79,7 @@ void OpenWithDialog::refilter() {
     for (int i = 0; i < m_list->count(); ++i) {
         QListWidgetItem *item = m_list->item(i);
         const Applications::App &app = m_apps.at(item->data(Qt::UserRole).toInt());
-        const bool show = text.isEmpty() || app.name.contains(text, Qt::CaseInsensitive) ||
+        const bool show = text.isEmpty() || item->text().contains(text, Qt::CaseInsensitive) ||
                           app.id.contains(text, Qt::CaseInsensitive);
         item->setHidden(!show);
         if (show && !first)

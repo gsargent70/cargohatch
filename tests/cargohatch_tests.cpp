@@ -6116,6 +6116,44 @@ private slots:
         QTRY_COMPARE(w.windowTree()->expanded().size(), 3);
         QTRY_COMPARE(w.windowTree()->width(), 310);
 
+        // IDEA-36: squeezed by a narrow window, it grows back when there is
+        // room again, and the width kept is the one it was given.
+        w.resize(360, 500);
+        QTRY_VERIFY(w.windowTree()->width() < 310);
+        QCOMPARE(w.state().trees[2].width, 310);
+        w.resize(1000, 500);
+        QTRY_COMPARE(w.windowTree()->width(), 310);
+        // Dragged narrower, that's the width it keeps.
+        auto *splitter = qobject_cast<QSplitter *>(w.windowTree()->parentWidget());
+        QVERIFY(splitter);
+        QSplitterHandle *handle = splitter->handle(splitter->indexOf(w.windowTree()) + 1);
+        const QPoint start = handle->rect().center();
+        auto mouse = [&](QEvent::Type type, QPoint at, Qt::MouseButtons buttons) {
+            QMouseEvent e(type, at, handle->mapToGlobal(at), Qt::LeftButton, buttons, Qt::NoModifier);
+            QApplication::sendEvent(handle, &e);
+        };
+        mouse(QEvent::MouseButtonPress, start, Qt::LeftButton);
+        mouse(QEvent::MouseMove, start - QPoint(60, 0), Qt::LeftButton);
+        mouse(QEvent::MouseButtonRelease, start - QPoint(60, 0), Qt::NoButton);
+        QTRY_COMPARE(w.windowTree()->width(), 250);
+        w.resize(360, 500);
+        QTRY_VERIFY(w.windowTree()->width() < 250);
+        w.resize(1000, 500);
+        QTRY_COMPARE(w.windowTree()->width(), 250);
+        QCOMPARE(w.state().trees[2].width, 250);
+        {
+            // Opened in a narrow (tiled) window, then given the screen.
+            MainWindow narrow(ListerState::load(settings, "lister"));
+            narrow.resize(300, 500);
+            narrow.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&narrow));
+            QTRY_VERIFY(narrow.windowTree()->width() < 200);
+            narrow.setTreeShown(false);
+            narrow.setTreeShown(true);
+            narrow.resize(1200, 500);
+            QTRY_COMPARE(narrow.windowTree()->width(), 310);
+        }
+
         // Each tab its own branches.
         TabOptions options = w.tabOptions();
         options.tree.rememberTabs = true;
@@ -8929,6 +8967,27 @@ private slots:
         QVERIFY(apps.started.first().first.contains(dir.path() + "/New Text File.txt"));
         // A text program (the editor, in a terminal), not the web browser.
         QVERIFY(!apps.started.first().first.contains("web"));
+    }
+
+    void applicationsWithTheSameNameAreToldApart()
+    {
+        auto app = [](const char *id, const char *name, const char *exec) {
+            Applications::App a;
+            a.id = id;
+            a.name = name;
+            a.exec = exec;
+            return a;
+        };
+        // Two "Document Viewer"s, by the last word of their ids; the rest
+        // keep their names.
+        QCOMPARE(Applications::labels({app("org.gnome.Evince.desktop", "Document Viewer", "evince %U"),
+                                       app("org.gnome.Papers.desktop", "Document Viewer", "papers %U"),
+                                       app("gimp.desktop", "GNU Image Manipulation Program", "gimp-3.0 %U")}),
+                 QStringList({"Document Viewer (Evince)", "Document Viewer (Papers)", "GNU Image Manipulation Program"}));
+        // Ids that end alike: the programs instead.
+        QCOMPARE(Applications::labels({app("viewer.desktop", "Viewer", "/usr/bin/qview %f"),
+                                       app("org.example.Viewer.desktop", "viewer", "\"image viewer\" %f")}),
+                 QStringList({"Viewer (qview)", "viewer (image viewer)"}));
     }
 
     void applicationsOpenFiles()
@@ -11823,6 +11882,39 @@ private slots:
         QVERIFY(readOnly.wait(5000));
         QCOMPARE(opened.size(), 2);
         QVERIFY(!QFileInfo(opened.last()).isWritable());
+
+        // ARC-18: closing the last window while it may still be open warns
+        // that later saves won't go back; Cancel keeps CargoHatch running.
+        QCOMPARE(MainWindow::checkouts()->items(), QStringList({root + "/box.zip/docs/plan.txt"}));
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        ListerManager manager(&settings);
+        QPointer<MainWindow> last = manager.openDefault(dir.path());
+        QVERIFY(QTest::qWaitForWindowExposed(last));
+        QString said;
+        auto answer = [&](bool quitAnyway) {
+            QTimer::singleShot(0, [&said, quitAnyway] {
+                auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                QVERIFY(box);
+                said = box->text() + ' ' + box->informativeText();
+                for (QAbstractButton *b : box->buttons())
+                    if ((box->buttonRole(b) == QMessageBox::DestructiveRole) == quitAnyway &&
+                        (quitAnyway || box->standardButton(b) == QMessageBox::Cancel)) {
+                        b->click();
+                        return;
+                    }
+            });
+        };
+        answer(false);
+        QVERIFY(!last->close());
+        QVERIFY(said.contains("plan.txt (from box.zip)"));
+        QVERIFY(said.contains("won't go back into box.zip"));
+        QVERIFY(last && last->isVisible());
+        // A second window can close without asking; the last one asks.
+        MainWindow *other = manager.openDefault(dir.path());
+        QVERIFY(other->close());
+        answer(true);
+        QVERIFY(last->close());
+        QTRY_VERIFY(!last);
         FolderTab::setOpener({});
         qputenv("XDG_CACHE_HOME", before);
     }

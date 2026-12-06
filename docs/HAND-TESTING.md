@@ -18,6 +18,21 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### ARC-18, TREE-12: quitting with archive files open, and the tree's width (unreleased)
+
+- [ ] Open a text file inside a zip, leave its editor open, and press
+      Ctrl+Q: a warning names the file and the zip, with **Cancel**
+      picked. Cancel keeps CargoHatch running; **Quit Anyway** quits.
+      Closing the last window asks the same; a second window closes
+      without asking.
+      2026-12-05 (automated, offscreen): Cancel and Quit Anyway on closing
+      the last window, and a second window closing without a question.
+- [ ] With the folder tree showing, tile three or four other windows
+      beside CargoHatch so the tree is squeezed, then close them: the tree
+      is back to its width. Quit and start again: still that width.
+      2026-12-05 (automated, test desktop): squeezed to 90 px by seven
+      terminals, back to 240 px when they closed, and after a restart.
+
 ### The 1.0 polish pass (v0.9.5)
 
 - [x] Open an empty folder: the list says **This folder is empty** with a
@@ -664,7 +679,9 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       it opens there.
       2026-12-05 (automated, test desktop): the same eight programs as `gio mime
       application/pdf`, the default first, with icons. Evince and Papers are
-      both "Document Viewer", told apart only by their icons.
+      both "Document Viewer", told apart only by their icons. Since
+      2026-12-05 they read "Document Viewer (Evince)" and "Document Viewer
+      (Papers)".
 - [x] Right-click a text file → Open With → Open With…: type "lib", pick
       LibreOffice Writer, tick Always open… and Open. It opens there, and
       `xdg-mime query default text/plain` now says LibreOffice Writer (set
@@ -840,6 +857,8 @@ The tests only see made-up `gio` output, so these matter most.
       2026-12-05 (automated, test desktop): with only that window, closing it quit
       CargoHatch, and a save after that never reached the zip, without a
       word: ARC-18 asks what should happen.
+      2026-12-05: now, closing that last window asks first (ARC-18, see
+      above).
 
 ### ARC-16, ARC-17: folders, duplicates and moving out (v0.7.0)
 

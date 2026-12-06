@@ -26,6 +26,8 @@ public:
     ~ListerManager() override;
 
     QSettings *settings() const { return m_settings; }
+    // While quit() closes the windows, at Quit or when the session ends.
+    bool isQuitting() const { return m_quitting; }
     // The open windows, leaving out any that are closing.
     QList<MainWindow *> windows() const;
 

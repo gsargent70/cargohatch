@@ -391,10 +391,39 @@ void MainWindow::createTrees() {
             return folders;
         });
     }
-    // The displays get the room; trees keep their width.
+    // The displays get the room; trees keep their width. A width dragged
+    // to is the one a tree goes back to after a narrow window squeezed it.
     m_outer->setStretchFactor(m_outer->indexOf(m_splitter), 1);
-    for (int side = 0; side < 2; ++side)
+    connect(m_outer, &QSplitter::splitterMoved, this, [this] {
+        if (m_trees[2]->isVisible())
+            m_trees[2]->setPreferredWidth(m_trees[2]->width());
+    });
+    for (int side = 0; side < 2; ++side) {
         m_panels[side]->setStretchFactor(m_panels[side]->indexOf(m_displays[side]), 1);
+        connect(m_panels[side], &QSplitter::splitterMoved, this, [this, side] {
+            if (m_trees[side]->isVisible())
+                m_trees[side]->setPreferredWidth(m_trees[side]->width());
+        });
+    }
+}
+
+void MainWindow::regrowTrees() {
+    for (int t = 0; t < 3; ++t) {
+        FolderTree *tree = m_trees[t];
+        if (!tree->isVisible())
+            continue;
+        QSplitter *splitter = t < 2 ? m_panels[t] : m_outer;
+        QWidget *rest = t < 2 ? static_cast<QWidget *>(m_displays[t]) : m_splitter;
+        const int want = tree->sizeHint().width();
+        if (tree->width() >= want)
+            continue;
+        const int total = splitter->width() - splitter->handleWidth();
+        const int width = qMin(want, total - qMax(rest->minimumSizeHint().width(), rest->minimumWidth()));
+        if (width <= tree->width())
+            continue;
+        splitter->setSizes(splitter->indexOf(tree) < splitter->indexOf(rest) ? QList<int>{width, total - width}
+                                                                             : QList<int>{total - width, width});
+    }
 }
 
 FolderTab *MainWindow::treeTab(int t) const {
@@ -425,9 +454,6 @@ void MainWindow::placeTrees() {
         if (show != m_trees[t]->isHidden())
             continue;
         if (!show) {
-            // Its width, for when it is next shown.
-            if (m_trees[t]->isVisible())
-                m_trees[t]->setPreferredWidth(m_trees[t]->width());
             if (m_trees[t]->isAncestorOf(QApplication::focusWidget()))
                 treeTab(t)->setFocus();
         }

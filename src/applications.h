@@ -32,6 +32,10 @@ struct App {
 
 // Every application meant to be shown, by name.
 QList<App> all();
+// What to call each of `apps` in a list of them: its name, with a word
+// from its id or command added where two share a name ("Document Viewer
+// (Evince)" and "Document Viewer (Papers)").
+QStringList labels(const QList<App> &apps);
 // The application with that id, or an invalid one.
 App byId(const QString &id);
 // The applications for a type of file: the default first, then the others

@@ -16,6 +16,7 @@
 #include <QLabel>
 #include <QLocale>
 #include <QMessageBox>
+#include <QSet>
 #include <QMenuBar>
 #include <QProcess>
 #include <QMimeDatabase>
@@ -410,6 +411,34 @@ Checkouts *MainWindow::checkouts() {
         });
     });
     return instance;
+}
+
+bool MainWindow::mayQuit() {
+    const QStringList items = checkouts()->items();
+    if (items.isEmpty())
+        return true;
+    QStringList names;
+    QSet<QString> archives;
+    for (const QString &item : items) {
+        QString archive;
+        Archives::split(item, &archive);
+        archives.insert(archive);
+        names << tr("%1 (from %2)").arg(QFileInfo(item).fileName(), QFileInfo(archive).fileName());
+    }
+    QMessageBox box(QMessageBox::Warning, tr("Quit"),
+                    items.size() == 1 ? tr("%1 was opened from an archive and may still be open.").arg(names.first())
+                                      : tr("These were opened from archives and may still be open:") + "\n\n" +
+                                            names.join('\n'),
+                    QMessageBox::Cancel, this);
+    box.setInformativeText(archives.size() == 1 && items.size() == 1
+                               ? tr("Save it and close it first: changes saved after CargoHatch quits won't go back "
+                                    "into %1.").arg(QFileInfo(*archives.cbegin()).fileName())
+                               : tr("Save them and close them first: changes saved after CargoHatch quits won't go "
+                                    "back into the archives."));
+    QPushButton *quit = box.addButton(tr("Quit Anyway"), QMessageBox::DestructiveRole);
+    box.setDefaultButton(qobject_cast<QPushButton *>(box.button(QMessageBox::Cancel)));
+    box.exec();
+    return box.clickedButton() == quit;
 }
 
 OperationRunner *MainWindow::lastArchiveRemoval() const {

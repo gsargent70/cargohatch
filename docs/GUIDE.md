@@ -390,7 +390,8 @@ the command line, which suits one started from a key binding or a launcher.
   application when it takes several at once, so ten photos open in one
   image viewer rather than ten.
 - **Open With** on the right-click menu of files lists the applications
-  that open them, the default first; **File → Open With…** opens a window
+  that open them, the default first (two with the same name, such as two
+  "Document Viewer"s, say which program each is); **File → Open With…** opens a window
   with every application, to find one by typing part of its name. Tick
   **Always open … files with it** there to make it the default for that
   kind of file, for the whole desktop.
@@ -509,6 +510,9 @@ changed, you can edit it there: each time the application saves it,
 CargoHatch puts it back into the archive, and the status bar says so.
 From other kinds, such as rar and ISO images, the copy is read-only, as
 changes couldn't go back in; save it somewhere else to keep them.
+Saving back only works while CargoHatch is running, so quitting it, or
+closing its last window, while such a file may still be open asks first:
+save and close the file, or choose **Quit Anyway**.
 Dragging files out of an archive, or copying them to the
 clipboard, takes them out the same way, so any application can have them;
 that's up to 256 MB at once, as the window waits meanwhile. The private
@@ -732,6 +736,10 @@ keyboard into it. Moving with the arrow keys opens each folder after a
 moment's pause, or straight away with Enter; Ctrl+Enter opens it in a new
 tab and Shift+Enter on the other side. Esc or Tab goes back to the files. Folders in the tree have a right-click menu too, which can
 open a terminal in them, and files can be dropped on them.
+
+Drag the edge between the tree and the files to make it wider or
+narrower; the window remembers that width. A narrow window squeezes the
+tree for a while, and it grows back when the window is wide again.
 
 The tree's own keys act on the folder highlighted in it, never on the files
 selected in the list: **F2** renames it, asking for the new name; **F7**

@@ -247,6 +247,9 @@ public slots:
     // ARC-15: the files opened from archives, which go back in when saved.
     // One for the whole program, as an editor can outlast the window.
     static class Checkouts *checkouts();
+    // ARC-18: true if CargoHatch may quit, having warned, when files opened
+    // from archives may still be open, that later saves won't go back.
+    bool mayQuit();
     // ARC-03: renames items, by name, in the archive folder `tab` shows.
     OperationRunner *renameInArchive(FolderTab *tab, const QList<QPair<QString, QString>> &names);
     // ARC-02: makes an archive of the selection in its folder, with the
@@ -594,6 +597,9 @@ private:
     QPointer<FolderTab> m_treeTabs[3];
     void createTrees();
     void placeTrees();
+    // IDEA-36: gives trees squeezed by a narrow window back the width they
+    // were given, as far as there is room.
+    void regrowTrees();
     void syncTrees();
     // The tab tree `t` follows.
     FolderTab *treeTab(int t) const;
