@@ -209,6 +209,8 @@ public:
     QString highlightedFolder() const;
     // The selected items' full paths, in display order.
     QStringList selectedPaths() const;
+    // The selected items that aren't folders, inside an archive too.
+    QStringList selectedFilePaths() const;
     // What the viewer pane shows (LST-09): the item under the cursor when it
     // is selected, or else the first selected item; empty when nothing is.
     QString previewPath() const;

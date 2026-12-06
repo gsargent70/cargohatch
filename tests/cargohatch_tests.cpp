@@ -9362,6 +9362,59 @@ private slots:
         QVERIFY(!w.chooseApplication([](OpenWithDialog *dialog) { dialog->reject(); }));
     }
 
+    void windowsOpenWithInsideArchives()
+    {
+        // Open With on a file inside a zip takes it out first, as Enter
+        // does, and opens that copy in the program picked (it was missing).
+        Archives::clearCache();
+        FakeApps apps;
+        QTemporaryDir dir;
+        QTemporaryDir cache;
+        const QByteArray before = qgetenv("XDG_CACHE_HOME");
+        qputenv("XDG_CACHE_HOME", cache.path().toUtf8());
+        const auto restore = qScopeGuard([before] { qputenv("XDG_CACHE_HOME", before); });
+        QVERIFY(makeArchive(dir.path() + "/box.zip", "zip", {{"c.txt", "inside"}, {"d/", {}}}));
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        tab->openPath(canonical(dir.path()) + "/box.zip");
+        QTRY_COMPARE(tab->itemCount(), 2);
+        QVERIFY(tab->isInArchive());
+        tab->selectNames({"c.txt"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        QMenu *menu = w.contextMenu(true);
+        QMenu *with = nullptr;
+        for (QAction *a : menu->actions())
+            if (a->menu() && a->text() == "Open With")
+                with = a->menu();
+        QVERIFY(with);
+        QAction *first = with->actions().value(0);
+        QVERIFY(first && !first->menu() && first->text() != "Open With…");
+        first->trigger();
+        delete menu;
+        QTRY_COMPARE_WITH_TIMEOUT(apps.started.size(), 1, 5000);
+        const QString copy = apps.started.first().first.last();
+        QVERIFY2(copy.startsWith(cache.path()), qPrintable(copy));
+        QCOMPARE(read(copy), QByteArray("inside"));
+        apps.started.clear();
+        // The Open With… window too.
+        QVERIFY(w.chooseApplication([](OpenWithDialog *dialog) {
+            QTest::keyClicks(dialog->filter(), "sing");
+            dialog->accept();
+        }));
+        QTRY_COMPARE_WITH_TIMEOUT(apps.started.size(), 1, 5000);
+        QCOMPARE(apps.started.first().first.first(), QString("single tool"));
+        QCOMPARE(read(apps.started.first().first.last()), QByteArray("inside"));
+        // A folder isn't offered it.
+        tab->selectNames({"d"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        menu = w.contextMenu(true);
+        for (QAction *a : menu->actions())
+            QVERIFY(!(a->menu() && a->text() == "Open With"));
+        delete menu;
+    }
+
     void windowsMakeLinks()
     {
         QTemporaryDir dir;

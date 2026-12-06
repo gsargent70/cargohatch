@@ -740,7 +740,6 @@
  "Open With": "打开方式",
  "%1 (default)": "%1（默认）",
  "Send by Email": "通过电子邮件发送",
- "Open files inside archives with Enter; Open With needs them on the drive.": "按 Enter 可打开归档内的文件；“打开方式”要求文件位于驱动器上。",
  "Select the files to open.": "选择要打开的文件。",
  "Select a link to go to what it points to.": "选择一个链接以前往它所指向的位置。",
  "The link points to %1, which isn't there.": "该链接指向 %1，但它不存在。",

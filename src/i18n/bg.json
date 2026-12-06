@@ -763,7 +763,6 @@
  "Open With": "Отвори с",
  "%1 (default)": "%1 (по подразбиране)",
  "Send by Email": "Изпрати по имейл",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Файловете в архиви се отварят с Enter; „Отвори с“ изисква те да са на диска.",
  "Select the files to open.": "Избери файловете за отваряне.",
  "Select a link to go to what it points to.": "Избери връзка, за да отидеш там, където сочи.",
  "The link points to %1, which isn't there.": "Връзката сочи към %1, който не съществува.",

@@ -740,7 +740,6 @@
  "Open With": "เปิดด้วย",
  "%1 (default)": "%1 (ค่าเริ่มต้น)",
  "Send by Email": "ส่งทางอีเมล",
- "Open files inside archives with Enter; Open With needs them on the drive.": "เปิดไฟล์ภายในไฟล์บีบอัดด้วย Enter ส่วน เปิดด้วย ต้องให้ไฟล์อยู่บนไดรฟ์",
  "Select the files to open.": "เลือกไฟล์ที่จะเปิด",
  "Select a link to go to what it points to.": "เลือกลิงก์เพื่อไปยังสิ่งที่ลิงก์ชี้ไป",
  "The link points to %1, which isn't there.": "ลิงก์ชี้ไปยัง %1 ซึ่งไม่มีอยู่",

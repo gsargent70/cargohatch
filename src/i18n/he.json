@@ -786,7 +786,6 @@
  "Open With": "פתיחה באמצעות",
  "%1 (default)": "%1 (ברירת מחדל)",
  "Send by Email": "שליחה בדוא״ל",
- "Open files inside archives with Enter; Open With needs them on the drive.": "פתחו קבצים שבתוך ארכיונים בעזרת Enter; פתיחה באמצעות דורשת שהם יהיו בכונן.",
  "Select the files to open.": "בחרו את הקבצים לפתיחה.",
  "Select a link to go to what it points to.": "בחרו קישור כדי לעבור אל היעד שלו.",
  "The link points to %1, which isn't there.": "הקישור מפנה אל %1, שאינו קיים.",

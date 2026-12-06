@@ -763,7 +763,6 @@
  "Open With": "باز کردن با",
  "%1 (default)": "%1 (پیش‌فرض)",
  "Send by Email": "ارسال با ایمیل",
- "Open files inside archives with Enter; Open With needs them on the drive.": "فایل‌های درون بایگانی را با Enter باز کنید؛ «باز کردن با» نیاز دارد که روی درایو باشند.",
  "Select the files to open.": "فایل‌هایی را که باید باز شوند انتخاب کنید.",
  "Select a link to go to what it points to.": "یک پیوند را انتخاب کنید تا به مقصد آن بروید.",
  "The link points to %1, which isn't there.": "پیوند به %1 اشاره می‌کند که وجود ندارد.",

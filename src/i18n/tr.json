@@ -763,7 +763,6 @@
  "Open With": "Birlikte Aç",
  "%1 (default)": "%1 (varsayılan)",
  "Send by Email": "E-postayla Gönder",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Arşivlerin içindeki dosyaları Enter ile açın; Birlikte Aç için dosyaların sürücüde olması gerekir.",
  "Select the files to open.": "Açılacak dosyaları seçin.",
  "Select a link to go to what it points to.": "İşaret ettiği yere gitmek için bir bağlantı seçin.",
  "The link points to %1, which isn't there.": "Bağlantı mevcut olmayan %1 öğesini işaret ediyor.",

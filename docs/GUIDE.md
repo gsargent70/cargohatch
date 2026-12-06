@@ -505,7 +505,8 @@ the selected items inside the archive you're in:
   isn't there yet is made.
 
 Opening a file inside an archive takes it out into a private folder and
-opens it in its application. In a zip, 7z or tar archive, which can be
+opens it in its application; **Open With** on the right-click menu, or
+**File → Open With…**, does the same in the application you pick. In a zip, 7z or tar archive, which can be
 changed, you can edit it there: each time the application saves it,
 CargoHatch puts it back into the archive, and the status bar says so.
 From other kinds, such as rar and ISO images, the copy is read-only, as

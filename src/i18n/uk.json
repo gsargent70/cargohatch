@@ -809,7 +809,6 @@
  "Open With": "Відкрити за допомогою",
  "%1 (default)": "%1 (типово)",
  "Send by Email": "Надіслати електронною поштою",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Файли всередині архівів відкривайте клавішею Enter; для «Відкрити за допомогою» вони мають бути на диску.",
  "Select the files to open.": "Виділіть файли, які слід відкрити.",
  "Select a link to go to what it points to.": "Виділіть посилання, щоб перейти до того, на що воно вказує.",
  "The link points to %1, which isn't there.": "Посилання вказує на %1, якого немає.",

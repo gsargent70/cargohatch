@@ -809,7 +809,6 @@
  "Open With": "Otwórz za pomocą",
  "%1 (default)": "%1 (domyślna)",
  "Send by Email": "Wyślij e-mailem",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Pliki w archiwach otwieraj klawiszem Enter; Otwórz za pomocą wymaga, by były na dysku.",
  "Select the files to open.": "Zaznacz pliki do otwarcia.",
  "Select a link to go to what it points to.": "Zaznacz dowiązanie, aby przejść do jego celu.",
  "The link points to %1, which isn't there.": "Dowiązanie wskazuje na %1, który nie istnieje.",

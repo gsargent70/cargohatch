@@ -854,7 +854,7 @@ void MainWindow::openSelection(FolderTab *tab) {
         tab->showError(tr("%n items couldn't be opened, as no application is set up for them.", "", int(failed.size())));
 }
 
-OperationRunner *MainWindow::openFromArchive(FolderTab *tab, const QStringList &paths) {
+OperationRunner *MainWindow::openFromArchive(FolderTab *tab, const QStringList &paths, const Applications::App &app) {
     QString error;
     const QString folder = Archives::privateFolder(&error);
     if (folder.isEmpty()) {
@@ -864,8 +864,8 @@ OperationRunner *MainWindow::openFromArchive(FolderTab *tab, const QStringList &
     auto *operation = new FileOperation(FileOperation::Kind::Extract, paths, folder);
     OperationRunner *runner = OperationRunner::start(operation, this);
     QPointer<FolderTab> guard = tab;
-    connect(runner, &OperationRunner::finished, this, [guard, paths](FileOperation *op) {
-        QStringList failed;
+    connect(runner, &OperationRunner::finished, this, [guard, paths, app](FileOperation *op) {
+        QStringList failed, chosen;
         for (const QString &path : op->created()) {
             // ARC-15: a file from an archive that can be changed goes back
             // in when it's saved. Otherwise changes would be lost with the
@@ -882,8 +882,16 @@ OperationRunner *MainWindow::openFromArchive(FolderTab *tab, const QStringList &
                 QFile::setPermissions(path, QFile::permissions(path) &
                                                 ~(QFile::WriteOwner | QFile::WriteUser | QFile::WriteGroup |
                                                   QFile::WriteOther));
-            if (!FolderTab::openFile(path))
+            if (app.isValid())
+                chosen << path;
+            else if (!FolderTab::openFile(path))
                 failed << QFileInfo(path).fileName();
+        }
+        // Open With: all of them in the program picked.
+        if (!chosen.isEmpty()) {
+            QString error;
+            if (!Applications::launch(app, chosen, &error) && guard)
+                guard->showError(error);
         }
         if (guard && failed.size() == 1)
             guard->showError(tr("No application is set up to open %1.").arg(failed.first()));

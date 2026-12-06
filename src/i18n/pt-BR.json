@@ -786,7 +786,6 @@
  "Open With": "Abrir com",
  "%1 (default)": "%1 (padrão)",
  "Send by Email": "Enviar por e-mail",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Abra arquivos dentro de arquivos compactados com Enter; Abrir com precisa deles na unidade.",
  "Select the files to open.": "Selecione os arquivos a abrir.",
  "Select a link to go to what it points to.": "Selecione um link para ir até o destino dele.",
  "The link points to %1, which isn't there.": "O link aponta para %1, que não existe.",

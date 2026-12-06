@@ -855,7 +855,6 @@
  "Open With": "فتح باستخدام",
  "%1 (default)": "%1 (افتراضي)",
  "Send by Email": "إرسال بالبريد الإلكتروني",
- "Open files inside archives with Enter; Open With needs them on the drive.": "افتح الملفات داخل الأرشيفات بـ Enter؛ «فتح باستخدام» يحتاج إليها على القرص.",
  "Select the files to open.": "حدّد الملفات لفتحها.",
  "Select a link to go to what it points to.": "حدّد رابطًا للانتقال إلى ما يشير إليه.",
  "The link points to %1, which isn't there.": "يشير الرابط إلى %1، وهو غير موجود.",

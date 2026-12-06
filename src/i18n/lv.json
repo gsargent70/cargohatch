@@ -786,7 +786,6 @@
  "Open With": "Atvērt ar",
  "%1 (default)": "%1 (noklusējums)",
  "Send by Email": "Sūtīt e-pastā",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Datnes arhīvos atver ar Enter; „Atvērt ar“ vajag, lai tās būtu diskā.",
  "Select the files to open.": "Atlasi datnes, ko atvērt.",
  "Select a link to go to what it points to.": "Atlasi saiti, lai pārietu uz to, uz ko tā norāda.",
  "The link points to %1, which isn't there.": "Saite norāda uz %1, kas nepastāv.",

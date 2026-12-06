@@ -763,7 +763,6 @@
  "Open With": "Megnyitás ezzel",
  "%1 (default)": "%1 (alapértelmezett)",
  "Send by Email": "Küldés e-mailben",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Archívumon belüli fájlokat Enterrel nyiss meg; a Megnyitás ezzel funkcióhoz a meghajtón kell lenniük.",
  "Select the files to open.": "Jelöld ki a megnyitandó fájlokat.",
  "Select a link to go to what it points to.": "Jelölj ki egy hivatkozást, hogy ahhoz ugorj, amire mutat.",
  "The link points to %1, which isn't there.": "A hivatkozás erre mutat: %1, de az nem létezik.",

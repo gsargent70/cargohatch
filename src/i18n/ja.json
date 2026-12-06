@@ -740,7 +740,6 @@
  "Open With": "アプリケーションで開く",
  "%1 (default)": "%1（既定）",
  "Send by Email": "メールで送信",
- "Open files inside archives with Enter; Open With needs them on the drive.": "アーカイブ内のファイルは Enter で開いてください。「アプリケーションで開く」はドライブ上のファイルにのみ使えます。",
  "Select the files to open.": "開くファイルを選択してください。",
  "Select a link to go to what it points to.": "リンク先に移動するにはリンクを選択してください。",
  "The link points to %1, which isn't there.": "リンク先の %1 が見つかりません。",

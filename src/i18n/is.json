@@ -763,7 +763,6 @@
  "Open With": "Opna með",
  "%1 (default)": "%1 (sjálfgefið)",
  "Send by Email": "Senda í tölvupósti",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Opnaðu skrár inni í safnskrám með Enter; Opna með þarf að hafa þær á drifinu.",
  "Select the files to open.": "Veldu skrárnar sem á að opna.",
  "Select a link to go to what it points to.": "Veldu tengil til að fara þangað sem hann vísar.",
  "The link points to %1, which isn't there.": "Tengillinn vísar á %1, sem er ekki til staðar.",

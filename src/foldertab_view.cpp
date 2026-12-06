@@ -259,6 +259,16 @@ QStringList FolderTab::selectedPaths() const {
     return paths;
 }
 
+QStringList FolderTab::selectedFilePaths() const {
+    QModelIndexList rows = m_details->selectionModel()->selectedRows(0);
+    std::sort(rows.begin(), rows.end(), [](const QModelIndex &a, const QModelIndex &b) { return a.row() < b.row(); });
+    QStringList paths;
+    for (const QModelIndex &index : rows)
+        if (!isFolderAt(index) && !m_model->entry(m_proxy->mapToSource(index).row()).isParent)
+            paths << pathAt(index);
+    return paths;
+}
+
 QStringList FolderTab::picturePaths(bool selectedOnly) const {
     const QItemSelectionModel *selection = m_details->selectionModel();
     QStringList paths;

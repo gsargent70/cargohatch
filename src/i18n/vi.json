@@ -740,7 +740,6 @@
  "Open With": "Mở bằng",
  "%1 (default)": "%1 (mặc định)",
  "Send by Email": "Gửi qua email",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Mở tệp bên trong tệp nén bằng Enter; Mở bằng cần các tệp nằm trên ổ đĩa.",
  "Select the files to open.": "Chọn các tệp cần mở.",
  "Select a link to go to what it points to.": "Chọn một liên kết để đi tới nơi nó trỏ đến.",
  "The link points to %1, which isn't there.": "Liên kết trỏ tới %1, nhưng mục đó không tồn tại.",

@@ -1393,7 +1393,7 @@ void MainWindow::updateChrome() {
     m_extractMenu->setEnabled(selected);
     m_createArchive->setEnabled(selected && !tab->isInArchive());
     m_checksums->setEnabled(selected && !tab->isInArchive());
-    m_openWith->setEnabled(selected && !tab->isInArchive());
+    m_openWith->setEnabled(selected);
     m_extractToOther->setEnabled(m_dual);
     updateTransferActions();
     m_rename->setEnabled(items);
@@ -2336,8 +2336,13 @@ QMenu *MainWindow::contextMenu(bool onItems) {
     QPointer<FolderTab> guard = tab;
     // FCMD-19: the applications for every selected file, default first.
     auto addOpenWith = [this, menu, tab, paths] {
-        if (tab->isInArchive() || !std::all_of(paths.cbegin(), paths.cend(), [](const QString &p) { return QFileInfo(p).isFile(); }))
+        // Inside an archive the files aren't on the drive yet: they're taken
+        // out first, as Enter does.
+        const bool inArchive = tab->isInArchive();
+        if (inArchive ? tab->selectedFilePaths().size() != paths.size()
+                      : !std::all_of(paths.cbegin(), paths.cend(), [](const QString &p) { return QFileInfo(p).isFile(); }))
             return;
+        QPointer<FolderTab> guard = tab;
         QMenu *with = menu->addMenu(tr("Open With"));
         const QList<Applications::App> apps = Applications::forFiles(paths);
         const QStringList labels = Applications::labels(apps);
@@ -2346,7 +2351,12 @@ QMenu *MainWindow::contextMenu(bool onItems) {
             QString name = labels.at(i);
             name.replace('&', "&&");
             QAction *a = with->addAction(QIcon::fromTheme(app.icon), i == 0 ? tr("%1 (default)").arg(name) : name);
-            connect(a, &QAction::triggered, this, [this, app, paths] { openWith(app, paths); });
+            connect(a, &QAction::triggered, this, [this, app, paths, inArchive, guard] {
+                if (!inArchive)
+                    openWith(app, paths);
+                else if (guard)
+                    openFromArchive(guard, paths, app);
+            });
         }
         if (!apps.isEmpty())
             with->addSeparator();
@@ -2440,12 +2450,14 @@ bool MainWindow::openWith(const Applications::App &app, const QStringList &files
 bool MainWindow::chooseApplication(const std::function<void(OpenWithDialog *)> &dialogReady) {
     FolderTab *tab = activeTab();
     QStringList files;
-    for (const QString &path : tab->selectedPaths())
-        if (QFileInfo(path).isFile())
-            files << path;
-    if (tab->isInArchive() || files.isEmpty()) {
-        tab->showError(tab->isInArchive() ? tr("Open files inside archives with Enter; Open With needs them on the drive.")
-                                          : tr("Select the files to open."));
+    if (tab->isInArchive())
+        files = tab->selectedFilePaths();
+    else
+        for (const QString &path : tab->selectedPaths())
+            if (QFileInfo(path).isFile())
+                files << path;
+    if (files.isEmpty()) {
+        tab->showError(tr("Select the files to open."));
         return false;
     }
     // The files' one type, or empty when they're of several.
@@ -2465,6 +2477,8 @@ bool MainWindow::chooseApplication(const std::function<void(OpenWithDialog *)> &
         if (!Applications::setDefault(dialog.chosen().id, type, &error))
             tab->showError(error);
     }
+    if (tab->isInArchive())
+        return openFromArchive(tab, files, dialog.chosen()) != nullptr;
     return openWith(dialog.chosen(), files);
 }
 

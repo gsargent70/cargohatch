@@ -763,7 +763,6 @@
  "Open With": "Buksan Gamit ang",
  "%1 (default)": "%1 (default)",
  "Send by Email": "Ipadala sa Email",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Buksan ang mga file sa loob ng archive gamit ang Enter; kailangang nasa drive ang mga ito para sa Buksan Gamit ang.",
  "Select the files to open.": "Piliin ang mga file na bubuksan.",
  "Select a link to go to what it points to.": "Pumili ng link para pumunta sa itinuturo nito.",
  "The link points to %1, which isn't there.": "Itinuturo ng link ang %1, na wala.",

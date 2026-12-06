@@ -786,7 +786,6 @@
  "Open With": "Atverti su",
  "%1 (default)": "%1 (numatytoji)",
  "Send by Email": "Siųsti el. paštu",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Archyvuose esančius failus atverkite klavišu Enter; „Atverti su“ reikia, kad jie būtų diske.",
  "Select the files to open.": "Pažymėkite failus, kuriuos norite atverti.",
  "Select a link to go to what it points to.": "Pažymėkite nuorodą, kad pereitumėte ten, kur ji rodo.",
  "The link points to %1, which isn't there.": "Nuoroda rodo į %1, kurio nėra.",

@@ -809,7 +809,6 @@
  "Open With": "Odpri z",
  "%1 (default)": "%1 (privzeto)",
  "Send by Email": "Pošlji po e-pošti",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Datoteke znotraj arhivov odprite z Enter; za Odpri z morajo biti na pogonu.",
  "Select the files to open.": "Izberite datoteke, ki jih želite odpreti.",
  "Select a link to go to what it points to.": "Izberite povezavo, da odprete njen cilj.",
  "The link points to %1, which isn't there.": "Povezava kaže na %1, ki ne obstaja.",

@@ -740,7 +740,6 @@
  "Open With": "開啟方式",
  "%1 (default)": "%1（預設）",
  "Send by Email": "以電子郵件傳送",
- "Open files inside archives with Enter; Open With needs them on the drive.": "按 Enter 可開啟壓縮檔內的檔案；「開啟方式」要求檔案位於磁碟機上。",
  "Select the files to open.": "選擇要開啟的檔案。",
  "Select a link to go to what it points to.": "選擇一個連結以前往它所指向的位置。",
  "The link points to %1, which isn't there.": "該連結指向 %1，但它不存在。",

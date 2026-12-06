@@ -763,7 +763,6 @@
  "Open With": "এটি দিয়ে খুলুন",
  "%1 (default)": "%1 (ডিফল্ট)",
  "Send by Email": "ইমেইলে পাঠান",
- "Open files inside archives with Enter; Open With needs them on the drive.": "আর্কাইভের ভেতরের ফাইল Enter দিয়ে খুলুন; এটি দিয়ে খুলুন-এর জন্য সেগুলো ড্রাইভে থাকা দরকার।",
  "Select the files to open.": "যে ফাইলগুলো খুলবেন সেগুলো নির্বাচন করুন।",
  "Select a link to go to what it points to.": "লিংক যেটিকে নির্দেশ করে সেখানে যেতে লিংকটি নির্বাচন করুন।",
  "The link points to %1, which isn't there.": "লিংকটি %1-কে নির্দেশ করে, যা নেই।",

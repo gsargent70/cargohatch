@@ -786,7 +786,6 @@
  "Open With": "Otvoriť pomocou",
  "%1 (default)": "%1 (predvolené)",
  "Send by Email": "Odoslať e-mailom",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Súbory v archívoch otvárajte klávesom Enter; Otvoriť pomocou vyžaduje, aby boli na jednotke.",
  "Select the files to open.": "Vyberte súbory, ktoré chcete otvoriť.",
  "Select a link to go to what it points to.": "Vyberte odkaz, ak chcete prejsť na to, na čo ukazuje.",
  "The link points to %1, which isn't there.": "Odkaz ukazuje na %1, ktorý neexistuje.",

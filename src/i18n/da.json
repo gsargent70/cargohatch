@@ -763,7 +763,6 @@
  "Open With": "Åbn med",
  "%1 (default)": "%1 (standard)",
  "Send by Email": "Send med e-mail",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Åbn filer inde i arkiver med Enter; Åbn med kræver, at de ligger på drevet.",
  "Select the files to open.": "Markér de filer, der skal åbnes.",
  "Select a link to go to what it points to.": "Markér et link for at gå til det, det peger på.",
  "The link points to %1, which isn't there.": "Linket peger på %1, som ikke findes.",

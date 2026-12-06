@@ -763,7 +763,6 @@
  "Open With": "Ava rakendusega",
  "%1 (default)": "%1 (vaikimisi)",
  "Send by Email": "Saada e-postiga",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Ava arhiivides olevaid faile Enteriga; Ava rakendusega vajab neid kettal.",
  "Select the files to open.": "Vali avatavad failid.",
  "Select a link to go to what it points to.": "Vali link, et minna selle sihtkohta.",
  "The link points to %1, which isn't there.": "Link viitab asukohale %1, mida pole olemas.",

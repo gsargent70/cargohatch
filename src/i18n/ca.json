@@ -786,7 +786,6 @@
  "Open With": "Obre amb",
  "%1 (default)": "%1 (predeterminat)",
  "Send by Email": "Envia per correu",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Obre els fitxers de dins dels arxius amb Enter; Obre amb necessita que siguin a la unitat.",
  "Select the files to open.": "Selecciona els fitxers que vols obrir.",
  "Select a link to go to what it points to.": "Selecciona un enllaç per anar on apunta.",
  "The link points to %1, which isn't there.": "L'enllaç apunta a %1, que no hi és.",

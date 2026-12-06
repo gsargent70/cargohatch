@@ -786,7 +786,6 @@
  "Open With": "Отвори помоћу",
  "%1 (default)": "%1 (подразумевано)",
  "Send by Email": "Пошаљи е-поштом",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Датотеке унутар архива отварајте са Enter; „Отвори помоћу“ захтева да буду на диску.",
  "Select the files to open.": "Изаберите датотеке које желите да отворите.",
  "Select a link to go to what it points to.": "Изаберите везу да бисте отишли на оно на шта упућује.",
  "The link points to %1, which isn't there.": "Веза упућује на %1, који не постоји.",

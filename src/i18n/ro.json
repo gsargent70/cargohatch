@@ -786,7 +786,6 @@
  "Open With": "Deschide cu",
  "%1 (default)": "%1 (implicit)",
  "Send by Email": "Trimite prin e-mail",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Deschide fișierele din arhive cu Enter; Deschide cu necesită ca ele să fie pe unitate.",
  "Select the files to open.": "Selectează fișierele de deschis.",
  "Select a link to go to what it points to.": "Selectează o legătură pentru a merge la ținta ei.",
  "The link points to %1, which isn't there.": "Legătura indică spre %1, care nu există.",

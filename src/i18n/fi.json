@@ -763,7 +763,6 @@
  "Open With": "Avaa sovelluksella",
  "%1 (default)": "%1 (oletus)",
  "Send by Email": "Lähetä sähköpostilla",
- "Open files inside archives with Enter; Open With needs them on the drive.": "Avaa arkistojen sisällä olevat tiedostot Enterillä; Avaa sovelluksella vaatii, että ne ovat asemalla.",
  "Select the files to open.": "Valitse avattavat tiedostot.",
  "Select a link to go to what it points to.": "Valitse linkki siirtyäksesi kohteeseen, johon se osoittaa.",
  "The link points to %1, which isn't there.": "Linkki osoittaa kohteeseen %1, jota ei ole.",

@@ -763,7 +763,6 @@
  "Open With": "මෙයින් විවෘත කරන්න",
  "%1 (default)": "%1 (පෙරනිමි)",
  "Send by Email": "ඊමේල් මගින් යවන්න",
- "Open files inside archives with Enter; Open With needs them on the drive.": "සංරක්ෂිත තුළ ඇති ගොනු Enter මගින් විවෘත කරන්න; මෙයින් විවෘත කරන්න සඳහා ඒවා ධාවකයේ තිබිය යුතුය.",
  "Select the files to open.": "විවෘත කළ යුතු ගොනු තෝරන්න.",
  "Select a link to go to what it points to.": "සබැඳියක් පෙන්වන දෙයට යාමට එය තෝරන්න.",
  "The link points to %1, which isn't there.": "සබැඳිය පෙන්වන්නේ නැති %1 වෙතයි.",

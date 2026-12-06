@@ -18,6 +18,16 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### ARC-15: Open With inside an archive (unreleased)
+
+- [ ] Go into a zip, right-click a text file → **Open With**: the
+      programs for it are listed; pick one and the file opens in it. Edit
+      and save: the zip has the change. **File → Open With…** works the
+      same. (On 0.9.0, opening an empty text file from a zip did nothing:
+      your desktop has no program for "empty" files; fixed in 0.9.7.)
+      2026-12-06 (automated, offscreen): both ways open the copy taken
+      out of the zip, in the program picked; folders aren't offered it.
+
 ### LOOK-06: CargoHatch in your language (v0.9.8)
 
 - [ ] With CargoHatch open, run `omarchy language de` (then

@@ -205,7 +205,8 @@ public slots:
     // ARC-10: takes files out of an archive into a private folder and opens
     // them in their applications. They're read-only there, as changes
     // wouldn't go back into the archive.
-    OperationRunner *openFromArchive(FolderTab *tab, const QStringList &paths);
+    // Takes the files out of the archive and opens them, in app if given.
+    OperationRunner *openFromArchive(FolderTab *tab, const QStringList &paths, const Applications::App &app = {});
     // ARC-04: extracts the selected archives, or the selected items inside
     // one, into the folder the archive is in, into a new folder there named
     // after the archive, into the other side's folder, or into a folder
