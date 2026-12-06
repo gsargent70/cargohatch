@@ -18,7 +18,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
-### ARC-18, TREE-12: quitting with archive files open, and the tree's width (unreleased)
+### ARC-18, TREE-12: quitting with archive files open, and the tree's width (v0.9.7)
 
 - [ ] Open a text file inside a zip, leave its editor open, and press
       Ctrl+Q: a warning names the file and the zip, with **Cancel**

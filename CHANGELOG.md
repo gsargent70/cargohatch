@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.7 (2026-12-05)
+
+Answers to the questions the hand checks raised. No new dependencies.
+
+- A new file (File → New File, Shift+F7, or a template) opens in its
+  program once Enter confirms its name; Escape keeps it unopened (FCMD-02).
+- Empty files open with the program their name calls for. The desktop's
+  own tools call them "empty" and offered nothing, or a web browser.
+- Quitting, or closing the last window, while files opened from an
+  archive may still be open asks first, as later saves can't go back into
+  it (ARC-18).
+- Two programs with the same name in Open With say which is which:
+  "Document Viewer (Papers)".
+- The folder tree grows back to its width after a narrow window squeezed
+  it, and the squeezed width is no longer what's saved (TREE-12).
+
 ## 0.9.6 (2026-12-05)
 
 More of the polish pass on the way to 1.0, from running nearly every hand
