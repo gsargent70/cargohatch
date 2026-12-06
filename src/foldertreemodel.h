@@ -30,6 +30,9 @@ public:
     // drives belong together.
     static constexpr int StartsGroupRole = Qt::UserRole + 2;
 
+    // Names the top-level items again in the current language.
+    void retranslate();
+
     struct Options {
         bool hidden = true;
         bool system = false;

@@ -321,13 +321,30 @@ void FolderTreeModel::updateRoots() {
     for (int n = 0; n < roots.size(); ++n) {
         const Root &root = roots.at(n);
         const int i = first + n;
-        if (i < int(m_root->children.size()) && m_root->children[i]->path == root.path)
+        if (i < int(m_root->children.size()) && m_root->children[i]->path == root.path) {
+            // The same place, perhaps named in another language now.
+            Node *kept = m_root->children[i].get();
+            if (kept->name != root.name) {
+                kept->name = root.name;
+                const QModelIndex at = index(i, 0);
+                emit dataChanged(at, at);
+            }
             continue;
+        }
         beginInsertRows({}, i, i);
         m_root->children.insert(m_root->children.begin() + i,
                                 make(m_root.get(), root.path, root.name, QIcon::fromTheme(root.icon, m_folderIcon)));
         m_root->children[i]->drive = root.drive;
         endInsertRows();
+    }
+}
+
+void FolderTreeModel::retranslate() {
+    updateRoots();
+    if (!m_root->children.empty() && m_root->children[0]->isGroup) {
+        m_root->children[0]->name = tr("Favourites");
+        const QModelIndex at = index(0, 0);
+        emit dataChanged(at, at);
     }
 }
 

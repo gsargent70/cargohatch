@@ -546,4 +546,5 @@ void FolderTree::updateIcons() {
 void FolderTree::retranslate() {
     m_title->setText(tr("Folders"));
     m_close->setToolTip(tr("Hide the folder tree (F9)"));
+    m_model->retranslate();
 }

@@ -1131,6 +1131,7 @@ void FolderTab::retranslate() {
     m_back->setToolTip(tr("Back (Alt+Left)"));
     m_forward->setToolTip(tr("Forward (Alt+Right)"));
     m_up->setToolTip(tr("Up (Alt+Up)"));
+    m_model->retranslate();
     emit statusChanged();
 }
 

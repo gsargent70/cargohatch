@@ -511,6 +511,115 @@ private slots:
         QVERIFY2(bar.isEmpty(), qPrintable(bar.join("\n")));
     }
 
+    // The texts a window shows: menus, labels, buttons, tooltips, column
+    // headings and the first rows of its lists and trees.
+    static QSet<QString> visibleTexts(QWidget *window)
+    {
+        QSet<QString> texts;
+        auto add = [&](const QString &t) {
+            if (!t.trimmed().isEmpty())
+                texts << t;
+        };
+        std::function<void(QMenu *)> menu = [&](QMenu *m) {
+            add(m->title());
+            for (QAction *a : m->actions()) {
+                add(a->text());
+                if (a->menu())
+                    menu(a->menu());
+            }
+        };
+        for (QAction *a : window->findChild<QMenuBar *>()->actions())
+            if (a->menu())
+                menu(a->menu());
+        for (QWidget *child : window->findChildren<QWidget *>()) {
+            if (!child->isVisibleTo(window))
+                continue;
+            add(child->toolTip());
+            if (auto *label = qobject_cast<QLabel *>(child))
+                add(label->text());
+            else if (auto *button = qobject_cast<QAbstractButton *>(child))
+                add(button->text());
+            else if (auto *view = qobject_cast<QAbstractItemView *>(child)) {
+                QAbstractItemModel *model = view->model();
+                if (!model)
+                    continue;
+                for (int c = 0; c < model->columnCount(); ++c)
+                    add(model->headerData(c, Qt::Horizontal).toString());
+                for (int r = 0; r < qMin(model->rowCount(), 30); ++r)
+                    for (int c = 0; c < model->columnCount(); ++c)
+                        add(model->index(r, c).data().toString());
+            }
+        }
+        return texts;
+    }
+
+    void languageChangesWhileRunning()
+    {
+        // Loading a language sets the default locale and direction for the
+        // whole program; put them back for the tests after this one.
+        const auto keepLanguage = qScopeGuard([locale = QLocale(), direction = QGuiApplication::layoutDirection()] {
+            QLocale::setDefault(locale);
+            QGuiApplication::setLayoutDirection(direction);
+        });
+        QTemporaryDir dir;
+        write(dir.path() + "/language", "en\n");
+        Translator translator(dir.path() + "/language", ":/i18n");
+        QCoreApplication::installTranslator(&translator);
+        const auto uninstall = qScopeGuard([&] { QCoreApplication::removeTranslator(&translator); });
+        // As main() does, so widgets hear of the change.
+        connect(&translator, &Translator::changed, this, [&] {
+            QCoreApplication::removeTranslator(&translator);
+            QCoreApplication::installTranslator(&translator);
+        });
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        // Into Arabic and back, as `omarchy language` does: the window
+        // turns round (this crashed in 0.9.8) and back.
+        for (const QByteArray code : {"ar", "de", "en"}) {
+            QSignalSpy changed(&translator, &Translator::changed);
+            write(dir.path() + "/language", code + "\n");
+            QVERIFY2(changed.wait(5000), code.constData());
+            QCoreApplication::processEvents();
+            QCOMPARE(w.isRightToLeft(), code == "ar");
+            // The tree's own items are named again (they stayed English).
+            QStringList names;
+            for (FolderTree *tree : w.findChildren<FolderTree *>())
+                for (int row = 0; row < tree->model()->rowCount(); ++row)
+                    names << tree->model()->index(row, 0).data().toString();
+            QVERIFY(!names.isEmpty());
+            QVERIFY2(names.contains(QCoreApplication::translate("FolderTreeModel", "Home")) &&
+                         names.contains(QCoreApplication::translate("FolderTreeModel", "File System")),
+                     qPrintable(code + ": " + names.join(", ")));
+            if (code != "en")
+                QVERIFY2(!names.contains("Home"), qPrintable(code + ": " + names.join(", ")));
+            // Every text in the window is what a window opened in that
+            // language shows: nothing left in the language before.
+            MainWindow fresh(dir.path());
+            fresh.show();
+            QVERIFY(QTest::qWaitForWindowExposed(&fresh));
+            QCoreApplication::processEvents();
+            const QSet<QString> now = visibleTexts(&w), want = visibleTexts(&fresh);
+            QStringList stale = QStringList(now.begin(), now.end());
+            stale.removeIf([&](const QString &t) { return want.contains(t); });
+            stale.sort();
+            QVERIFY2(stale.isEmpty(), qPrintable(code + " left over: " + stale.join(" | ")));
+            // The tabs' close buttons are on the side they'd start on.
+            auto closeSides = [](QWidget *window) {
+                QString sides;
+                for (QTabBar *bar : window->findChildren<QTabBar *>())
+                    for (int i = 0; i < bar->count(); ++i)
+                        for (auto side : {QTabBar::LeftSide, QTabBar::RightSide})
+                            if (QWidget *button = bar->tabButton(i, side))
+                                sides += button->geometry().center().x() < bar->tabRect(i).center().x() ? 'L' : 'R';
+                return sides;
+            };
+            QCoreApplication::processEvents();
+            QVERIFY(!closeSides(&w).isEmpty());
+            QCOMPARE(closeSides(&w), closeSides(&fresh));
+        }
+    }
+
     void breadcrumbArrowsPointTheWayTheLanguageReads()
     {
         // Loading a language sets the default locale and direction for the

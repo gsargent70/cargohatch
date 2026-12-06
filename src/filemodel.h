@@ -77,6 +77,8 @@ public:
     static constexpr int FolderRole = Qt::UserRole + 2;
 
     explicit FileModel(QObject *parent = nullptr);
+    // Describes the files' types again in the current language.
+    void retranslate();
     ~FileModel() override;
 
     QString folder() const { return m_folder; }

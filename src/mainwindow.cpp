@@ -826,6 +826,12 @@ void MainWindow::fillClosedWindowsMenu() {
     }
 }
 
+void MainWindow::nameDeleteActions() {
+    // The two delete commands swap places when Delete deletes for good.
+    m_trash->setText(m_options.useTrash ? tr("Move to Trash") : tr("Delete Permanently…"));
+    m_deleteForever->setText(m_options.useTrash ? tr("Delete Permanently…") : tr("Move to Trash"));
+}
+
 void MainWindow::updateOptionActions() {
     m_biggerText->setEnabled(m_options.textSize < TextSize::steps().last());
     m_smallerText->setEnabled(m_options.textSize > TextSize::steps().first());
@@ -837,9 +843,7 @@ void MainWindow::updateOptionActions() {
         o.action->setChecked(m_options.*(o.field));
     m_showHidden->setChecked(m_options.filter.showHidden);
     m_showFavoritesBar->setChecked(m_options.favoritesBar);
-    // The two delete commands swap places when Delete deletes for good.
-    m_trash->setText(m_options.useTrash ? tr("Move to Trash") : tr("Delete Permanently…"));
-    m_deleteForever->setText(m_options.useTrash ? tr("Delete Permanently…") : tr("Move to Trash"));
+    nameDeleteActions();
     QAction *const positions[] = {m_tabsTop, m_tabsBottom, m_tabsLeft, m_tabsRight};
     positions[int(m_options.position)]->setChecked(true);
     for (QAction *a : m_statusBarMenu->actions())

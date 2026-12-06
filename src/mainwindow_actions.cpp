@@ -644,6 +644,7 @@ void MainWindow::createActions() {
 }
 
 void MainWindow::retranslate() {
+    nameDeleteActions();
     m_fileMenu->setTitle(tr("&File"));
     m_open->setText(tr("Open") + QStringLiteral("\tEnter"));
     m_openInNewTab->setText(tr("Open in New Tab"));

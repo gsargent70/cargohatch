@@ -1,10 +1,12 @@
 #include "tabbar.h"
 
+#include <QEvent>
 #include <QLinearGradient>
 #include <QPainter>
 #include <QProxyStyle>
 #include <QSettings>
 #include <QStyleOptionTab>
+#include <QTimer>
 
 namespace {
 
@@ -267,4 +269,16 @@ QSize FolderTabBar::minimumTabSizeHint(int index) const {
     if (isVertical())
         return full;
     return QSize(m_sizing.shrunk(full.width()), full.height());
+}
+
+void FolderTabBar::changeEvent(QEvent *event) {
+    QTabBar::changeEvent(event);
+    // QTabBar leaves its tabs and close buttons where they were when the
+    // language turns the window round; setting a tab's text lays them out
+    // again. Afterwards, as Qt is still telling the other widgets.
+    if (event->type() == QEvent::LayoutDirectionChange)
+        QTimer::singleShot(0, this, [this] {
+            for (int i = 0; i < count(); ++i)
+                setTabText(i, tabText(i));
+        });
 }

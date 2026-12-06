@@ -501,6 +501,7 @@ private:
     void noteActiveTab();
     void fillClosedTabsMenu();
     void updateOptionActions();
+    void nameDeleteActions();
     void updateRoles();
     void updateChrome();
     // Whether F5, F6, Copy To and Move To can act, and where from, when it

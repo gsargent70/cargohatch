@@ -361,8 +361,11 @@ void Breadcrumb::resizeEvent(QResizeEvent *event) {
 void Breadcrumb::changeEvent(QEvent *event) {
     if (event->type() == QEvent::LanguageChange)
         retranslate();
-    else if (event->type() == QEvent::PaletteChange || event->type() == QEvent::LayoutDirectionChange)
+    else if (event->type() == QEvent::PaletteChange)
         rebuild(); // Ghost crumbs take their dim color from the palette.
+    // Not on a layout direction change: the arrows mirror by themselves,
+    // and rebuilding there deletes their menus, top-level windows Qt is
+    // still going through, which crashed a live switch to Arabic.
     QWidget::changeEvent(event);
 }
 

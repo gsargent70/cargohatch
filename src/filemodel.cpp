@@ -671,6 +671,12 @@ void FileModel::requestThumbnail(int row) const {
     }));
 }
 
+void FileModel::retranslate() {
+    m_typeNames.clear();
+    if (!m_entries.empty())
+        emit dataChanged(index(0, 0), index(rowCount() - 1, columnCount() - 1));
+}
+
 int FileModel::rowCount(const QModelIndex &parent) const {
     return parent.isValid() ? 0 : int(m_entries.size());
 }

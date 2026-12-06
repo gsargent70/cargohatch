@@ -25,7 +25,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       the status bar change language straight away, and dates and
       numbers take German separators.
       2026-12-06 (automated, test desktop): German, Japanese, Danish and
-      Arabic started in their language with nothing clipped.
+      Arabic started in their language with nothing clipped. Switching
+      while running found three faults in 0.9.8, fixed since: switching
+      to Arabic crashed; the tree's Home, File System and Favourites and
+      the Type column stayed in the old language, and so did Move to
+      Trash; the tabs' close buttons stayed on the old side. A test now
+      switches en → ar → de → en with a window open and compares every
+      text with a window opened fresh in that language.
 - [ ] Try Arabic or Hebrew: the window is mirrored, the tree on the
       right, Back points right, and the location bar's arrows point
       leftwards along the path.
