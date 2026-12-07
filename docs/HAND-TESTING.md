@@ -33,7 +33,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### LOOK-06: CargoHatch in your language (v0.9.8)
 
-- [ ] With CargoHatch open, run `omarchy language de` (then
+- [x] With CargoHatch open, run `omarchy language de` (then
       `omarchy language en` to go back): the menus, the open windows and
       the status bar change language straight away, and dates and
       numbers take German separators.
@@ -45,6 +45,8 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       Trash; the tabs' close buttons stayed on the old side. A test now
       switches en → ar → de → en with a window open and compares every
       text with a window opened fresh in that language.
+      2026-12-06 (by hand, 0.9.10): switched to German while running and
+      back to English, as described.
 - [ ] Try Arabic or Hebrew: the window is mirrored, the tree on the
       right, Back points right, and the location bar's arrows point
       leftwards along the path.
