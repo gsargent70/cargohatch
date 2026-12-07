@@ -47,13 +47,17 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       text with a window opened fresh in that language.
       2026-12-06 (by hand, 0.9.10): switched to German while running and
       back to English, as described.
-- [ ] Try Arabic or Hebrew: the window is mirrored, the tree on the
+- [x] Try Arabic or Hebrew: the window is mirrored, the tree on the
       right, Back points right, and the location bar's arrows point
       leftwards along the path.
       2026-12-06 (automated, test desktop): so in Arabic.
-- [ ] The menu letters (Alt+F and so on) open the menus in a language
+      2026-12-06 (by hand, 0.9.10): in Arabic the window was mirrored, the
+      tree on the right, Back pointing right and the location bar's arrows
+      pointing left.
+- [x] The menu letters (Alt+F and so on) open the menus in a language
       you type in. The letters on the menu bar never clash (a test checks
       all 50 languages); letters inside a menu may.
+      2026-12-06 (by hand, 0.9.10): in German, Alt+letter opened the menus.
 - [ ] If you know someone who speaks one of the languages, ask them to
       look it over: the translations were made by machine. Worth their
       eye: the name of the "Power" view, the counter line in the rename
