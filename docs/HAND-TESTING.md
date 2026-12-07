@@ -68,11 +68,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       the last window, and a second window closing without a question.
       2026-12-06 (by hand, 0.9.10): the warning named the file and the zip,
       Cancel kept CargoHatch running, Quit Anyway quit.
-- [ ] With the folder tree showing, tile three or four other windows
+- [x] With the folder tree showing, tile three or four other windows
       beside CargoHatch so the tree is squeezed, then close them: the tree
       is back to its width. Quit and start again: still that width.
       2026-12-05 (automated, test desktop): squeezed to 90 px by seven
       terminals, back to 240 px when they closed, and after a restart.
+      2026-12-06 (by hand, 0.9.10): squeezed by tiled windows, the tree went
+      back to its width when they closed, and kept it after a restart.
 
 ### The 1.0 polish pass (v0.9.5)
 
@@ -550,9 +552,11 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### COPY-23: the folder chooser over its window (v0.8.0)
 
-- [ ] Shift+F5 → Browse: the chooser opens over the Copy To window, on the
+- [x] Shift+F5 → Browse: the chooser opens over the Copy To window, on the
       same workspace, and stays above it. Try it with the CargoHatch window
       tiled and floating.
+      2026-12-06 (by hand, 0.9.10): the chooser opened over the Copy To
+      window and stayed above it, with CargoHatch tiled and floating.
 
 ### SEL-15, SORT-06: selection and new items (v0.8.0)
 
