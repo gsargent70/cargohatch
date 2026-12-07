@@ -665,10 +665,12 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       2026-12-05 (automated, test desktop): the stand-in pointer's side buttons
       went back over the tree, the location bar and the viewer pane, and
       forward over the list. A real mouse is still worth a try.
-- [ ] Turn on Shift+Mouse Wheel Goes Back and Forward, and try it with a
+- [x] Turn on Shift+Mouse Wheel Goes Back and Forward, and try it with a
       wheel and with a touchpad: one notch is one step, and it isn't jumpy.
       2026-12-05 (automated, test desktop): one notch, one step, both ways (sent
       from inside the program); how a touchpad feels is yours to judge.
+      2026-12-06 (by hand, 0.9.10): with a mouse wheel and with a touchpad,
+      one notch was one step and it wasn't jumpy.
 - [x] Ctrl+Shift+G on a link in ~/.config or /usr/lib (lots of links there).
       2026-12-05 (automated, test desktop): /usr/lib/terminfo went to /usr/share
       with terminfo picked out.
