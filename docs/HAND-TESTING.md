@@ -18,7 +18,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
-### ARC-15: Open With inside an archive (unreleased)
+### ARC-15: Open With inside an archive (v0.9.10)
 
 - [ ] Go into a zip, right-click a text file → **Open With**: the
       programs for it are listed; pick one and the file opens in it. Edit

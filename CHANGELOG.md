@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.10 (2026-12-06)
+
+Open With inside archives. No new dependencies.
+
+- Files inside a zip, 7z or tar can be opened with Open With (right-click,
+  or File → Open With…): taken out first, as Enter does, and a saved
+  change still goes back into the archive (ARC-15).
+
 ## 0.9.9 (2026-12-06)
 
 Fixes for changing language while CargoHatch is running. No new
