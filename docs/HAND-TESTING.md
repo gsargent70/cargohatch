@@ -1098,6 +1098,9 @@ The tests only see made-up `gio` output, so these matter most.
       test hooks in it. The entry named two main menu categories, so
       some menus could list it twice; fixed for the next release.
       Installing it and seeing it in the launcher is yours.
+      2026-12-06 (by hand): 0.9.10 installed with `sudo pacman -U`; it's
+      in the launcher with its icon, and the window has the icon. (Left
+      open: it's for every release.)
 - [x] Open two windows with some tabs, quit with Ctrl+Q and start again: the
       windows, tabs and settings come back.
       2026-12-05 (automated, test desktop): at every restart today (File → Quit):
