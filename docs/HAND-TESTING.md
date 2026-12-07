@@ -20,13 +20,16 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### ARC-15: Open With inside an archive (v0.9.10)
 
-- [ ] Go into a zip, right-click a text file → **Open With**: the
+- [x] Go into a zip, right-click a text file → **Open With**: the
       programs for it are listed; pick one and the file opens in it. Edit
       and save: the zip has the change. **File → Open With…** works the
       same. (On 0.9.0, opening an empty text file from a zip did nothing:
       your desktop has no program for "empty" files; fixed in 0.9.7.)
       2026-12-06 (automated, offscreen): both ways open the copy taken
       out of the zip, in the program picked; folders aren't offered it.
+      2026-12-06 (by hand, 0.9.10): Open With and File → Open With… opened
+      the file from the zip in the program picked; the saved change was in
+      the zip.
 
 ### LOOK-06: CargoHatch in your language (v0.9.8)
 
@@ -56,13 +59,15 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### ARC-18, TREE-12: quitting with archive files open, and the tree's width (v0.9.7)
 
-- [ ] Open a text file inside a zip, leave its editor open, and press
+- [x] Open a text file inside a zip, leave its editor open, and press
       Ctrl+Q: a warning names the file and the zip, with **Cancel**
       picked. Cancel keeps CargoHatch running; **Quit Anyway** quits.
       Closing the last window asks the same; a second window closes
       without asking.
       2026-12-05 (automated, offscreen): Cancel and Quit Anyway on closing
       the last window, and a second window closing without a question.
+      2026-12-06 (by hand, 0.9.10): the warning named the file and the zip,
+      Cancel kept CargoHatch running, Quit Anyway quit.
 - [ ] With the folder tree showing, tile three or four other windows
       beside CargoHatch so the tree is squeezed, then close them: the tree
       is back to its width. Quit and start again: still that width.
@@ -888,13 +893,15 @@ The tests only see made-up `gio` output, so these matter most.
       with its Qt front end for the same reason), so a save made the way
       GIMP saves (gio save, writing beside and renaming) stood in: the
       zip had the new picture. GIMP itself is worth one try on yours.
-- [ ] Close the CargoHatch window while the editor is still open, save,
+- [x] Close the CargoHatch window while the editor is still open, save,
       and check the zip.
       2026-12-05 (automated, test desktop): with only that window, closing it quit
       CargoHatch, and a save after that never reached the zip, without a
       word: ARC-18 asks what should happen.
       2026-12-05: now, closing that last window asks first (ARC-18, see
       above).
+      2026-12-06 (by hand, 0.9.10): closed the window with the editor open,
+      saved: the zip had the change.
 
 ### ARC-16, ARC-17: folders, duplicates and moving out (v0.7.0)
 
