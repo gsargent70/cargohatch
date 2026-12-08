@@ -1,0 +1,555 @@
+// MainWindow: the menus it builds as they open: columns, sorting, tab groups,
+// layouts, closed windows and tabs, folder aliases, and the right-click menus.
+
+#include "mainwindow.h"
+
+#include <QAbstractItemView>
+#include <QAction>
+#include <QActionGroup>
+#include <QApplication>
+#include <QCloseEvent>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
+#include <QKeyEvent>
+#include <QInputDialog>
+#include <QFormLayout>
+#include <QLabel>
+#include <QLocale>
+#include <QMessageBox>
+#include <QMenuBar>
+#include <QProcess>
+#include <QMimeDatabase>
+#include <QVBoxLayout>
+#include <QDialogButtonBox>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QStorageInfo>
+#include <QSplitter>
+#include <QStatusBar>
+#include <QTimer>
+#include <QFutureWatcher>
+#include <QtConcurrent>
+#include <QWindow>
+#include <QTreeView>
+
+#include <algorithm>
+#include <QLineEdit>
+
+#include "archivedialog.h"
+#include "checkouts.h"
+#include "devices.h"
+#include "zipdirectory.h"
+#include "aboutdialog.h"
+#include "shortcutsdialog.h"
+#include "guidewindow.h"
+#include "aliasdialog.h"
+#include "folderaliases.h"
+#include "folderpairsdialog.h"
+#include "quickshow.h"
+#include "imageviewer.h"
+#include "archives.h"
+#include "imageconverters.h"
+#include "imageformats.h"
+#include "createfolder.h"
+#include "favoritesdialog.h"
+#include "fileclipboard.h"
+#include "fileops.h"
+#include "filesortproxy.h"
+#include "folderpicker.h"
+#include "operationrunner.h"
+#include "propertiesdialog.h"
+#include "checksumdialog.h"
+#include "openwithdialog.h"
+#include "trashdialog.h"
+#include "selectpattern.h"
+#include "foldertab.h"
+#include "foldertree.h"
+#include "listermanager.h"
+#include "nameformat.h"
+#include "savedsets.h"
+#include "tabsizedialog.h"
+#include "tabcolorsdialog.h"
+#include "folderhistory.h"
+#include "viewerexclusions.h"
+#include "mountwatcher.h"
+#include "drives.h"
+#include "notify.h"
+#include "tabswitcher.h"
+#include "terminal.h"
+#include "textsize.h"
+#include "theme.h"
+#include "renamedialog.h"
+#include "viewerpane.h"
+#include "utilitypanel.h"
+#include "findpanel.h"
+#include "duplicatespanel.h"
+#include "syncpanel.h"
+#include "logpanel.h"
+#include "jobsbar.h"
+#include "jobs.h"
+#include "thumbnails.h"
+#include "collections.h"
+#include "operationlog.h"
+
+void MainWindow::fillColumnsMenu() {
+    m_columnsMenu->clear();
+    FolderTab *tab = activeTab();
+    const ViewFormat format = tab->format();
+    for (int c = 0; c < Columns::count(); ++c) {
+        QAction *a = m_columnsMenu->addAction(Columns::title(Column(c)));
+        a->setCheckable(true);
+        a->setChecked(format.hasColumn(Column(c)));
+        a->setEnabled(Column(c) != Column::Name);
+        connect(a, &QAction::triggered, this, [tab, c](bool on) { tab->setColumnVisible(Column(c), on); });
+    }
+    m_columnsMenu->addSeparator();
+    connect(m_columnsMenu->addAction(tr("Size All Columns to Fit")), &QAction::triggered, tab,
+            &FolderTab::sizeColumnsToFit);
+}
+
+void MainWindow::fillSortMenu() {
+    m_sortMenu->clear();
+    FolderTab *tab = activeTab();
+    const ViewFormat format = tab->format();
+    auto *columns = new QActionGroup(m_sortMenu);
+    for (int c = 0; c < Columns::count(); ++c) {
+        QAction *a = m_sortMenu->addAction(Columns::title(Column(c)));
+        a->setCheckable(true);
+        a->setChecked(format.sortColumn == Column(c));
+        columns->addAction(a);
+        connect(a, &QAction::triggered, this, [tab, c] {
+            tab->sortBy(Column(c), Columns::sortsDescendingFirst(Column(c)));
+        });
+    }
+    m_sortMenu->addSeparator();
+    QAction *reverse = m_sortMenu->addAction(tr("Reverse Order"));
+    reverse->setCheckable(true);
+    reverse->setChecked(format.reverse);
+    connect(reverse, &QAction::triggered, this, [tab](bool on) { tab->sortBy(tab->format().sortColumn, on); });
+
+    m_sortMenu->addSeparator();
+    auto *orders = new QActionGroup(m_sortMenu);
+    const std::pair<ViewFormat::FolderOrder, QString> folderOrders[] = {
+        {ViewFormat::FolderOrder::FoldersFirst, tr("Folders First")},
+        {ViewFormat::FolderOrder::FilesFirst, tr("Files First")},
+        {ViewFormat::FolderOrder::Mixed, tr("Folders and Files Mixed")},
+    };
+    for (const auto &[order, text] : folderOrders) {
+        QAction *a = m_sortMenu->addAction(text);
+        a->setCheckable(true);
+        a->setChecked(format.folderOrder == order);
+        orders->addAction(a);
+        connect(a, &QAction::triggered, this, [tab, order] { tab->setFolderOrder(order); });
+    }
+
+    // These apply to every tab.
+    m_sortMenu->addSeparator();
+    const std::pair<bool TabOptions::*, QString> global[] = {
+        {&TabOptions::foldersAlphabetical, tr("Keep Folders in Name Order")},
+        {&TabOptions::naturalSort, tr("Sort Numbers by Value (2 before 10)")},
+        {&TabOptions::wordSort, tr("Ignore Hyphens and Apostrophes")},
+        {&TabOptions::extensionsSeparately, tr("Sort Names Before Extensions")},
+        {&TabOptions::newAtEnd, tr("Put New Items at the End")},
+    };
+    for (const auto &[field, text] : global) {
+        QAction *a = m_sortMenu->addAction(text);
+        a->setCheckable(true);
+        a->setChecked(m_options.*field);
+        connect(a, &QAction::triggered, this, [this, field](bool on) {
+            TabOptions options = m_options;
+            options.*field = on;
+            setTabOptions(options);
+        });
+    }
+}
+
+void MainWindow::fillTabGroupMenus() {
+    for (QMenu *menu : {m_openGroupMenu, m_addGroupMenu, m_deleteGroupMenu})
+        menu->clear();
+    const QStringList names = m_settings ? SavedSets::tabGroupNames(*m_settings) : QStringList();
+    for (const QString &name : names) {
+        const QString text = QString(name).replace('&', "&&");
+        connect(m_openGroupMenu->addAction(text), &QAction::triggered, this,
+                [this, name] { openTabGroup(SavedSets::loadTabGroup(*m_settings, name), true); });
+        connect(m_addGroupMenu->addAction(text), &QAction::triggered, this,
+                [this, name] { openTabGroup(SavedSets::loadTabGroup(*m_settings, name), false); });
+        connect(m_deleteGroupMenu->addAction(text), &QAction::triggered, this, [this, name] {
+            if (QMessageBox::question(this, tr("Delete Tab Group"), tr("Delete the tab group “%1”?").arg(name)) ==
+                QMessageBox::Yes)
+                SavedSets::removeTabGroup(*m_settings, name);
+        });
+    }
+    for (QMenu *menu : {m_openGroupMenu, m_addGroupMenu, m_deleteGroupMenu})
+        menu->setEnabled(!names.isEmpty());
+}
+
+namespace {
+
+// The menu for `folders` inside `root`, made if need be (LST-31).
+QMenu *folderMenu(QMenu *root, const QStringList &folders) {
+    QMenu *menu = root;
+    for (const QString &folder : folders) {
+        QMenu *found = nullptr;
+        for (QAction *a : menu->actions())
+            if (a->menu() && a->data().toString() == folder)
+                found = a->menu();
+        if (!found) {
+            found = new QMenu(QString(folder).replace('&', "&&"), menu);
+            found->menuAction()->setData(folder);
+            // Folders come before the layouts beside them.
+            QAction *before = nullptr;
+            for (QAction *a : menu->actions())
+                if (!a->menu()) {
+                    before = a;
+                    break;
+                }
+            menu->insertMenu(before, found);
+        }
+        menu = found;
+    }
+    return menu;
+}
+
+void clearMenu(QMenu *menu) {
+    menu->clear();
+    qDeleteAll(menu->findChildren<QMenu *>(Qt::FindDirectChildrenOnly));
+}
+
+} // namespace
+
+void MainWindow::fillLayoutMenus() {
+    for (QMenu *menu : {m_openLayoutMenu, m_deleteLayoutMenu, m_hideLayoutMenu})
+        clearMenu(menu);
+    const QStringList names = m_settings ? SavedSets::layoutNames(*m_settings) : QStringList();
+    int shown = 0;
+    for (const QString &name : names) {
+        const QStringList folders = SavedSets::layoutFolders(name);
+        const QString text = SavedSets::layoutTitle(name).replace('&', "&&");
+        const bool hidden = SavedSets::isLayoutHidden(*m_settings, name);
+        if (!hidden) {
+            ++shown;
+            connect(folderMenu(m_openLayoutMenu, folders)->addAction(text), &QAction::triggered, this, [this, name] {
+                if (m_manager)
+                    m_manager->openLayout(name);
+            });
+        }
+        QAction *show = folderMenu(m_hideLayoutMenu, folders)->addAction(text);
+        show->setCheckable(true);
+        show->setChecked(!hidden);
+        connect(show, &QAction::triggered, this,
+                [this, name](bool on) { SavedSets::setLayoutHidden(*m_settings, name, !on); });
+        connect(folderMenu(m_deleteLayoutMenu, folders)->addAction(text), &QAction::triggered, this, [this, name] {
+            if (QMessageBox::question(this, tr("Delete Layout"), tr("Delete the layout “%1”?").arg(name)) ==
+                QMessageBox::Yes)
+                SavedSets::removeLayout(*m_settings, name);
+        });
+    }
+    m_openLayoutMenu->setEnabled(shown > 0);
+    m_hideLayoutMenu->setEnabled(!names.isEmpty());
+    m_deleteLayoutMenu->setEnabled(!names.isEmpty());
+}
+
+void MainWindow::fillClosedWindowsMenu() {
+    m_closedWindowsMenu->clear();
+    m_closedWindowsMenu->addAction(m_reopenWindow);
+    if (!m_manager || m_manager->closedWindows().isEmpty())
+        return;
+    m_closedWindowsMenu->addSeparator();
+    const QList<ListerState> &closed = m_manager->closedWindows();
+    for (int i = 0; i < closed.size(); ++i) {
+        const QString path = closed.at(i).activePath();
+        QString name = QFileInfo(path).fileName();
+        if (name.isEmpty())
+            name = path;
+        const QString text = tr("%1 (%n tabs)", "", closed.at(i).tabCount()).arg(name.replace('&', "&&"));
+        QAction *a = m_closedWindowsMenu->addAction(text + '\t' + path);
+        connect(a, &QAction::triggered, this, [this, i] { m_manager->reopenClosedWindow(i); });
+    }
+}
+
+void MainWindow::fillClosedTabsMenu() {
+    m_closedMenu->clear();
+    m_closedMenu->addAction(m_reopenTab);
+    if (!m_closedTabs.isEmpty())
+        m_closedMenu->addSeparator();
+    for (int i = 0; i < m_closedTabs.size(); ++i) {
+        const QString &path = m_closedTabs.at(i).tab.path;
+        QString name = QFileInfo(path).fileName();
+        if (name.isEmpty())
+            name = path;
+        QAction *a = m_closedMenu->addAction(name.replace('&', "&&") + '\t' + path);
+        connect(a, &QAction::triggered, this, [this, i] { reopenClosedTab(i); });
+    }
+}
+
+QMenu *MainWindow::treeMenu(int t, const QString &path) {
+    FolderTree *tree = m_trees[t];
+    auto *menu = new QMenu(this);
+    connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+    QAction *open = menu->addAction(tr("Open"));
+    menu->setDefaultAction(open);
+    connect(open, &QAction::triggered, tree, [tree, path] { emit tree->openRequested(path); });
+    connect(menu->addAction(tr("Open in New Tab")), &QAction::triggered, tree,
+            [tree, path] { emit tree->newTabRequested(path); });
+    connect(menu->addAction(tr("Open on Other Side")), &QAction::triggered, tree,
+            [tree, path] { emit tree->otherSideRequested(path); });
+    menu->addSeparator();
+    connect(menu->addAction(tr("Cut")), &QAction::triggered, tree, [tree, path] { emit tree->cutRequested(path); });
+    connect(menu->addAction(tr("Copy")), &QAction::triggered, tree, [tree, path] { emit tree->copyRequested(path); });
+    connect(menu->addAction(tr("Paste Into Folder")), &QAction::triggered, tree,
+            [tree, path] { emit tree->pasteRequested(path); });
+    connect(menu->addAction(tr("Copy Folder Path")), &QAction::triggered, this, [this, path] {
+        FileClipboard::instance()->setText(path);
+        showBriefly(tr("Copied: %1").arg(path));
+    });
+    menu->addSeparator();
+    // TREE-10, with the keys that do it in the tree.
+    connect(menu->addAction(tr("Create Folder…") + QStringLiteral("\tF7")), &QAction::triggered, tree,
+            [tree, path] { emit tree->createFolderRequested(path); });
+    connect(menu->addAction(tr("Rename…") + QStringLiteral("\tF2")), &QAction::triggered, tree,
+            [tree, path] { emit tree->renameRequested(path); });
+    connect(menu->addAction(tr("Move to Trash") + QStringLiteral("\tDelete")), &QAction::triggered, tree,
+            [tree, path] { emit tree->trashRequested(path); });
+    connect(menu->addAction(tr("Delete Permanently") + QStringLiteral("\tShift+Delete")), &QAction::triggered, tree,
+            [tree, path] { emit tree->deleteRequested(path); });
+    menu->addSeparator();
+    connect(menu->addAction(tr("Open in Terminal")), &QAction::triggered, this, [this, path] { openTerminal(path); });
+    connect(menu->addAction(tr("Add to Favourites…")), &QAction::triggered, this, [this, path] { addFavorite(path); });
+    menu->addSeparator();
+    const Devices::Device phone = Devices::Watcher::instance()->deviceFor(path);
+    if (!Drives::ejectableMount(path).isEmpty() || (phone.mounted && phone.path == path))
+        connect(menu->addAction(tr("Eject Drive")), &QAction::triggered, this, [this, path] { ejectDrive(path); });
+    connect(menu->addAction(tr("Collapse All")), &QAction::triggered, tree, &FolderTree::collapseAll);
+    menu->addAction(m_treeOptions);
+    return menu;
+}
+
+void MainWindow::fillAliasMenu() {
+    m_aliasMenu->clear();
+    connect(m_aliasMenu->addAction(tr("Add Alias for This Folder…")), &QAction::triggered, this, &MainWindow::addAlias);
+    connect(m_aliasMenu->addAction(tr("Edit Aliases…")), &QAction::triggered, this, &MainWindow::editAliases);
+    auto add = [this](const FolderAliases::Alias &a) {
+        const QString folder = FolderAliases::expand(a.path);
+        QAction *go = m_aliasMenu->addAction(QStringLiteral("~%1\t%2").arg(a.name, fontMetrics().elidedText(
+            a.path, Qt::ElideMiddle, 300)).replace('&', "&&"));
+        go->setEnabled(QFileInfo(folder).isDir());
+        connect(go, &QAction::triggered, this, [this, folder] { activeTab()->openPath(folder); });
+    };
+    QStringList own;
+    if (!m_options.aliases.isEmpty())
+        m_aliasMenu->addSeparator();
+    for (const FolderAliases::Alias &a : FolderAliases::all())
+        if (m_options.aliases.contains(a)) {
+            add(a);
+            own << a.name;
+        }
+    m_aliasMenu->addSeparator();
+    for (const FolderAliases::Alias &a : FolderAliases::all())
+        if (!own.contains(a.name))
+            add(a);
+}
+
+void MainWindow::addArchiveMenu(QMenu *menu, FolderTab *tab, const QStringList &paths) {
+    QStringList archives;
+    if (!tab->isInArchive())
+        for (const QString &path : paths)
+            if (QFileInfo(path).isFile() && Archives::isArchive(path))
+                archives << path;
+    QMenu *sub = menu->addMenu(tr("Archive"));
+    if (!tab->isInArchive()) {
+        // The type and compression chosen last time, under a free name.
+        ArchiveOptions quick = lastArchiveOptions();
+        const QString extension = Archives::extensionOf(quick.format);
+        quick.name = FileOperation::freeArchiveName(tab->currentPath(), FileOperation::archiveNameFor(paths), extension);
+        quick.eachItem = false;
+        quick.password.clear();
+        // One file, as the menu says.
+        quick.splitBytes = 0;
+        connect(sub->addAction(tr("Add to \"%1\"").arg(quick.name + extension)), &QAction::triggered, this,
+                [this, quick] { createArchive(&quick); });
+        sub->addAction(m_createArchive);
+        connect(sub->addAction(tr("Archive and Email")), &QAction::triggered, this, [this] { archiveAndEmail(); });
+    }
+    // ARC-06: the comment of the zip chosen, or the one being shown.
+    QString zip;
+    QString shown;
+    if (tab->isInArchive() && Archives::split(tab->currentPath(), &shown))
+        zip = shown;
+    else if (archives.size() == 1)
+        zip = archives.first();
+    if (!zip.isEmpty() && !Archives::isFirstPart(zip) &&
+        QMimeDatabase().mimeTypeForFile(zip).name() == QLatin1String("application/zip")) {
+        if (!sub->isEmpty())
+            sub->addSeparator();
+        connect(sub->addAction(tr("Zip Comment…")), &QAction::triggered, this, [this, zip] { editZipComment(zip); });
+    }
+    // Inside an archive, the chosen items come out; outside, the chosen
+    // archives do.
+    if (!archives.isEmpty() || tab->isInArchive()) {
+        if (!sub->isEmpty())
+            sub->addSeparator();
+        connect(sub->addAction(tr("Extract Here")), &QAction::triggered, this,
+                [this] { extractSelection(ExtractTo::Here); });
+        if (!tab->isInArchive()) {
+            const QString text = archives.size() == 1
+                                     ? tr("Extract to \"%1/\"").arg(FileOperation::folderNameFor(archives.first()))
+                                     : tr("Extract Each to a Folder of Its Own");
+            connect(sub->addAction(text), &QAction::triggered, this,
+                    [this] { extractSelection(ExtractTo::NewFolder); });
+        }
+        connect(sub->addAction(tr("Extract To…")), &QAction::triggered, this,
+                [this] { extractSelection(ExtractTo::Chosen); });
+        if (partnerTab())
+            connect(sub->addAction(tr("Extract to Other Side")), &QAction::triggered, this,
+                    [this] { extractSelection(ExtractTo::OtherSide); });
+    }
+}
+
+QMenu *MainWindow::contextMenu(bool onItems) {
+    FolderTab *tab = activeTab();
+    // The menu bar's own actions, which show their keys, wherever they act
+    // on the tab that was clicked.
+    auto *menu = new QMenu(this);
+    connect(menu, &QMenu::aboutToHide, menu, &QObject::deleteLater);
+    updateChrome();
+
+    if (!onItems) {
+        menu->addAction(m_createFolder);
+        menu->addMenu(m_newFileMenu);
+        menu->addSeparator();
+        menu->addAction(m_paste);
+        menu->addMenu(m_pasteLinkMenu);
+        const QString folder = tab->currentPath();
+        connect(menu->addAction(tr("Copy Folder Path")), &QAction::triggered, this, [this, folder] {
+            FileClipboard::instance()->setText(folder);
+            showBriefly(tr("Copied: %1").arg(folder));
+        });
+        menu->addAction(m_openTerminal);
+        menu->addSeparator();
+        menu->addAction(m_selectAll);
+        menu->addAction(m_selectMatching);
+        menu->addSeparator();
+        menu->addMenu(m_modeMenu);
+        menu->addMenu(m_sortMenu);
+        menu->addMenu(m_columnsMenu);
+        menu->addSeparator();
+        menu->addAction(m_filterBar);
+        menu->addAction(m_showHidden);
+        menu->addAction(m_addUpFolders);
+        menu->addSeparator();
+        menu->addAction(m_addFavorite);
+        connect(menu->addAction(tr("Folder Properties")), &QAction::triggered, this,
+                [this, folder] { showProperties({folder}); });
+        return menu;
+    }
+
+    const QStringList paths = tab->selectedPaths();
+    const bool one = paths.size() == 1;
+    const bool folder = one && QFileInfo(paths.first()).isDir();
+    QPointer<FolderTab> guard = tab;
+    // FCMD-19: the applications for every selected file, default first.
+    auto addOpenWith = [this, menu, tab, paths] {
+        // Inside an archive the files aren't on the drive yet: they're taken
+        // out first, as Enter does.
+        const bool inArchive = tab->isInArchive();
+        if (inArchive ? tab->selectedFilePaths().size() != paths.size()
+                      : !std::all_of(paths.cbegin(), paths.cend(), [](const QString &p) { return QFileInfo(p).isFile(); }))
+            return;
+        QPointer<FolderTab> guard = tab;
+        QMenu *with = menu->addMenu(tr("Open With"));
+        const QList<Applications::App> apps = Applications::forFiles(paths);
+        const QStringList labels = Applications::labels(apps);
+        for (int i = 0; i < apps.size() && i < 15; ++i) {
+            const Applications::App app = apps.at(i);
+            QString name = labels.at(i);
+            name.replace('&', "&&");
+            QAction *a = with->addAction(QIcon::fromTheme(app.icon), i == 0 ? tr("%1 (default)").arg(name) : name);
+            connect(a, &QAction::triggered, this, [this, app, paths, inArchive, guard] {
+                if (!inArchive)
+                    openWith(app, paths);
+                else if (guard)
+                    openFromArchive(guard, paths, app);
+            });
+        }
+        if (!apps.isEmpty())
+            with->addSeparator();
+        with->addAction(m_openWith);
+    };
+    if (!one) {
+        QAction *open = menu->addAction(tr("Open"));
+        connect(open, &QAction::triggered, this, [this, guard] {
+            if (guard)
+                openSelection(guard);
+        });
+        menu->setDefaultAction(open);
+        addOpenWith();
+        menu->addSeparator();
+    }
+    if (one) {
+        const QString path = paths.first();
+        QAction *open = menu->addAction(tr("Open"));
+        connect(open, &QAction::triggered, this, [guard, path] {
+            if (guard)
+                guard->openName(QFileInfo(path).fileName());
+        });
+        // Double-clicking does the same, so it stands out.
+        menu->setDefaultAction(open);
+        addOpenWith();
+        if (folder) {
+            menu->addAction(m_openInNewTab);
+            menu->addAction(m_openInOtherSide);
+            connect(menu->addAction(tr("Open in Terminal")), &QAction::triggered, this, [this, path] { openTerminal(path); });
+        }
+        menu->addSeparator();
+    }
+    menu->addAction(m_cut);
+    menu->addAction(m_copy);
+    if (folder) {
+        const QString path = paths.first();
+        connect(menu->addAction(tr("Paste Into Folder")), &QAction::triggered, this, [this, path] { pasteFiles(path); });
+    }
+    menu->addMenu(m_copyNamesMenu);
+    if (!activeTab()->isInArchive())
+        menu->addMenu(m_addToCollectionMenu);
+    menu->addSeparator();
+    // F5 and F6 copy from the source side, which a lock can make the other
+    // one; here it is always what was clicked.
+    auto transfer = [this, menu, guard](const QString &text, QAction *shown, auto slot) {
+        QAction *a = shown && guard == sourceTab() ? shown : menu->addAction(text);
+        if (a == shown)
+            menu->addAction(a);
+        else
+            connect(a, &QAction::triggered, this, [guard, slot] {
+                if (guard)
+                    slot(guard.data());
+            });
+    };
+    if (partnerTab()) {
+        transfer(tr("Copy to Other Side"), m_copyToOther, [this](FolderTab *t) { copySelection(false, {}, t); });
+        transfer(tr("Move to Other Side"), m_moveToOther, [this](FolderTab *t) { copySelection(true, {}, t); });
+    }
+    transfer(tr("Copy To…"), m_copyTo, [this](FolderTab *t) { copySelectionTo(false, t); });
+    transfer(tr("Move To…"), m_moveTo, [this](FolderTab *t) { copySelectionTo(true, t); });
+    menu->addAction(m_duplicate);
+    addArchiveMenu(menu, tab, paths);
+    // Files as they are; folders go through Archive and Email.
+    if (!tab->isInArchive() && std::all_of(paths.cbegin(), paths.cend(), [](const QString &p) { return QFileInfo(p).isFile(); }))
+        connect(menu->addAction(tr("Send by Email")), &QAction::triggered, this, [this] { emailSelection(); });
+    menu->addSeparator();
+    menu->addAction(one ? m_rename : m_renameSeveral);
+    menu->addAction(m_trash);
+    menu->addAction(m_deleteForever);
+    if (one) {
+        menu->addSeparator();
+        const QString path = paths.first();
+        connect(menu->addAction(tr("Add to Favourites…")), &QAction::triggered, this, [this, path] { addFavorite(path); });
+    }
+    menu->addSeparator();
+    if (!tab->isInArchive() && std::any_of(paths.cbegin(), paths.cend(), [](const QString &p) { return QFileInfo(p).isFile(); }))
+        menu->addAction(m_checksums);
+    connect(menu->addAction(m_properties->text()), &QAction::triggered, this, [this, paths] { showProperties(paths); });
+    return menu;
+}

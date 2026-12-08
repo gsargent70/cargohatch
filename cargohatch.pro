@@ -124,6 +124,8 @@ SOURCES += \
     src/mainwindow_actions.cpp \
     src/mainwindow_files.cpp \
     src/mainwindow_panels.cpp \
+    src/mainwindow_menus.cpp \
+    src/mainwindow_drives.cpp \
     src/savedsets.cpp \
     src/tabbar.cpp \
     src/taboptions.cpp \
