@@ -1082,7 +1082,7 @@ The tests only see made-up `gio` output, so these matter most.
 - [X] A video in the viewer pane shows its first picture, then plays with
       sound. Offscreen grabs can't see video, so this is only checked by hand.
 - [X] A PDF shows its first page in the pane (with `poppler` installed).
-- [ ] RAW files from your own camera show in the pane, in QuickShow and in
+- [x] RAW files from your own camera show in the pane, in QuickShow and in
       the image viewer.
       2026-12-05 (automated, test desktop): nine sample files from
       public RAW samples (Canon CR2 and CR3, Nikon NEF, Sony ARW,
@@ -1090,6 +1090,7 @@ The tests only see made-up `gio` output, so these matter most.
       all showed in the viewer pane, QuickShow and the image viewer, the
       right way up, at the camera's size, stepping through in order.
       Your own camera is still worth a look.
+      2026-12-07 (by hand): passed.
 - [X] The image viewer (Shift+Space) full screen on your monitor: fit, zoom,
       next and previous, and back out with Esc.
 - [x] Space for QuickShow and Space again to close it, quickly and many
