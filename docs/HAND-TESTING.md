@@ -20,12 +20,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### FCMD-24, COPY-24: the log names things; unfinished copies (v0.9.11)
 
-- [ ] Copy a folder to the other side, move a file, delete one to the
+- [x] Copy a folder to the other side, move a file, delete one to the
       trash and rename one, then **Edit → Operations Log**: each line
       names what was done and where ("Copy project to out", "Move
       notes.txt to Backup", "Move old.txt to the trash", "Rename a to
       b"). Lines from before the update keep their old titles. The Undo
       button still says "Undo Copy" and so on.
+      2026-12-07 (by hand, 0.9.11): the log works as described.
 - [ ] On a USB stick (FAT or exFAT, as most are), start copying a big
       file to it, and pull it out half way (don't eject). Plug it back
       in: CargoHatch asks about the unfinished copy, naming it, its size
