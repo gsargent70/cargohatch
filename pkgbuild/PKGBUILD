@@ -1,5 +1,5 @@
 pkgname=cargohatch
-pkgver=0.9.10
+pkgver=0.9.11
 pkgrel=1
 pkgdesc='A power-user file manager for Linux'
 arch=('x86_64' 'aarch64')

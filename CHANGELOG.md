@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.11 (2026-12-07)
+
+A clearer operations log, and tidying up after a drive goes away. No new
+dependencies.
+
+- Each line of the operations log (Edit → Operations Log) says what was
+  done and where: "Copy project to out", "Move notes.txt to the trash",
+  "Rename a to b". The Undo and Redo buttons keep their short titles
+  (FCMD-24).
+- When a USB stick or share is pulled out part way through a copy or a
+  change to an archive, CargoHatch notices the unfinished file it left
+  behind once the drive is back (or the next time it starts), and asks
+  whether to remove it or keep it (COPY-24).
+
 ## 0.9.10 (2026-12-06)
 
 Open With inside archives. No new dependencies.

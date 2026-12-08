@@ -18,7 +18,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
-### FCMD-24, COPY-24: the log names things; unfinished copies (unreleased)
+### FCMD-24, COPY-24: the log names things; unfinished copies (v0.9.11)
 
 - [ ] Copy a folder to the other side, move a file, delete one to the
       trash and rename one, then **Edit → Operations Log**: each line
