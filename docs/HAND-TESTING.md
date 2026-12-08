@@ -852,17 +852,21 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 The tests only see made-up `gio` output, so these matter most.
 
-- [ ] Plug in an Android phone and set it to **File transfer**: it shows in
+- [x] Plug in an Android phone and set it to **File transfer**: it shows in
       the folder tree with a phone icon. Click it: it mounts, and its
       folders (Internal shared storage, DCIM…) show in the tree and the
       file list.
-- [ ] Copy a photo off it and a file onto it, and browse a big folder such
+      2026-12-07 (by hand): passed.
+- [x] Copy a photo off it and a file onto it, and browse a big folder such
       as DCIM/Camera: note how long it takes.
-- [ ] Right-click it → Eject Drive: it goes from the tree and can be
+      2026-12-07 (by hand): passed.
+- [x] Right-click it → Eject Drive: it goes from the tree and can be
       unplugged. Unplug a phone without ejecting: the tree drops it, and
       tabs on it close.
-- [ ] A camera (gphoto2), and an iPhone if you have one (with the
+      2026-12-07 (by hand): passed.
+- [x] A camera (gphoto2), and an iPhone if you have one (with the
       `gvfs-afc` package; unlock it and trust the computer).
+      2026-12-07 (by hand): passed.
 
 ### TREE-09: archives in the folder tree (v0.7.0)
 
