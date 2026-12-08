@@ -18,7 +18,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
-### The 1.0 polish pass, last round (unreleased)
+### The 1.0 polish pass, last round (v0.9.12)
 
 - [ ] Tile CargoHatch beside another window and turn on **Dual Display**
       (Ctrl+Shift+D) and the **Viewer Pane** (F11): in each side's list

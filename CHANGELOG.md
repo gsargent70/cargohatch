@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.12 (2026-12-08)
+
+Narrow windows, tidied in the last round of the 1.0 polish pass. No new
+dependencies.
+
+- When a file list is too narrow for all its columns (two sides and the
+  viewer pane in a tiled window, say), the Name column narrows, down to
+  about 12 letters, so Size, Type and Modified stay in view. It goes back
+  to the width you gave it when there's room again, and that width is the
+  one saved.
+- A side's only tab shortens its name to fit, rather than showing scroll
+  arrows to reach one tab. With two or more tabs, tab sizes work as before.
+
 ## 0.9.11 (2026-12-07)
 
 A clearer operations log, and tidying up after a drive goes away. No new
