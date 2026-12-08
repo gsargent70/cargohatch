@@ -124,7 +124,14 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     connect(header, &QHeaderView::sectionClicked, this, [this](int section) { sortByHeading(Column(section)); });
     connect(header, &QWidget::customContextMenuRequested, this, &FolderTab::showHeaderMenu);
     connect(header, &QHeaderView::sectionMoved, this, &FolderTab::formatChanged);
-    connect(header, &QHeaderView::sectionResized, this, &FolderTab::formatChanged);
+    connect(header, &QHeaderView::sectionResized, this, [this](int section, int, int size) {
+        if (m_fittingName)
+            return; // only the shown width changed, not the one set
+        if (section == int(Column::Name))
+            m_nameWidth = size;
+        fitNameColumn();
+        emit formatChanged();
+    });
 
     // The icon, list, thumbnail and tile modes share the items and the
     // selection, so switching keeps what is selected.
@@ -995,6 +1002,8 @@ void FolderTab::retryRead() {
 }
 
 bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == m_details->viewport() && event->type() == QEvent::Resize)
+        fitNameColumn();
     if (watched == m_views && event->type() == QEvent::Resize) {
         if (!m_readError->isHidden())
             placeReadError();

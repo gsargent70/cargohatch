@@ -33,8 +33,10 @@ struct TabSizing {
     // A horizontal tab's width, given the width its name wants and the
     // widest any tab wants.
     int width(int wanted, int widest) const;
-    // How far that tab may shrink to fit.
-    int shrunk(int width) const;
+    // How far that tab may shrink to fit. A lone tab, with no set minimum,
+    // shrinks as far as kSmallest, shortening its name, rather than leave
+    // the bar scrolling to show one tab.
+    int shrunk(int width, bool lone = false) const;
     // A vertical tab's width, given the width its name wants.
     int verticalTabWidth(int wanted) const;
 

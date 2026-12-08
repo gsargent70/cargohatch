@@ -319,8 +319,10 @@ Cancel puts them back as they were.
     these limits.
   - **Shrink tabs to fit before scrolling**: when there isn't room for
     every tab, they get narrower first, down to the narrowest size allowed.
-    The bar only scrolls after that. Turn this off and the bar scrolls as
-    soon as the tabs don't fit.
+    The bar only scrolls after that. With no narrowest size set, a side's
+    only tab shortens its name as far as it needs to, so the bar never
+    scrolls to show one tab. Turn this off and the bar scrolls as soon as
+    the tabs don't fit.
 - For tabs down the side, every tab is as wide as the widest name, up to
   240 pixels, or all one **Width**. You can also drag the edge between the
   tabs and the files to set the width, which changes it in every window.
@@ -863,7 +865,10 @@ and **Method** (such as Deflate, or AES-256 Deflate for a protected file).
 Zips give all four; archives read through 7-Zip give what it reports. Drag
 a column's heading to move it,
 drag its edge to size it, or use **Size All Columns to Fit**. Right-click a
-heading for the same choices.
+heading for the same choices. When a list is too narrow for all its
+columns (two sides and the viewer pane in a small window, say), the Name
+column narrows, down to about 12 letters, so the others stay in view; it
+goes back to the width you gave it when there's room again.
 
 ### Sorting
 

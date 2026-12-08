@@ -110,10 +110,12 @@ int TabSizing::width(int wanted, int widest) const {
     return w;
 }
 
-int TabSizing::shrunk(int width) const {
+int TabSizing::shrunk(int width, bool lone) const {
     if (!shrinkToFit)
         return width;
-    return qMin(width, minOn && !(sameSize && fixed) ? minWidth : kShrinkFloor);
+    if (minOn && !(sameSize && fixed))
+        return qMin(width, minWidth);
+    return qMin(width, lone ? kSmallest : kShrinkFloor);
 }
 
 int TabSizing::verticalTabWidth(int wanted) const {
@@ -268,7 +270,7 @@ QSize FolderTabBar::minimumTabSizeHint(int index) const {
     const QSize full = tabSizeHint(index);
     if (isVertical())
         return full;
-    return QSize(m_sizing.shrunk(full.width()), full.height());
+    return QSize(m_sizing.shrunk(full.width(), count() == 1), full.height());
 }
 
 void FolderTabBar::changeEvent(QEvent *event) {

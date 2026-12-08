@@ -390,6 +390,10 @@ private:
     RenameDelegate *m_plainDelegate;
     RenameDelegate *m_detailsDelegate;
     ViewFormat m_format;
+    // The Name column's width as set (by hand or by the format), which a
+    // narrow list may show narrower for now (fitNameColumn); -1 until set.
+    int m_nameWidth = -1;
+    bool m_fittingName = false;
     Breadcrumb *m_breadcrumb;
     QToolButton *m_back;
     QToolButton *m_forward;
@@ -424,6 +428,10 @@ private:
     QString m_emptyNoteText;
     void updateEmptyNote();
     void placeEmptyNote();
+    // When the columns are wider than the list, the Name column gives way
+    // (down to about 12 characters) so the others stay in view; it takes
+    // back its set width when there's room again.
+    void fitNameColumn();
     bool m_renamePending = false;
     bool m_openPending = false;
     // FCMD-02: the new item whose name is being typed, to open once it's

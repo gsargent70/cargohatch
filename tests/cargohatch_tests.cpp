@@ -1755,6 +1755,7 @@ private slots:
         QCOMPARE(s.width(400, 400), 220);
         QCOMPARE(s.shrunk(200), TabSizing::kShrinkFloor);
         QCOMPARE(s.shrunk(90), 90);
+        QCOMPARE(s.shrunk(200, true), TabSizing::kSmallest); // a lone tab
         QCOMPARE(s.verticalTabWidth(500), TabSizing::kMaxVerticalWidth);
 
         s.sameSize = true;
@@ -1773,8 +1774,10 @@ private slots:
         s.minWidth = 90;
         QCOMPARE(s.width(40, 0), 90);
         QCOMPARE(s.shrunk(220), 90);
+        QCOMPARE(s.shrunk(220, true), 90); // a set minimum holds for a lone tab too
         s.shrinkToFit = false;
         QCOMPARE(s.shrunk(220), 220);
+        QCOMPARE(s.shrunk(220, true), 220);
 
         s.verticalFixed = true;
         s.verticalWidth = 150;
@@ -2448,6 +2451,29 @@ private slots:
         answer(true, &said);
         w.ejectMount(drive, "/dev/sdz1", "STICK");
         QTRY_COMPARE(fake.calls, 1);
+    }
+
+    void aLoneTabShortensItsNameRatherThanScroll()
+    {
+        QTemporaryDir dir;
+        const QString name = "a folder with a name long enough to be cut short";
+        QDir(dir.path()).mkdir(name);
+        FileDisplay display;
+        display.addTab(dir.path() + "/" + name);
+        display.resize(400, 300);
+        display.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&display));
+        FolderTabBar *bar = display.tabBar();
+        // As squeezed by a narrow side with its Source label.
+        bar->setMaximumWidth(100);
+        // The one tab fits in the bar whole, so there's nothing to scroll to.
+        QTRY_VERIFY(bar->tabRect(0).width() < TabSizing::kShrinkFloor);
+        QVERIFY(bar->rect().contains(bar->tabRect(0)));
+        QVERIFY(bar->tabRect(0).width() >= TabSizing::kSmallest);
+
+        // With a second tab, both keep the usual floor.
+        display.addTab(dir.path() + "/" + name);
+        QTRY_VERIFY(bar->tabRect(0).width() >= TabSizing::kShrinkFloor);
     }
 
     void tabSizesShowAsTheyChange()
@@ -3713,6 +3739,44 @@ private slots:
         QCOMPARE(now.columns.at(1).width, 77);
         QCOMPARE(now.columns.at(2).column, Column::Size);
         QVERIFY(header->isSectionHidden(int(Column::Extension)));
+    }
+
+    void theNameColumnGivesWayInANarrowList()
+    {
+        QTemporaryDir dir;
+        QFile(dir.path() + "/notes.txt").open(QIODevice::WriteOnly);
+        FolderTab tab(dir.path());
+        ViewFormat f;
+        f.columns = {{Column::Name, 320}, {Column::Size, 90}, {Column::Type, 160}, {Column::Modified, 150}};
+        tab.setFormat(f);
+        tab.resize(1000, 400);
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        QHeaderView *header = tab.detailsView()->header();
+        QTRY_COMPARE(header->sectionSize(int(Column::Name)), 320);
+
+        // Narrow: Name shrinks so the other columns stay in view, but the
+        // width saved with the format is still the one that was set.
+        tab.resize(560, 400);
+        const int room = tab.detailsView()->viewport()->width();
+        QTRY_VERIFY(header->sectionSize(int(Column::Name)) < 320);
+        QVERIFY(header->length() <= room);
+        QCOMPARE(tab.format().columns.at(0).width, 320);
+
+        // Very narrow: it stops at about 12 characters.
+        tab.resize(250, 400);
+        QTRY_VERIFY(header->sectionSize(int(Column::Name)) < 200);
+        QVERIFY(header->sectionSize(int(Column::Name)) >= tab.detailsView()->fontMetrics().averageCharWidth() * 12);
+
+        // A width set by hand while narrow is the one kept.
+        header->resizeSection(int(Column::Name), 150);
+        QCOMPARE(tab.format().columns.at(0).width, 150);
+
+        // Room again: back to the width set.
+        tab.resize(1000, 400);
+        QTRY_COMPARE(header->sectionSize(int(Column::Name)), 150);
+        tab.setFormat(f);
+        QTRY_COMPARE(header->sectionSize(int(Column::Name)), 320);
     }
 
     void viewModesShareTheSelection()

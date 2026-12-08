@@ -61,8 +61,10 @@ ViewFormat FolderTab::format() const {
     format.columns.clear();
     for (int visual = 0; visual < header->count(); ++visual) {
         const int logical = header->logicalIndex(visual);
-        if (!header->isSectionHidden(logical))
-            format.columns << ViewFormat::ColumnState{Column(logical), header->sectionSize(logical)};
+        if (header->isSectionHidden(logical))
+            continue;
+        const bool name = logical == int(Column::Name) && m_nameWidth >= 0;
+        format.columns << ViewFormat::ColumnState{Column(logical), name ? m_nameWidth : header->sectionSize(logical)};
     }
     if (format.columns.isEmpty())
         format.columns = m_format.columns;
@@ -79,6 +81,11 @@ void FolderTab::setFormat(const ViewFormat &format) {
         header->moveSection(header->visualIndex(logical), i);
         header->resizeSection(logical, format.columns.at(i).width);
     }
+    m_nameWidth = -1;
+    for (const ViewFormat::ColumnState &c : format.columns)
+        if (c.column == Column::Name)
+            m_nameWidth = c.width;
+    fitNameColumn();
     m_proxy->setFolderOrder(format.folderOrder);
     sortBy(format.sortColumn, format.reverse);
     applyMode();
@@ -104,9 +111,14 @@ void FolderTab::applyTextSize() {
     m_icons->setFont(font);
     m_details->setIconSize(QSize(TextSize::iconSize(), TextSize::iconSize()));
     QHeaderView *header = m_details->header();
+    const int nameWidth = m_nameWidth >= 0 ? qRound(m_nameWidth * ratio) : -1;
     for (int c = 0; c < header->count(); ++c)
         if (!header->isSectionHidden(c))
             header->resizeSection(c, qRound(header->sectionSize(c) * ratio));
+    if (nameWidth >= 0) {
+        m_nameWidth = nameWidth;
+        fitNameColumn();
+    }
     applyMode();
 }
 
@@ -191,6 +203,7 @@ void FolderTab::setColumnVisible(Column column, bool visible) {
     if (visible && header->isSectionHidden(int(column)) && header->sectionSize(int(column)) < 20)
         header->resizeSection(int(column), Columns::defaultWidth(column));
     header->setSectionHidden(int(column), !visible);
+    fitNameColumn();
     m_format = format();
     emit formatChanged();
 }
@@ -889,4 +902,23 @@ void FolderTab::applyQuickFilter(const QuickFilter &filter) {
         focusName(nameAt(0));
     else if (fileView()->currentIndex().isValid())
         fileView()->scrollTo(fileView()->currentIndex());
+}
+
+void FolderTab::fitNameColumn() {
+    QHeaderView *header = m_details->header();
+    const int name = int(Column::Name);
+    const int room = m_details->viewport()->width();
+    if (m_nameWidth < 0 || header->isSectionHidden(name) || room <= 0)
+        return;
+    int others = 0;
+    for (int c = 0; c < header->count(); ++c)
+        if (c != name && !header->isSectionHidden(c))
+            others += header->sectionSize(c);
+    const int floor = m_details->fontMetrics().averageCharWidth() * 12 + m_details->iconSize().width() + 12;
+    const int width = qMin(m_nameWidth, qMax(room - others, floor));
+    if (header->sectionSize(name) == width)
+        return;
+    m_fittingName = true;
+    header->resizeSection(name, width);
+    m_fittingName = false;
 }
