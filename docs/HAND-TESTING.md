@@ -184,12 +184,13 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       2026-12-05 (automated, test desktop): a local Samba share: the login window,
       a wrong password said "That didn't work…" and asked again, the right
       one opened it. Not a NAS, so worth a try on yours.
-- [ ] Ctrl+L, type `sftp://you@another-computer/`: a server not seen before
+- [x] Ctrl+L, type `sftp://you@another-computer/`: a server not seen before
       asks whether to trust it; then its files show.
       2026-12-05 (automated, test desktop): typing an sftp:// address in the location
       bar did nothing (it was taken for a folder); fixed, and it then
       connected. A server on this computer can't show the trust question:
       gvfs skips host checks for local addresses. Needs another computer.
+      2026-12-07 (by hand): passed.
       2026-12-05 (automated, test desktop): gvfs tells ssh to skip the
       check for local addresses, so the question can't come up without
       another computer; a stand-in for gio asking it as gio does
