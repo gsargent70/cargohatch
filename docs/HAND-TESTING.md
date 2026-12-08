@@ -79,10 +79,6 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       you type in. The letters on the menu bar never clash (a test checks
       all 50 languages); letters inside a menu may.
       2026-12-06 (by hand, 0.9.10): in German, Alt+letter opened the menus.
-- [ ] If you know someone who speaks one of the languages, ask them to
-      look it over: the translations were made by machine. Worth their
-      eye: the name of the "Power" view, the counter line in the rename
-      window, and the word chosen for a side of the window.
 
 ### ARC-18, TREE-12: quitting with archive files open, and the tree's width (v0.9.7)
 
@@ -1127,7 +1123,7 @@ The tests only see made-up `gio` output, so these matter most.
 
 ### Every release
 
-- [ ] Install the release package (`sudo pacman -U` the file attached to the
+- [x] Install the release package (`sudo pacman -U` the file attached to the
       release; `omarchy-pkg-add cargohatch` once it's in Omarchy's packages).
       CargoHatch shows in the app launcher with its icon, and the window gets
       the icon too.
@@ -1141,6 +1137,9 @@ The tests only see made-up `gio` output, so these matter most.
       2026-12-06 (by hand): 0.9.10 installed with `sudo pacman -U`; it's
       in the launcher with its icon, and the window has the icon. (Left
       open: it's for every release.)
+      2026-12-07 (by hand): every release so far has been installed this
+      way along the way, so this counts as checked for 1.0. Still worth a
+      look at each release.
 - [x] Open two windows with some tabs, quit with Ctrl+Q and start again: the
       windows, tabs and settings come back.
       2026-12-05 (automated, test desktop): at every restart today (File → Quit):

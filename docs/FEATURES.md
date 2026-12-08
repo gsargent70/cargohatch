@@ -545,7 +545,7 @@ Agreed 2026-12-02. Version 1.0 means CargoHatch is safe and complete enough to b
 
 **Good to have**
 
-- [x] LOOK-06 (translations, following the language Omarchy is set to, as its own apps do): done, in all 50 of its languages.
+- [x] LOOK-06 (translations, following the language Omarchy is set to, as its own apps do): done, in all 50 of its languages The translations are machine-made; a native speakers' review was taken off the hand checks on 2026-12-07, as none is at hand.
 - [ ] The Omarchy package published (omarchy-pkgs PR #3789), so 1.0 installs with `omarchy-pkg-add cargohatch`.
 
 **Not needed for 1.0**: customisation (CUST), scripting (SCR), metadata and tags, FTP, admin mode (LST-22), viewer plugins (VWR-21, VWR-22) and the other distributions (CFG-18, CFG-19).
