@@ -603,7 +603,7 @@ bool MainWindow::newFile(const QString &templateFile) {
         tab->showError(tr("%1 couldn't be made: %2").arg(name, error));
         return false;
     }
-    OperationLog::instance()->record(tr("New File"), {LoggedStep::created(path)});
+    OperationLog::instance()->record(tr("New File"), {LoggedStep::created(path)}, {}, false, tr("New file %1").arg(name));
     tab->selectNew({name}, true, true);
     return true;
 }
@@ -1248,7 +1248,10 @@ void MainWindow::createFolder(const QString &where) {
     QList<LoggedStep> made;
     for (const QString &path : result.created)
         made << LoggedStep::created(setup.base == "/" ? '/' + path : setup.base + '/' + path);
-    OperationLog::instance()->record(made.size() > 1 ? tr("New Folders") : tr("New Folder"), made);
+    OperationLog::instance()->record(
+        made.size() > 1 ? tr("New Folders") : tr("New Folder"), made, {}, false,
+        made.size() > 1 ? tr("%n new folders in %1", "", int(made.size())).arg(OperationLog::nameOf(setup.base))
+                        : tr("New folder %1").arg(OperationLog::nameOf(made.first().to)));
     const QString first = setup.base == "/" ? '/' + result.created.first() : setup.base + '/' + result.created.first();
     switch (dialog.then()) {
     case CreateFolder::Then::Open:
@@ -1316,7 +1319,8 @@ bool MainWindow::renameFolder(const QString &path, const QString *given) {
         return false;
     }
     // Undo takes it back, as for renames in the list.
-    OperationLog::instance()->record(tr("Rename"), {LoggedStep::renamed(parent, {qMakePair(oldName, newName)})});
+    OperationLog::instance()->record(tr("Rename"), {LoggedStep::renamed(parent, {qMakePair(oldName, newName)})}, {},
+                                     false, tr("Rename %1 to %2").arg(oldName, newName));
     followRename(path, (parent == QLatin1String("/") ? QString() : parent) + '/' + newName);
     return true;
 }

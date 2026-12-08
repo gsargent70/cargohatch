@@ -83,7 +83,8 @@ void LogPanel::fill() {
     const QList<LoggedOperation> &entries = log->entries();
     QList<QTreeWidgetItem *> rows;
     for (auto it = entries.crbegin(); it != entries.crend(); ++it) {
-        auto *row = new QTreeWidgetItem({QLocale().toString(it->when, QLocale::ShortFormat), it->title, result(*it)});
+        auto *row = new QTreeWidgetItem({QLocale().toString(it->when, QLocale::ShortFormat),
+                                         it->what.isEmpty() ? it->title : it->what, result(*it)});
         for (const LoggedStep &step : it->steps)
             new QTreeWidgetItem(row, {QString(), step.text()});
         for (const QString &problem : it->problems)

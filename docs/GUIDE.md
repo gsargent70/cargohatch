@@ -1357,6 +1357,14 @@ says what went wrong: **Try Again** once it's sorted out, **Skip** it,
 asking, or **Stop**. Whatever was skipped is listed at the end, where
 **Copy the List** puts the list on the clipboard.
 
+A file being copied is written beside its new place under a temporary name
+(such as `photos.zip.Ab12Cd`) and given its real name once it's whole. If a
+USB stick is pulled out or a share drops part way, that unfinished copy
+can't be cleared away, and is still there when the drive comes back. So
+when a drive is plugged back in (or a phone or share reconnects, or
+CargoHatch next starts), CargoHatch looks for what was left and asks:
+**Remove** it, or **Keep** it. It never asks about the same one twice.
+
 ### Drag and drop
 
 Drag files to the other side, to a tab (hold them over it to switch to it),
@@ -1552,8 +1560,9 @@ What came back is picked out in any tab showing its folder, and anything
 that couldn't is said in the status bar.
 
 **Edit → Operations Log** opens the Log page of the utility panel: every
-operation, newest first, with when it ran, how it went, and each step it
-took (open it with the arrow), with **Undo**, **Redo** and **Clear the
+operation, newest first, with when it ran, what it was done to ("Copy
+photos to Backup", "Delete notes.txt"), how it went, and each step it took
+(open it with the arrow), with **Undo**, **Redo** and **Clear the
 Log**. The log is kept between runs in `~/.local/state/cargohatch/`, but
 only what was done since CargoHatch started can be undone, as the files may
 have changed since. **Preferences → Favourites and history → File

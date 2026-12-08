@@ -48,6 +48,9 @@ struct LoggedOperation {
     QDateTime when;
     // "Copy of 3 Items", fit to follow "Undo ".
     QString title;
+    // IDEA-33: what it was done to, for the log: "Copy project to out".
+    // Empty in entries from before, which show the title.
+    QString what;
     QList<LoggedStep> steps;
     QStringList problems;
     bool stopped = false;
@@ -66,6 +69,9 @@ class OperationLog : public QObject {
 
 public:
     static OperationLog *instance();
+    // How an item is named in the log's lines (IDEA-33): its name, or the
+    // folder's path for one without, such as "/".
+    static QString nameOf(const QString &path);
     // For tests: the file it's kept in; read again from there.
     static void setFile(const QString &path);
     static QString file();
@@ -80,7 +86,7 @@ public:
     // Notes an operation; nothing is noted without steps or problems. A new
     // one can't be redone past, so what was undone can't be redone after it.
     void record(const QString &title, const QList<LoggedStep> &steps, const QStringList &problems = {},
-                bool stopped = false);
+                bool stopped = false, const QString &what = {});
     const QList<LoggedOperation> &entries() const { return m_entries; }
     void clear();
 

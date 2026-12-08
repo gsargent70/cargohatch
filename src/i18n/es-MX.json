@@ -1922,5 +1922,61 @@
  "Stored": "Sin comprimir",
  "Method %1": "Método %1",
  "A zip's comment can be up to 65,535 bytes long.": "El comentario de un zip puede tener hasta 65 535 bytes.",
- "Couldn't change %1: %2": "No se pudo cambiar %1: %2"
+ "Couldn't change %1: %2": "No se pudo cambiar %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 cambió desde entonces, así que se dejó como estaba.",
+ "%1 couldn't be removed: %2": "No se pudo quitar %1: %2",
+ "Unfinished Copies": "Copias sin terminar",
+ "%1 (%2), in %3": "%1 (%2), en %3",
+ "Keep": "Conservar",
+ "Rename %1 to %2": "Cambiar el nombre de %1 a %2",
+ "New file %1": "Nuevo archivo %1",
+ "New folder %1": "Nueva carpeta %1",
+ "Delete %1": "Eliminar %1",
+ "Link to %1 in %2": "Vínculo a %1 en %2",
+ "Extract %1 to %2": "Extraer %1 en %2",
+ "Copy %n items to %1": {
+  "one": "Copiar %n elemento a %1",
+  "many": "Copiar %n de elementos a %1",
+  "other": "Copiar %n elementos a %1"
+ },
+ "Move %n items to %1": {
+  "one": "Mover %n elemento a %1",
+  "many": "Mover %n de elementos a %1",
+  "other": "Mover %n elementos a %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Mover %n elemento a la papelera",
+  "many": "Mover %n de elementos a la papelera",
+  "other": "Mover %n elementos a la papelera"
+ },
+ "Delete %n items": {
+  "one": "Eliminar %n elemento",
+  "many": "Eliminar %n de elementos",
+  "other": "Eliminar %n elementos"
+ },
+ "Rename %n items in %1": {
+  "one": "Cambiar el nombre de %n elemento en %1",
+  "many": "Cambiar el nombre de %n de elementos en %1",
+  "other": "Cambiar el nombre de %n elementos en %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Extraer %n elemento en %1",
+  "many": "Extraer %n de elementos en %1",
+  "other": "Extraer %n elementos en %1"
+ },
+ "%n new folders in %1": {
+  "one": "Una carpeta nueva en %1",
+  "many": "%n carpetas nuevas en %1",
+  "other": "%n carpetas nuevas en %1"
+ },
+ "%n links in %1": {
+  "one": "Un vínculo en %1",
+  "many": "%n vínculos en %1",
+  "other": "%n vínculos en %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Una unidad desapareció mientras se escribía un archivo en ella, y la copia sin terminar sigue ahí. No sirve de nada y ocupa espacio.",
+  "many": "Una unidad desapareció mientras se escribían %n archivos en ella, y las copias sin terminar siguen ahí. No sirven de nada y ocupan espacio.",
+  "other": "Una unidad desapareció mientras se escribían %n archivos en ella, y las copias sin terminar siguen ahí. No sirven de nada y ocupan espacio."
+ }
 }

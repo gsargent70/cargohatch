@@ -1858,5 +1858,52 @@
  "Stored": "Opgeslagen",
  "Method %1": "Methode %1",
  "A zip's comment can be up to 65,535 bytes long.": "De opmerking van een zip kan tot 65.535 bytes lang zijn.",
- "Couldn't change %1: %2": "Kon %1 niet wijzigen: %2"
+ "Couldn't change %1: %2": "Kon %1 niet wijzigen: %2",
+ "%1 has changed since, so it was left alone.": "%1 is sindsdien veranderd en is dus met rust gelaten.",
+ "%1 couldn't be removed: %2": "%1 kon niet worden verwijderd: %2",
+ "Unfinished Copies": "Onvoltooide kopieën",
+ "%1 (%2), in %3": "%1 (%2), in %3",
+ "Keep": "Bewaren",
+ "Rename %1 to %2": "%1 hernoemen naar %2",
+ "New file %1": "Nieuw bestand %1",
+ "New folder %1": "Nieuwe map %1",
+ "Delete %1": "%1 verwijderen",
+ "Link to %1 in %2": "Koppeling naar %1 in %2",
+ "Extract %1 to %2": "%1 uitpakken naar %2",
+ "Copy %n items to %1": {
+  "one": "%n item kopiëren naar %1",
+  "other": "%n items kopiëren naar %1"
+ },
+ "Move %n items to %1": {
+  "one": "%n item verplaatsen naar %1",
+  "other": "%n items verplaatsen naar %1"
+ },
+ "Move %n items to the trash": {
+  "one": "%n item naar de prullenbak verplaatsen",
+  "other": "%n items naar de prullenbak verplaatsen"
+ },
+ "Delete %n items": {
+  "one": "%n item verwijderen",
+  "other": "%n items verwijderen"
+ },
+ "Rename %n items in %1": {
+  "one": "%n item hernoemen in %1",
+  "other": "%n items hernoemen in %1"
+ },
+ "Extract %n items to %1": {
+  "one": "%n item uitpakken naar %1",
+  "other": "%n items uitpakken naar %1"
+ },
+ "%n new folders in %1": {
+  "one": "Eén nieuwe map in %1",
+  "other": "%n nieuwe mappen in %1"
+ },
+ "%n links in %1": {
+  "one": "Eén koppeling in %1",
+  "other": "%n koppelingen in %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Een schijf verdween terwijl er een bestand naar werd geschreven, en de onvoltooide kopie staat er nog. Die is nergens goed voor en neemt ruimte in.",
+  "other": "Een schijf verdween terwijl er %n bestanden naar werden geschreven, en de onvoltooide kopieën staan er nog. Die zijn nergens goed voor en nemen ruimte in."
+ }
 }

@@ -1,6 +1,8 @@
 #include "listermanager.h"
 
 #include <QDir>
+#include <QMessageBox>
+#include <QPushButton>
 #include <QFile>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
@@ -8,7 +10,10 @@
 #include <QTemporaryDir>
 #include <QTimer>
 
+#include "devices.h"
+#include "filemodel.h"
 #include "mainwindow.h"
+#include "mountwatcher.h"
 #include "savedsets.h"
 
 using Role = FileDisplay::Role;
@@ -27,6 +32,63 @@ ListerManager::ListerManager(QSettings *settings, QObject *parent) : QObject(par
         m_sessionTimer->setInterval(kSessionSaveMs);
         connect(m_sessionTimer, &QTimer::timeout, this, &ListerManager::saveSession);
         m_sessionTimer->start();
+    }
+    // IDEA-37: unfinished copies are looked for when a drive comes back,
+    // and when the program starts, as it may have come back meanwhile.
+    auto *left = LeftBehind::instance();
+    connect(left, &LeftBehind::found, this, &ListerManager::leftoversFound);
+    connect(MountWatcher::instance(), &MountWatcher::added, left, &LeftBehind::check);
+    // Phones and shares come and go inside gvfs's one mount.
+    connect(Devices::Watcher::instance(), &Devices::Watcher::changed, left, &LeftBehind::check);
+    QTimer::singleShot(0, left, &LeftBehind::check);
+}
+
+namespace {
+ListerManager::LeftoverAsker s_leftoverAsker;
+}
+
+void ListerManager::setLeftoverAsker(LeftoverAsker asker) {
+    s_leftoverAsker = std::move(asker);
+}
+
+bool ListerManager::askAboutLeftovers(const QList<LeftBehind::Leftover> &leftovers, QWidget *parent) {
+    if (s_leftoverAsker)
+        return s_leftoverAsker(leftovers, parent);
+    const int n = int(leftovers.size());
+    QMessageBox box(QMessageBox::Question, tr("Unfinished Copies"),
+                    tr("A drive went away while %n files were being written to it, and the unfinished copies are "
+                       "still there. They're of no use, and take up room.",
+                       "", n),
+                    QMessageBox::NoButton, parent);
+    QStringList lines;
+    for (const LeftBehind::Leftover &leftover : leftovers)
+        lines << tr("%1 (%2), in %3")
+                     .arg(QFileInfo(leftover.path).fileName(), FileModel::sizeText(leftover.size),
+                          QDir::toNativeSeparators(QFileInfo(leftover.path).absolutePath()));
+    box.setInformativeText(lines.mid(0, 8).join('\n') + (n > 8 ? QStringLiteral("\n…") : QString()));
+    if (n > 8)
+        box.setDetailedText(lines.join('\n'));
+    QPushButton *remove = box.addButton(tr("Remove"), QMessageBox::AcceptRole);
+    box.addButton(tr("Keep"), QMessageBox::RejectRole);
+    box.setDefaultButton(remove);
+    box.exec();
+    return box.clickedButton() == remove;
+}
+
+void ListerManager::leftoversFound(const QList<LeftBehind::Leftover> &leftovers) {
+    QWidget *parent = m_lastActive ? m_lastActive.data() : nullptr;
+    if (!parent && !windows().isEmpty())
+        parent = windows().first();
+    if (!askAboutLeftovers(leftovers, parent)) {
+        LeftBehind::instance()->keep(leftovers);
+        return;
+    }
+    const QStringList problems = LeftBehind::instance()->remove(leftovers);
+    if (!problems.isEmpty()) {
+        QMessageBox box(QMessageBox::Warning, tr("Unfinished Copies"), problems.first(), QMessageBox::Ok, parent);
+        if (problems.size() > 1)
+            box.setDetailedText(problems.join('\n'));
+        box.exec();
     }
 }
 

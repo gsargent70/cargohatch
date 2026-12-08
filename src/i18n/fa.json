@@ -1858,5 +1858,52 @@
  "Stored": "ذخیره‌شده",
  "Method %1": "روش %1",
  "A zip's comment can be up to 65,535 bytes long.": "توضیح یک فایل zip می‌تواند حداکثر 65,535 بایت باشد.",
- "Couldn't change %1: %2": "تغییر %1 ممکن نشد: %2"
+ "Couldn't change %1: %2": "تغییر %1 ممکن نشد: %2",
+ "%1 has changed since, so it was left alone.": "%1 از آن زمان تغییر کرده، پس دست‌نخورده ماند.",
+ "%1 couldn't be removed: %2": "%1 برداشته نشد: %2",
+ "Unfinished Copies": "رونوشت‌های ناتمام",
+ "%1 (%2), in %3": "%1 (%2)، در %3",
+ "Keep": "نگه داشتن",
+ "Rename %1 to %2": "تغییر نام %1 به %2",
+ "New file %1": "فایل جدید %1",
+ "New folder %1": "پوشهٔ جدید %1",
+ "Delete %1": "حذف %1",
+ "Link to %1 in %2": "پیوند به %1 در %2",
+ "Extract %1 to %2": "استخراج %1 در %2",
+ "Copy %n items to %1": {
+  "one": "کپی %n مورد به %1",
+  "other": "کپی %n مورد به %1"
+ },
+ "Move %n items to %1": {
+  "one": "انتقال %n مورد به %1",
+  "other": "انتقال %n مورد به %1"
+ },
+ "Move %n items to the trash": {
+  "one": "انتقال %n مورد به زباله‌دان",
+  "other": "انتقال %n مورد به زباله‌دان"
+ },
+ "Delete %n items": {
+  "one": "حذف %n مورد",
+  "other": "حذف %n مورد"
+ },
+ "Rename %n items in %1": {
+  "one": "تغییر نام %n مورد در %1",
+  "other": "تغییر نام %n مورد در %1"
+ },
+ "Extract %n items to %1": {
+  "one": "استخراج %n مورد در %1",
+  "other": "استخراج %n مورد در %1"
+ },
+ "%n new folders in %1": {
+  "one": "%n پوشهٔ جدید در %1",
+  "other": "%n پوشهٔ جدید در %1"
+ },
+ "%n links in %1": {
+  "one": "%n پیوند در %1",
+  "other": "%n پیوند در %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "یک درایو هنگام نوشتن یک فایل روی آن جدا شد و رونوشت ناتمام هنوز آنجاست. به هیچ کاری نمی‌آید و جا می‌گیرد.",
+  "other": "یک درایو هنگام نوشتن %n فایل روی آن جدا شد و رونوشت‌های ناتمام هنوز آنجا هستند. به هیچ کاری نمی‌آیند و جا می‌گیرند."
+ }
 }

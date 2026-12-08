@@ -288,6 +288,11 @@ QString OperationLog::file() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) + "/cargohatch/operations.json";
 }
 
+QString OperationLog::nameOf(const QString &path) {
+    const QString name = QFileInfo(QDir::cleanPath(path)).fileName();
+    return name.isEmpty() ? shortPath(QDir::cleanPath(path)) : name;
+}
+
 void OperationLog::setLimit(int entries) {
     m_limit = qMax(10, entries);
     if (m_entries.size() > m_limit) {
@@ -307,6 +312,7 @@ void OperationLog::load() {
         op.id = m_nextId++;
         op.when = QDateTime::fromString(o["when"].toString(), Qt::ISODateWithMs);
         op.title = o["title"].toString();
+        op.what = o["what"].toString();
         for (const QJsonValue &s : o["steps"].toArray())
             op.steps << stepFromJson(s.toObject());
         for (const QJsonValue &p : o["problems"].toArray())
@@ -326,6 +332,8 @@ void OperationLog::save() {
         for (const QString &p : op.problems)
             problems.append(p);
         QJsonObject o{{"when", op.when.toString(Qt::ISODateWithMs)}, {"title", op.title}, {"steps", steps}};
+        if (!op.what.isEmpty())
+            o["what"] = op.what;
         if (!problems.isEmpty())
             o["problems"] = problems;
         if (op.stopped)
@@ -343,7 +351,7 @@ void OperationLog::save() {
 }
 
 void OperationLog::record(const QString &title, const QList<LoggedStep> &steps, const QStringList &problems,
-                          bool stopped) {
+                          bool stopped, const QString &what) {
     if (!m_enabled || (steps.isEmpty() && problems.isEmpty()))
         return;
     // What was undone can't be redone once something new has happened.
@@ -354,6 +362,7 @@ void OperationLog::record(const QString &title, const QList<LoggedStep> &steps, 
     op.id = m_nextId++;
     op.when = QDateTime::currentDateTime();
     op.title = title;
+    op.what = what;
     op.steps = steps;
     op.problems = problems;
     op.stopped = stopped;

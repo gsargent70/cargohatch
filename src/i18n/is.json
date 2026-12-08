@@ -1858,5 +1858,52 @@
  "Stored": "Geymt",
  "Method %1": "Aðferð %1",
  "A zip's comment can be up to 65,535 bytes long.": "Athugasemd zip-skrár getur verið allt að 65.535 bæti að lengd.",
- "Couldn't change %1: %2": "Ekki tókst að breyta %1: %2"
+ "Couldn't change %1: %2": "Ekki tókst að breyta %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 hefur breyst síðan, svo það var látið vera.",
+ "%1 couldn't be removed: %2": "Ekki tókst að fjarlægja %1: %2",
+ "Unfinished Copies": "Ókláruð afrit",
+ "%1 (%2), in %3": "%1 (%2), í %3",
+ "Keep": "Halda",
+ "Rename %1 to %2": "Endurnefna %1 sem %2",
+ "New file %1": "Ný skrá %1",
+ "New folder %1": "Ný mappa %1",
+ "Delete %1": "Eyða %1",
+ "Link to %1 in %2": "Tengill á %1 í %2",
+ "Extract %1 to %2": "Afþjappa %1 í %2",
+ "Copy %n items to %1": {
+  "one": "Afrita %n atriði í %1",
+  "other": "Afrita %n atriði í %1"
+ },
+ "Move %n items to %1": {
+  "one": "Færa %n atriði í %1",
+  "other": "Færa %n atriði í %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Færa %n atriði í ruslið",
+  "other": "Færa %n atriði í ruslið"
+ },
+ "Delete %n items": {
+  "one": "Eyða %n atriði",
+  "other": "Eyða %n atriði"
+ },
+ "Rename %n items in %1": {
+  "one": "Endurnefna %n atriði í %1",
+  "other": "Endurnefna %n atriði í %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Afþjappa %n atriði í %1",
+  "other": "Afþjappa %n atriði í %1"
+ },
+ "%n new folders in %1": {
+  "one": "%n ný mappa í %1",
+  "other": "%n nýjar möppur í %1"
+ },
+ "%n links in %1": {
+  "one": "%n tengill í %1",
+  "other": "%n tenglar í %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Drif hvarf á meðan skrá var skrifuð á það, og óklárað afritið er þar enn. Það gagnast ekkert og tekur pláss.",
+  "other": "Drif hvarf á meðan %n skrár voru skrifaðar á það, og ókláruðu afritin eru þar enn. Þau gagnast ekkert og taka pláss."
+ }
 }

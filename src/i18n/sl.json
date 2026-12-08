@@ -1986,5 +1986,70 @@
  "Stored": "Shranjeno",
  "Method %1": "Metoda %1",
  "A zip's comment can be up to 65,535 bytes long.": "Komentar zipa je lahko dolg največ 65.535 bajtov.",
- "Couldn't change %1: %2": "%1 ni bilo mogoče spremeniti: %2"
+ "Couldn't change %1: %2": "%1 ni bilo mogoče spremeniti: %2",
+ "%1 has changed since, so it was left alone.": "%1 se je medtem spremenil, zato je ostal nedotaknjen.",
+ "%1 couldn't be removed: %2": "%1 ni mogoče odstraniti: %2",
+ "Unfinished Copies": "Nedokončane kopije",
+ "%1 (%2), in %3": "%1 (%2), v %3",
+ "Keep": "Obdrži",
+ "Rename %1 to %2": "Preimenuj %1 v %2",
+ "New file %1": "Nova datoteka %1",
+ "New folder %1": "Nova mapa %1",
+ "Delete %1": "Izbriši %1",
+ "Link to %1 in %2": "Povezava do %1 v %2",
+ "Extract %1 to %2": "Razširi %1 v %2",
+ "Copy %n items to %1": {
+  "one": "Kopiraj %n element v %1",
+  "two": "Kopiraj %n elementa v %1",
+  "few": "Kopiraj %n elementi v %1",
+  "other": "Kopiraj %n elementov v %1"
+ },
+ "Move %n items to %1": {
+  "one": "Premakni %n element v %1",
+  "two": "Premakni %n elementa v %1",
+  "few": "Premakni %n elementi v %1",
+  "other": "Premakni %n elementov v %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Premakni %n element v smeti",
+  "two": "Premakni %n elementa v smeti",
+  "few": "Premakni %n elementi v smeti",
+  "other": "Premakni %n elementov v smeti"
+ },
+ "Delete %n items": {
+  "one": "Izbriši %n element",
+  "two": "Izbriši %n elementa",
+  "few": "Izbriši %n elementi",
+  "other": "Izbriši %n elementov"
+ },
+ "Rename %n items in %1": {
+  "one": "Preimenuj %n element v %1",
+  "two": "Preimenuj %n elementa v %1",
+  "few": "Preimenuj %n elementi v %1",
+  "other": "Preimenuj %n elementov v %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Razširi %n element v %1",
+  "two": "Razširi %n elementa v %1",
+  "few": "Razširi %n elementi v %1",
+  "other": "Razširi %n elementov v %1"
+ },
+ "%n new folders in %1": {
+  "one": "%n nova mapa v %1",
+  "two": "%n novi mapi v %1",
+  "few": "%n nove mape v %1",
+  "other": "%n novih map v %1"
+ },
+ "%n links in %1": {
+  "one": "%n povezava v %1",
+  "two": "%n povezavi v %1",
+  "few": "%n povezave v %1",
+  "other": "%n povezav v %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Pogon je izginil med pisanjem %n datoteke nanj, nedokončana kopija pa je še vedno tam. Neuporabna je in zaseda prostor.",
+  "two": "Pogon je izginil med pisanjem %n datotek nanj, nedokončani kopiji pa sta še vedno tam. Neuporabni sta in zasedata prostor.",
+  "few": "Pogon je izginil med pisanjem %n datotek nanj, nedokončane kopije pa so še vedno tam. Neuporabne so in zasedajo prostor.",
+  "other": "Pogon je izginil med pisanjem %n datotek nanj, nedokončane kopije pa so še vedno tam. Neuporabne so in zasedajo prostor."
+ }
 }

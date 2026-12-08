@@ -1922,5 +1922,61 @@
  "Stored": "Bez saspiešanas",
  "Method %1": "Metode %1",
  "A zip's comment can be up to 65,535 bytes long.": "Zip komentārs var būt līdz 65 535 baitiem garš.",
- "Couldn't change %1: %2": "Neizdevās mainīt %1: %2"
+ "Couldn't change %1: %2": "Neizdevās mainīt %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 kopš tā laika ir mainījies, tāpēc tas atstāts.",
+ "%1 couldn't be removed: %2": "%1 nevarēja noņemt: %2",
+ "Unfinished Copies": "Nepabeigtas kopijas",
+ "%1 (%2), in %3": "%1 (%2), mapē %3",
+ "Keep": "Paturēt",
+ "Rename %1 to %2": "Pārdēvēt %1 par %2",
+ "New file %1": "Jauna datne %1",
+ "New folder %1": "Jauna mape %1",
+ "Delete %1": "Dzēst %1",
+ "Link to %1 in %2": "Saite uz %1 mapē %2",
+ "Extract %1 to %2": "Izvilkt %1 uz %2",
+ "Copy %n items to %1": {
+  "zero": "Kopēt %n vienumu uz %1",
+  "one": "Kopēt %n vienums uz %1",
+  "other": "Kopēt %n vienumi uz %1"
+ },
+ "Move %n items to %1": {
+  "zero": "Pārvietot %n vienumu uz %1",
+  "one": "Pārvietot %n vienums uz %1",
+  "other": "Pārvietot %n vienumi uz %1"
+ },
+ "Move %n items to the trash": {
+  "zero": "Pārvietot %n vienumu uz miskasti",
+  "one": "Pārvietot %n vienums uz miskasti",
+  "other": "Pārvietot %n vienumi uz miskasti"
+ },
+ "Delete %n items": {
+  "zero": "Dzēst %n vienumu",
+  "one": "Dzēst %n vienums",
+  "other": "Dzēst %n vienumi"
+ },
+ "Rename %n items in %1": {
+  "zero": "Pārdēvēt %n vienumu mapē %1",
+  "one": "Pārdēvēt %n vienums mapē %1",
+  "other": "Pārdēvēt %n vienumi mapē %1"
+ },
+ "Extract %n items to %1": {
+  "zero": "Izvilkt %n vienumu uz %1",
+  "one": "Izvilkt %n vienums uz %1",
+  "other": "Izvilkt %n vienumi uz %1"
+ },
+ "%n new folders in %1": {
+  "zero": "%n jaunu mapju mapē %1",
+  "one": "%n jauna mape mapē %1",
+  "other": "%n jaunas mapes mapē %1"
+ },
+ "%n links in %1": {
+  "zero": "%n saišu mapē %1",
+  "one": "%n saite mapē %1",
+  "other": "%n saites mapē %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "zero": "Disks pazuda, kamēr uz to tika rakstītas %n datnes, un nepabeigtās kopijas joprojām ir tur. Tās ir nederīgas un aizņem vietu.",
+  "one": "Disks pazuda, kamēr uz to tika rakstīta %n datne, un nepabeigtā kopija joprojām ir tur. Tā ir nederīga un aizņem vietu.",
+  "other": "Disks pazuda, kamēr uz to tika rakstītas %n datnes, un nepabeigtās kopijas joprojām ir tur. Tās ir nederīgas un aizņem vietu."
+ }
 }

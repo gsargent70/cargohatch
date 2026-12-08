@@ -1858,5 +1858,52 @@
  "Stored": "Lagrad",
  "Method %1": "Metod %1",
  "A zip's comment can be up to 65,535 bytes long.": "En zip-kommentar kan vara upp till 65 535 byte lång.",
- "Couldn't change %1: %2": "Det gick inte att ändra %1: %2"
+ "Couldn't change %1: %2": "Det gick inte att ändra %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 har ändrats sedan dess, så den lämnades orörd.",
+ "%1 couldn't be removed: %2": "%1 kunde inte tas bort: %2",
+ "Unfinished Copies": "Ofärdiga kopior",
+ "%1 (%2), in %3": "%1 (%2), i %3",
+ "Keep": "Behåll",
+ "Rename %1 to %2": "Byt namn på %1 till %2",
+ "New file %1": "Ny fil %1",
+ "New folder %1": "Ny mapp %1",
+ "Delete %1": "Ta bort %1",
+ "Link to %1 in %2": "Länk till %1 i %2",
+ "Extract %1 to %2": "Packa upp %1 till %2",
+ "Copy %n items to %1": {
+  "one": "Kopiera %n objekt till %1",
+  "other": "Kopiera %n objekt till %1"
+ },
+ "Move %n items to %1": {
+  "one": "Flytta %n objekt till %1",
+  "other": "Flytta %n objekt till %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Flytta %n objekt till papperskorgen",
+  "other": "Flytta %n objekt till papperskorgen"
+ },
+ "Delete %n items": {
+  "one": "Ta bort %n objekt",
+  "other": "Ta bort %n objekt"
+ },
+ "Rename %n items in %1": {
+  "one": "Byt namn på %n objekt i %1",
+  "other": "Byt namn på %n objekt i %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Packa upp %n objekt till %1",
+  "other": "Packa upp %n objekt till %1"
+ },
+ "%n new folders in %1": {
+  "one": "En ny mapp i %1",
+  "other": "%n nya mappar i %1"
+ },
+ "%n links in %1": {
+  "one": "En länk i %1",
+  "other": "%n länkar i %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "En enhet försvann medan en fil skrevs till den, och den ofärdiga kopian finns kvar. Den är till ingen nytta och tar plats.",
+  "other": "En enhet försvann medan %n filer skrevs till den, och de ofärdiga kopiorna finns kvar. De är till ingen nytta och tar plats."
+ }
 }

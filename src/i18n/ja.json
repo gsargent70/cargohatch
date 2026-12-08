@@ -1794,5 +1794,43 @@
  "Stored": "無圧縮",
  "Method %1": "方式 %1",
  "A zip's comment can be up to 65,535 bytes long.": "zip のコメントは最大 65,535 バイトまでです。",
- "Couldn't change %1: %2": "%1 を変更できませんでした: %2"
+ "Couldn't change %1: %2": "%1 を変更できませんでした: %2",
+ "%1 has changed since, so it was left alone.": "%1 はその後変更されたため、そのままにしました。",
+ "%1 couldn't be removed: %2": "%1 を削除できませんでした: %2",
+ "Unfinished Copies": "未完成のコピー",
+ "%1 (%2), in %3": "%1 (%2)、%3 内",
+ "Keep": "残す",
+ "Rename %1 to %2": "%1 の名前を %2 に変更",
+ "New file %1": "新しいファイル %1",
+ "New folder %1": "新しいフォルダー %1",
+ "Delete %1": "%1 を削除",
+ "Link to %1 in %2": "%2 内の %1 へのリンク",
+ "Extract %1 to %2": "%1 を %2 に展開",
+ "Copy %n items to %1": {
+  "other": "%n 個の項目を %1 にコピー"
+ },
+ "Move %n items to %1": {
+  "other": "%n 個の項目を %1 に移動"
+ },
+ "Move %n items to the trash": {
+  "other": "%n 個の項目をごみ箱に移動"
+ },
+ "Delete %n items": {
+  "other": "%n 個の項目を削除"
+ },
+ "Rename %n items in %1": {
+  "other": "%1 内の%n 個の項目の名前を変更"
+ },
+ "Extract %n items to %1": {
+  "other": "%n 個の項目を %1 に展開"
+ },
+ "%n new folders in %1": {
+  "other": "%1 に新しいフォルダー %n 個"
+ },
+ "%n links in %1": {
+  "other": "%1 にリンク %n 個"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "other": "%n 個のファイルを書き込んでいる途中でドライブが取り外され、未完成のコピーが残っています。使い道がなく、容量を占めています。"
+ }
 }

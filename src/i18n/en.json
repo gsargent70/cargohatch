@@ -94,5 +94,9 @@
   "%n folders couldn't be read, so there's more": {
     "one": "%n folder couldn't be read, so there's more",
     "other": "%n folders couldn't be read, so there's more"
+  },
+  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+    "one": "A drive went away while a file was being written to it, and the unfinished copy is still there. It's of no use, and takes up room.",
+    "other": "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room."
   }
 }

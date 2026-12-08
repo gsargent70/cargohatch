@@ -1794,5 +1794,43 @@
  "Stored": "存储",
  "Method %1": "方法 %1",
  "A zip's comment can be up to 65,535 bytes long.": "zip 的注释最长可达 65,535 字节。",
- "Couldn't change %1: %2": "无法更改 %1：%2"
+ "Couldn't change %1: %2": "无法更改 %1：%2",
+ "%1 has changed since, so it was left alone.": "%1 此后已更改，因此未作处理。",
+ "%1 couldn't be removed: %2": "无法移除 %1：%2",
+ "Unfinished Copies": "未完成的副本",
+ "%1 (%2), in %3": "%1（%2），位于 %3",
+ "Keep": "保留",
+ "Rename %1 to %2": "将 %1 重命名为 %2",
+ "New file %1": "新建文件 %1",
+ "New folder %1": "新建文件夹 %1",
+ "Delete %1": "删除 %1",
+ "Link to %1 in %2": "%2 中指向 %1 的链接",
+ "Extract %1 to %2": "将 %1 解压到 %2",
+ "Copy %n items to %1": {
+  "other": "将%n 个项目复制到 %1"
+ },
+ "Move %n items to %1": {
+  "other": "将%n 个项目移动到 %1"
+ },
+ "Move %n items to the trash": {
+  "other": "将%n 个项目移到回收站"
+ },
+ "Delete %n items": {
+  "other": "删除%n 个项目"
+ },
+ "Rename %n items in %1": {
+  "other": "重命名 %1 中的%n 个项目"
+ },
+ "Extract %n items to %1": {
+  "other": "将%n 个项目解压到 %1"
+ },
+ "%n new folders in %1": {
+  "other": "%1 中的 %n 个新文件夹"
+ },
+ "%n links in %1": {
+  "other": "%1 中的 %n 个链接"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "other": "正在向驱动器写入 %n 个文件时，驱动器被移除，未完成的副本仍留在那里。它们没有用处，还占用空间。"
+ }
 }

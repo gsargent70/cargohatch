@@ -1922,5 +1922,61 @@
  "Stored": "Stocké",
  "Method %1": "Méthode %1",
  "A zip's comment can be up to 65,535 bytes long.": "Le commentaire d'un zip peut contenir jusqu'à 65 535 octets.",
- "Couldn't change %1: %2": "Impossible de modifier %1 : %2"
+ "Couldn't change %1: %2": "Impossible de modifier %1 : %2",
+ "%1 has changed since, so it was left alone.": "%1 a changé depuis, il a donc été laissé tel quel.",
+ "%1 couldn't be removed: %2": "Impossible de retirer %1 : %2",
+ "Unfinished Copies": "Copies inachevées",
+ "%1 (%2), in %3": "%1 (%2), dans %3",
+ "Keep": "Garder",
+ "Rename %1 to %2": "Renommer %1 en %2",
+ "New file %1": "Nouveau fichier %1",
+ "New folder %1": "Nouveau dossier %1",
+ "Delete %1": "Supprimer %1",
+ "Link to %1 in %2": "Lien vers %1 dans %2",
+ "Extract %1 to %2": "Extraire %1 vers %2",
+ "Copy %n items to %1": {
+  "one": "Copier %n élément vers %1",
+  "many": "Copier %n d'éléments vers %1",
+  "other": "Copier %n éléments vers %1"
+ },
+ "Move %n items to %1": {
+  "one": "Déplacer %n élément vers %1",
+  "many": "Déplacer %n d'éléments vers %1",
+  "other": "Déplacer %n éléments vers %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Mettre %n élément à la corbeille",
+  "many": "Mettre %n d'éléments à la corbeille",
+  "other": "Mettre %n éléments à la corbeille"
+ },
+ "Delete %n items": {
+  "one": "Supprimer %n élément",
+  "many": "Supprimer %n d'éléments",
+  "other": "Supprimer %n éléments"
+ },
+ "Rename %n items in %1": {
+  "one": "Renommer %n élément dans %1",
+  "many": "Renommer %n d'éléments dans %1",
+  "other": "Renommer %n éléments dans %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Extraire %n élément vers %1",
+  "many": "Extraire %n d'éléments vers %1",
+  "other": "Extraire %n éléments vers %1"
+ },
+ "%n new folders in %1": {
+  "one": "Un nouveau dossier dans %1",
+  "many": "%n nouveaux dossiers dans %1",
+  "other": "%n nouveaux dossiers dans %1"
+ },
+ "%n links in %1": {
+  "one": "Un lien dans %1",
+  "many": "%n liens dans %1",
+  "other": "%n liens dans %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Un lecteur a disparu pendant qu'un fichier y était écrit, et la copie inachevée s'y trouve encore. Elle ne sert à rien et prend de la place.",
+  "many": "Un lecteur a disparu pendant que %n fichiers y étaient écrits, et les copies inachevées s'y trouvent encore. Elles ne servent à rien et prennent de la place.",
+  "other": "Un lecteur a disparu pendant que %n fichiers y étaient écrits, et les copies inachevées s'y trouvent encore. Elles ne servent à rien et prennent de la place."
+ }
 }

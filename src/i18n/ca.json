@@ -1922,5 +1922,61 @@
  "Stored": "Emmagatzemat",
  "Method %1": "Mètode %1",
  "A zip's comment can be up to 65,535 bytes long.": "El comentari d'un zip pot tenir fins a 65.535 bytes.",
- "Couldn't change %1: %2": "No s'ha pogut modificar %1: %2"
+ "Couldn't change %1: %2": "No s'ha pogut modificar %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 ha canviat des de llavors, així que s'ha deixat tal com era.",
+ "%1 couldn't be removed: %2": "No s'ha pogut treure %1: %2",
+ "Unfinished Copies": "Còpies inacabades",
+ "%1 (%2), in %3": "%1 (%2), a %3",
+ "Keep": "Conserva",
+ "Rename %1 to %2": "Canvia el nom de %1 a %2",
+ "New file %1": "Fitxer nou %1",
+ "New folder %1": "Carpeta nova %1",
+ "Delete %1": "Suprimeix %1",
+ "Link to %1 in %2": "Enllaç a %1 a %2",
+ "Extract %1 to %2": "Extreu %1 a %2",
+ "Copy %n items to %1": {
+  "one": "Copia %n element a %1",
+  "many": "Copia %n d'elements a %1",
+  "other": "Copia %n elements a %1"
+ },
+ "Move %n items to %1": {
+  "one": "Mou %n element a %1",
+  "many": "Mou %n d'elements a %1",
+  "other": "Mou %n elements a %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Mou %n element a la paperera",
+  "many": "Mou %n d'elements a la paperera",
+  "other": "Mou %n elements a la paperera"
+ },
+ "Delete %n items": {
+  "one": "Suprimeix %n element",
+  "many": "Suprimeix %n d'elements",
+  "other": "Suprimeix %n elements"
+ },
+ "Rename %n items in %1": {
+  "one": "Canvia el nom de %n element a %1",
+  "many": "Canvia el nom de %n d'elements a %1",
+  "other": "Canvia el nom de %n elements a %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Extreu %n element a %1",
+  "many": "Extreu %n d'elements a %1",
+  "other": "Extreu %n elements a %1"
+ },
+ "%n new folders in %1": {
+  "one": "Una carpeta nova a %1",
+  "many": "%n carpetes noves a %1",
+  "other": "%n carpetes noves a %1"
+ },
+ "%n links in %1": {
+  "one": "Un enllaç a %1",
+  "many": "%n enllaços a %1",
+  "other": "%n enllaços a %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Una unitat ha desaparegut mentre s'hi escrivia un fitxer, i la còpia inacabada encara hi és. No serveix de res i ocupa espai.",
+  "many": "Una unitat ha desaparegut mentre s'hi escrivien %n fitxers, i les còpies inacabades encara hi són. No serveixen de res i ocupen espai.",
+  "other": "Una unitat ha desaparegut mentre s'hi escrivien %n fitxers, i les còpies inacabades encara hi són. No serveixen de res i ocupen espai."
+ }
 }

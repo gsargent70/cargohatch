@@ -57,6 +57,9 @@ public:
     static FileOperation::ErrorAnswer askError(const QString &message, QWidget *parent);
     // FCMD-16: what an operation is called in the log and the Edit menu.
     static QString title(const FileOperation *operation);
+    // IDEA-33: the log's line for it once it has run, naming what it was
+    // done to: "Copy project to out". Empty where the title says it all.
+    static QString description(const FileOperation *operation);
 
 signals:
     // After the errors (if any) have been shown.

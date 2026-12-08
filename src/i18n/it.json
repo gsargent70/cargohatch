@@ -1922,5 +1922,61 @@
  "Stored": "Archiviato",
  "Method %1": "Metodo %1",
  "A zip's comment can be up to 65,535 bytes long.": "Il commento di uno zip può essere lungo fino a 65.535 byte.",
- "Couldn't change %1: %2": "Impossibile modificare %1: %2"
+ "Couldn't change %1: %2": "Impossibile modificare %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 è cambiato nel frattempo, quindi è stato lasciato com'era.",
+ "%1 couldn't be removed: %2": "Impossibile rimuovere %1: %2",
+ "Unfinished Copies": "Copie incomplete",
+ "%1 (%2), in %3": "%1 (%2), in %3",
+ "Keep": "Mantieni",
+ "Rename %1 to %2": "Rinomina %1 in %2",
+ "New file %1": "Nuovo file %1",
+ "New folder %1": "Nuova cartella %1",
+ "Delete %1": "Elimina %1",
+ "Link to %1 in %2": "Collegamento a %1 in %2",
+ "Extract %1 to %2": "Estrai %1 in %2",
+ "Copy %n items to %1": {
+  "one": "Copia %n elemento in %1",
+  "many": "Copia %n di elementi in %1",
+  "other": "Copia %n elementi in %1"
+ },
+ "Move %n items to %1": {
+  "one": "Sposta %n elemento in %1",
+  "many": "Sposta %n di elementi in %1",
+  "other": "Sposta %n elementi in %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Sposta %n elemento nel cestino",
+  "many": "Sposta %n di elementi nel cestino",
+  "other": "Sposta %n elementi nel cestino"
+ },
+ "Delete %n items": {
+  "one": "Elimina %n elemento",
+  "many": "Elimina %n di elementi",
+  "other": "Elimina %n elementi"
+ },
+ "Rename %n items in %1": {
+  "one": "Rinomina %n elemento in %1",
+  "many": "Rinomina %n di elementi in %1",
+  "other": "Rinomina %n elementi in %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Estrai %n elemento in %1",
+  "many": "Estrai %n di elementi in %1",
+  "other": "Estrai %n elementi in %1"
+ },
+ "%n new folders in %1": {
+  "one": "Una nuova cartella in %1",
+  "many": "%n nuove cartelle in %1",
+  "other": "%n nuove cartelle in %1"
+ },
+ "%n links in %1": {
+  "one": "Un collegamento in %1",
+  "many": "%n collegamenti in %1",
+  "other": "%n collegamenti in %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Un'unità è scomparsa mentre vi si scriveva un file, e la copia incompleta è ancora lì. Non serve a nulla e occupa spazio.",
+  "many": "Un'unità è scomparsa mentre vi si scrivevano %n file, e le copie incomplete sono ancora lì. Non servono a nulla e occupano spazio.",
+  "other": "Un'unità è scomparsa mentre vi si scrivevano %n file, e le copie incomplete sono ancora lì. Non servono a nulla e occupano spazio."
+ }
 }

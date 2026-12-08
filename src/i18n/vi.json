@@ -1794,5 +1794,43 @@
  "Stored": "Lưu nguyên",
  "Method %1": "Phương thức %1",
  "A zip's comment can be up to 65,535 bytes long.": "Chú thích của tệp zip có thể dài tối đa 65.535 byte.",
- "Couldn't change %1: %2": "Không thể thay đổi %1: %2"
+ "Couldn't change %1: %2": "Không thể thay đổi %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 đã thay đổi kể từ đó, nên được để nguyên.",
+ "%1 couldn't be removed: %2": "Không thể gỡ bỏ %1: %2",
+ "Unfinished Copies": "Bản sao chưa hoàn tất",
+ "%1 (%2), in %3": "%1 (%2), trong %3",
+ "Keep": "Giữ lại",
+ "Rename %1 to %2": "Đổi tên %1 thành %2",
+ "New file %1": "Tệp mới %1",
+ "New folder %1": "Thư mục mới %1",
+ "Delete %1": "Xóa %1",
+ "Link to %1 in %2": "Liên kết tới %1 trong %2",
+ "Extract %1 to %2": "Giải nén %1 tới %2",
+ "Copy %n items to %1": {
+  "other": "Sao chép %n mục vào %1"
+ },
+ "Move %n items to %1": {
+  "other": "Di chuyển %n mục vào %1"
+ },
+ "Move %n items to the trash": {
+  "other": "Chuyển %n mục vào thùng rác"
+ },
+ "Delete %n items": {
+  "other": "Xóa %n mục"
+ },
+ "Rename %n items in %1": {
+  "other": "Đổi tên %n mục trong %1"
+ },
+ "Extract %n items to %1": {
+  "other": "Giải nén %n mục tới %1"
+ },
+ "%n new folders in %1": {
+  "other": "%n thư mục mới trong %1"
+ },
+ "%n links in %1": {
+  "other": "%n liên kết trong %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "other": "Một ổ đĩa đã bị ngắt khi đang ghi %n tệp vào đó, và các bản sao chưa hoàn tất vẫn còn ở đó. Chúng vô dụng và chiếm chỗ."
+ }
 }

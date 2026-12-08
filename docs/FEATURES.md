@@ -28,8 +28,6 @@ The next new one is IDEA-38.
 
 | ID | Idea | Notes |
 |---|---|---|
-| IDEA-33 | The operations log's rows name what each operation was on ("Copy project to out", "Delete move2.txt"); now the row says "Copy" and the files are under its arrow | Seen in the hand checks 2026-12-05 |
-| IDEA-37 | Tidy up after a change to an archive cut short by its drive going away: the full-size temporary copy (`name.zip.XXXXXX`) is left beside the archive; say so when the drive comes back, or offer to remove it | Seen in the hand checks 2026-12-05 |
 
 ---
 
@@ -248,7 +246,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | COPY-21 | Copy and move are offered by the locked source side's selection, and say so, while the other side is in use | L | S | Done v0.2.0 | Was IDEA-16. Errors show on the side in use |
 | COPY-22 | **Drag and drop**: drag files to the other side, a tab, a folder, the folder tree, the location bar, another window or another program. Ctrl copies, Shift moves, Ctrl+Shift links, Alt asks; the status bar says what letting go will do | L | M | Done v0.2.0 | Was IDEA-18. With no key: moves on the same drive, copies between drives and from other programs, or as Edit → When Dropping Files says. Holding files over a tab shows it. For other programs the key must be down as the drag starts (Wayland fixes what a drag offers then). Tested by hand on Hyprland, within CargoHatch and with Flea and Nautilus (2026-11-25). Spring-loaded folders and the rest stay in COPY-20 |
 | COPY-23 | Open the desktop's folder chooser on top of the CargoHatch window (pass the window handle to the portal) | L | S | Done v0.8.0 | The portal's folder chooser is told which window it belongs to ("wayland:" plus an xdg-foreign handle, which Hyprland supports), so it opens over the Copy To…, Extract To… and other windows that ask for it. Qt only offers this privately, so it's looked up as the program runs and used only with the exact Qt it was built against; otherwise the chooser opens as before |
-| COPY-24 | When a drive goes away part way through a file, clear the half-written temporary file once it's back (Try Again or the end of the job); now it's left as name.XXXXXX | L | S | Idea | A bug from the hand checks 2026-12-05: QSaveFile can't remove it while the drive is gone, and doesn't say its name, so CargoHatch would name its own temporary files |
+| COPY-24 | When a drive goes away part way through a file, offer to remove the half-written temporary file (name.XXXXXX) once it's back | L | S | Done (unreleased) | A bug from the hand checks 2026-12-05, with IDEA-37 (the same, for a change to an archive). A write that fails because its folder went away is noted in ~/.local/state/cargohatch/left-behind.json. When a drive is mounted, a phone or share comes back, or CargoHatch starts, it looks beside each noted file for one named like Qt's temporary files (the name, a dot and six letters or digits) last written in the ten minutes before the failure, and asks: Remove (the default) or Keep. Either way it isn't asked about again; one written to since it was found is left alone. Notes for a drive that never comes back go after 30 days. Drives that make files without names (ext4, btrfs) leave nothing behind; FAT and exFAT sticks and shares do. Agreed 2026-12-07: ask, Remove or Keep |
 | COPY-25 | Jobs take turns only on the drive they write to, not one they read from, so copies from the home folder to two sticks run side by side | L | S | Done v0.9.6 | Was IDEA-34, agreed 2026-12-05 after the hand checks |
 
 ## 10. Delete and recycle (DEL)
@@ -309,6 +307,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | FCMD-21 | **Open several selected items** at once, with Enter or the right-click menu: files in their applications, folders in new tabs after the current one | L | S | Done v0.2.0 | Was IDEA-11. Asks first above 10 items. A double-click still opens the one clicked. Tested by hand (2026-11-25) |
 | FCMD-22 | Open several files of one type in one application window (all the pictures in one viewer), where the application takes several files | A (desktop files' %F/%U) | S | Done v0.8.0 | Opening several files groups them by default application; a group whose application takes several files (%F or %U) starts it once with all of them, the rest open one by one through xdg-open as before (FCMD-21) |
 | FCMD-23 | Shift modified dates by an offset, or set them from a picture's date taken | L | S | Idea | Split from FCMD-03. Needs the metadata reading of FCMD-06 for the EXIF part |
+| FCMD-24 | Each line of the operations log names what was done and where: "Copy project to out", "Delete move2.txt", "Rename sub to pieces", "Move 3 items to the trash" | L | S | Done (unreleased) | Was IDEA-33, seen in the hand checks 2026-12-05. The Undo and Redo buttons keep the short title ("Undo Copy"). Entries logged before keep their title. Changes inside archives keep "Change to an Archive" |
 
 ## 13. Clipboard (CLIP)
 

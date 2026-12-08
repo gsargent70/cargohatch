@@ -8,6 +8,11 @@ cd "$ROOT/build/tests"
 qmake6 "$ROOT/tests/cargohatch_tests.pro"
 make -j"$(nproc)"
 QT_QPA_PLATFORM=offscreen ./cargohatch_tests
+# IDEA-37: once more where files can't be made without a name, as on a FAT
+# stick, so what Qt leaves beside a file is really seen.
+cc -shared -fPIC -o notmpfile.so "$ROOT/tests/notmpfile.c" -ldl
+CARGOHATCH_NAMED_TEMPS=1 LD_PRELOAD="$PWD/notmpfile.so" QT_QPA_PLATFORM=offscreen \
+    ./cargohatch_tests leftoversAreFoundWhenTheDriveIsBack
 # The translations keep their placeholders, menu letters and plural forms
 # (LOOK-06); strings not translated yet are counted, not failed.
 python3 "$ROOT/tools/i18n.py" check

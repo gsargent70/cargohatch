@@ -1858,5 +1858,52 @@
  "Stored": "Gespeichert",
  "Method %1": "Methode %1",
  "A zip's comment can be up to 65,535 bytes long.": "Der Kommentar eines Zip kann bis zu 65.535 Byte lang sein.",
- "Couldn't change %1: %2": "%1 konnte nicht geändert werden: %2"
+ "Couldn't change %1: %2": "%1 konnte nicht geändert werden: %2",
+ "%1 has changed since, so it was left alone.": "%1 wurde seitdem geändert und deshalb nicht angetastet.",
+ "%1 couldn't be removed: %2": "%1 konnte nicht entfernt werden: %2",
+ "Unfinished Copies": "Unfertige Kopien",
+ "%1 (%2), in %3": "%1 (%2), in %3",
+ "Keep": "Behalten",
+ "Rename %1 to %2": "%1 in %2 umbenennen",
+ "New file %1": "Neue Datei %1",
+ "New folder %1": "Neuer Ordner %1",
+ "Delete %1": "%1 löschen",
+ "Link to %1 in %2": "Verknüpfung zu %1 in %2",
+ "Extract %1 to %2": "%1 nach %2 entpacken",
+ "Copy %n items to %1": {
+  "one": "%n Element nach %1 kopieren",
+  "other": "%n Elemente nach %1 kopieren"
+ },
+ "Move %n items to %1": {
+  "one": "%n Element nach %1 verschieben",
+  "other": "%n Elemente nach %1 verschieben"
+ },
+ "Move %n items to the trash": {
+  "one": "%n Element in den Papierkorb verschieben",
+  "other": "%n Elemente in den Papierkorb verschieben"
+ },
+ "Delete %n items": {
+  "one": "%n Element löschen",
+  "other": "%n Elemente löschen"
+ },
+ "Rename %n items in %1": {
+  "one": "%n Element in %1 umbenennen",
+  "other": "%n Elemente in %1 umbenennen"
+ },
+ "Extract %n items to %1": {
+  "one": "%n Element nach %1 entpacken",
+  "other": "%n Elemente nach %1 entpacken"
+ },
+ "%n new folders in %1": {
+  "one": "Ein neuer Ordner in %1",
+  "other": "%n neue Ordner in %1"
+ },
+ "%n links in %1": {
+  "one": "Eine Verknüpfung in %1",
+  "other": "%n Verknüpfungen in %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Ein Laufwerk ist verschwunden, während eine Datei darauf geschrieben wurde, und die unfertige Kopie ist noch da. Sie ist nutzlos und belegt Platz.",
+  "other": "Ein Laufwerk ist verschwunden, während %n Dateien darauf geschrieben wurden, und die unfertigen Kopien sind noch da. Sie sind nutzlos und belegen Platz."
+ }
 }

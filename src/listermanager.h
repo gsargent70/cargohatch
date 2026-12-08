@@ -3,7 +3,10 @@
 #include <QObject>
 #include <QPointer>
 
+#include <functional>
+
 #include "filedisplay.h"
+#include "leftbehind.h"
 #include "listerstate.h"
 #include "taboptions.h"
 
@@ -80,6 +83,13 @@ public:
     // editor) has changed them. Done by itself when the file changes.
     void reloadSettings();
 
+    // IDEA-37: asks whether to remove unfinished copies left on a drive
+    // that went away part way through a write; true to remove them. Tests
+    // answer for the user.
+    using LeftoverAsker = std::function<bool(const QList<LeftBehind::Leftover> &, QWidget *parent)>;
+    static void setLeftoverAsker(LeftoverAsker asker);
+    static bool askAboutLeftovers(const QList<LeftBehind::Leftover> &leftovers, QWidget *parent);
+
     // Called by the windows.
     void windowActivated(MainWindow *window);
     void lockWindow(MainWindow *window, FileDisplay::Role role);
@@ -98,6 +108,7 @@ private:
     void saveClosed();
     void saveSessionOf(const QList<ListerState> &states);
     void updateRoles();
+    void leftoversFound(const QList<LeftBehind::Leftover> &leftovers);
 
     QSettings *m_settings;
     QList<QPointer<MainWindow>> m_windows;

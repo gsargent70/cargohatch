@@ -1986,5 +1986,70 @@
  "Stored": "Bez kompresji",
  "Method %1": "Metoda %1",
  "A zip's comment can be up to 65,535 bytes long.": "Komentarz pliku zip może mieć do 65 535 bajtów.",
- "Couldn't change %1: %2": "Nie udało się zmienić %1: %2"
+ "Couldn't change %1: %2": "Nie udało się zmienić %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 zmienił się od tego czasu, więc został pozostawiony.",
+ "%1 couldn't be removed: %2": "Nie można usunąć %1: %2",
+ "Unfinished Copies": "Niedokończone kopie",
+ "%1 (%2), in %3": "%1 (%2), w %3",
+ "Keep": "Zachowaj",
+ "Rename %1 to %2": "Zmień nazwę %1 na %2",
+ "New file %1": "Nowy plik %1",
+ "New folder %1": "Nowy folder %1",
+ "Delete %1": "Usuń %1",
+ "Link to %1 in %2": "Dowiązanie do %1 w %2",
+ "Extract %1 to %2": "Wypakuj %1 do %2",
+ "Copy %n items to %1": {
+  "one": "Kopiuj %n element do %1",
+  "few": "Kopiuj %n elementy do %1",
+  "many": "Kopiuj %n elementów do %1",
+  "other": "Kopiuj %n elementów do %1"
+ },
+ "Move %n items to %1": {
+  "one": "Przenieś %n element do %1",
+  "few": "Przenieś %n elementy do %1",
+  "many": "Przenieś %n elementów do %1",
+  "other": "Przenieś %n elementów do %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Przenieś %n element do kosza",
+  "few": "Przenieś %n elementy do kosza",
+  "many": "Przenieś %n elementów do kosza",
+  "other": "Przenieś %n elementów do kosza"
+ },
+ "Delete %n items": {
+  "one": "Usuń %n element",
+  "few": "Usuń %n elementy",
+  "many": "Usuń %n elementów",
+  "other": "Usuń %n elementów"
+ },
+ "Rename %n items in %1": {
+  "one": "Zmień nazwy %n element w %1",
+  "few": "Zmień nazwy %n elementy w %1",
+  "many": "Zmień nazwy %n elementów w %1",
+  "other": "Zmień nazwy %n elementów w %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Wypakuj %n element do %1",
+  "few": "Wypakuj %n elementy do %1",
+  "many": "Wypakuj %n elementów do %1",
+  "other": "Wypakuj %n elementów do %1"
+ },
+ "%n new folders in %1": {
+  "one": "Jeden nowy folder w %1",
+  "few": "%n nowe foldery w %1",
+  "many": "%n nowych folderów w %1",
+  "other": "%n nowego folderu w %1"
+ },
+ "%n links in %1": {
+  "one": "Jedno dowiązanie w %1",
+  "few": "%n dowiązania w %1",
+  "many": "%n dowiązań w %1",
+  "other": "%n dowiązania w %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Dysk zniknął podczas zapisywania na nim pliku, a niedokończona kopia nadal tam jest. Jest bezużyteczna i zajmuje miejsce.",
+  "few": "Dysk zniknął podczas zapisywania na nim %n plików, a niedokończone kopie nadal tam są. Są bezużyteczne i zajmują miejsce.",
+  "many": "Dysk zniknął podczas zapisywania na nim %n plików, a niedokończone kopie nadal tam są. Są bezużyteczne i zajmują miejsce.",
+  "other": "Dysk zniknął podczas zapisywania na nim %n pliku, a niedokończone kopie nadal tam są. Są bezużyteczne i zajmują miejsce."
+ }
 }

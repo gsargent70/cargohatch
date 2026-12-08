@@ -1794,5 +1794,43 @@
  "Stored": "未壓縮",
  "Method %1": "方法 %1",
  "A zip's comment can be up to 65,535 bytes long.": "zip 的註解最長可達 65,535 位元組。",
- "Couldn't change %1: %2": "無法變更 %1：%2"
+ "Couldn't change %1: %2": "無法變更 %1：%2",
+ "%1 has changed since, so it was left alone.": "%1 之後已變更，因此保持原樣。",
+ "%1 couldn't be removed: %2": "無法移除 %1：%2",
+ "Unfinished Copies": "未完成的副本",
+ "%1 (%2), in %3": "%1（%2），位於 %3",
+ "Keep": "保留",
+ "Rename %1 to %2": "將 %1 重新命名為 %2",
+ "New file %1": "新增檔案 %1",
+ "New folder %1": "新資料夾 %1",
+ "Delete %1": "刪除 %1",
+ "Link to %1 in %2": "%2 中指向 %1 的連結",
+ "Extract %1 to %2": "將 %1 解壓縮到 %2",
+ "Copy %n items to %1": {
+  "other": "將%n 個項目複製到 %1"
+ },
+ "Move %n items to %1": {
+  "other": "將%n 個項目移動到 %1"
+ },
+ "Move %n items to the trash": {
+  "other": "將%n 個項目移到資源回收筒"
+ },
+ "Delete %n items": {
+  "other": "刪除%n 個項目"
+ },
+ "Rename %n items in %1": {
+  "other": "重新命名 %1 中的%n 個項目"
+ },
+ "Extract %n items to %1": {
+  "other": "將%n 個項目解壓縮到 %1"
+ },
+ "%n new folders in %1": {
+  "other": "%1 中的 %n 個新資料夾"
+ },
+ "%n links in %1": {
+  "other": "%1 中的 %n 個連結"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "other": "正在將 %n 個檔案寫入磁碟機時，磁碟機被移除，未完成的副本仍留在那裡。它們沒有用處，還佔用空間。"
+ }
 }

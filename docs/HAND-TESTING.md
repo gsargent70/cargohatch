@@ -18,6 +18,27 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+### FCMD-24, COPY-24: the log names things; unfinished copies (unreleased)
+
+- [ ] Copy a folder to the other side, move a file, delete one to the
+      trash and rename one, then **Edit → Operations Log**: each line
+      names what was done and where ("Copy project to out", "Move
+      notes.txt to Backup", "Move old.txt to the trash", "Rename a to
+      b"). Lines from before the update keep their old titles. The Undo
+      button still says "Undo Copy" and so on.
+- [ ] On a USB stick (FAT or exFAT, as most are), start copying a big
+      file to it, and pull it out half way (don't eject). Plug it back
+      in: CargoHatch asks about the unfinished copy, naming it, its size
+      and the stick. **Remove** takes it away; the file you were copying
+      isn't there either, as it never finished.
+- [ ] The same with a change to a big zip on the stick (add a file to
+      it, then pull the stick out while it's writing): asked about the
+      unfinished `name.zip.XXXXXX`; the zip itself is as it was.
+- [ ] Do it again and choose **Keep**: the unfinished copy stays, and
+      plugging the stick in again doesn't ask about it.
+- [ ] Pull the stick out during a copy, quit CargoHatch, plug the stick
+      in, then start CargoHatch: it asks once it starts.
+
 ### ARC-15: Open With inside an archive (v0.9.10)
 
 - [x] Go into a zip, right-click a text file → **Open With**: the

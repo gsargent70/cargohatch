@@ -12,6 +12,8 @@
 #include <QString>
 #include <QStringList>
 
+#include "leftbehind.h"
+
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
@@ -62,10 +64,14 @@ inline QString writeError(const QIODevice &device) {
 
 // A write that failed because the folder it was going into vanished (a
 // stick pulled out, a share dropped) says so, rather than "No such file".
+// What was being written beside the target may be left there, so it's
+// noted, to be looked for when the drive is back (IDEA-37).
 inline QString orGone(const QString &reason, const QString &target) {
     const QString folder = QFileInfo(target).absolutePath();
-    if (!folder.isEmpty() && !QFileInfo::exists(folder))
+    if (!folder.isEmpty() && !QFileInfo::exists(folder)) {
+        LeftBehind::instance()->note(QFileInfo(target).absoluteFilePath());
         return QCoreApplication::translate("FileOperation", "the drive or folder it was going to isn't there any more");
+    }
     return reason;
 }
 

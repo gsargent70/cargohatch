@@ -1858,5 +1858,52 @@
  "Stored": "Nakaimbak",
  "Method %1": "Paraan %1",
  "A zip's comment can be up to 65,535 bytes long.": "Hanggang 65,535 byte ang haba ng komento ng zip.",
- "Couldn't change %1: %2": "Hindi mabago ang %1: %2"
+ "Couldn't change %1: %2": "Hindi mabago ang %1: %2",
+ "%1 has changed since, so it was left alone.": "Nagbago na ang %1 mula noon, kaya hinayaan ito.",
+ "%1 couldn't be removed: %2": "Hindi maalis ang %1: %2",
+ "Unfinished Copies": "Mga Hindi Tapos na Kopya",
+ "%1 (%2), in %3": "%1 (%2), sa %3",
+ "Keep": "Panatilihin",
+ "Rename %1 to %2": "Palitan ang pangalan ng %1 ng %2",
+ "New file %1": "Bagong file %1",
+ "New folder %1": "Bagong folder %1",
+ "Delete %1": "Burahin ang %1",
+ "Link to %1 in %2": "Link sa %1 sa %2",
+ "Extract %1 to %2": "I-extract ang %1 sa %2",
+ "Copy %n items to %1": {
+  "one": "Kopyahin ang %n item sa %1",
+  "other": "Kopyahin ang %n item sa %1"
+ },
+ "Move %n items to %1": {
+  "one": "Ilipat ang %n item sa %1",
+  "other": "Ilipat ang %n item sa %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Ilipat sa basurahan ang %n item",
+  "other": "Ilipat sa basurahan ang %n item"
+ },
+ "Delete %n items": {
+  "one": "Burahin ang %n item",
+  "other": "Burahin ang %n item"
+ },
+ "Rename %n items in %1": {
+  "one": "Palitan ang pangalan ng %n item sa %1",
+  "other": "Palitan ang pangalan ng %n item sa %1"
+ },
+ "Extract %n items to %1": {
+  "one": "I-extract ang %n item sa %1",
+  "other": "I-extract ang %n item sa %1"
+ },
+ "%n new folders in %1": {
+  "one": "Isang bagong folder sa %1",
+  "other": "%n bagong folder sa %1"
+ },
+ "%n links in %1": {
+  "one": "Isang link sa %1",
+  "other": "%n link sa %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Nawala ang isang drive habang may sinusulat na file dito, at naroon pa ang hindi tapos na kopya. Wala itong silbi, at kumukuha ng espasyo.",
+  "other": "Nawala ang isang drive habang may sinusulat na %n file dito, at naroon pa ang mga hindi tapos na kopya. Wala silang silbi, at kumukuha ng espasyo."
+ }
 }

@@ -1858,5 +1858,52 @@
  "Stored": "संग्रहीत",
  "Method %1": "विधि %1",
  "A zip's comment can be up to 65,535 bytes long.": "zip की टिप्पणी 65,535 बाइट तक लंबी हो सकती है।",
- "Couldn't change %1: %2": "%1 बदला नहीं जा सका: %2"
+ "Couldn't change %1: %2": "%1 बदला नहीं जा सका: %2",
+ "%1 has changed since, so it was left alone.": "%1 तब से बदल गया है, इसलिए उसे छोड़ दिया गया।",
+ "%1 couldn't be removed: %2": "%1 हटाया नहीं जा सका: %2",
+ "Unfinished Copies": "अधूरी कॉपियाँ",
+ "%1 (%2), in %3": "%1 (%2), %3 में",
+ "Keep": "रखें",
+ "Rename %1 to %2": "%1 का नाम बदलकर %2 करें",
+ "New file %1": "नई फ़ाइल %1",
+ "New folder %1": "नया फ़ोल्डर %1",
+ "Delete %1": "%1 मिटाएँ",
+ "Link to %1 in %2": "%2 में %1 का लिंक",
+ "Extract %1 to %2": "%1 को %2 में निकालें",
+ "Copy %n items to %1": {
+  "one": "%n आइटम को %1 में कॉपी करें",
+  "other": "%n आइटम को %1 में कॉपी करें"
+ },
+ "Move %n items to %1": {
+  "one": "%n आइटम को %1 में ले जाएं",
+  "other": "%n आइटम को %1 में ले जाएं"
+ },
+ "Move %n items to the trash": {
+  "one": "%n आइटम को ट्रैश में ले जाएं",
+  "other": "%n आइटम को ट्रैश में ले जाएं"
+ },
+ "Delete %n items": {
+  "one": "%n आइटम मिटाएँ",
+  "other": "%n आइटम मिटाएँ"
+ },
+ "Rename %n items in %1": {
+  "one": "%1 में %n आइटम के नाम बदलें",
+  "other": "%1 में %n आइटम के नाम बदलें"
+ },
+ "Extract %n items to %1": {
+  "one": "%n आइटम को %1 में निकालें",
+  "other": "%n आइटम को %1 में निकालें"
+ },
+ "%n new folders in %1": {
+  "one": "%1 में %n नया फ़ोल्डर",
+  "other": "%1 में %n नए फ़ोल्डर"
+ },
+ "%n links in %1": {
+  "one": "%1 में %n लिंक",
+  "other": "%1 में %n लिंक"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "एक ड्राइव पर फ़ाइल लिखते समय ड्राइव हट गई, और अधूरी कॉपी अब भी वहीं है। वह किसी काम की नहीं है और जगह घेरती है।",
+  "other": "एक ड्राइव पर %n फ़ाइलें लिखते समय ड्राइव हट गई, और अधूरी कॉपियाँ अब भी वहीं हैं। वे किसी काम की नहीं हैं और जगह घेरती हैं।"
+ }
 }

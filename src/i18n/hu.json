@@ -1858,5 +1858,52 @@
  "Stored": "Tárolt",
  "Method %1": "Módszer: %1",
  "A zip's comment can be up to 65,535 bytes long.": "Egy zip megjegyzése legfeljebb 65 535 bájt hosszú lehet.",
- "Couldn't change %1: %2": "Nem sikerült módosítani: %1: %2"
+ "Couldn't change %1: %2": "Nem sikerült módosítani: %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 azóta megváltozott, ezért érintetlenül maradt.",
+ "%1 couldn't be removed: %2": "%1 nem távolítható el: %2",
+ "Unfinished Copies": "Befejezetlen másolatok",
+ "%1 (%2), in %3": "%1 (%2), itt: %3",
+ "Keep": "Megtartás",
+ "Rename %1 to %2": "%1 átnevezése erre: %2",
+ "New file %1": "Új fájl: %1",
+ "New folder %1": "Új mappa: %1",
+ "Delete %1": "%1 törlése",
+ "Link to %1 in %2": "Hivatkozás erre: %1, itt: %2",
+ "Extract %1 to %2": "%1 kibontása ide: %2",
+ "Copy %n items to %1": {
+  "one": "%n elem másolása ide: %1",
+  "other": "%n elem másolása ide: %1"
+ },
+ "Move %n items to %1": {
+  "one": "%n elem áthelyezése ide: %1",
+  "other": "%n elem áthelyezése ide: %1"
+ },
+ "Move %n items to the trash": {
+  "one": "%n elem áthelyezése a Kukába",
+  "other": "%n elem áthelyezése a Kukába"
+ },
+ "Delete %n items": {
+  "one": "%n elem törlése",
+  "other": "%n elem törlése"
+ },
+ "Rename %n items in %1": {
+  "one": "%n elem átnevezése itt: %1",
+  "other": "%n elem átnevezése itt: %1"
+ },
+ "Extract %n items to %1": {
+  "one": "%n elem kibontása ide: %1",
+  "other": "%n elem kibontása ide: %1"
+ },
+ "%n new folders in %1": {
+  "one": "Egy új mappa itt: %1",
+  "other": "%n új mappa itt: %1"
+ },
+ "%n links in %1": {
+  "one": "Egy hivatkozás itt: %1",
+  "other": "%n hivatkozás itt: %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Egy meghajtó eltűnt, miközben egy fájl íródott rá, és a befejezetlen másolat még mindig ott van. Semmire sem jó, és helyet foglal.",
+  "other": "Egy meghajtó eltűnt, miközben %n fájl íródott rá, és a befejezetlen másolatok még mindig ott vannak. Semmire sem jók, és helyet foglalnak."
+ }
 }

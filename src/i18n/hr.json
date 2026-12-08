@@ -1922,5 +1922,61 @@
  "Stored": "Spremljeno",
  "Method %1": "Metoda %1",
  "A zip's comment can be up to 65,535 bytes long.": "Komentar zipa može imati najviše 65.535 bajtova.",
- "Couldn't change %1: %2": "Nije moguće promijeniti %1: %2"
+ "Couldn't change %1: %2": "Nije moguće promijeniti %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 se u međuvremenu promijenio, pa je ostavljen.",
+ "%1 couldn't be removed: %2": "%1 nije moguće ukloniti: %2",
+ "Unfinished Copies": "Nedovršene kopije",
+ "%1 (%2), in %3": "%1 (%2), u %3",
+ "Keep": "Zadrži",
+ "Rename %1 to %2": "Preimenuj %1 u %2",
+ "New file %1": "Nova datoteka %1",
+ "New folder %1": "Nova mapa %1",
+ "Delete %1": "Izbriši %1",
+ "Link to %1 in %2": "Poveznica na %1 u %2",
+ "Extract %1 to %2": "Raspakiraj %1 u %2",
+ "Copy %n items to %1": {
+  "one": "Kopiraj %n stavka u %1",
+  "few": "Kopiraj %n stavke u %1",
+  "other": "Kopiraj %n stavki u %1"
+ },
+ "Move %n items to %1": {
+  "one": "Premjesti %n stavka u %1",
+  "few": "Premjesti %n stavke u %1",
+  "other": "Premjesti %n stavki u %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Premjesti %n stavka u smeće",
+  "few": "Premjesti %n stavke u smeće",
+  "other": "Premjesti %n stavki u smeće"
+ },
+ "Delete %n items": {
+  "one": "Izbriši %n stavka",
+  "few": "Izbriši %n stavke",
+  "other": "Izbriši %n stavki"
+ },
+ "Rename %n items in %1": {
+  "one": "Preimenuj %n stavka u %1",
+  "few": "Preimenuj %n stavke u %1",
+  "other": "Preimenuj %n stavki u %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Raspakiraj %n stavka u %1",
+  "few": "Raspakiraj %n stavke u %1",
+  "other": "Raspakiraj %n stavki u %1"
+ },
+ "%n new folders in %1": {
+  "one": "%n nova mapa u %1",
+  "few": "%n nove mape u %1",
+  "other": "%n novih mapa u %1"
+ },
+ "%n links in %1": {
+  "one": "%n poveznica u %1",
+  "few": "%n poveznice u %1",
+  "other": "%n poveznica u %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Pogon je nestao dok se na njega zapisivala %n datoteka, a nedovršena kopija još je ondje. Beskorisna je i zauzima prostor.",
+  "few": "Pogon je nestao dok su se na njega zapisivale %n datoteke, a nedovršene kopije još su ondje. Beskorisne su i zauzimaju prostor.",
+  "other": "Pogon je nestao dok se na njega zapisivalo %n datoteka, a nedovršene kopije još su ondje. Beskorisne su i zauzimaju prostor."
+ }
 }

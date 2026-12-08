@@ -24,12 +24,13 @@ public:
     static QString unescape(const QByteArray &field);
 
     // Compares `mounts` with what was mounted before, sending removed() for
-    // what's gone. Called with the real table as it changes; tests call it
+    // what's gone and added() for what's new. Called with the real table as it changes; tests call it
     // with their own.
     void update(const QByteArray &mounts);
 
 signals:
     void removed(const QStringList &mountPoints);
+    void added(const QStringList &mountPoints);
 
 private:
     MountWatcher();

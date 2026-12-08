@@ -10,6 +10,7 @@
 #include <QPushButton>
 #include <QBuffer>
 #include <QScrollArea>
+#include <QSaveFile>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QSplitter>
@@ -103,6 +104,7 @@
 #include "viewformat.h"
 #include "foldertab.h"
 #include "history.h"
+#include "leftbehind.h"
 #include "listermanager.h"
 #include "listerstate.h"
 #include "savedsets.h"
@@ -305,6 +307,9 @@ private slots:
         Collections::setRoot(m_state.filePath("collections"));
         // Nor is the real operations log written to.
         OperationLog::setFile(m_state.filePath("operations.json"));
+        // Nor the real notes of unfinished copies, and they're kept, unasked.
+        LeftBehind::setFile(m_state.filePath("left-behind.json"));
+        ListerManager::setLeftoverAsker([](const QList<LeftBehind::Leftover> &, QWidget *) { return false; });
         // Nor the real thumbnail cache, nor the system's thumbnailers.
         Thumbnails::setCacheFolder(m_state.filePath("thumbnails"));
         Thumbnails::setThumbnailerFolders({m_state.filePath("no-thumbnailers")});
@@ -2029,10 +2034,151 @@ private slots:
         watcher->update("/dev/nvme0n1p2 / ext4 rw 0 0\n");
         QCOMPARE(spy.count(), 1);
         QCOMPARE(spy.at(0).at(0).toStringList(), QStringList({"/mnt/nas", "/run/media/me/MY STICK"}));
+        // And what comes back (IDEA-37 looks for leftovers then).
+        QSignalSpy came(watcher, &MountWatcher::added);
+        watcher->update("/dev/nvme0n1p2 / ext4 rw 0 0\n/dev/sdb1 /run/media/me/MY\\040STICK vfat rw 0 0\n");
+        QCOMPARE(came.count(), 1);
+        QCOMPARE(came.at(0).at(0).toStringList(), QStringList({"/run/media/me/MY STICK"}));
         // Put back what the machine really has, for the tests after.
         QFile real("/proc/self/mounts");
         QVERIFY(real.open(QIODevice::ReadOnly));
         watcher->update(real.readAll());
+    }
+
+    // --- Unfinished copies left on a drive that went away (IDEA-37) ------
+
+    void leftoversAreFoundWhenTheDriveIsBack()
+    {
+        QTemporaryDir dir;
+        const QString stick = dir.path() + "/stick", target = stick + "/photos.zip";
+        LeftBehind *left = LeftBehind::instance();
+        LeftBehind::setFile(dir.filePath("left-behind.json"));
+        QSignalSpy found(left, &LeftBehind::found);
+
+        // The names Qt gives what it writes beside a file.
+        QVERIFY(LeftBehind::isTemporaryFor("photos.zip.Ab12Cd", target));
+        QVERIFY(LeftBehind::isTemporaryFor("photos.zip.000000", target));
+        for (const char *name : {"photos.zip", "photos.zip.bak", "photos.zip.Ab12Cd7", "photos.zip-Ab12Cd",
+                                 "photos.zip.Ab-2Cd", "other.zip.Ab12Cd", "photos.zipAb12Cd"})
+            QVERIFY2(!LeftBehind::isTemporaryFor(name, target), name);
+        // Qt's own: a file written beside its target whose folder goes away
+        // part way can't be cleaned up, and is there when it's back. (On
+        // drives that can make files without names, nothing is left.)
+        {
+            const QString folder = dir.path() + "/real";
+            QDir().mkpath(folder);
+            {
+                QSaveFile save(folder + "/big.bin");
+                save.setDirectWriteFallback(false);
+                QVERIFY(save.open(QIODevice::WriteOnly));
+                save.write(QByteArray(1000, 'x'));
+                save.flush();
+                QVERIFY(QDir().rename(folder, folder + "-away"));
+            }
+            QVERIFY(QDir().rename(folder + "-away", folder));
+            const QStringList there = QDir(folder).entryList(QDir::Files | QDir::Hidden);
+            // bin/test runs this again where files can't be made without a
+            // name (tests/notmpfile.c), so the check below always runs once.
+            if (qEnvironmentVariableIsSet("CARGOHATCH_NAMED_TEMPS"))
+                QVERIFY(!there.isEmpty());
+            if (!there.isEmpty()) {
+                QCOMPARE(there.size(), 1);
+                QVERIFY2(LeftBehind::isTemporaryFor(there.first(), folder + "/big.bin"), qPrintable(there.first()));
+            }
+        }
+
+        // A write that fails because its folder went away is noted, and
+        // kept while the drive is away.
+        QVERIFY(FileOpsDetail::orGone("No such file or directory", target).contains("isn't there any more"));
+        QCOMPARE(left->pending(), QStringList({target}));
+        QVERIFY(FileOpsDetail::orGone("Disk full", dir.path() + "/here.txt") == "Disk full");
+        QCOMPARE(left->pending(), QStringList({target}));
+        left->check();
+        QCOMPARE(found.count(), 0);
+        LeftBehind::setFile(LeftBehind::file());
+        QCOMPARE(left->pending(), QStringList({target}));
+
+        // Back: only what was being written then is offered.
+        QDir().mkpath(stick);
+        write(stick + "/photos.zip.Ab12Cd", "half an archive");
+        write(stick + "/photos.zip", "the archive");
+        write(stick + "/photos.zip.bak", "the user's");
+        write(stick + "/other.zip.Xy34Zw", "another file's");
+        write(stick + "/photos.zip.Old999", "from long before");
+        {
+            QFile old(stick + "/photos.zip.Old999");
+            QVERIFY(old.open(QIODevice::ReadWrite));
+            QVERIFY(old.setFileTime(QDateTime::currentDateTime().addSecs(-3600), QFileDevice::FileModificationTime));
+        }
+        left->check();
+        QCOMPARE(found.count(), 1);
+        auto leftovers = found.at(0).at(0).value<QList<LeftBehind::Leftover>>();
+        QCOMPARE(leftovers.size(), 1);
+        QCOMPARE(leftovers.first().path, stick + "/photos.zip.Ab12Cd");
+        QCOMPARE(leftovers.first().size, qint64(15));
+        // Asked once, not again while the question is open.
+        left->check();
+        QCOMPARE(found.count(), 1);
+        QVERIFY(left->remove(leftovers).isEmpty());
+        QVERIFY(!QFileInfo::exists(stick + "/photos.zip.Ab12Cd"));
+        for (const char *name : {"photos.zip", "photos.zip.bak", "other.zip.Xy34Zw", "photos.zip.Old999"})
+            QVERIFY2(QFileInfo::exists(stick + '/' + name), name);
+        QVERIFY(left->pending().isEmpty());
+        QVERIFY(!QFileInfo::exists(LeftBehind::file()));
+
+        // Kept: left where it is, and not asked about again.
+        left->note(target);
+        write(stick + "/photos.zip.Cd34Ef", "half");
+        left->check();
+        QCOMPARE(found.count(), 2);
+        left->keep(found.at(1).at(0).value<QList<LeftBehind::Leftover>>());
+        QVERIFY(QFileInfo::exists(stick + "/photos.zip.Cd34Ef"));
+        left->check();
+        QCOMPARE(found.count(), 2);
+        QVERIFY(left->pending().isEmpty());
+
+        // Written to since it was found: it's left alone.
+        QFile::remove(stick + "/photos.zip.Cd34Ef");
+        left->note(target);
+        write(stick + "/photos.zip.Gh56Ij", "half");
+        left->check();
+        QCOMPARE(found.count(), 3);
+        write(stick + "/photos.zip.Gh56Ij", "now something else");
+        const QStringList problems = left->remove(found.at(2).at(0).value<QList<LeftBehind::Leftover>>());
+        QCOMPARE(problems.size(), 1);
+        QVERIFY(problems.first().contains("changed since"));
+        QVERIFY(QFileInfo::exists(stick + "/photos.zip.Gh56Ij"));
+
+        // Back with nothing left: the note just goes.
+        left->note(stick + "/clean.txt");
+        left->check();
+        QCOMPARE(found.count(), 3);
+        QVERIFY(left->pending().isEmpty());
+
+        // In the program: a drive coming back makes it look, and the user
+        // is asked.
+        QFile::remove(stick + "/photos.zip.Gh56Ij");
+        left->note(target);
+        write(stick + "/photos.zip.Kl78Mn", "half");
+        QList<QString> asked;
+        ListerManager::setLeftoverAsker([&](const QList<LeftBehind::Leftover> &list, QWidget *) {
+            for (const LeftBehind::Leftover &l : list)
+                asked << QFileInfo(l.path).fileName();
+            return true;
+        });
+        {
+            ListerManager manager;
+            QFile real("/proc/self/mounts");
+            QVERIFY(real.open(QIODevice::ReadOnly));
+            const QByteArray mounts = real.readAll();
+            MountWatcher::instance()->update(mounts + "/dev/sdz1 /run/media/me/LEFTOVERS vfat rw 0 0\n");
+            MountWatcher::instance()->update(mounts);
+        }
+        ListerManager::setLeftoverAsker([](const QList<LeftBehind::Leftover> &, QWidget *) { return false; });
+        QCOMPARE(asked, QStringList({"photos.zip.Kl78Mn"}));
+        QVERIFY(!QFileInfo::exists(stick + "/photos.zip.Kl78Mn"));
+        QVERIFY(left->pending().isEmpty());
+        LeftBehind::setFile(m_state.filePath("left-behind.json"));
     }
 
     void tabsCloseWhenTheirDriveGoes()
@@ -11154,12 +11300,31 @@ private slots:
 
         // All of it is in the log, newest first.
         LogPanel *log = w.showLog();
-        QCOMPARE(log->listed().mid(0, 2), QStringList({"Delete: Done", "Copy: Undone"}));
-        QVERIFY(log->listed().contains("Move to the Trash: Undone"));
+        // IDEA-33: each row names what it was done to, and where.
+        QCOMPARE(log->listed().mid(0, 2), QStringList({"Delete doomed.txt: Done", "Copy taken.txt to b: Undone"}));
+        QVERIFY(log->listed().contains("Move one.txt to the trash: Undone"));
+        QVERIFY(log->listed().contains("Move two.txt to b: Undone"));
+        QVERIFY(log->listed().contains("Copy 2 items to b: Undone"));
+        // A rename names the old and new names.
+        const QString pieces = "pieces";
+        QVERIFY(w.renameFolder(a + "/sub", &pieces));
+        QCOMPARE(log->listed().first(), QString("Rename sub to pieces: Done"));
         // Kept in its file, but what came before this run can't be undone.
         OperationLog::setFile(OperationLog::file());
         QVERIFY(OperationLog::instance()->entries().size() >= 5);
         QVERIFY(!OperationLog::instance()->nextUndo());
+        QCOMPARE(log->listed().first(), QString("Rename sub to pieces: Done"));
+        // An entry from before the rows named things shows its title.
+        {
+            QFile f(OperationLog::file());
+            QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            f.write(R"([{"when":"2026-12-01T10:00:00.000","title":"Copy","steps":[{"kind":"created","to":"/x/y"}]}])");
+        }
+        OperationLog::setFile(OperationLog::file());
+        QCOMPARE(log->listed(), QStringList({"Copy: Done"}));
+        const QString sub = "sub";
+        QVERIFY(w.renameFolder(a + "/pieces", &sub));
+        QVERIFY(read(OperationLog::file()).contains("\"what\":\"Rename pieces to sub\""));
         // Off, nothing more is noted.
         options.logOperations = false;
         w.setTabOptions(options);

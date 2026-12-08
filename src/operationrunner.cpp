@@ -89,6 +89,49 @@ QString OperationRunner::title(const FileOperation *op) {
     return {};
 }
 
+QString OperationRunner::description(const FileOperation *op) {
+    const QStringList sources = op->sources();
+    const int n = int(sources.size());
+    const QString one = n == 1 ? OperationLog::nameOf(sources.first()) : QString();
+    // Synchronising copies into several folders; then there's no one place.
+    QString to = op->destination();
+    if (!op->targets().isEmpty()) {
+        to = op->targets().first();
+        for (const QString &target : op->targets())
+            if (target != to)
+                to.clear();
+    }
+    const QString where = to.isEmpty() ? QString() : OperationLog::nameOf(to);
+    switch (op->kind()) {
+    case FileOperation::Kind::Copy:
+        if (where.isEmpty() || n == 0)
+            return {};
+        return n == 1 ? tr("Copy %1 to %2").arg(one, where) : tr("Copy %n items to %1", "", n).arg(where);
+    case FileOperation::Kind::Move:
+        if (where.isEmpty() || n == 0)
+            return {};
+        return n == 1 ? tr("Move %1 to %2").arg(one, where) : tr("Move %n items to %1", "", n).arg(where);
+    case FileOperation::Kind::Trash:
+        return n == 1 ? tr("Move %1 to the trash").arg(one) : tr("Move %n items to the trash", "", n);
+    case FileOperation::Kind::Delete:
+        return n == 1 ? tr("Delete %1").arg(one) : tr("Delete %n items", "", n);
+    case FileOperation::Kind::Link:
+        if (where.isEmpty() || n == 0)
+            return {};
+        return n == 1 ? tr("Link to %1 in %2").arg(one, where) : tr("%n links in %1", "", n).arg(where);
+    case FileOperation::Kind::Extract:
+        if (where.isEmpty() || n == 0)
+            return {};
+        return n == 1 ? tr("Extract %1 to %2").arg(one, where) : tr("Extract %n items to %1", "", n).arg(where);
+    case FileOperation::Kind::Archive:
+    case FileOperation::Kind::RenameInArchive:
+    case FileOperation::Kind::NewFolderInArchive:
+    case FileOperation::Kind::DuplicateInArchive:
+        return {};
+    }
+    return {};
+}
+
 FileOperation::ErrorAnswer OperationRunner::askError(const QString &message, QWidget *parent) {
     QMessageBox box(QMessageBox::Warning, tr("Something Went Wrong"), message, QMessageBox::NoButton, parent);
     box.setInformativeText(tr("Fix it (free some room, or plug the drive back in) and try again, or leave it."));
@@ -303,7 +346,8 @@ void OperationRunner::done() {
             touched << destination + '/' + QFileInfo(source).fileName();
     FileModel::noteChanged(touched);
     // FCMD-16: kept in the log, and Undo can turn it round (FCMD-15).
-    OperationLog::instance()->record(title(m_operation), m_operation->steps(), errors, m_operation->isCancelled());
+    OperationLog::instance()->record(title(m_operation), m_operation->steps(), errors, m_operation->isCancelled(),
+                                     description(m_operation));
     emit finished(m_operation);
     m_operation->deleteLater();
     deleteLater();

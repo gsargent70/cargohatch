@@ -1922,5 +1922,61 @@
  "Stored": "Nesuglaudinta",
  "Method %1": "Metodas %1",
  "A zip's comment can be up to 65,535 bytes long.": "Zip komentaras gali būti iki 65 535 baitų ilgio.",
- "Couldn't change %1: %2": "Nepavyko pakeisti %1: %2"
+ "Couldn't change %1: %2": "Nepavyko pakeisti %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 nuo to laiko pasikeitė, todėl paliktas.",
+ "%1 couldn't be removed: %2": "Nepavyko pašalinti %1: %2",
+ "Unfinished Copies": "Nebaigtos kopijos",
+ "%1 (%2), in %3": "%1 (%2), vietoje %3",
+ "Keep": "Palikti",
+ "Rename %1 to %2": "Pervadinti %1 į %2",
+ "New file %1": "Naujas failas %1",
+ "New folder %1": "Naujas aplankas %1",
+ "Delete %1": "Ištrinti %1",
+ "Link to %1 in %2": "Nuoroda į %1 vietoje %2",
+ "Extract %1 to %2": "Išskleisti %1 į %2",
+ "Copy %n items to %1": {
+  "one": "Kopijuoti %n elementas į %1",
+  "few": "Kopijuoti %n elementai į %1",
+  "other": "Kopijuoti %n elementų į %1"
+ },
+ "Move %n items to %1": {
+  "one": "Perkelti %n elementas į %1",
+  "few": "Perkelti %n elementai į %1",
+  "other": "Perkelti %n elementų į %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Perkelti %n elementas į šiukšlinę",
+  "few": "Perkelti %n elementai į šiukšlinę",
+  "other": "Perkelti %n elementų į šiukšlinę"
+ },
+ "Delete %n items": {
+  "one": "Ištrinti %n elementas",
+  "few": "Ištrinti %n elementai",
+  "other": "Ištrinti %n elementų"
+ },
+ "Rename %n items in %1": {
+  "one": "Pervadinti %n elementas vietoje %1",
+  "few": "Pervadinti %n elementai vietoje %1",
+  "other": "Pervadinti %n elementų vietoje %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Išskleisti %n elementas į %1",
+  "few": "Išskleisti %n elementai į %1",
+  "other": "Išskleisti %n elementų į %1"
+ },
+ "%n new folders in %1": {
+  "one": "%n naujas aplankas vietoje %1",
+  "few": "%n nauji aplankai vietoje %1",
+  "other": "%n naujų aplankų vietoje %1"
+ },
+ "%n links in %1": {
+  "one": "%n nuoroda vietoje %1",
+  "few": "%n nuorodos vietoje %1",
+  "other": "%n nuorodų vietoje %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Diskas dingo, kol į jį buvo rašomas %n failas, ir nebaigta kopija vis dar ten. Ji nenaudinga ir užima vietą.",
+  "few": "Diskas dingo, kol į jį buvo rašomi %n failai, ir nebaigtos kopijos vis dar ten. Jos nenaudingos ir užima vietą.",
+  "other": "Diskas dingo, kol į jį buvo rašoma %n failų, ir nebaigtos kopijos vis dar ten. Jos nenaudingos ir užima vietą."
+ }
 }

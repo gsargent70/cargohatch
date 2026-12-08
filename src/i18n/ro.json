@@ -1922,5 +1922,61 @@
  "Stored": "Stocat",
  "Method %1": "Metoda %1",
  "A zip's comment can be up to 65,535 bytes long.": "Comentariul unei arhive zip poate avea cel mult 65.535 de octeți.",
- "Couldn't change %1: %2": "Nu s-a putut modifica %1: %2"
+ "Couldn't change %1: %2": "Nu s-a putut modifica %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 s-a schimbat între timp, așa că a fost lăsat neatins.",
+ "%1 couldn't be removed: %2": "%1 nu a putut fi eliminat: %2",
+ "Unfinished Copies": "Copii neterminate",
+ "%1 (%2), in %3": "%1 (%2), în %3",
+ "Keep": "Păstrează",
+ "Rename %1 to %2": "Redenumește %1 în %2",
+ "New file %1": "Fișier nou %1",
+ "New folder %1": "Dosar nou %1",
+ "Delete %1": "Șterge %1",
+ "Link to %1 in %2": "Legătură către %1 în %2",
+ "Extract %1 to %2": "Extrage %1 în %2",
+ "Copy %n items to %1": {
+  "one": "Copiază %n element în %1",
+  "few": "Copiază %n elemente în %1",
+  "other": "Copiază %n de elemente în %1"
+ },
+ "Move %n items to %1": {
+  "one": "Mută %n element în %1",
+  "few": "Mută %n elemente în %1",
+  "other": "Mută %n de elemente în %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Mută %n element la coșul de gunoi",
+  "few": "Mută %n elemente la coșul de gunoi",
+  "other": "Mută %n de elemente la coșul de gunoi"
+ },
+ "Delete %n items": {
+  "one": "Șterge %n element",
+  "few": "Șterge %n elemente",
+  "other": "Șterge %n de elemente"
+ },
+ "Rename %n items in %1": {
+  "one": "Redenumește %n element în %1",
+  "few": "Redenumește %n elemente în %1",
+  "other": "Redenumește %n de elemente în %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Extrage %n element în %1",
+  "few": "Extrage %n elemente în %1",
+  "other": "Extrage %n de elemente în %1"
+ },
+ "%n new folders in %1": {
+  "one": "Un dosar nou în %1",
+  "few": "%n dosare noi în %1",
+  "other": "%n de dosare noi în %1"
+ },
+ "%n links in %1": {
+  "one": "O legătură în %1",
+  "few": "%n legături în %1",
+  "other": "%n de legături în %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "O unitate a dispărut în timp ce se scria un fișier pe ea, iar copia neterminată este încă acolo. Nu folosește la nimic și ocupă spațiu.",
+  "few": "O unitate a dispărut în timp ce se scriau %n fișiere pe ea, iar copiile neterminate sunt încă acolo. Nu folosesc la nimic și ocupă spațiu.",
+  "other": "O unitate a dispărut în timp ce se scriau %n de fișiere pe ea, iar copiile neterminate sunt încă acolo. Nu folosesc la nimic și ocupă spațiu."
+ }
 }

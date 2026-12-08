@@ -2050,5 +2050,79 @@
  "Stored": "Stóráilte",
  "Method %1": "Modh %1",
  "A zip's comment can be up to 65,535 bytes long.": "Is féidir le nóta tráchta zip a bheith suas le 65,535 beart ar fad.",
- "Couldn't change %1: %2": "Níorbh fhéidir %1 a athrú: %2"
+ "Couldn't change %1: %2": "Níorbh fhéidir %1 a athrú: %2",
+ "%1 has changed since, so it was left alone.": "Athraíodh %1 ó shin, mar sin fágadh mar a bhí sé.",
+ "%1 couldn't be removed: %2": "Níorbh fhéidir %1 a bhaint: %2",
+ "Unfinished Copies": "Cóipeanna Neamhchríochnaithe",
+ "%1 (%2), in %3": "%1 (%2), i %3",
+ "Keep": "Coinnigh",
+ "Rename %1 to %2": "Athainmnigh %1 mar %2",
+ "New file %1": "Comhad nua %1",
+ "New folder %1": "Fillteán nua %1",
+ "Delete %1": "Scrios %1",
+ "Link to %1 in %2": "Nasc chuig %1 i %2",
+ "Extract %1 to %2": "Bain %1 amach go %2",
+ "Copy %n items to %1": {
+  "one": "Cóipeáil Mír amháin go %1",
+  "two": "Cóipeáil %n mhír go %1",
+  "few": "Cóipeáil %n mhír go %1",
+  "many": "Cóipeáil %n mír go %1",
+  "other": "Cóipeáil %n mír go %1"
+ },
+ "Move %n items to %1": {
+  "one": "Bog Mír amháin go %1",
+  "two": "Bog %n mhír go %1",
+  "few": "Bog %n mhír go %1",
+  "many": "Bog %n mír go %1",
+  "other": "Bog %n mír go %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Bog Mír amháin go dtí an bruscar",
+  "two": "Bog %n mhír go dtí an bruscar",
+  "few": "Bog %n mhír go dtí an bruscar",
+  "many": "Bog %n mír go dtí an bruscar",
+  "other": "Bog %n mír go dtí an bruscar"
+ },
+ "Delete %n items": {
+  "one": "Scrios Mír amháin",
+  "two": "Scrios %n mhír",
+  "few": "Scrios %n mhír",
+  "many": "Scrios %n mír",
+  "other": "Scrios %n mír"
+ },
+ "Rename %n items in %1": {
+  "one": "Athainmnigh Mír amháin i %1",
+  "two": "Athainmnigh %n mhír i %1",
+  "few": "Athainmnigh %n mhír i %1",
+  "many": "Athainmnigh %n mír i %1",
+  "other": "Athainmnigh %n mír i %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Bain Mír amháin amach go %1",
+  "two": "Bain %n mhír amach go %1",
+  "few": "Bain %n mhír amach go %1",
+  "many": "Bain %n mír amach go %1",
+  "other": "Bain %n mír amach go %1"
+ },
+ "%n new folders in %1": {
+  "one": "Fillteán nua amháin i %1",
+  "two": "%n fhillteán nua i %1",
+  "few": "%n fhillteán nua i %1",
+  "many": "%n bhfillteán nua i %1",
+  "other": "%n fillteán nua i %1"
+ },
+ "%n links in %1": {
+  "one": "Nasc amháin i %1",
+  "two": "%n nasc i %1",
+  "few": "%n nasc i %1",
+  "many": "%n nasc i %1",
+  "other": "%n nasc i %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Imíodh tiomántán agus comhad á scríobh air, agus tá an chóip neamhchríochnaithe ann fós. Níl aon mhaith inti, agus tógann sí spás.",
+  "two": "Imíodh tiomántán agus %n chomhad á scríobh air, agus tá na cóipeanna neamhchríochnaithe ann fós. Níl aon mhaith iontu, agus tógann siad spás.",
+  "few": "Imíodh tiomántán agus %n chomhad á scríobh air, agus tá na cóipeanna neamhchríochnaithe ann fós. Níl aon mhaith iontu, agus tógann siad spás.",
+  "many": "Imíodh tiomántán agus %n gcomhad á scríobh air, agus tá na cóipeanna neamhchríochnaithe ann fós. Níl aon mhaith iontu, agus tógann siad spás.",
+  "other": "Imíodh tiomántán agus %n comhad á scríobh air, agus tá na cóipeanna neamhchríochnaithe ann fós. Níl aon mhaith iontu, agus tógann siad spás."
+ }
 }

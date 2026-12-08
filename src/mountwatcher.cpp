@@ -52,9 +52,15 @@ void MountWatcher::update(const QByteArray &mounts) {
     for (const QString &point : std::as_const(m_points))
         if (!now.contains(point) && point != "/")
             gone << point;
+    QStringList came;
+    for (const QString &point : now)
+        if (!m_points.contains(point))
+            came << point;
     m_points = now;
-    if (gone.isEmpty())
-        return;
     std::sort(gone.begin(), gone.end());
-    emit removed(gone);
+    std::sort(came.begin(), came.end());
+    if (!gone.isEmpty())
+        emit removed(gone);
+    if (!came.isEmpty())
+        emit added(came);
 }

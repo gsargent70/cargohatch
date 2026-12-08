@@ -1858,5 +1858,52 @@
  "Stored": "Imehifadhiwa bila mbano",
  "Method %1": "Mbinu %1",
  "A zip's comment can be up to 65,535 bytes long.": "Maoni ya zip yanaweza kuwa na urefu wa hadi baiti 65,535.",
- "Couldn't change %1: %2": "Haikuweza kubadilisha %1: %2"
+ "Couldn't change %1: %2": "Haikuweza kubadilisha %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 imebadilika tangu hapo, kwa hiyo iliachwa ilivyo.",
+ "%1 couldn't be removed: %2": "Imeshindwa kuondoa %1: %2",
+ "Unfinished Copies": "Nakala Zisizokamilika",
+ "%1 (%2), in %3": "%1 (%2), katika %3",
+ "Keep": "Bakiza",
+ "Rename %1 to %2": "Badilisha jina la %1 kuwa %2",
+ "New file %1": "Faili mpya %1",
+ "New folder %1": "Folda mpya %1",
+ "Delete %1": "Futa %1",
+ "Link to %1 in %2": "Kiungo cha %1 katika %2",
+ "Extract %1 to %2": "Toa %1 kwenda %2",
+ "Copy %n items to %1": {
+  "one": "Nakili Kipengee %n kwenda %1",
+  "other": "Nakili Vipengee %n kwenda %1"
+ },
+ "Move %n items to %1": {
+  "one": "Hamisha Kipengee %n kwenda %1",
+  "other": "Hamisha Vipengee %n kwenda %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Hamishia Kipengee %n kwenye tupio",
+  "other": "Hamishia Vipengee %n kwenye tupio"
+ },
+ "Delete %n items": {
+  "one": "Futa Kipengee %n",
+  "other": "Futa Vipengee %n"
+ },
+ "Rename %n items in %1": {
+  "one": "Badilisha majina ya Kipengee %n katika %1",
+  "other": "Badilisha majina ya Vipengee %n katika %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Toa Kipengee %n kwenda %1",
+  "other": "Toa Vipengee %n kwenda %1"
+ },
+ "%n new folders in %1": {
+  "one": "Folda mpya moja katika %1",
+  "other": "Folda mpya %n katika %1"
+ },
+ "%n links in %1": {
+  "one": "Kiungo kimoja katika %1",
+  "other": "Viungo %n katika %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Hifadhi iliondoka wakati faili lilikuwa likiandikwa kwake, na nakala isiyokamilika bado ipo. Haina faida, na inachukua nafasi.",
+  "other": "Hifadhi iliondoka wakati faili %n yalikuwa yakiandikwa kwake, na nakala zisizokamilika bado zipo. Hazina faida, na zinachukua nafasi."
+ }
 }

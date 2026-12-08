@@ -1858,5 +1858,52 @@
  "Stored": "Pakkimata",
  "Method %1": "Meetod %1",
  "A zip's comment can be up to 65,535 bytes long.": "Zipi kommentaar võib olla kuni 65 535 baiti pikk.",
- "Couldn't change %1: %2": "%1 muutmine ebaõnnestus: %2"
+ "Couldn't change %1: %2": "%1 muutmine ebaõnnestus: %2",
+ "%1 has changed since, so it was left alone.": "%1 on vahepeal muutunud, seega jäeti see alles.",
+ "%1 couldn't be removed: %2": "%1 ei saanud eemaldada: %2",
+ "Unfinished Copies": "Lõpetamata koopiad",
+ "%1 (%2), in %3": "%1 (%2), asukohas %3",
+ "Keep": "Jäta alles",
+ "Rename %1 to %2": "Nimeta %1 ümber nimeks %2",
+ "New file %1": "Uus fail %1",
+ "New folder %1": "Uus kaust %1",
+ "Delete %1": "Kustuta %1",
+ "Link to %1 in %2": "Link failile %1 asukohas %2",
+ "Extract %1 to %2": "Paki %1 lahti asukohta %2",
+ "Copy %n items to %1": {
+  "one": "Kopeeri %n üksus asukohta %1",
+  "other": "Kopeeri %n üksust asukohta %1"
+ },
+ "Move %n items to %1": {
+  "one": "Teisalda %n üksus asukohta %1",
+  "other": "Teisalda %n üksust asukohta %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Teisalda %n üksus prügikasti",
+  "other": "Teisalda %n üksust prügikasti"
+ },
+ "Delete %n items": {
+  "one": "Kustuta %n üksus",
+  "other": "Kustuta %n üksust"
+ },
+ "Rename %n items in %1": {
+  "one": "Nimeta ümber %n üksus asukohas %1",
+  "other": "Nimeta ümber %n üksust asukohas %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Paki %n üksus lahti asukohta %1",
+  "other": "Paki %n üksust lahti asukohta %1"
+ },
+ "%n new folders in %1": {
+  "one": "Üks uus kaust asukohas %1",
+  "other": "%n uut kausta asukohas %1"
+ },
+ "%n links in %1": {
+  "one": "Üks link asukohas %1",
+  "other": "%n linki asukohas %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Ketas kadus faili kirjutamise ajal ja lõpetamata koopia on endiselt seal. Sellest pole kasu ja see võtab ruumi.",
+  "other": "Ketas kadus %n faili kirjutamise ajal ja lõpetamata koopiad on endiselt seal. Neist pole kasu ja need võtavad ruumi."
+ }
 }

@@ -1858,5 +1858,52 @@
  "Stored": "Gemt",
  "Method %1": "Metode %1",
  "A zip's comment can be up to 65,535 bytes long.": "En zip-fils kommentar kan være op til 65.535 byte lang.",
- "Couldn't change %1: %2": "Kunne ikke ændre %1: %2"
+ "Couldn't change %1: %2": "Kunne ikke ændre %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 er ændret siden, så den blev ladt være.",
+ "%1 couldn't be removed: %2": "%1 kunne ikke fjernes: %2",
+ "Unfinished Copies": "Ufærdige kopier",
+ "%1 (%2), in %3": "%1 (%2), i %3",
+ "Keep": "Behold",
+ "Rename %1 to %2": "Omdøb %1 til %2",
+ "New file %1": "Ny fil %1",
+ "New folder %1": "Ny mappe %1",
+ "Delete %1": "Slet %1",
+ "Link to %1 in %2": "Link til %1 i %2",
+ "Extract %1 to %2": "Udpak %1 til %2",
+ "Copy %n items to %1": {
+  "one": "Kopier %n element til %1",
+  "other": "Kopier %n elementer til %1"
+ },
+ "Move %n items to %1": {
+  "one": "Flyt %n element til %1",
+  "other": "Flyt %n elementer til %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Flyt %n element til papirkurven",
+  "other": "Flyt %n elementer til papirkurven"
+ },
+ "Delete %n items": {
+  "one": "Slet %n element",
+  "other": "Slet %n elementer"
+ },
+ "Rename %n items in %1": {
+  "one": "Omdøb %n element i %1",
+  "other": "Omdøb %n elementer i %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Udpak %n element til %1",
+  "other": "Udpak %n elementer til %1"
+ },
+ "%n new folders in %1": {
+  "one": "Én ny mappe i %1",
+  "other": "%n nye mapper i %1"
+ },
+ "%n links in %1": {
+  "one": "Ét link i %1",
+  "other": "%n links i %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Et drev forsvandt, mens der blev skrevet en fil til det, og den ufærdige kopi er der stadig. Den kan ikke bruges til noget og fylder.",
+  "other": "Et drev forsvandt, mens der blev skrevet %n filer til det, og de ufærdige kopier er der stadig. De kan ikke bruges til noget og fylder."
+ }
 }

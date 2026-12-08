@@ -1922,5 +1922,61 @@
  "Stored": "Armazenado",
  "Method %1": "Método %1",
  "A zip's comment can be up to 65,535 bytes long.": "O comentário de um zip pode ter até 65.535 bytes.",
- "Couldn't change %1: %2": "Não foi possível alterar %1: %2"
+ "Couldn't change %1: %2": "Não foi possível alterar %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 mudou desde então, por isso foi deixado como estava.",
+ "%1 couldn't be removed: %2": "Não foi possível remover %1: %2",
+ "Unfinished Copies": "Cópias incompletas",
+ "%1 (%2), in %3": "%1 (%2), em %3",
+ "Keep": "Manter",
+ "Rename %1 to %2": "Renomear %1 para %2",
+ "New file %1": "Novo arquivo %1",
+ "New folder %1": "Nova pasta %1",
+ "Delete %1": "Excluir %1",
+ "Link to %1 in %2": "Link para %1 em %2",
+ "Extract %1 to %2": "Extrair %1 para %2",
+ "Copy %n items to %1": {
+  "one": "Copiar %n item para %1",
+  "many": "Copiar %n de itens para %1",
+  "other": "Copiar %n itens para %1"
+ },
+ "Move %n items to %1": {
+  "one": "Mover %n item para %1",
+  "many": "Mover %n de itens para %1",
+  "other": "Mover %n itens para %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Mover %n item para a Lixeira",
+  "many": "Mover %n de itens para a Lixeira",
+  "other": "Mover %n itens para a Lixeira"
+ },
+ "Delete %n items": {
+  "one": "Excluir %n item",
+  "many": "Excluir %n de itens",
+  "other": "Excluir %n itens"
+ },
+ "Rename %n items in %1": {
+  "one": "Renomear %n item em %1",
+  "many": "Renomear %n de itens em %1",
+  "other": "Renomear %n itens em %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Extrair %n item para %1",
+  "many": "Extrair %n de itens para %1",
+  "other": "Extrair %n itens para %1"
+ },
+ "%n new folders in %1": {
+  "one": "Uma nova pasta em %1",
+  "many": "%n novas pastas em %1",
+  "other": "%n novas pastas em %1"
+ },
+ "%n links in %1": {
+  "one": "Um link em %1",
+  "many": "%n links em %1",
+  "other": "%n links em %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Uma unidade sumiu enquanto um arquivo era gravado nela, e a cópia incompleta ainda está lá. Ela não serve para nada e ocupa espaço.",
+  "many": "Uma unidade sumiu enquanto %n arquivos eram gravados nela, e as cópias incompletas ainda estão lá. Elas não servem para nada e ocupam espaço.",
+  "other": "Uma unidade sumiu enquanto %n arquivos eram gravados nela, e as cópias incompletas ainda estão lá. Elas não servem para nada e ocupam espaço."
+ }
 }

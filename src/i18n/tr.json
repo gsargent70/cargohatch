@@ -1858,5 +1858,52 @@
  "Stored": "Sıkıştırmasız",
  "Method %1": "Yöntem %1",
  "A zip's comment can be up to 65,535 bytes long.": "Bir zip yorumu en fazla 65.535 bayt uzunluğunda olabilir.",
- "Couldn't change %1: %2": "%1 değiştirilemedi: %2"
+ "Couldn't change %1: %2": "%1 değiştirilemedi: %2",
+ "%1 has changed since, so it was left alone.": "%1 o zamandan beri değişti, bu yüzden olduğu gibi bırakıldı.",
+ "%1 couldn't be removed: %2": "%1 kaldırılamadı: %2",
+ "Unfinished Copies": "Bitmemiş Kopyalar",
+ "%1 (%2), in %3": "%1 (%2), %3 içinde",
+ "Keep": "Sakla",
+ "Rename %1 to %2": "%1 öğesini %2 olarak yeniden adlandır",
+ "New file %1": "Yeni dosya %1",
+ "New folder %1": "Yeni klasör %1",
+ "Delete %1": "%1 öğesini sil",
+ "Link to %1 in %2": "%2 içinde %1 bağlantısı",
+ "Extract %1 to %2": "%1 öğesini %2 içine çıkar",
+ "Copy %n items to %1": {
+  "one": "%n öğe öğeyi %1 içine kopyala",
+  "other": "%n öğe öğeyi %1 içine kopyala"
+ },
+ "Move %n items to %1": {
+  "one": "%n öğe öğeyi %1 içine taşı",
+  "other": "%n öğe öğeyi %1 içine taşı"
+ },
+ "Move %n items to the trash": {
+  "one": "%n öğe öğeyi çöp kutusuna taşı",
+  "other": "%n öğe öğeyi çöp kutusuna taşı"
+ },
+ "Delete %n items": {
+  "one": "%n öğe öğeyi sil",
+  "other": "%n öğe öğeyi sil"
+ },
+ "Rename %n items in %1": {
+  "one": "%1 içinde %n öğe öğeyi yeniden adlandır",
+  "other": "%1 içinde %n öğe öğeyi yeniden adlandır"
+ },
+ "Extract %n items to %1": {
+  "one": "%n öğe öğeyi %1 içine çıkar",
+  "other": "%n öğe öğeyi %1 içine çıkar"
+ },
+ "%n new folders in %1": {
+  "one": "%1 içinde %n yeni klasör",
+  "other": "%1 içinde %n yeni klasör"
+ },
+ "%n links in %1": {
+  "one": "%1 içinde %n bağlantı",
+  "other": "%1 içinde %n bağlantı"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Bir sürücüye dosya yazılırken sürücü gitti ve bitmemiş kopya hâlâ orada. Hiçbir işe yaramaz ve yer kaplar.",
+  "other": "Bir sürücüye %n dosya yazılırken sürücü gitti ve bitmemiş kopyalar hâlâ orada. Hiçbir işe yaramazlar ve yer kaplarlar."
+ }
 }

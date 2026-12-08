@@ -1858,5 +1858,52 @@
  "Stored": "Tallennettu",
  "Method %1": "Menetelmä %1",
  "A zip's comment can be up to 65,535 bytes long.": "Zip-arkiston kommentti voi olla enintään 65 535 tavua pitkä.",
- "Couldn't change %1: %2": "Kohdetta %1 ei voitu muuttaa: %2"
+ "Couldn't change %1: %2": "Kohdetta %1 ei voitu muuttaa: %2",
+ "%1 has changed since, so it was left alone.": "%1 on muuttunut sen jälkeen, joten se jätettiin ennalleen.",
+ "%1 couldn't be removed: %2": "Kohdetta %1 ei voitu poistaa: %2",
+ "Unfinished Copies": "Keskeneräiset kopiot",
+ "%1 (%2), in %3": "%1 (%2), kansiossa %3",
+ "Keep": "Säilytä",
+ "Rename %1 to %2": "Nimeä %1 uudelleen nimelle %2",
+ "New file %1": "Uusi tiedosto %1",
+ "New folder %1": "Uusi kansio %1",
+ "Delete %1": "Poista %1",
+ "Link to %1 in %2": "Linkki kohteeseen %1 kansiossa %2",
+ "Extract %1 to %2": "Pura %1 kohteeseen %2",
+ "Copy %n items to %1": {
+  "one": "Kopioi %n kohde kohteeseen %1",
+  "other": "Kopioi %n kohdetta kohteeseen %1"
+ },
+ "Move %n items to %1": {
+  "one": "Siirrä %n kohde kohteeseen %1",
+  "other": "Siirrä %n kohdetta kohteeseen %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Siirrä %n kohde roskakoriin",
+  "other": "Siirrä %n kohdetta roskakoriin"
+ },
+ "Delete %n items": {
+  "one": "Poista %n kohde",
+  "other": "Poista %n kohdetta"
+ },
+ "Rename %n items in %1": {
+  "one": "Nimeä uudelleen %n kohde kansiossa %1",
+  "other": "Nimeä uudelleen %n kohdetta kansiossa %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Pura %n kohde kohteeseen %1",
+  "other": "Pura %n kohdetta kohteeseen %1"
+ },
+ "%n new folders in %1": {
+  "one": "Yksi uusi kansio kansiossa %1",
+  "other": "%n uutta kansiota kansiossa %1"
+ },
+ "%n links in %1": {
+  "one": "Yksi linkki kansiossa %1",
+  "other": "%n linkkiä kansiossa %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Asema katosi, kun sille kirjoitettiin tiedostoa, ja keskeneräinen kopio on yhä siellä. Siitä ei ole hyötyä, ja se vie tilaa.",
+  "other": "Asema katosi, kun sille kirjoitettiin %n tiedostoa, ja keskeneräiset kopiot ovat yhä siellä. Niistä ei ole hyötyä, ja ne vievät tilaa."
+ }
 }

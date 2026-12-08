@@ -1794,5 +1794,43 @@
  "Stored": "저장",
  "Method %1": "압축 방식 %1",
  "A zip's comment can be up to 65,535 bytes long.": "zip 주석은 최대 65,535바이트까지 쓸 수 있습니다.",
- "Couldn't change %1: %2": "%1을(를) 변경할 수 없습니다: %2"
+ "Couldn't change %1: %2": "%1을(를) 변경할 수 없습니다: %2",
+ "%1 has changed since, so it was left alone.": "%1이(가) 그 후 바뀌어서 그대로 두었습니다.",
+ "%1 couldn't be removed: %2": "%1을(를) 제거할 수 없음: %2",
+ "Unfinished Copies": "완성되지 않은 사본",
+ "%1 (%2), in %3": "%1 (%2), %3에 있음",
+ "Keep": "유지",
+ "Rename %1 to %2": "%1의 이름을 %2(으)로 변경",
+ "New file %1": "새 파일 %1",
+ "New folder %1": "새 폴더 %1",
+ "Delete %1": "%1 삭제",
+ "Link to %1 in %2": "%2에 있는 %1 링크",
+ "Extract %1 to %2": "%1을(를) %2에 압축 풀기",
+ "Copy %n items to %1": {
+  "other": "%n개 항목을(를) %1에 복사"
+ },
+ "Move %n items to %1": {
+  "other": "%n개 항목을(를) %1(으)로 이동"
+ },
+ "Move %n items to the trash": {
+  "other": "%n개 항목을(를) 휴지통으로 이동"
+ },
+ "Delete %n items": {
+  "other": "%n개 항목 삭제"
+ },
+ "Rename %n items in %1": {
+  "other": "%1에서 %n개 항목 이름 바꾸기"
+ },
+ "Extract %n items to %1": {
+  "other": "%n개 항목을(를) %1에 압축 풀기"
+ },
+ "%n new folders in %1": {
+  "other": "%1에 새 폴더 %n개"
+ },
+ "%n links in %1": {
+  "other": "%1에 링크 %n개"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "other": "파일 %n개를 쓰는 도중에 드라이브가 사라져 완성되지 않은 사본이 아직 남아 있습니다. 쓸모가 없고 공간만 차지합니다."
+ }
 }

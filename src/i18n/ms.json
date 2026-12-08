@@ -1794,5 +1794,43 @@
  "Stored": "Disimpan",
  "Method %1": "Kaedah %1",
  "A zip's comment can be up to 65,535 bytes long.": "Ulasan zip boleh mencapai 65,535 bait.",
- "Couldn't change %1: %2": "Tidak dapat mengubah %1: %2"
+ "Couldn't change %1: %2": "Tidak dapat mengubah %1: %2",
+ "%1 has changed since, so it was left alone.": "%1 telah berubah sejak itu, jadi ia dibiarkan.",
+ "%1 couldn't be removed: %2": "%1 tidak dapat dibuang: %2",
+ "Unfinished Copies": "Salinan Belum Siap",
+ "%1 (%2), in %3": "%1 (%2), dalam %3",
+ "Keep": "Simpan",
+ "Rename %1 to %2": "Namakan semula %1 kepada %2",
+ "New file %1": "Fail baharu %1",
+ "New folder %1": "Folder baharu %1",
+ "Delete %1": "Padam %1",
+ "Link to %1 in %2": "Pautan ke %1 dalam %2",
+ "Extract %1 to %2": "Ekstrak %1 ke %2",
+ "Copy %n items to %1": {
+  "other": "Salin %n item ke %1"
+ },
+ "Move %n items to %1": {
+  "other": "Alih %n item ke %1"
+ },
+ "Move %n items to the trash": {
+  "other": "Alih %n item ke tong sampah"
+ },
+ "Delete %n items": {
+  "other": "Padam %n item"
+ },
+ "Rename %n items in %1": {
+  "other": "Namakan semula %n item dalam %1"
+ },
+ "Extract %n items to %1": {
+  "other": "Ekstrak %n item ke %1"
+ },
+ "%n new folders in %1": {
+  "other": "%n folder baharu dalam %1"
+ },
+ "%n links in %1": {
+  "other": "%n pautan dalam %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "other": "Sebuah pemacu hilang semasa %n fail sedang ditulis padanya, dan salinan yang belum siap masih ada di situ. Ia tidak berguna dan mengambil ruang."
+ }
 }

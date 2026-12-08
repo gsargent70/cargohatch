@@ -1922,5 +1922,61 @@
  "Stored": "Uložené",
  "Method %1": "Metóda %1",
  "A zip's comment can be up to 65,535 bytes long.": "Komentár k zip môže mať najviac 65 535 bajtov.",
- "Couldn't change %1: %2": "%1 sa nepodarilo zmeniť: %2"
+ "Couldn't change %1: %2": "%1 sa nepodarilo zmeniť: %2",
+ "%1 has changed since, so it was left alone.": "%1 sa medzitým zmenil, a tak bol ponechaný.",
+ "%1 couldn't be removed: %2": "%1 sa nedá odstrániť: %2",
+ "Unfinished Copies": "Nedokončené kópie",
+ "%1 (%2), in %3": "%1 (%2), v %3",
+ "Keep": "Ponechať",
+ "Rename %1 to %2": "Premenovať %1 na %2",
+ "New file %1": "Nový súbor %1",
+ "New folder %1": "Nový priečinok %1",
+ "Delete %1": "Odstrániť %1",
+ "Link to %1 in %2": "Odkaz na %1 v %2",
+ "Extract %1 to %2": "Rozbaliť %1 do %2",
+ "Copy %n items to %1": {
+  "one": "Kopírovať %n položka do %1",
+  "few": "Kopírovať %n položky do %1",
+  "other": "Kopírovať %n položiek do %1"
+ },
+ "Move %n items to %1": {
+  "one": "Presunúť %n položka do %1",
+  "few": "Presunúť %n položky do %1",
+  "other": "Presunúť %n položiek do %1"
+ },
+ "Move %n items to the trash": {
+  "one": "Presunúť %n položka do koša",
+  "few": "Presunúť %n položky do koša",
+  "other": "Presunúť %n položiek do koša"
+ },
+ "Delete %n items": {
+  "one": "Odstrániť %n položka",
+  "few": "Odstrániť %n položky",
+  "other": "Odstrániť %n položiek"
+ },
+ "Rename %n items in %1": {
+  "one": "Premenovať %n položka v %1",
+  "few": "Premenovať %n položky v %1",
+  "other": "Premenovať %n položiek v %1"
+ },
+ "Extract %n items to %1": {
+  "one": "Rozbaliť %n položka do %1",
+  "few": "Rozbaliť %n položky do %1",
+  "other": "Rozbaliť %n položiek do %1"
+ },
+ "%n new folders in %1": {
+  "one": "Jeden nový priečinok v %1",
+  "few": "%n nové priečinky v %1",
+  "other": "%n nových priečinkov v %1"
+ },
+ "%n links in %1": {
+  "one": "Jeden odkaz v %1",
+  "few": "%n odkazy v %1",
+  "other": "%n odkazov v %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Jednotka zmizla počas zápisu súboru a nedokončená kópia tam stále je. Je nanič a zaberá miesto.",
+  "few": "Jednotka zmizla počas zápisu %n súborov a nedokončené kópie tam stále sú. Sú nanič a zaberajú miesto.",
+  "other": "Jednotka zmizla počas zápisu %n súborov a nedokončené kópie tam stále sú. Sú nanič a zaberajú miesto."
+ }
 }

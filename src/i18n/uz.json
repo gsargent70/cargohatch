@@ -1858,5 +1858,52 @@
  "Stored": "Saqlangan",
  "Method %1": "%1 usuli",
  "A zip's comment can be up to 65,535 bytes long.": "Zip izohi 65 535 baytgacha boʻlishi mumkin.",
- "Couldn't change %1: %2": "%1 ni oʻzgartirib boʻlmadi: %2"
+ "Couldn't change %1: %2": "%1 ni oʻzgartirib boʻlmadi: %2",
+ "%1 has changed since, so it was left alone.": "%1 oʻshandan beri oʻzgargan, shuning uchun tegilmadi.",
+ "%1 couldn't be removed: %2": "%1 ni olib tashlab boʻlmadi: %2",
+ "Unfinished Copies": "Tugallanmagan nusxalar",
+ "%1 (%2), in %3": "%1 (%2), %3 ichida",
+ "Keep": "Qoldirish",
+ "Rename %1 to %2": "%1 nomini %2 ga oʻzgartirish",
+ "New file %1": "Yangi fayl %1",
+ "New folder %1": "Yangi jild %1",
+ "Delete %1": "%1 ni oʻchirish",
+ "Link to %1 in %2": "%2 ichida %1 ga havola",
+ "Extract %1 to %2": "%1 ni %2 ga chiqarish",
+ "Copy %n items to %1": {
+  "one": "%n ta elementni %1 ga nusxalash",
+  "other": "%n ta elementni %1 ga nusxalash"
+ },
+ "Move %n items to %1": {
+  "one": "%n ta elementni %1 ga koʻchirish",
+  "other": "%n ta elementni %1 ga koʻchirish"
+ },
+ "Move %n items to the trash": {
+  "one": "%n ta elementni Savatga koʻchirish",
+  "other": "%n ta elementni Savatga koʻchirish"
+ },
+ "Delete %n items": {
+  "one": "%n ta elementni oʻchirish",
+  "other": "%n ta elementni oʻchirish"
+ },
+ "Rename %n items in %1": {
+  "one": "%1 ichida %n ta element nomini oʻzgartirish",
+  "other": "%1 ichida %n ta element nomini oʻzgartirish"
+ },
+ "Extract %n items to %1": {
+  "one": "%n ta elementni %1 ga chiqarish",
+  "other": "%n ta elementni %1 ga chiqarish"
+ },
+ "%n new folders in %1": {
+  "one": "%1 ichida %n ta yangi jild",
+  "other": "%1 ichida %n ta yangi jild"
+ },
+ "%n links in %1": {
+  "one": "%1 ichida %n ta havola",
+  "other": "%1 ichida %n ta havola"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "one": "Diskka fayl yozilayotganda disk uzilib qoldi va tugallanmagan nusxa hali ham oʻsha yerda. U hech narsaga yaramaydi va joy egallaydi.",
+  "other": "Diskka %n ta fayl yozilayotganda disk uzilib qoldi va tugallanmagan nusxalar hali ham oʻsha yerda. Ular hech narsaga yaramaydi va joy egallaydi."
+ }
 }

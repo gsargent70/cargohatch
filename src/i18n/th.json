@@ -1794,5 +1794,43 @@
  "Stored": "เก็บไว้ (ไม่บีบอัด)",
  "Method %1": "วิธีการ %1",
  "A zip's comment can be up to 65,535 bytes long.": "ความคิดเห็นของ zip ยาวได้สูงสุด 65,535 ไบต์",
- "Couldn't change %1: %2": "เปลี่ยน %1 ไม่ได้: %2"
+ "Couldn't change %1: %2": "เปลี่ยน %1 ไม่ได้: %2",
+ "%1 has changed since, so it was left alone.": "%1 เปลี่ยนไปตั้งแต่นั้น จึงปล่อยไว้ตามเดิม",
+ "%1 couldn't be removed: %2": "นำ %1 ออกไม่ได้: %2",
+ "Unfinished Copies": "สำเนาที่ไม่เสร็จ",
+ "%1 (%2), in %3": "%1 (%2) ใน %3",
+ "Keep": "เก็บไว้",
+ "Rename %1 to %2": "เปลี่ยนชื่อ %1 เป็น %2",
+ "New file %1": "ไฟล์ใหม่ %1",
+ "New folder %1": "โฟลเดอร์ใหม่ %1",
+ "Delete %1": "ลบ %1",
+ "Link to %1 in %2": "ลิงก์ไปยัง %1 ใน %2",
+ "Extract %1 to %2": "แตกไฟล์ %1 ไปยัง %2",
+ "Copy %n items to %1": {
+  "other": "คัดลอก %n รายการ ไปยัง %1"
+ },
+ "Move %n items to %1": {
+  "other": "ย้าย %n รายการ ไปยัง %1"
+ },
+ "Move %n items to the trash": {
+  "other": "ย้าย %n รายการ ไปถังขยะ"
+ },
+ "Delete %n items": {
+  "other": "ลบ %n รายการ"
+ },
+ "Rename %n items in %1": {
+  "other": "เปลี่ยนชื่อ %n รายการ ใน %1"
+ },
+ "Extract %n items to %1": {
+  "other": "แตกไฟล์ %n รายการ ไปยัง %1"
+ },
+ "%n new folders in %1": {
+  "other": "โฟลเดอร์ใหม่ %n โฟลเดอร์ใน %1"
+ },
+ "%n links in %1": {
+  "other": "%n ลิงก์ใน %1"
+ },
+ "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
+  "other": "ไดรฟ์หายไประหว่างที่กำลังเขียนไฟล์ %n ไฟล์ลงไป และสำเนาที่ไม่เสร็จยังอยู่ที่นั่น สำเนาเหล่านั้นใช้ประโยชน์ไม่ได้และกินพื้นที่"
+ }
 }
