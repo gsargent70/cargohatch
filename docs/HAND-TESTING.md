@@ -474,7 +474,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### CFG-03, LST-36, LST-37: starting and ending (v0.8.0)
 
-- [ ] Preferences → Desktop → Start CargoHatch when you log in, then log
+- [x] Preferences → Desktop → Start CargoHatch when you log in, then log
       out and in: CargoHatch opens. Untick it and it doesn't next time.
       2026-12-05 (automated, test desktop): ticking wrote
       ~/.config/autostart/cargohatch.desktop (Exec=cargohatch), unticking
@@ -484,6 +484,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       app-cargohatch@autostart.service running /usr/bin/cargohatch, in
       xdg-desktop-autostart.target, which uwsm starts after the desktop
       is up on yours. Only the real log-in is left.
+      2026-12-07 (by hand): passed.
 - [x] Choose **Every window open when it last ended**, open two windows,
       then log out (or reboot) without quitting CargoHatch: both come back
       at the next start, in their folders.
