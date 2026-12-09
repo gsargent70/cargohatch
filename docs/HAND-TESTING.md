@@ -28,6 +28,28 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       session bus (dbus-broker), which the automated test can't stand in
       for; tests/activation.sh checks the same steps on a private
       dbus-daemon.
+- [ ] VIEW-25: in Details with more columns than fit, scroll sideways
+      with the scroll bar, Shift+wheel and the touchpad: Name stays put,
+      the other columns slide under it without smearing, and clicking or
+      dragging a name still picks the right file. Why by hand: smooth
+      touchpad scrolling and how it looks on your screen; the test
+      compares pixels offscreen only.
+- [ ] CFG-18: once v1.1.0 is released, download the AppImage from the
+      release page (not the one built here), `chmod +x` it and start it
+      from `~/Applications`. The window follows your theme as the package
+      does, pictures, video and sound preview, and **Open With** a GUI
+      program (an editor, a picture viewer) starts it normally. Why by
+      hand: the real download on your desktop, and judging the look;
+      tests/appimage.sh checks libraries and a start offscreen, in Arch,
+      Debian and Fedora.
+- [ ] CFG-09: in that AppImage, say **Look Once a Week** at the first
+      start; then Help → Check for Updates → Check Now says 1.1.0 is the
+      newest. Why by hand: it asks the real GitHub, which the tests stand
+      in for with a file.
+- [ ] itch.io: after the page is made and `packaging/itch/publish.sh`
+      has uploaded 1.1.0, the page shows both downloads with the cover,
+      and the itch app installs and starts the AppImage. Why by hand:
+      your itch account and the itch app.
 
 ### Every release
 
