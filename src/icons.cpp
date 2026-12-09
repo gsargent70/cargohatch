@@ -109,4 +109,28 @@ QIcon star(const QPalette &palette) {
     return icon;
 }
 
+QIcon toOtherSide(const QPalette &palette) {
+    return draw(palette, 4.5, [](QPainter &p) {
+        p.drawLine(QPointF(-16, 0), QPointF(8, 0));
+        p.drawPolyline(QPolygonF({QPointF(-2, -10), QPointF(8, 0), QPointF(-2, 10)}));
+        p.drawLine(QPointF(16, -15), QPointF(16, 15));
+    });
+}
+
+QIcon swap(const QPalette &palette) {
+    return draw(palette, 4.5, [](QPainter &p) {
+        p.drawLine(QPointF(-15, -7), QPointF(15, -7));
+        p.drawPolyline(QPolygonF({QPointF(7, -15), QPointF(15, -7), QPointF(7, 1)}));
+        p.drawLine(QPointF(15, 8), QPointF(-15, 8));
+        p.drawPolyline(QPolygonF({QPointF(-7, 0), QPointF(-15, 8), QPointF(-7, 16)}));
+    });
+}
+
+QIcon panes(const QPalette &palette) {
+    return draw(palette, 4, [](QPainter &p) {
+        p.drawRoundedRect(QRectF(-17, -14, 34, 28), 3, 3);
+        p.drawLine(QPointF(0, -14), QPointF(0, 14));
+    });
+}
+
 } // namespace Icons

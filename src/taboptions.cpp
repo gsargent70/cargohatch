@@ -148,6 +148,12 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.logOperations = settings.value("log/operations", o.logOperations).toBool();
     o.logLimit = qBound(10, settings.value("log/limit", o.logLimit).toInt(), 100000);
     o.frequentShow = settings.value("history/frequent", o.frequentShow).toBool();
+    if (settings.contains("location/buttons")) {
+        // Kept as one line, so turning them all off is kept too.
+        const QStringList ids = locationButtonIds();
+        o.locationButtons = settings.value("location/buttons").toString().split(',', Qt::SkipEmptyParts);
+        o.locationButtons.removeIf([&ids](const QString &id) { return !ids.contains(id); });
+    }
     o.frequentMinimum = qBound(1, settings.value("history/frequentMinimum", o.frequentMinimum).toInt(), 100);
     o.frequentExclusions = settings.value("history/frequentExclusions").toStringList();
     o.imageViewerEnlarge = settings.value("imageViewer/enlarge", o.imageViewerEnlarge).toBool();
@@ -304,6 +310,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("log/operations", logOperations);
     settings.setValue("log/limit", logLimit);
     settings.setValue("history/frequent", frequentShow);
+    settings.setValue("location/buttons", locationButtons.join(','));
     settings.setValue("history/frequentMinimum", frequentMinimum);
     settings.setValue("history/frequentExclusions", frequentExclusions);
     settings.setValue("imageViewer/enlarge", imageViewerEnlarge);
@@ -408,4 +415,10 @@ void TabOptions::rememberRename(const BatchRename &rules) {
     renameRecent.prepend(rules);
     while (renameRecent.size() > 10)
         renameRecent.removeLast();
+}
+
+QStringList TabOptions::locationButtonIds() {
+    return {QStringLiteral("back"),  QStringLiteral("forward"), QStringLiteral("up"),
+            QStringLiteral("other"), QStringLiteral("swap"),    QStringLiteral("dual"),
+            QStringLiteral("close")};
 }

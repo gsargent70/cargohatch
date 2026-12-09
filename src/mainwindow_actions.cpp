@@ -371,6 +371,20 @@ void MainWindow::createActions() {
         });
     });
     m_viewerLock->setCheckable(true);
+    // NAV-05.
+    m_locationButtonsMenu = m_viewMenu->addMenu(QString());
+    for (const QString &id : TabOptions::locationButtonIds()) {
+        QAction *a = m_locationButtonsMenu->addAction(QString());
+        a->setCheckable(true);
+        a->setData(id);
+        connect(a, &QAction::triggered, this, [this, id](bool on) {
+            TabOptions options = m_options;
+            options.locationButtons.removeAll(id);
+            if (on)
+                options.locationButtons << id;
+            setTabOptions(options);
+        });
+    }
     // LST-12.
     m_statusBarMenu = m_viewMenu->addMenu(QString());
     auto *statusBars = new QActionGroup(this);
@@ -849,6 +863,14 @@ void MainWindow::retranslate() {
     for (const OptionAction &o : std::as_const(m_optionActions))
         o.action->setText(tr(o.text));
     m_viewPicture->setText(tr("View Picture"));
+    m_locationButtonsMenu->setTitle(tr("Location Bar Buttons"));
+    {
+        const QStringList names{tr("Back"), tr("Forward"), tr("Up"), tr("Show This Folder on the Other Side"),
+                                tr("Swap Folders with the Other Side"), tr("Dual Display"), tr("Close Tab")};
+        const QList<QAction *> actions = m_locationButtonsMenu->actions();
+        for (int i = 0; i < actions.size() && i < names.size(); ++i)
+            actions.at(i)->setText(names.at(i));
+    }
     m_statusBarMenu->setTitle(tr("Status Bar"));
     m_statusBarMenu->actions().at(0)->setText(tr("One for the Window"));
     m_statusBarMenu->actions().at(1)->setText(tr("One for Each Side"));

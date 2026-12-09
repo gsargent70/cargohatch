@@ -20,5 +20,11 @@ QIcon padlock(const QPalette &palette);
 QIcon link(const QPalette &palette);
 // Favourites and their branches, in the accent colour.
 QIcon star(const QPalette &palette);
+// NAV-05, the location bar's buttons: this folder to the other side (an
+// arrow into a bar), swapping the sides (two arrows), and the dual display
+// (two panes side by side).
+QIcon toOtherSide(const QPalette &palette);
+QIcon swap(const QPalette &palette);
+QIcon panes(const QPalette &palette);
 
 } // namespace Icons

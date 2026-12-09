@@ -211,6 +211,18 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         });
         connect(display, &FileDisplay::lastTabCloseRequested, this, [this, side] { closeLastTab(side); });
         connect(display, &FileDisplay::openSelectionRequested, this, &MainWindow::openSelection);
+        connect(display, &FileDisplay::locationButtonClicked, this,
+                [this, side](FolderTab *tab, const QString &id) {
+                    activateSide(side);
+                    if (id == QLatin1String("other"))
+                        showFolderOnOtherSide();
+                    else if (id == QLatin1String("swap"))
+                        swapFolders();
+                    else if (id == QLatin1String("dual"))
+                        m_dualAction->trigger();
+                    else if (id == QLatin1String("close"))
+                        m_displays[side]->closeTab(m_displays[side]->indexOf(tab));
+                });
         connect(display, &FileDisplay::remoteRequested, this,
                 [this](FolderTab *tab, const QString &uri) { connectToServer(uri, tab); });
         connect(display, &FileDisplay::openFromArchiveRequested, this,
@@ -678,6 +690,8 @@ void MainWindow::updateOptionActions() {
     positions[int(m_options.position)]->setChecked(true);
     for (QAction *a : m_statusBarMenu->actions())
         a->setChecked(a->data().toString() == m_options.statusBar);
+    for (QAction *a : m_locationButtonsMenu->actions())
+        a->setChecked(m_options.locationButtons.contains(a->data().toString()));
     m_otherSide->setText(m_options.tabMovesThroughWindow ? tr("Other Side")
                                                          : tr("Other Side") + QStringLiteral("\tTab"));
 }

@@ -728,6 +728,7 @@ private:
     QMenu *m_focusMenu;
     QAction *m_focusLeft, *m_focusRight, *m_focusLocation, *m_focusViewer, *m_focusNext, *m_focusPrevious;
     QMenu *m_statusBarMenu;
+    QMenu *m_locationButtonsMenu = nullptr;
     // LST-24 and LST-25.
     bool m_navLock = false;
     bool m_lockOutOfStep = false;

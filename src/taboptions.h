@@ -241,6 +241,10 @@ struct TabOptions {
     bool logOperations = true;
     int logLimit = 1000;
     bool frequentShow = true;
+    // NAV-05: the buttons in each location bar, by id, from
+    // locationButtonIds(). Back, forward and up to start with.
+    QStringList locationButtons{QStringLiteral("back"), QStringLiteral("forward"), QStringLiteral("up")};
+    static QStringList locationButtonIds();
     int frequentMinimum = 4;
     QStringList frequentExclusions;
     bool imageViewerEnlarge = false;

@@ -85,6 +85,10 @@ public:
     // How names compare and whether folders stay A to Z; shared by all tabs.
     void setSortOptions(const FileModel::SortOptions &options, bool foldersAlphabetical);
     Breadcrumb *breadcrumb() const { return m_breadcrumb; }
+    // NAV-05: which buttons the location bar shows, by the ids of
+    // TabOptions::locationButtonIds(); the button for one, shown or not.
+    void setLocationButtons(const QStringList &ids);
+    QToolButton *locationButton(const QString &id) const;
     const History &history() const { return m_history; }
     // Used when a tab is duplicated, so the copy can go back as well.
     void setHistory(const History &history);
@@ -334,6 +338,9 @@ signals:
     void contextMenuRequested(const QPoint &position, bool onItems);
     // The filter bar's ways of matching are to be the ones to start with.
     void filterDefaultsRequested(const QuickFilter::Mode &mode);
+    // NAV-05: a location bar button that the window acts on: "other",
+    // "swap", "dual" or "close".
+    void locationButtonClicked(const QString &id);
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -398,6 +405,11 @@ private:
     QToolButton *m_back;
     QToolButton *m_forward;
     QToolButton *m_up;
+    // NAV-05: the buttons after the location bar.
+    QToolButton *m_toOtherSide;
+    QToolButton *m_swap;
+    QToolButton *m_dualButton;
+    QToolButton *m_closeTab;
     History m_history;
     QString m_path;
     QString m_ghost;

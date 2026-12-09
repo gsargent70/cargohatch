@@ -1,4 +1,5 @@
 #include "foldertab.h"
+#include "taboptions.h"
 #include "devices.h"
 #include "frozentreeview.h"
 #include "applications.h"
@@ -95,6 +96,10 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
       m_back(navButton(this)),
       m_forward(navButton(this)),
       m_up(navButton(this)),
+      m_toOtherSide(navButton(this)),
+      m_swap(navButton(this)),
+      m_dualButton(navButton(this)),
+      m_closeTab(navButton(this)),
       m_findBar(new FindBar(this)),
       m_filterBar(new FilterBar(this)) {
     // Details and Power: a flat list with movable columns, and no tree
@@ -217,6 +222,15 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     nav->addWidget(m_up);
     nav->addSpacing(4);
     nav->addWidget(m_breadcrumb, 1);
+    for (QToolButton *button : {m_toOtherSide, m_swap, m_dualButton, m_closeTab})
+        nav->addWidget(button);
+    const std::pair<QToolButton *, const char *> windowButtons[] = {
+        {m_toOtherSide, "other"}, {m_swap, "swap"}, {m_dualButton, "dual"}, {m_closeTab, "close"}};
+    for (const auto &[button, id] : windowButtons) {
+        const QString name = QString::fromLatin1(id);
+        connect(button, &QToolButton::clicked, this, [this, name] { emit locationButtonClicked(name); });
+    }
+    setLocationButtons(TabOptions().locationButtons);
 
     m_clickRename = new QTimer(this);
     m_clickRename->setSingleShot(true);
@@ -1131,6 +1145,33 @@ void FolderTab::updateIcons() {
     m_back->setIcon(Icons::arrow(rtl ? Qt::RightArrow : Qt::LeftArrow, palette()));
     m_forward->setIcon(Icons::arrow(rtl ? Qt::LeftArrow : Qt::RightArrow, palette()));
     m_up->setIcon(Icons::arrow(Qt::UpArrow, palette()));
+    m_toOtherSide->setIcon(Icons::toOtherSide(palette()));
+    m_swap->setIcon(Icons::swap(palette()));
+    m_dualButton->setIcon(Icons::panes(palette()));
+    m_closeTab->setIcon(Icons::close(palette()));
+}
+
+QToolButton *FolderTab::locationButton(const QString &id) const {
+    if (id == QLatin1String("back"))
+        return m_back;
+    if (id == QLatin1String("forward"))
+        return m_forward;
+    if (id == QLatin1String("up"))
+        return m_up;
+    if (id == QLatin1String("other"))
+        return m_toOtherSide;
+    if (id == QLatin1String("swap"))
+        return m_swap;
+    if (id == QLatin1String("dual"))
+        return m_dualButton;
+    if (id == QLatin1String("close"))
+        return m_closeTab;
+    return nullptr;
+}
+
+void FolderTab::setLocationButtons(const QStringList &ids) {
+    for (const QString &id : TabOptions::locationButtonIds())
+        locationButton(id)->setVisible(ids.contains(id));
 }
 
 void FolderTab::changeEvent(QEvent *event) {
@@ -1145,6 +1186,10 @@ void FolderTab::retranslate() {
     m_back->setToolTip(tr("Back (Alt+Left)"));
     m_forward->setToolTip(tr("Forward (Alt+Right)"));
     m_up->setToolTip(tr("Up (Alt+Up)"));
+    m_toOtherSide->setToolTip(tr("Show This Folder on the Other Side (Ctrl+Shift+O)"));
+    m_swap->setToolTip(tr("Swap Folders with the Other Side (Ctrl+U)"));
+    m_dualButton->setToolTip(tr("Dual Display (Ctrl+Shift+D)"));
+    m_closeTab->setToolTip(tr("Close Tab (Ctrl+W)"));
     m_model->retranslate();
     emit statusChanged();
 }

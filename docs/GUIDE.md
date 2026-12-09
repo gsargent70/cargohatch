@@ -473,6 +473,14 @@ shows the choices under the field, **Only when an arrow key is pressed**
 waits for ↓ before showing it, and **Local drives only** leaves out network mounts,
 which can be slow to read.
 
+**View → Location Bar Buttons** picks the buttons around each location bar.
+**Back**, **Forward** and **Up** sit before it and are on to start with; the
+others sit after it: **Show This Folder on the Other Side**, **Swap Folders
+with the Other Side**, **Dual Display** (turns the second side on or off) and
+**Close Tab** (closes the tab the bar belongs to). Each does what its menu
+command does, for the side its bar is on. The choice is the same in every
+window and every tab.
+
 ### Inside archives
 
 Opening a zip, 7z, rar or tar file (gzip, bzip2, xz and zstd ones too), an

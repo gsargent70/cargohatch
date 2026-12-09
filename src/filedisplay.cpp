@@ -343,6 +343,7 @@ void FileDisplay::applySortOptions(FolderTab *tab) const {
     // NAV-04: archives in the location bar's menus, as in the tree.
     tab->breadcrumb()->setArchivesShown(m_options.tree.archives && m_options.browseArchives);
     tab->setFindOptions(m_options.findOptions());
+    tab->setLocationButtons(m_options.locationButtons);
     tab->setFilterOptions(m_options.filterMode, {m_options.filterRealTime, m_options.filterClearOnNavigate,
                                                  m_options.filterSelectFirst});
 }
@@ -539,6 +540,8 @@ void FileDisplay::connectTab(FolderTab *tab) {
         emit contextMenuRequested(tab, position, onItems);
     });
     connect(tab, &FolderTab::openSelectionRequested, this, [this, tab] { emit openSelectionRequested(tab); });
+    connect(tab, &FolderTab::locationButtonClicked, this,
+            [this, tab](const QString &id) { emit locationButtonClicked(tab, id); });
     connect(tab, &FolderTab::openFromArchiveRequested, this,
             [this, tab](const QStringList &paths) { emit openFromArchiveRequested(tab, paths); });
     connect(tab, &FolderTab::remoteRequested, this, [this, tab](const QString &uri) { emit remoteRequested(tab, uri); });

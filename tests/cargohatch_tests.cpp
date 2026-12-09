@@ -2814,6 +2814,66 @@ private slots:
         QCOMPARE(w.activeTab()->currentPath(), before);
     }
 
+    void listerShowsLocationBarButtons()
+    {
+        QTemporaryDir dir;
+        for (auto name : {"a", "b"})
+            QDir(dir.path()).mkdir(name);
+        MainWindow w(dir.path() + "/a");
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        FolderTab *tab = w.activeTab();
+        auto shown = [](FolderTab *t) {
+            QStringList ids;
+            for (const QString &id : TabOptions::locationButtonIds())
+                if (t->locationButton(id)->isVisibleTo(t))
+                    ids << id;
+            return ids;
+        };
+        // Back, forward and up to start with.
+        QCOMPARE(shown(tab), (QStringList{"back", "forward", "up"}));
+
+        // Turned on from the View menu, in every tab, new ones too.
+        TabOptions o = w.tabOptions();
+        o.locationButtons = TabOptions::locationButtonIds();
+        o.locationButtons.removeAll("back");
+        w.setTabOptions(o);
+        QCOMPARE(shown(tab), (QStringList{"forward", "up", "other", "swap", "dual", "close"}));
+        FolderTab *second = w.display(0)->addTab(dir.path() + "/b");
+        QCOMPARE(shown(second), shown(tab));
+        w.display(0)->setCurrentIndex(0);
+
+        // This folder to the other side turns the dual display on.
+        tab->locationButton("other")->click();
+        QVERIFY(w.isDual());
+        QCOMPARE(w.display(1)->currentTab()->currentPath(), dir.path() + "/a");
+        // Swap, from the right side's own bar.
+        w.display(1)->currentTab()->openPath(dir.path() + "/b");
+        w.display(1)->currentTab()->locationButton("swap")->click();
+        QCOMPARE(w.display(0)->currentTab()->currentPath(), dir.path() + "/b");
+        QCOMPARE(w.display(1)->currentTab()->currentPath(), dir.path() + "/a");
+        // Dual Display turns it off again.
+        tab->locationButton("dual")->click();
+        QVERIFY(!w.isDual());
+        // Close closes the tab it's on.
+        QCOMPARE(w.display(0)->tabCount(), 2);
+        w.display(0)->setCurrentIndex(1);
+        second->locationButton("close")->click();
+        QCOMPARE(w.display(0)->tabCount(), 1);
+
+        // Kept in the settings, all off too.
+        QTemporaryDir config;
+        QSettings settings(config.filePath("c.conf"), QSettings::IniFormat);
+        TabOptions none;
+        none.locationButtons.clear();
+        none.save(settings);
+        QVERIFY(TabOptions::load(settings).locationButtons.isEmpty());
+        o.save(settings);
+        QCOMPARE(TabOptions::load(settings).locationButtons, o.locationButtons);
+        QSettings empty(config.filePath("d.conf"), QSettings::IniFormat);
+        QCOMPARE(TabOptions::load(empty).locationButtons, (QStringList{"back", "forward", "up"}));
+    }
+
     void listerRemembersTabOptions()
     {
         QTemporaryDir dir;
