@@ -163,6 +163,10 @@ public:
     QString limit() const { return m_limit; }
     void setLimit(const QString &folder);
     bool isInsideLimit(const QString &path) const;
+    // SEL-12: acts on a quick key typed first in the find-as-you-type
+    // field (/ an alias, \ the filter, ? Find); false if `c` isn't one,
+    // or they're turned off.
+    bool quickKey(QChar c);
     void setReadOnly(bool readOnly);
     // Shows why, and returns true, if the tab is read-only, or shows the
     // inside of an archive (ARC-01), which can't be changed yet.
@@ -348,6 +352,8 @@ signals:
     // NAV-05: a location bar button that the window acts on: "other",
     // "swap", "dual" or "close".
     void locationButtonClicked(const QString &id);
+    // SEL-12: ? typed first; the window opens Find for this folder.
+    void findFilesRequested();
 
 protected:
     void changeEvent(QEvent *event) override;

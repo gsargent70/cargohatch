@@ -211,6 +211,10 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         });
         connect(display, &FileDisplay::lastTabCloseRequested, this, [this, side] { closeLastTab(side); });
         connect(display, &FileDisplay::openSelectionRequested, this, &MainWindow::openSelection);
+        connect(display, &FileDisplay::findFilesRequested, this, [this, side] {
+            activateSide(side);
+            findFiles();
+        });
         connect(display, &FileDisplay::locationButtonClicked, this,
                 [this, side](FolderTab *tab, const QString &id) {
                     activateSide(side);
@@ -1226,11 +1230,6 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
             options.textSize = size;
             setTabOptions(options);
         }
-        return true;
-    } else if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->text() == QStringLiteral("?") &&
-               qobject_cast<QAbstractItemView *>(widget) && !qobject_cast<FolderTreeView *>(widget) && sideOf(widget) >= 0) {
-        // Read from the typed text, so it is ? on any keyboard layout.
-        showShortcuts();
         return true;
     } else if (event->type() == QEvent::KeyPress && static_cast<QKeyEvent *>(event)->key() == Qt::Key_Space &&
                (static_cast<QKeyEvent *>(event)->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier &&

@@ -548,6 +548,7 @@ void FileDisplay::connectTab(FolderTab *tab) {
         emit contextMenuRequested(tab, position, onItems);
     });
     connect(tab, &FolderTab::openSelectionRequested, this, [this, tab] { emit openSelectionRequested(tab); });
+    connect(tab, &FolderTab::findFilesRequested, this, [this, tab] { emit findFilesRequested(tab); });
     connect(tab, &FolderTab::locationButtonClicked, this,
             [this, tab](const QString &id) { emit locationButtonClicked(tab, id); });
     connect(tab, &FolderTab::openFromArchiveRequested, this,

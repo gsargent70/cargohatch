@@ -187,6 +187,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Mark matches on the scroll bar"), &TabOptions::findScrollMarks);
     flag(tr("Keep highlights until Escape"), &TabOptions::findKeepHighlights);
     flag(tr("Enter opens the found item"), &TabOptions::findEnterOpens);
+    flag(tr("Typed first, / goes to an alias, \\ filters and ? finds files"), &TabOptions::findQuickKeys);
     d->addGroup(tr("Filter bar"));
     flag(tr("Filter while typing"), &TabOptions::filterRealTime);
     flag(tr("Select the first match"), &TabOptions::filterSelectFirst);

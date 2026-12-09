@@ -738,6 +738,13 @@ QList<int> FolderTab::matchingRows(const FindMatcher &matcher, bool *anyStarts) 
 }
 
 void FolderTab::find(const QString &text) {
+    // SEL-12: a quick key typed first, once the field was emptied.
+    if (text.size() == 1 && m_findOptions.quickKeys && QStringLiteral("/\\?").contains(text.at(0))) {
+        m_findBar->editor()->clear();
+        closeFind(false);
+        quickKey(text.at(0));
+        return;
+    }
     if (text.isEmpty()) {
         m_matches.clear();
         m_find.reset();

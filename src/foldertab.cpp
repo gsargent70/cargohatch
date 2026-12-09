@@ -620,6 +620,25 @@ bool FolderTab::isInsideLimit(const QString &path) const {
     return m_limit.isEmpty() || path == m_limit || isBelow(path, m_limit);
 }
 
+bool FolderTab::quickKey(QChar c) {
+    if (!m_findOptions.quickKeys)
+        return false;
+    if (c == '/') {
+        // "~" lists the aliases, to pick one or type on.
+        m_breadcrumb->startEditing(QStringLiteral("~"));
+        return true;
+    }
+    if (c == '\\') {
+        m_filterBar->open();
+        return true;
+    }
+    if (c == '?') {
+        emit findFilesRequested();
+        return true;
+    }
+    return false;
+}
+
 void FolderTab::setReadOnly(bool readOnly) {
     if (readOnly == m_readOnly)
         return;
@@ -1072,6 +1091,8 @@ bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
         const QString text = key->text();
         const Qt::KeyboardModifiers held = key->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier);
         if (!text.isEmpty() && text.at(0).isPrint() && !text.at(0).isSpace() && held == Qt::NoModifier) {
+            if (text.size() == 1 && quickKey(text.at(0)))
+                return true;
             rememberSelection();
             m_findFrom = fileView()->currentIndex().row();
             m_findBar->open(text);

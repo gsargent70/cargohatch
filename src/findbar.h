@@ -25,6 +25,8 @@ struct FindOptions {
     // Highlights stay after the field closes, until Escape.
     bool keepHighlights = false;
     bool enterOpens = true;
+    // SEL-12: typed first, / goes to an alias, \ filters and ? finds.
+    bool quickKeys = true;
 
     bool operator==(const FindOptions &o) const;
 };

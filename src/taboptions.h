@@ -167,6 +167,8 @@ struct TabOptions {
     bool findScrollMarks = true;
     bool findKeepHighlights = false;
     bool findEnterOpens = true;
+    // SEL-12: / \ and ? typed first in the find-as-you-type field.
+    bool findQuickKeys = true;
     FindOptions findOptions() const;
     TreeOptions tree;
     // FAV-01.

@@ -2985,6 +2985,61 @@ private slots:
         QVERIFY(tab.openPath(dir.path() + "/elsewhere"));
     }
 
+    void typingQuickKeysGoesFiltersAndFinds()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/notes.txt", "n");
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        FolderTab *tab = w.activeTab();
+        tab->fileView()->setFocus();
+
+        // / starts the path with ~, listing the aliases.
+        QTest::keyClick(tab->fileView(), '/');
+        QVERIFY(tab->breadcrumb()->isEditing());
+        QCOMPARE(tab->breadcrumb()->editor()->text(), QString("~"));
+        QVERIFY(tab->findBar()->isHidden());
+        // Escape closes the list of aliases, then the field.
+        QTest::keyClick(tab->breadcrumb()->editor(), Qt::Key_Escape);
+        QTest::keyClick(tab->breadcrumb()->editor(), Qt::Key_Escape);
+        QVERIFY(!tab->breadcrumb()->isEditing());
+
+        // \ opens the filter.
+        tab->fileView()->setFocus();
+        QTest::keyClick(tab->fileView(), '\\');
+        QVERIFY(tab->filterBar()->isVisible());
+        QVERIFY(tab->findBar()->isHidden());
+        tab->filterBar()->close();
+
+        // ? opens Find for this folder.
+        tab->fileView()->setFocus();
+        QTest::keyClick(tab->fileView(), '?');
+        QVERIFY(w.isUtilityShown());
+        QVERIFY(w.findPanel()->isVisible());
+
+        // Typed first after emptying the field, too.
+        w.setUtilityShown(false);
+        tab->fileView()->setFocus();
+        QTest::keyClick(tab->fileView(), 'n');
+        QVERIFY(tab->findBar()->isVisible());
+        QTest::keyClick(tab->findBar()->editor(), Qt::Key_Backspace);
+        QTest::keyClick(tab->findBar()->editor(), '\\');
+        QVERIFY(tab->findBar()->isHidden());
+        QVERIFY(tab->filterBar()->isVisible());
+        tab->filterBar()->close();
+
+        // Off, they're found like any other letter.
+        TabOptions o = w.tabOptions();
+        o.findQuickKeys = false;
+        w.setTabOptions(o);
+        tab->fileView()->setFocus();
+        QTest::keyClick(tab->fileView(), '/');
+        QVERIFY(tab->findBar()->isVisible());
+        QCOMPARE(tab->findBar()->text(), QString("/"));
+        QVERIFY(!tab->breadcrumb()->isEditing());
+    }
+
     void listerRemembersTabOptions()
     {
         QTemporaryDir dir;
@@ -14508,9 +14563,12 @@ private slots:
         for (const ShortcutsDialog::Row &r : rows)
             QVERIFY2(r.section != "Settings" || r.command == "Preferences…", qPrintable(r.command));
 
-        // ? in the file list opens it, beside the window.
+        // F1 opens it, beside the window (? finds files since SEL-12).
+        QVERIFY(has("Help", "Keyboard Shortcuts", "F1"));
+        QVERIFY(has("Other Keys", "Find Files in This Folder", "?"));
+        QVERIFY(QTest::qWaitForWindowActive(&w));
         w.activeTab()->fileView()->setFocus();
-        QTest::keyClick(w.activeTab()->fileView(), Qt::Key_Question, Qt::ShiftModifier);
+        QTest::keyClick(w.activeTab()->fileView(), Qt::Key_F1);
         auto *dialog = w.findChild<ShortcutsDialog *>();
         QVERIFY(dialog);
         QTRY_VERIFY(dialog->isVisible());

@@ -13,7 +13,8 @@
 bool FindOptions::operator==(const FindOptions &o) const {
     return anywhere == o.anywhere && ignoreAccents == o.ignoreAccents && ignoreExtensions == o.ignoreExtensions &&
            preferShorter == o.preferShorter && repeatFirst == o.repeatFirst && highlight == o.highlight &&
-           scrollMarks == o.scrollMarks && keepHighlights == o.keepHighlights && enterOpens == o.enterOpens;
+           scrollMarks == o.scrollMarks && keepHighlights == o.keepHighlights && enterOpens == o.enterOpens &&
+           quickKeys == o.quickKeys;
 }
 
 FindMatcher::FindMatcher(const QString &text, const FindOptions &options)

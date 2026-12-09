@@ -434,6 +434,13 @@ void Breadcrumb::startEditing() {
     m_edit->selectAll();
 }
 
+void Breadcrumb::startEditing(const QString &text) {
+    startEditing();
+    m_edit->setText(text);
+    m_edit->setCursorPosition(int(text.size()));
+    emit m_edit->textEdited(text);
+}
+
 void Breadcrumb::stopEditing() {
     if (!isEditing())
         return;

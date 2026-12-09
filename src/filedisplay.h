@@ -120,6 +120,8 @@ signals:
     void openSelectionRequested(FolderTab *tab);
     // NAV-05: a location bar button the window acts on.
     void locationButtonClicked(FolderTab *tab, const QString &id);
+    // SEL-12.
+    void findFilesRequested(FolderTab *tab);
     void openFromArchiveRequested(FolderTab *tab, const QStringList &paths);
     void remoteRequested(FolderTab *tab, const QString &uri);
     void archiveRenameRequested(FolderTab *tab, const QList<QPair<QString, QString>> &names);

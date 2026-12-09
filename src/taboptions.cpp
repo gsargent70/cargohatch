@@ -114,6 +114,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.findScrollMarks = settings.value("find/scrollMarks", o.findScrollMarks).toBool();
     o.findKeepHighlights = settings.value("find/keepHighlights", o.findKeepHighlights).toBool();
     o.findEnterOpens = settings.value("find/enterOpens", o.findEnterOpens).toBool();
+    o.findQuickKeys = settings.value("find/quickKeys", o.findQuickKeys).toBool();
     o.tree = TreeOptions::load(settings);
     o.favorites = FavoriteList::fromJson(settings.value("favorites/list").toString().toUtf8());
     o.favoritesBar = settings.value("favorites/bar", o.favoritesBar).toBool();
@@ -282,6 +283,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("find/scrollMarks", findScrollMarks);
     settings.setValue("find/keepHighlights", findKeepHighlights);
     settings.setValue("find/enterOpens", findEnterOpens);
+    settings.setValue("find/quickKeys", findQuickKeys);
     tree.save(settings);
     settings.setValue("favorites/list", QString::fromUtf8(favorites.toJson()));
     settings.setValue("favorites/bar", favoritesBar);
@@ -414,6 +416,7 @@ FindOptions TabOptions::findOptions() const {
     f.scrollMarks = findScrollMarks;
     f.keepHighlights = findKeepHighlights;
     f.enterOpens = findEnterOpens;
+    f.quickKeys = findQuickKeys;
     return f;
 }
 

@@ -4,9 +4,8 @@ CargoHatch is a file manager for people who move a lot of files around: two
 sides of tabs, a source and a destination, and a key for almost everything.
 This guide goes through what it can do and how to use it, a task at a time.
 
-Every key is also listed under **Help → Keyboard Shortcuts** (F1, or ? in the
-file list), which you can search and keep open beside the window while you
-try things. This guide is under **Help → User Guide** (Shift+F1) as well.
+Every key is also listed under **Help → Keyboard Shortcuts** (F1), which you
+can search and keep open beside the window while you try things. This guide is under **Help → User Guide** (Shift+F1) as well.
 
 ![CargoHatch with two sides, the folder tree and the viewer pane](screenshot.png)
 
@@ -1204,6 +1203,12 @@ closes the field; Enter closes it too, or opens the item if you choose.
 - **Highlight matches**, **Mark matches on the scroll bar**, and **Keep
   highlights until Escape**.
 - **Enter opens the found item**.
+
+Three keys do something else when they're typed first: `/` starts a path
+in the location bar with `~`, listing your folder aliases to pick one or
+type on; `\` opens the filter bar; and `?` opens **Find Files** for this
+folder. Turn **Typed first, / goes to an alias, \ filters and ? finds
+files** off to find names that start with them instead.
 
 ### The filter bar
 

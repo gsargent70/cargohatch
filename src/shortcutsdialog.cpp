@@ -49,7 +49,10 @@ QList<ShortcutsDialog::Row> ShortcutsDialog::rows(const QMenuBar *bar) {
             collect(a->menu(), plain(a->text()), {}, &rows);
     const QString list = tr("Other Keys");
     rows.append({list, tr("Find a name by typing it"), tr("Letters")});
-    rows.append({list, tr("Keyboard Shortcuts"), QStringLiteral("?")});
+    // SEL-12: typed first in the file list.
+    rows.append({list, tr("Go to a Folder Alias"), QStringLiteral("/")});
+    rows.append({list, tr("Filter Bar"), QStringLiteral("\\")});
+    rows.append({list, tr("Find Files in This Folder"), QStringLiteral("?")});
     rows.append({list, tr("Switch Tab, backwards"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab).toString(QKeySequence::NativeText)});
     const QString drag = tr("While Dragging Files");
     rows.append({drag, tr("Copy"), tr("Ctrl")});

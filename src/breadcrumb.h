@@ -78,6 +78,9 @@ public:
     PathCompleter *completer() const { return m_completer; }
 
     void startEditing();
+    // Starts editing with `text` in the field, the cursor after it, and
+    // what it completes to listed (SEL-12: "~" lists the aliases).
+    void startEditing(const QString &text);
     void stopEditing();
     bool isEditing() const;
     QLineEdit *editor() const { return m_edit; }
