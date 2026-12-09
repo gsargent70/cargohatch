@@ -426,6 +426,23 @@ the command line, which suits one started from a key binding or a launcher.
   the folder of what the link points to and picks it out there, whether it's
   a file or a folder.
 
+### Quick Go
+
+**Go → Quick Go…** (Ctrl+G) opens a box near the top of the window. Type a
+few letters of a folder's name and the list below it narrows to the folders
+that fit, from your open tabs, aliases, favourites, frequent folders and
+recent folders. The name counts most: a folder called what you typed comes
+first, then one starting with it, then one with a word starting with it.
+Type several words to narrow it further, in any order; case and accents don't
+matter, so `resume` finds `Résumé`. A favourite is found by its own name too,
+and an alias by its `~name`.
+
+Up and Down move through the list. **Enter** goes to the highlighted folder,
+**Ctrl+Enter** opens it in a new tab, and **Shift+Enter** shows it on the other
+side. Escape closes the box and leaves everything as it was. You can also type a
+whole path or an alias, such as `~downloads/old`; if it's a folder, it's offered
+first.
+
 ### Folders that can't be read
 
 When a folder can't be read, the list says why in a panel of its own: you

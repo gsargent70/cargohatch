@@ -436,6 +436,7 @@ void MainWindow::createActions() {
     m_editPath = action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::Key_L), QKeySequence(Qt::ALT | Qt::Key_D)},
                         [this] { activeTab()->editPath(); });
     m_goToTarget = action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_G)}, [this] { goToLinkTarget(); });
+    m_quickGoAction = action(m_goMenu, {QKeySequence(Qt::CTRL | Qt::Key_G)}, [this] { quickGo(); });
     m_recentMenu = m_goMenu->addMenu(QString());
     m_recentMenu->setToolTipsVisible(true);
     connect(m_recentMenu, &QMenu::aboutToShow, this, &MainWindow::fillRecentMenu);
@@ -788,6 +789,7 @@ void MainWindow::retranslate() {
     m_ejectDrive->setText(tr("Eject This Drive"));
     m_showTrash->setText(tr("Trash…"));
     m_goToTarget->setText(tr("Go to Link Target"));
+    m_quickGoAction->setText(tr("Quick Go…"));
     m_emptyTrash->setText(tr("Empty Trash…"));
 
     m_tabsMenu->setTitle(tr("&Tabs"));

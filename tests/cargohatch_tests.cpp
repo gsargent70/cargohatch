@@ -135,6 +135,7 @@
 #include <QTextBlock>
 #include <QTextBrowser>
 #include "tabswitcher.h"
+#include "quickgo.h"
 #include "terminal.h"
 #include "theme.h"
 #include "translator.h"
@@ -2709,6 +2710,108 @@ private slots:
         switcher->commit();
         QCOMPARE(w.activeSide(), 1);
         QCOMPARE(w.sourceSide(), 1);
+    }
+
+    void quickGoRanksPlaces()
+    {
+        using P = QuickGo::Place;
+        using K = QuickGo::Kind;
+        const QList<P> places{
+            {"/data/photos/Holiday 2024", "Holiday 2024", K::Recent},
+            {"/home/sam/Documents", "Documents", K::Tab},
+            {"/home/sam/Downloads", "~downloads", K::Alias},
+            {"/home/sam/Documents", "Documents", K::Recent},
+            {"/work/docs-old", "docs-old", K::Frequent},
+            {"/home/sam/Music/Résumé tapes", "Résumé tapes", K::Favorite},
+        };
+        auto paths = [](const QList<P> &list) {
+            QStringList out;
+            for (const P &p : list)
+                out << p.path;
+            return out;
+        };
+        // Nothing typed: as given, each folder once, from its first kind.
+        const QList<P> all = QuickGo::rank(places, QString());
+        QCOMPARE(all.size(), 5);
+        QCOMPARE(all.at(1).kind, K::Tab);
+        // A name starting with the text beats one with it inside; the
+        // path's other parts count last.
+        QCOMPARE(paths(QuickGo::rank(places, "doc")),
+                 (QStringList{"/home/sam/Documents", "/work/docs-old"}));
+        QCOMPARE(paths(QuickGo::rank(places, "old")), QStringList{"/work/docs-old"});
+        // The label counts as the name: an alias by its ~name.
+        QCOMPARE(paths(QuickGo::rank(places, "downl")), QStringList{"/home/sam/Downloads"});
+        // Every word must be there, in any order, any case, any accents.
+        QCOMPARE(paths(QuickGo::rank(places, "2024 HOLI")), QStringList{"/data/photos/Holiday 2024"});
+        QCOMPARE(paths(QuickGo::rank(places, "resume")), QStringList{"/home/sam/Music/Résumé tapes"});
+        // A word only in the path still finds it, after the name matches.
+        QCOMPARE(paths(QuickGo::rank(places, "sam")).size(), 3);
+        QVERIFY(QuickGo::rank(places, "nothing here").isEmpty());
+        // A word's start inside a name beats a match in its middle.
+        const QList<P> two{{"/a/xtapes", "xtapes", K::Tab}, {"/a/old tapes", "old tapes", K::Recent}};
+        QCOMPARE(paths(QuickGo::rank(two, "tap")), (QStringList{"/a/old tapes", "/a/xtapes"}));
+        QCOMPARE(QuickGo::rank(places, QString(), 2).size(), 2);
+    }
+
+    void listerQuickGoesToFolders()
+    {
+        QTemporaryDir dir;
+        for (auto name : {"start", "Projects/alpha", "Projects/beta", "Music"})
+            QDir(dir.path()).mkpath(name);
+        QTemporaryDir config;
+        QSettings settings(config.filePath("cargohatch.conf"), QSettings::IniFormat);
+        MainWindow w(dir.path() + "/start", &settings);
+        TabOptions o = w.tabOptions();
+        o.favorites.items = {Favorite::folder(dir.path() + "/Projects/alpha", "Alpha work")};
+        o.historyRecord = false;
+        w.setTabOptions(o);
+        w.display(0)->addTab(dir.path() + "/Music");
+        w.display(0)->setCurrentIndex(0);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+
+        // The open tabs and favourites are offered (and the aliases).
+        QStringList offered;
+        for (const QuickGo::Place &p : w.quickGoPlaces())
+            offered << p.path;
+        QVERIFY(offered.contains(dir.path() + "/Music"));
+        QVERIFY(offered.contains(dir.path() + "/Projects/alpha"));
+        QVERIFY(offered.contains(QDir::homePath()));
+
+        // Ctrl+G opens it; typing narrows it, Enter goes there.
+        QuickGo *go = w.quickGo();
+        QVERIFY(go->isVisible());
+        QVERIFY(go->field()->hasFocus());
+        QTest::keyClicks(go->field(), "alpha");
+        QCOMPARE(go->shown().size(), 1);
+        QCOMPARE(go->shown().first().label, QString("Alpha work"));
+        QTest::keyClick(go->field(), Qt::Key_Return);
+        QVERIFY(!go->isVisible());
+        QCOMPARE(w.activeTab()->currentPath(), dir.path() + "/Projects/alpha");
+
+        // A path typed in full is offered first; Ctrl+Enter opens a new tab.
+        w.quickGo();
+        QTest::keyClicks(go->field(), dir.path() + "/Projects/beta");
+        QCOMPARE(go->shown().first().kind, QuickGo::Kind::Typed);
+        const int tabs = w.display(0)->tabCount();
+        QTest::keyClick(go->field(), Qt::Key_Return, Qt::ControlModifier);
+        QCOMPARE(w.display(0)->tabCount(), tabs + 1);
+        QCOMPARE(w.activeTab()->currentPath(), dir.path() + "/Projects/beta");
+
+        // Shift+Enter shows it on the other side, turning it on.
+        w.quickGo();
+        QTest::keyClicks(go->field(), "music");
+        QTest::keyClick(go->field(), Qt::Key_Return, Qt::ShiftModifier);
+        QVERIFY(w.isDual());
+        QCOMPARE(w.display(1)->currentTab()->currentPath(), dir.path() + "/Music");
+
+        // Escape leaves everything as it was.
+        const QString before = w.activeTab()->currentPath();
+        w.quickGo();
+        QTest::keyClicks(go->field(), "start");
+        QTest::keyClick(go->field(), Qt::Key_Escape);
+        QVERIFY(!go->isVisible());
+        QCOMPARE(w.activeTab()->currentPath(), before);
     }
 
     void listerRemembersTabOptions()

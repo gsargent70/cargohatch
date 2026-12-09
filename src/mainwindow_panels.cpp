@@ -141,7 +141,71 @@ void collectFolders(const QList<Favorite> &list, QStringList *paths) {
     }
 }
 
+
+void collectPlaces(const QList<Favorite> &list, QList<QuickGo::Place> *places) {
+    for (const Favorite &f : list) {
+        if (f.type == Favorite::Type::Folder)
+            *places << QuickGo::Place{f.realPath(), f.title(), QuickGo::Kind::Favorite};
+        collectPlaces(f.children, places);
+    }
+}
+
 } // namespace
+
+QList<QuickGo::Place> MainWindow::quickGoPlaces() const {
+    QList<QuickGo::Place> places;
+    auto name = [](const QString &path) {
+        const QString n = QFileInfo(path).fileName();
+        return n.isEmpty() ? path : n;
+    };
+    for (FolderTab *tab : tabsByRecentUse())
+        places << QuickGo::Place{tab->currentPath(), name(tab->currentPath()), QuickGo::Kind::Tab};
+    collectPlaces(m_options.favorites.bar, &places);
+    collectPlaces(m_options.favorites.items, &places);
+    if (m_options.historyRecord) {
+        QStringList favorites;
+        collectFolders(m_options.favorites.items, &favorites);
+        collectFolders(m_options.favorites.bar, &favorites);
+        if (m_options.frequentShow)
+            for (const FolderHistory::Visit &v : FolderHistory::instance()->frequent(
+                     20, m_options.frequentMinimum, m_options.frequentExclusions, favorites))
+                places << QuickGo::Place{v.path, name(v.path), QuickGo::Kind::Frequent};
+        for (const FolderHistory::Visit &v : FolderHistory::instance()->recent(qMax(50, m_options.recentSize)))
+            places << QuickGo::Place{v.path, name(v.path), QuickGo::Kind::Recent};
+    }
+    for (const FolderAliases::Alias &a : FolderAliases::all())
+        places << QuickGo::Place{FolderAliases::expand('~' + a.name), '~' + a.name, QuickGo::Kind::Alias};
+    // Only folders that are still there (or inside archives).
+    places.removeIf([](const QuickGo::Place &p) {
+        return p.path.isEmpty() || (!Archives::isInside(p.path) && !QFileInfo(p.path).isDir());
+    });
+    return places;
+}
+
+QuickGo *MainWindow::quickGo() {
+    if (!m_quickGo) {
+        m_quickGo = new QuickGo(this);
+        connect(m_quickGo, &QuickGo::chosen, this, [this](const QString &path, QuickGo::Where where) {
+            switch (where) {
+            case QuickGo::Where::Here:
+                activeTab()->openPath(path);
+                activeTab()->setFocus();
+                break;
+            case QuickGo::Where::NewTab: {
+                FileDisplay *display = m_displays[m_active];
+                display->openInNewTab(path, display->currentIndex() + 1)->setFocus();
+                break;
+            }
+            case QuickGo::Where::OtherSide:
+                if (FolderTab *there = otherSideTab())
+                    there->openPath(path);
+                break;
+            }
+        });
+    }
+    m_quickGo->open(quickGoPlaces());
+    return m_quickGo;
+}
 
 void MainWindow::fillRecentMenu() {
     m_recentMenu->clear();

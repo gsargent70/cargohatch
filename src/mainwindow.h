@@ -14,6 +14,7 @@
 #include "history.h"
 #include "listerstate.h"
 #include "operationrunner.h"
+#include "quickgo.h"
 #include "taboptions.h"
 
 class DriveEjector;
@@ -118,6 +119,12 @@ public:
     // the tab switcher.
     QList<FolderTab *> tabsByRecentUse() const;
     TabSwitcher *tabSwitcher() const { return m_switcher; }
+    // NAV-11: Quick Go (Ctrl+G), listing the open tabs, aliases, favourites
+    // and frequent and recent folders to jump to.
+    QuickGo *quickGo();
+    QuickGo *quickGoPopup() const { return m_quickGo; }
+    // What Quick Go offers, in the order shown before anything is typed.
+    QList<QuickGo::Place> quickGoPlaces() const;
 
 public slots:
     void setDual(bool dual);
@@ -563,6 +570,7 @@ private:
     QList<QPointer<FolderTab>> m_recentTabs;
     QList<QPointer<FolderTab>> m_switcherTabs;
     TabSwitcher *m_switcher;
+    QuickGo *m_quickGo = nullptr;
 
     FolderPicker *m_picker = nullptr;
     DriveEjector *m_ejector = nullptr;
@@ -673,6 +681,7 @@ private:
     QAction *m_openWith = nullptr;
     QAction *m_showTrash = nullptr, *m_emptyTrash = nullptr;
     QAction *m_goToTarget = nullptr;
+    QAction *m_quickGoAction = nullptr;
     int m_wheelHistory = 0;
     int m_wheelText = 0;
     QMenu *m_makeLinkMenu = nullptr;
