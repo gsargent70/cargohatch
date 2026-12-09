@@ -37,6 +37,13 @@ printf '[Default Applications]\ninode/directory=cargohatch.desktop\n' >"$DIR/con
 # Where the package would put it, so the default names a real entry.
 printf '[Desktop Entry]\nType=Application\nName=CargoHatch\nExec=cargohatch %%U\nMimeType=inode/directory;\n' \
     >"$DIR/data/applications/cargohatch.desktop"
+# The other file manager chosen later: it must exist, or a default naming
+# nothing falls back to the first that opens folders, which on a system
+# with no other file manager (a CI container) is CargoHatch again.
+printf '[Desktop Entry]\nType=Application\nName=Other\nExec=other %%U\nMimeType=inode/directory;\n' \
+    >"$DIR/data/applications/other.desktop"
+# Only the test's own entries, not the system's.
+export XDG_DATA_DIRS="$DIR/none"
 
 # A bus that starts services from the scratch folders only, so no file
 # manager on the system answers in CargoHatch's place. Another file
@@ -79,7 +86,9 @@ stop() {
     [ -n "$pid" ] || return 0
     kill "$pid"
     i=0
-    while kill -0 "$pid" 2>/dev/null; do
+    # Ended once gone, or a zombie (state Z) its parent, this shell, has
+    # yet to collect.
+    while kill -0 "$pid" 2>/dev/null && [ "$(cut -d" " -f3 /proc/$pid/stat 2>/dev/null)" != Z ]; do
         i=$((i + 1)); [ $i -lt 100 ] || fail "CargoHatch $pid did not end"
         sleep 0.1
     done
