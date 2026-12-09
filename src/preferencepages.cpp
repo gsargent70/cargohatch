@@ -200,6 +200,14 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         d->enableWhen([this] { return m_options.completePaths; });
     }
 
+    // NAV-20.
+    d->addGroup(tr("The location bar's menu for /"));
+    flag(tr("List favourites"), &TabOptions::rootMenuFavorites);
+    flag(tr("List drives"), &TabOptions::rootMenuDrives);
+    flag(tr("Also phones and cameras not opened yet"), &TabOptions::rootMenuEmptyDrives);
+    d->enableWhen([this] { return m_options.rootMenuDrives; });
+    flag(tr("List system folders"), &TabOptions::rootMenuSystem, tr("/bin, /boot, /dev, /etc, /proc, /usr and the like"));
+
     d->addPage(tr("Tabs"));
     d->addGroup(tr("The tab bar"));
     d->addChoice(

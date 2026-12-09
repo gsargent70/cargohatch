@@ -6,6 +6,7 @@
 #include <QCollator>
 #include <QDir>
 #include <QEvent>
+#include <QFile>
 #include <QFileIconProvider>
 #include <QFileInfo>
 #include <QFocusEvent>
@@ -15,12 +16,17 @@
 #include <QMenu>
 #include <QMimeDatabase>
 #include <QMouseEvent>
+#include <QSet>
 #include <QStackedLayout>
 #include <QToolButton>
+
+#include <optional>
 
 #include "filedrag.h"
 #include "filemodel.h"
 #include "folderaliases.h"
+#include "foldertreemodel.h"
+#include "icons.h"
 
 namespace {
 
@@ -33,7 +39,66 @@ QString menuText(const QString &text) {
     return QString(text).replace('&', "&&");
 }
 
+bool s_drivesForTests = false;
+QStringList s_testDrives;
+
+void collectFavorites(const QList<Favorite> &list, QList<Breadcrumb::Place> *places) {
+    for (const Favorite &f : list) {
+        if (f.type == Favorite::Type::Folder)
+            *places << Breadcrumb::Place{Breadcrumb::Place::Kind::Favorite, f.title(), f.realPath()};
+        collectFavorites(f.children, places);
+    }
+}
+
+QStringList realDrives() {
+    if (s_drivesForTests)
+        return s_testDrives;
+    QFile mounts(QStringLiteral("/proc/self/mounts"));
+    if (!mounts.open(QIODevice::ReadOnly))
+        return {};
+    QString home = QFileInfo(QDir::homePath()).canonicalFilePath();
+    if (home.isEmpty())
+        home = QDir::homePath();
+    QStringList drives = FolderTreeModel::drivesFrom(mounts.readAll(), home);
+    drives.removeAll(home);
+    drives.removeAll(QStringLiteral("/"));
+    return drives;
+}
+
 } // namespace
+
+void Breadcrumb::setDrivesForTests(const QStringList &drives) {
+    s_drivesForTests = true;
+    s_testDrives = drives;
+}
+
+bool Breadcrumb::isSystemFolder(const QString &name) {
+    static const QSet<QString> names{"bin",  "boot", "dev",        "efi",  "etc",  "lib", "lib32", "lib64", "libx32",
+                                     "lost+found", "proc", "root", "run",  "sbin", "srv", "sys",   "usr",   "var"};
+    return names.contains(name);
+}
+
+QList<Breadcrumb::Place> Breadcrumb::rootPlaces(const RootMenuOptions &options, const QList<Favorite> &favorites,
+                                                const QStringList &drives, const QList<Devices::Device> &devices) {
+    QList<Place> places;
+    if (options.favorites)
+        collectFavorites(favorites, &places);
+    if (options.drives) {
+        for (const QString &at : drives) {
+            const QString name = QFileInfo(at).fileName();
+            places << Place{Place::Kind::Drive, name.isEmpty() ? at : name, at};
+        }
+        for (const Devices::Device &d : devices)
+            if (d.mounted || options.emptyDrives)
+                places << Place{Place::Kind::Device, d.name, d.path, !d.mounted};
+    }
+    return places;
+}
+
+void Breadcrumb::setRootMenu(const RootMenuOptions &options, const QList<Favorite> &favorites) {
+    m_rootMenu = options;
+    m_favorites = favorites;
+}
 
 Breadcrumb::Breadcrumb(QWidget *parent)
     : QWidget(parent),
@@ -273,12 +338,44 @@ void Breadcrumb::fillFolderMenu(QMenu *menu, const QString &folder, const QStrin
     QStringList visible = subfolders(folder, &hidden, m_archivesShown ? &archives : nullptr);
     const GlobalFilter::Matcher matcher(m_filter);
     const QSet<QString> listed = FileModel::hiddenNames(folder);
+    // NAV-20: / leaves out the folders the system is spread over, unless
+    // asked for, and lists favourites and drives first.
+    const bool root = folder == QLatin1String("/");
     for (QStringList *names : {&visible, &hidden, &archives})
         names->removeIf([&](const QString &name) {
             // The folder the path goes through stays, even if it is hidden.
-            return name != highlight && matcher.hides(name, true, listed.contains(name));
+            return name != highlight && (matcher.hides(name, true, listed.contains(name)) ||
+                                         (root && !m_rootMenu.systemFolders && isSystemFolder(name)));
         });
     const QIcon folderIcon = QFileIconProvider().icon(QFileIconProvider::Folder);
+    if (root) {
+        const QList<Place> places =
+            rootPlaces(m_rootMenu, m_favorites, m_rootMenu.drives ? realDrives() : QStringList(),
+                       m_rootMenu.drives ? Devices::Watcher::instance()->devices() : QList<Devices::Device>());
+        const QIcon star = Icons::star(palette());
+        const QIcon drive = QIcon::fromTheme(QStringLiteral("drive-removable-media"), folderIcon);
+        std::optional<Place::Kind> last;
+        for (const Place &place : places) {
+            const Place::Kind section = place.kind == Place::Kind::Favorite ? Place::Kind::Favorite : Place::Kind::Drive;
+            if (last && *last != section)
+                menu->addSeparator();
+            last = section;
+            QAction *action = menu->addAction(section == Place::Kind::Favorite ? star : drive, menuText(place.label));
+            action->setToolTip(place.path);
+            const QString target = place.path;
+            if (place.waiting)
+                connect(action, &QAction::triggered, this, [this, target] {
+                    Devices::Watcher::instance()->ensureMounted(target, this, [this, target](const QString &error) {
+                        if (error.isEmpty())
+                            emit pathRequested(target);
+                    });
+                });
+            else
+                connect(action, &QAction::triggered, this, [this, target] { emit pathRequested(target); });
+        }
+        if (!places.isEmpty())
+            menu->addSeparator();
+    }
     const QIcon archiveIcon = QIcon::fromTheme(QStringLiteral("package-x-generic"), folderIcon);
     int added = 0;
     auto add = [&](const QString &name, const QIcon &icon) {

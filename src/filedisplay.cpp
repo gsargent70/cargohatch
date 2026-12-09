@@ -342,6 +342,12 @@ void FileDisplay::applySortOptions(FolderTab *tab) const {
     tab->breadcrumb()->setCompletionOptions(m_options.completionOptions());
     // NAV-04: archives in the location bar's menus, as in the tree.
     tab->breadcrumb()->setArchivesShown(m_options.tree.archives && m_options.browseArchives);
+    RootMenuOptions root;
+    root.favorites = m_options.rootMenuFavorites;
+    root.drives = m_options.rootMenuDrives;
+    root.emptyDrives = m_options.rootMenuEmptyDrives;
+    root.systemFolders = m_options.rootMenuSystem;
+    tab->breadcrumb()->setRootMenu(root, m_options.favorites.bar + m_options.favorites.items);
     tab->setFindOptions(m_options.findOptions());
     tab->setLocationButtons(m_options.locationButtons);
     tab->setFilterOptions(m_options.filterMode, {m_options.filterRealTime, m_options.filterClearOnNavigate,

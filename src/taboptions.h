@@ -245,6 +245,12 @@ struct TabOptions {
     // locationButtonIds(). Back, forward and up to start with.
     QStringList locationButtons{QStringLiteral("back"), QStringLiteral("forward"), QStringLiteral("up")};
     static QStringList locationButtonIds();
+    // NAV-20: what the location bar's menu for / lists besides its folders
+    // (RootMenuOptions).
+    bool rootMenuFavorites = true;
+    bool rootMenuDrives = true;
+    bool rootMenuEmptyDrives = false;
+    bool rootMenuSystem = false;
     int frequentMinimum = 4;
     QStringList frequentExclusions;
     bool imageViewerEnlarge = false;

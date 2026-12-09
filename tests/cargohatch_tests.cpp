@@ -824,6 +824,70 @@ private slots:
         QVERIFY(bar.visibleCrumbCount() < 7);
     }
 
+    void breadcrumbRootMenuListsPlaces()
+    {
+        // Folder favourites, from branches too, then drives, then devices;
+        // those not opened yet only when asked for.
+        RootMenuOptions o;
+        const QList<Favorite> favorites{Favorite::folder("/data/photos", "Photos"),
+                                        Favorite::branch("Work", {Favorite::folder("/work/cargo")}),
+                                        Favorite::separator()};
+        Devices::Device phone{"Pixel", "mtp://Pixel/", "/run/user/1/gvfs/mtp:host=Pixel", "phone", false};
+        Devices::Device camera{"Camera", "gphoto2://cam/", "/run/user/1/gvfs/gphoto2:host=cam", "camera", true};
+        auto labels = [](const QList<Breadcrumb::Place> &places) {
+            QStringList out;
+            for (const auto &p : places)
+                out << p.label;
+            return out;
+        };
+        QCOMPARE(labels(Breadcrumb::rootPlaces(o, favorites, {"/run/media/sam/STICK"}, {phone, camera})),
+                 (QStringList{"Photos", "cargo", "STICK", "Camera"}));
+        o.emptyDrives = true;
+        const auto all = Breadcrumb::rootPlaces(o, favorites, {"/run/media/sam/STICK"}, {phone, camera});
+        QCOMPARE(labels(all), (QStringList{"Photos", "cargo", "STICK", "Pixel", "Camera"}));
+        QVERIFY(all.at(3).waiting);
+        o.favorites = false;
+        o.drives = false;
+        QVERIFY(Breadcrumb::rootPlaces(o, favorites, {"/mnt/x"}, {camera}).isEmpty());
+
+        // The menu itself: places first, then the folders of /, without
+        // the system's own unless asked for; the next folder along stays.
+        Breadcrumb::setDrivesForTests({"/run/media/sam/STICK"});
+        Breadcrumb bar;
+        bar.setRootMenu(RootMenuOptions(), favorites);
+        QMenu menu;
+        bar.fillFolderMenu(&menu, "/", "usr");
+        QStringList texts;
+        for (QAction *a : menu.actions())
+            if (!a->isSeparator())
+                texts << a->text();
+        QCOMPARE(texts.mid(0, 3), (QStringList{"Photos", "cargo", "STICK"}));
+        QVERIFY(texts.contains("usr"));
+        QVERIFY(!texts.contains("proc"));
+        QVERIFY(!texts.contains("etc"));
+        QSignalSpy requested(&bar, &Breadcrumb::pathRequested);
+        for (QAction *a : menu.actions())
+            if (a->text() == "STICK")
+                a->trigger();
+        QCOMPARE(requested.value(0).value(0).toString(), QString("/run/media/sam/STICK"));
+        RootMenuOptions system;
+        system.systemFolders = true;
+        system.favorites = system.drives = false;
+        bar.setRootMenu(system, favorites);
+        bar.fillFolderMenu(&menu, "/", "usr");
+        QVERIFY(!menu.actions().isEmpty());
+        QCOMPARE(menu.actions().first()->text(), QString("bin"));
+        bool proc = false;
+        for (QAction *a : menu.actions())
+            proc |= a->text() == "proc";
+        QVERIFY(proc);
+        // Other folders' menus are as they were.
+        bar.setRootMenu(RootMenuOptions(), favorites);
+        bar.fillFolderMenu(&menu, "/usr", {});
+        QVERIFY(menu.actions().first()->text() != "Photos");
+        Breadcrumb::setDrivesForTests({});
+    }
+
     void breadcrumbEditsAndEscapes()
     {
         Breadcrumb bar;

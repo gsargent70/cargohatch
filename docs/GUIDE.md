@@ -468,6 +468,15 @@ it. With **Preferences → Folder tree → Archives** on, archives are
 listed last, to go into like folders. After going up, the folders you came from stay in the bar,
 dimmed, so you can click your way back down.
 
+The › after `/`, the first one in the bar, lists your favourites and drives
+before the folders in `/`, so it works as a quick way anywhere. It leaves out
+the folders the system itself is spread over (`/bin`, `/boot`, `/dev`,
+`/etc`, `/proc`, `/sys`, `/usr`, `/var` and the like) unless you're on your
+way through one. **Preferences → Finding → The location bar's menu for /**
+chooses what it lists: **List favourites**, **List drives**, **Also phones
+and cameras not opened yet** (they're opened when chosen), and **List system
+folders**.
+
 **Go → Edit Path** (Ctrl+L), or a click on the bar's empty space, turns it
 into a field to type a path in. Tab completes it, and Enter goes there; Esc
 puts the buttons back. Typing a file's path opens its folder with the file

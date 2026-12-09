@@ -148,6 +148,10 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.logOperations = settings.value("log/operations", o.logOperations).toBool();
     o.logLimit = qBound(10, settings.value("log/limit", o.logLimit).toInt(), 100000);
     o.frequentShow = settings.value("history/frequent", o.frequentShow).toBool();
+    o.rootMenuFavorites = settings.value("location/rootFavorites", o.rootMenuFavorites).toBool();
+    o.rootMenuDrives = settings.value("location/rootDrives", o.rootMenuDrives).toBool();
+    o.rootMenuEmptyDrives = settings.value("location/rootEmptyDrives", o.rootMenuEmptyDrives).toBool();
+    o.rootMenuSystem = settings.value("location/rootSystem", o.rootMenuSystem).toBool();
     if (settings.contains("location/buttons")) {
         // Kept as one line, so turning them all off is kept too.
         const QStringList ids = locationButtonIds();
@@ -311,6 +315,10 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("log/limit", logLimit);
     settings.setValue("history/frequent", frequentShow);
     settings.setValue("location/buttons", locationButtons.join(','));
+    settings.setValue("location/rootFavorites", rootMenuFavorites);
+    settings.setValue("location/rootDrives", rootMenuDrives);
+    settings.setValue("location/rootEmptyDrives", rootMenuEmptyDrives);
+    settings.setValue("location/rootSystem", rootMenuSystem);
     settings.setValue("history/frequentMinimum", frequentMinimum);
     settings.setValue("history/frequentExclusions", frequentExclusions);
     settings.setValue("imageViewer/enlarge", imageViewerEnlarge);
