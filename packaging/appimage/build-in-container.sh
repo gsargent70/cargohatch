@@ -26,10 +26,11 @@ install -Dm644 LICENSE "$appdir/usr/share/licenses/cargohatch/LICENSE"
 
 # Qt's libraries and plugins, and the libraries they need that a desktop
 # may not have, with RUNPATHs pointing at them; no LD_LIBRARY_PATH, which
-# programs CargoHatch starts would inherit. Wayland and X11 both, and the
-# pictures and sound CargoHatch reads.
+# programs CargoHatch starts would inherit. Wayland and X11 both (and
+# offscreen, for checks without a screen), and the pictures and sound
+# CargoHatch reads.
 export QMAKE="$QT_DIR/bin/qmake"
-export EXTRA_PLATFORM_PLUGINS="libqwayland.so"
+export EXTRA_PLATFORM_PLUGINS="libqwayland.so;libqoffscreen.so"
 export EXTRA_QT_PLUGINS="waylandcompositor;wayland-decoration-client;wayland-graphics-integration-client;wayland-shell-integration;imageformats;multimedia"
 linuxdeploy --appdir "$appdir" \
     --executable "$appdir/usr/bin/cargohatch" \
