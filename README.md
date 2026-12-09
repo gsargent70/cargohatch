@@ -129,7 +129,42 @@ on a real desktop, and settings carry forward from one version to the next.
 
 ## Install
 
-CargoHatch comes as an Arch package. It needs `qt6-base`, `qt6-wayland`,
+CargoHatch comes as an Arch package, and as an AppImage for other Linux
+distributions.
+
+### AppImage, for any distribution
+
+Download `CargoHatch-<version>-x86_64.AppImage` from the
+[latest release](https://github.com/gsargent70/cargohatch/releases/latest),
+make it runnable and start it:
+
+```sh
+chmod +x ~/Downloads/CargoHatch-*-x86_64.AppImage
+~/Downloads/CargoHatch-*-x86_64.AppImage
+```
+
+It carries its own Qt, so it runs on distributions from Ubuntu 22.04 and
+Debian 12 onwards (glibc 2.35 or newer) and needs only a desktop. It has
+been started and checked on Arch, Debian 12 and Fedora, and the release
+workflow checks it on Ubuntu. Keep it
+somewhere it'll stay, such as `~/Applications`: Start at login and Open
+Folders from Other Programs Here start it from where it is, and when you
+choose it for folders it adds itself to the app launcher. It can look for new
+versions once a week, if you say yes the first time it starts (see
+[New versions](docs/GUIDE.md#new-versions)); a new version is a new file to
+download.
+
+What the AppImage can't do that the package can: pictures read through
+`kimageformats` (AVIF, HEIF, JPEG XL), whose plugins only fit the system's
+own Qt. ImageMagick, if installed, still reads them. PDF previews
+(`poppler`), encrypted archives (`7zip`), quick searches (`plocate`) and
+network shares (`gvfs`) use the system's programs, as the package does.
+If it won't start, your system may lack FUSE: `--appimage-extract-and-run`
+runs it without.
+
+### Arch package
+
+The Arch package needs `qt6-base`, `qt6-wayland`,
 `qt6-multimedia`, `qt6-declarative`, `qt6-imageformats`, `libraw` and
 `libarchive`, which pacman installs with it. These are optional: `poppler` for previews
 of PDFs, `kimageformats` for more kinds of pictures, such as AVIF, HEIF and
@@ -137,7 +172,7 @@ JPEG XL, `imagemagick` for pictures nothing else reads, `7zip` for
 encrypted 7z and rar archives, `plocate` for quick searches, and `gvfs` with
 `gvfs-smb` for network shares.
 
-### From a release
+#### From a release
 
 Download the `.pkg.tar.zst` file from the
 [latest release](https://github.com/gsargent70/cargohatch/releases/latest),
@@ -151,7 +186,7 @@ Download the file first: given the web address, pacman also looks for a
 signature file, which the releases don't have, and stops. The packages are
 for x86_64; on other machines, build it from the source.
 
-### From the source
+#### From the source
 
 You also need `gcc` and `make`.
 
@@ -173,7 +208,14 @@ bin/build            # builds build/cargohatch
 build/cargohatch ~   # runs it on a folder
 bin/test             # runs the Qt Test suite, offscreen
 bin/screenshot       # retakes docs/screenshot.png from made-up files
+bin/build-appimage   # builds dist/CargoHatch-<version>-x86_64.AppImage in podman
 ```
+
+`bin/build-appimage` builds a commit (HEAD unless you name one) in an
+Ubuntu 22.04 container with Qt's own binaries (`packaging/appimage`), and
+`bin/test` then checks the newest AppImage in `dist/` with
+`tests/appimage.sh`: every library found, nothing exported to the programs it
+opens, and a real start. The release workflow does both on GitHub.
 
 For trying the real program by script, `bin/build --test-control` builds a
 separate copy with a control channel, and `tools/testrun` and

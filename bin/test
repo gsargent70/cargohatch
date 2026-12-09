@@ -23,3 +23,6 @@ if [ -x "$ROOT/build/cargohatch" ]; then
 else
     echo "SKIP activation: run bin/build first"
 fi
+# CFG-18: the newest AppImage in dist/, if one has been built
+# (bin/build-appimage), run as a user would.
+sh "$ROOT/tests/appimage.sh"

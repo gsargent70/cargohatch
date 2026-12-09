@@ -1,7 +1,8 @@
 name: Release
 
-# Builds the Arch package in a clean container and attaches it to the release,
-# so the package doesn't carry anything from the machine that tagged it.
+# Builds the Arch package and the AppImage in clean containers and attaches
+# them to the release, so neither carries anything from the machine that
+# tagged it.
 on:
   release:
     types: [published]
@@ -28,3 +29,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "${{ github.event.release.tag_name }}" pkgbuild/cargohatch-[0-9]*.pkg.tar.zst --repo "$GITHUB_REPOSITORY"
+
+  appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the AppImage
+        run: bin/build-appimage
+      - name: Check it runs here, on another distribution
+        env:
+          # The runner has no FUSE: the AppImage unpacks itself instead.
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends dbus libegl1 libgl1 libxkbcommon0 libfontconfig1
+          sh tests/appimage.sh
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/CargoHatch-*-x86_64.AppImage --repo "$GITHUB_REPOSITORY"

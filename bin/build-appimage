@@ -2,19 +2,21 @@
 # bin/build-appimage [REF]: the AppImage (CFG-18) of a git commit (HEAD by
 # default), built in a podman container (packaging/appimage/Containerfile)
 # from a clean copy of the tree, so nothing from this machine gets in.
-# The result is dist/CargoHatch-<version>-x86_64.AppImage.
+# The result is dist/CargoHatch-<version>-x86_64.AppImage. CONTAINER=docker
+# uses Docker instead.
 set -eu
+RUN="${CONTAINER:-podman}"
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 REF="${1:-HEAD}"
 IMAGE=cargohatch-appimage-builder:ubuntu22.04
 mkdir -p "$ROOT/dist"
 
-podman build -q -t "$IMAGE" -f "$ROOT/packaging/appimage/Containerfile" "$ROOT/packaging/appimage" >/dev/null
+"$RUN" build -q -t "$IMAGE" -f "$ROOT/packaging/appimage/Containerfile" "$ROOT/packaging/appimage" >/dev/null
 WORK="$(mktemp -d)"
 trap 'rm -rf "${WORK:?}"' EXIT
 mkdir "$WORK/src"
 git -C "$ROOT" archive "$REF" | tar -x -C "$WORK/src"
-podman run --rm \
+"$RUN" run --rm \
     -v "$WORK/src:/build/cargohatch:Z" \
     -v "$ROOT/dist:/out:Z" \
     "$IMAGE" sh packaging/appimage/build-in-container.sh
