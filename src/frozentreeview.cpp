@@ -1,0 +1,152 @@
+#include "frozentreeview.h"
+
+#include <QMouseEvent>
+#include <QPainter>
+#include <QScrollBar>
+
+FrozenTreeView::FrozenTreeView(QWidget *parent) : QTreeView(parent) {
+    setHeader(new FrozenHeader(this));
+}
+
+int FrozenTreeView::frozenColumn() const {
+    return header()->logicalIndex(0);
+}
+
+int FrozenTreeView::frozenWidth() const {
+    const int column = frozenColumn();
+    if (column < 0 || header()->isSectionHidden(column) || isRightToLeft() || horizontalOffset() <= 0)
+        return 0;
+    // Never all of a narrow list: some of the other columns stay in sight.
+    return qMin(header()->sectionSize(column), viewport()->width() * 2 / 3);
+}
+
+QModelIndex FrozenTreeView::indexAt(const QPoint &point) const {
+    const int frozen = frozenWidth();
+    if (frozen > 0 && point.x() >= 0 && point.x() < frozen)
+        return QTreeView::indexAt(QPoint(columnViewportPosition(frozenColumn()) + point.x(), point.y()));
+    return QTreeView::indexAt(point);
+}
+
+QRect FrozenTreeView::visualRect(const QModelIndex &index) const {
+    QRect rect = QTreeView::visualRect(index);
+    const int frozen = frozenWidth();
+    if (frozen > 0 && index.isValid() && index.column() == frozenColumn() && !rect.isEmpty()) {
+        rect.moveLeft(0);
+        rect.setWidth(frozen);
+    }
+    return rect;
+}
+
+QRegion FrozenTreeView::visualRegionForSelection(const QItemSelection &selection) const {
+    // Rows are selected whole, so the frozen part changes with them.
+    QRegion region = QTreeView::visualRegionForSelection(selection);
+    const int frozen = frozenWidth();
+    if (frozen > 0)
+        for (const QRect &r : region)
+            region += QRect(0, r.top(), frozen, r.height());
+    return region;
+}
+
+void FrozenTreeView::paintEvent(QPaintEvent *event) {
+    QTreeView::paintEvent(event);
+    const int frozen = frozenWidth();
+    if (frozen <= 0)
+        return;
+    const QRect strip(0, 0, frozen, viewport()->height());
+    QPainter painter(viewport());
+    if (event->region().intersects(strip)) {
+        // The rows again as they are unscrolled, kept to the frozen part.
+        // Qt works out which columns to paint from where the list is
+        // scrolled, so for this the heading row's offset goes back to 0,
+        // with its own painting held so the heading row doesn't move.
+        QHeaderView *heading = header();
+        const int offset = heading->offset();
+        QWidget *headingArea = heading->viewport();
+        const bool updates = headingArea->updatesEnabled();
+        headingArea->setUpdatesEnabled(false);
+        heading->setOffset(0);
+        const QRegion region = event->region().intersected(strip);
+        painter.setClipRegion(region);
+        painter.fillRect(strip, palette().brush(QPalette::Base));
+        drawTree(&painter, region);
+        heading->setOffset(offset);
+        headingArea->setUpdatesEnabled(updates);
+        painter.setClipping(false);
+    }
+    // A line where the scrolled columns go under the frozen one.
+    painter.setPen(palette().color(QPalette::Mid));
+    painter.drawLine(frozen - 1, 0, frozen - 1, viewport()->height());
+}
+
+void FrozenTreeView::scrollContentsBy(int dx, int dy) {
+    QTreeView::scrollContentsBy(dx, dy);
+    // Scrolling moves the picture already painted, the frozen part too.
+    if (dx != 0) {
+        viewport()->update();
+        header()->viewport()->update();
+    }
+}
+
+FrozenHeader::FrozenHeader(QTreeView *view) : QHeaderView(Qt::Horizontal, view) {}
+
+int FrozenHeader::frozenWidth() const {
+    const auto *view = qobject_cast<const FrozenTreeView *>(parentWidget());
+    return view ? view->frozenWidth() : 0;
+}
+
+void FrozenHeader::paintEvent(QPaintEvent *event) {
+    QHeaderView::paintEvent(event);
+    const int frozen = frozenWidth();
+    if (frozen <= 0)
+        return;
+    const int column = logicalIndex(0);
+    QPainter painter(viewport());
+    painter.setClipRect(QRect(0, 0, frozen, viewport()->height()));
+    painter.fillRect(QRect(0, 0, frozen, viewport()->height()), palette().brush(QPalette::Button));
+    paintSection(&painter, QRect(0, 0, sectionSize(column), viewport()->height()), column);
+}
+
+bool FrozenHeader::forward(QMouseEvent *event, const std::function<void(QMouseEvent *)> &handler) {
+    const int frozen = frozenWidth();
+    const bool press = event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick;
+    if (press)
+        m_held = frozen > 0 && event->position().x() < frozen;
+    // A press on the frozen heading goes on going there until it's let go,
+    // so dragging its edge resizes it.
+    const bool inFrozen = m_held || (!press && event->buttons() == Qt::NoButton && frozen > 0 &&
+                                   event->position().x() < frozen);
+    if (!inFrozen)
+        return false;
+    if (press || event->buttons() == Qt::NoButton)
+        m_shift = sectionViewportPosition(logicalIndex(0));
+    QPointF at = event->position();
+    at.rx() += m_shift;
+    QMouseEvent moved(event->type(), at, event->scenePosition(), event->globalPosition(), event->button(),
+                      event->buttons(), event->modifiers(), event->pointingDevice());
+    handler(&moved);
+    if (event->type() == QEvent::MouseButtonRelease)
+        m_held = false;
+    event->setAccepted(moved.isAccepted());
+    viewport()->update();
+    return true;
+}
+
+void FrozenHeader::mousePressEvent(QMouseEvent *event) {
+    if (!forward(event, [this](QMouseEvent *e) { QHeaderView::mousePressEvent(e); }))
+        QHeaderView::mousePressEvent(event);
+}
+
+void FrozenHeader::mouseMoveEvent(QMouseEvent *event) {
+    if (!forward(event, [this](QMouseEvent *e) { QHeaderView::mouseMoveEvent(e); }))
+        QHeaderView::mouseMoveEvent(event);
+}
+
+void FrozenHeader::mouseReleaseEvent(QMouseEvent *event) {
+    if (!forward(event, [this](QMouseEvent *e) { QHeaderView::mouseReleaseEvent(e); }))
+        QHeaderView::mouseReleaseEvent(event);
+}
+
+void FrozenHeader::mouseDoubleClickEvent(QMouseEvent *event) {
+    if (!forward(event, [this](QMouseEvent *e) { QHeaderView::mouseDoubleClickEvent(e); }))
+        QHeaderView::mouseDoubleClickEvent(event);
+}

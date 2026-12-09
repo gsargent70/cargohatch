@@ -28,6 +28,7 @@ HEADERS += \
     src/viewerexclusions.h \
     src/foldertreemodel.h \
     src/foldertree.h \
+    src/frozentreeview.h \
     src/pathcompleter.h \
     src/preview.h \
     src/batchrename.h \
@@ -88,6 +89,7 @@ SOURCES += \
     src/viewerexclusions.cpp \
     src/foldertreemodel.cpp \
     src/foldertree.cpp \
+    src/frozentreeview.cpp \
     src/pathcompleter.cpp \
     src/preview.cpp \
     src/batchrename.cpp \

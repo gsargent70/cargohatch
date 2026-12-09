@@ -1,5 +1,6 @@
 #include "foldertab.h"
 #include "devices.h"
+#include "frozentreeview.h"
 #include "applications.h"
 #include "archives.h"
 #include "imageviewer.h"
@@ -85,7 +86,7 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
       m_model(new FileModel(this)),
       m_proxy(new FileSortProxy(m_model, this)),
       m_views(new QStackedWidget(this)),
-      m_details(new FileDragView<QTreeView>([this] { startDrag(); }, this)),
+      m_details(new FileDragView<FrozenTreeView>([this] { startDrag(); }, this)),
       m_icons(new FileDragView<QListView>([this] { startDrag(); }, this)),
       m_tileDelegate(new TileDelegate(m_proxy, this)),
       m_plainDelegate(new RenameDelegate(this)),

@@ -24,11 +24,12 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
-The next new one is IDEA-39.
+The next new one is IDEA-40.
 
 | ID | Idea | Notes |
 |---|---|---|
 | IDEA-38 | A Windows version: a zip to unpack and run, and an installer, built by the release workflow | Raised 2026-12-08, not decided. Qt carries the windows, lists, viewer, copying and archives across, but about a third of the source files use Linux-only parts that need a Windows version: drives and eject (UDisks), network shares and phones (GIO), the freedesktop thumbnails, Open With (.desktop files), owners and access rights, the single-instance and notification messages (D-Bus), quick search (plocate), terminals, and following Omarchy's language and theme. Windows already has the program CargoHatch is modelled on, so the gap it fills is smaller there |
+| IDEA-39 | Shift and the wheel scroll the file list sideways, as in browsers | Raised 2026-12-09 building VIEW-25: Qt scrolls sideways only with a sideways wheel or touchpad, so a mouse with a plain wheel can reach the other columns only by the scroll bar |
 
 ---
 

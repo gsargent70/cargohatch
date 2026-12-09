@@ -2,6 +2,7 @@
 // finding in the list.
 
 #include "foldertab.h"
+#include "frozentreeview.h"
 #include "devices.h"
 #include "applications.h"
 #include "archives.h"
@@ -246,7 +247,9 @@ void FolderTab::setSortOptions(const FileModel::SortOptions &options, bool folde
 
 void FolderTab::showHeaderMenu(const QPoint &pos) {
     QHeaderView *header = m_details->header();
-    const int clicked = header->logicalIndexAt(pos);
+    // VIEW-25: over the frozen Name heading, it's that one.
+    const auto *frozen = qobject_cast<const FrozenHeader *>(header);
+    const int clicked = frozen && pos.x() < frozen->frozenWidth() ? header->logicalIndex(0) : header->logicalIndexAt(pos);
     QMenu menu(this);
     for (int c = 0; c < Columns::count(); ++c) {
         QAction *a = menu.addAction(Columns::title(Column(c)));

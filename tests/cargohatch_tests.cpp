@@ -103,6 +103,7 @@
 #include "filesortproxy.h"
 #include "viewformat.h"
 #include "foldertab.h"
+#include "frozentreeview.h"
 #include "history.h"
 #include "leftbehind.h"
 #include "listermanager.h"
@@ -3824,6 +3825,88 @@ private slots:
         QTRY_COMPARE(header->sectionSize(int(Column::Name)), 150);
         tab.setFormat(f);
         QTRY_COMPARE(header->sectionSize(int(Column::Name)), 320);
+    }
+
+    void theNameColumnStaysPutScrollingSideways()
+    {
+        // VIEW-25: scrolled sideways, the Name column is where it was. The
+        // frozen strip is checked against the list's own picture of it
+        // before scrolling, so it's the same cells, selection and all.
+        QTemporaryDir dir;
+        for (const char *name : {"alpha.txt", "beta.txt", "gamma.txt"})
+            write(dir.path() + "/" + name, "x");
+        FolderTab tab(dir.path());
+        ViewFormat f;
+        f.columns = {{Column::Name, 200}, {Column::Size, 200}, {Column::Type, 300}, {Column::Modified, 300},
+                     {Column::Permissions, 300}};
+        tab.setFormat(f);
+        tab.resize(700, 300);
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        auto *view = qobject_cast<FrozenTreeView *>(tab.detailsView());
+        QVERIFY(view);
+        QTRY_COMPARE(tab.itemCount(), 3);
+        QHeaderView *header = view->header();
+        const int name = header->sectionSize(int(Column::Name));
+        QVERIFY(name >= 100);
+        QModelIndex beta;
+        for (int r = 0; r < view->model()->rowCount(); ++r)
+            if (view->model()->index(r, 0).data().toString() == "beta.txt")
+                beta = view->model()->index(r, 0);
+        QVERIFY(beta.isValid());
+        view->selectionModel()->select(beta, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+        QCOMPARE(view->frozenWidth(), 0);
+        QApplication::processEvents();
+        const QImage before = view->viewport()->grab().toImage();
+        const QImage headerBefore = header->viewport()->grab().toImage();
+
+        QScrollBar *bar = view->horizontalScrollBar();
+        QVERIFY(bar->maximum() > 300);
+        bar->setValue(300);
+        QApplication::processEvents();
+        QCOMPARE(view->frozenWidth(), name);
+        const QImage after = view->viewport()->grab().toImage();
+        const QImage headerAfter = header->viewport()->grab().toImage();
+        // The last pixel is the line between the frozen and moving parts.
+        const QRect strip(0, 0, name - 1, before.height());
+        if (before.copy(strip) != after.copy(strip)) {
+            before.save(QDir::tempPath() + "/frozen-before.png");
+            after.save(QDir::tempPath() + "/frozen-after.png");
+        }
+        QVERIFY(before.copy(strip) == after.copy(strip));
+        QVERIFY(headerBefore.copy(QRect(0, 0, name - 1, headerBefore.height())) ==
+                headerAfter.copy(QRect(0, 0, name - 1, headerAfter.height())));
+        // And the moving part did move: what's beside it is another column.
+        const QRect beside(name + 5, 0, 100, before.height());
+        QVERIFY(before.copy(beside) != after.copy(beside));
+
+        // Clicks there are on Name, and the rename editor opens there.
+        const QRect rect = view->visualRect(beta);
+        QCOMPARE(rect.left(), 0);
+        QCOMPARE(view->indexAt(rect.center()), beta);
+        QCOMPARE(view->indexAt(QPoint(name + 20, rect.center().y())).column(),
+                 header->logicalIndexAt(name + 20));
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, QPoint(10, rect.center().y()));
+        QCOMPARE(view->currentIndex().row(), beta.row());
+        tab.startRename();
+        QLineEdit *editor = nullptr;
+        QTRY_VERIFY((editor = view->viewport()->findChild<QLineEdit *>()) && editor->isVisible());
+        QVERIFY2(editor->geometry().left() >= 0 && editor->geometry().right() <= name + 5,
+                 qPrintable(QString::number(editor->geometry().left())));
+        QTest::keyClick(editor, Qt::Key_Escape);
+
+        // Sorting by Name from its frozen heading.
+        const Qt::SortOrder order = header->sortIndicatorOrder();
+        const int sorted = header->sortIndicatorSection();
+        QTest::mouseClick(header->viewport(), Qt::LeftButton, {}, QPoint(20, header->height() / 2));
+        QCOMPARE(header->sortIndicatorSection(), int(Column::Name));
+        if (sorted == int(Column::Name))
+            QVERIFY(header->sortIndicatorOrder() != order);
+
+        // Back at the left edge, nothing is frozen.
+        bar->setValue(0);
+        QCOMPARE(view->frozenWidth(), 0);
+        QCOMPARE(view->visualRect(beta).left(), header->sectionViewportPosition(int(Column::Name)));
     }
 
     void viewModesShareTheSelection()
