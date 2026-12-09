@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "Asema katosi, kun sille kirjoitettiin tiedostoa, ja keskeneräinen kopio on yhä siellä. Siitä ei ole hyötyä, ja se vie tilaa.",
   "other": "Asema katosi, kun sille kirjoitettiin %n tiedostoa, ja keskeneräiset kopiot ovat yhä siellä. Niistä ei ole hyötyä, ja ne vievät tilaa."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatchilla ei ole merkintää sovellusten käynnistimessä.",
+ "%1 on %2": "%1 palvelimella %2",
+ "Check for Updates…": "Tarkista päivitykset…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Tämä on kokonainen asema tai jako: sitä ei voi leikata, nimetä uudelleen eikä poistaa.",
+ "The answer from GitHub didn't name a release.": "GitHubin vastauksessa ei mainittu julkaisua.",
+ "Look for a new version:": "Etsi uutta versiota:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 ohitetaan: kuulet sitä seuraavasta versiosta.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 on uusin versio.",
+ "Couldn't find out: %1": "Ei saatu selville: %1",
+ "Check for Updates": "Tarkista päivitykset",
+ "Each time CargoHatch starts": "Aina kun CargoHatch käynnistyy",
+ "Once a day": "Kerran päivässä",
+ "Once a week": "Kerran viikossa",
+ "Check Now": "Tarkista nyt",
+ "Open the Download Page": "Avaa lataussivu",
+ "Skip This Version": "Ohita tämä versio",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Tämä on CargoHatch %1. Etsiminen kysyy GitHubilta, mikä versio on uusin; mitään ei ladata eikä lähetetä paitsi käyttämäsi versio.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 on julkaistu. Sinulla on %2.",
+ "Looking…": "Etsitään…",
+ "Should CargoHatch look for new versions?": "Etsiikö CargoHatch uusia versioita?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Se kysyy GitHubilta kerran viikossa, mikä versio on uusin, ja kertoo, kun uusi on tullut. Mitään ei ladata, ja tämän voi muuttaa kohdassa Ohje → Tarkista päivitykset.",
+ "Look Once a Week": "Etsi kerran viikossa",
+ "Don't Look": "Älä etsi"
 }

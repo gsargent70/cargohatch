@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "Едно устройство изчезна, докато на него се записваше файл, и недовършеното копие все още е там. То е безполезно и заема място.",
   "other": "Едно устройство изчезна, докато на него се записваха %n файла, и недовършените копия все още са там. Те са безполезни и заемат място."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch няма запис в стартера на приложения.",
+ "%1 on %2": "%1 на %2",
+ "Check for Updates…": "Проверка за обновления…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Това е цял диск или споделена папка: не може да се изрязва, преименува или изтрива.",
+ "The answer from GitHub didn't name a release.": "Отговорът от GitHub не посочи версия.",
+ "Look for a new version:": "Търсене на нова версия:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 е пропусната: ще научите за следващата версия след нея.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 е най-новата версия.",
+ "Couldn't find out: %1": "Не можа да се разбере: %1",
+ "Check for Updates": "Проверка за обновления",
+ "Each time CargoHatch starts": "При всяко стартиране на CargoHatch",
+ "Once a day": "Веднъж на ден",
+ "Once a week": "Веднъж седмично",
+ "Check Now": "Провери сега",
+ "Open the Download Page": "Отвори страницата за изтегляне",
+ "Skip This Version": "Пропусни тази версия",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Това е CargoHatch %1. Търсенето пита GitHub коя е най-новата версия; нищо не се изтегля и не се изпраща освен версията, която имате.",
+ "CargoHatch %1 is out. You have %2.": "Излезе CargoHatch %1. Вие имате %2.",
+ "Looking…": "Търсене…",
+ "Should CargoHatch look for new versions?": "Да търси ли CargoHatch нови версии?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Веднъж седмично пита GitHub коя е най-новата версия и ви казва, когато има нова. Нищо не се изтегля, а Помощ → Проверка за обновления променя това.",
+ "Look Once a Week": "Търси веднъж седмично",
+ "Don't Look": "Не търси"
 }

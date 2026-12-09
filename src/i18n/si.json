@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "ධාවකයකට ගොනුවක් ලියමින් සිටියදී එය ඉවත් වූ අතර, අසම්පූර්ණ පිටපත තවමත් එහි ඇත. එයින් ප්‍රයෝජනයක් නැති අතර ඉඩ ගනී.",
   "other": "ධාවකයකට ගොනු %n ක් ලියමින් සිටියදී එය ඉවත් වූ අතර, අසම්පූර්ණ පිටපත් තවමත් එහි ඇත. ඒවායින් ප්‍රයෝජනයක් නැති අතර ඉඩ ගනී."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "යෙදුම් දියත්කරුවේ CargoHatch සඳහා ඇතුළත් කිරීමක් නැත.",
+ "%1 on %2": "%2 හි %1",
+ "Check for Updates…": "යාවත්කාලීන සොයන්න…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "මෙය සම්පූර්ණ ධාවකයක් හෝ බෙදාගැනීමකි: එය කපා ගැනීමට, නැවත නම් කිරීමට හෝ මැකීමට නොහැක.",
+ "The answer from GitHub didn't name a release.": "GitHub හි පිළිතුරේ කිසිදු නිකුතුවක් සඳහන් නොවීය.",
+ "Look for a new version:": "නව අනුවාදයක් සොයන්න:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 මඟ හැරේ: ඊට පසු එන අනුවාදය ගැන ඔබට දැනුම් දෙනු ඇත.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 නවතම අනුවාදයයි.",
+ "Couldn't find out: %1": "සොයාගත නොහැකි විය: %1",
+ "Check for Updates": "යාවත්කාලීන සොයන්න",
+ "Each time CargoHatch starts": "CargoHatch ආරම්භ වන සෑම විටම",
+ "Once a day": "දිනකට වරක්",
+ "Once a week": "සතියකට වරක්",
+ "Check Now": "දැන් සොයන්න",
+ "Open the Download Page": "බාගැනීම් පිටුව විවෘත කරන්න",
+ "Skip This Version": "මෙම අනුවාදය මඟ හරින්න",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "මෙය CargoHatch %1 යි. සෙවීමේදී නවතම අනුවාදය කුමක්දැයි GitHub ගෙන් අසයි; කිසිවක් බාගත නොකෙරෙන අතර ඔබ සතු අනුවාදය හැර කිසිවක් යවනු නොලැබේ.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 නිකුත් වී ඇත. ඔබ සතුව ඇත්තේ %2 යි.",
+ "Looking…": "සොයමින්…",
+ "Should CargoHatch look for new versions?": "CargoHatch නව අනුවාද සොයන්නද?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "එය සතියකට වරක් නවතම අනුවාදය කුමක්දැයි GitHub ගෙන් අසා, නව එකක් ඇති විට ඔබට කියයි. කිසිවක් බාගත නොකෙරෙන අතර උදව් → යාවත්කාලීන සොයන්න මඟින් මෙය වෙනස් කළ හැක.",
+ "Look Once a Week": "සතියකට වරක් සොයන්න",
+ "Don't Look": "නොසොයන්න"
 }

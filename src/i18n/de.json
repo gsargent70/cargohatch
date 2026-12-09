@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "Ein Laufwerk ist verschwunden, während eine Datei darauf geschrieben wurde, und die unfertige Kopie ist noch da. Sie ist nutzlos und belegt Platz.",
   "other": "Ein Laufwerk ist verschwunden, während %n Dateien darauf geschrieben wurden, und die unfertigen Kopien sind noch da. Sie sind nutzlos und belegen Platz."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch hat keinen Eintrag im Programmstarter.",
+ "%1 on %2": "%1 auf %2",
+ "Check for Updates…": "Nach Updates suchen…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Das ist ein ganzes Laufwerk oder eine ganze Freigabe: Es kann nicht ausgeschnitten, umbenannt oder gelöscht werden.",
+ "The answer from GitHub didn't name a release.": "Die Antwort von GitHub nannte keine Version.",
+ "Look for a new version:": "Nach einer neuen Version suchen:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 wird übersprungen: Sie hören von der nächsten Version danach.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 ist die neueste Version.",
+ "Couldn't find out: %1": "Konnte es nicht herausfinden: %1",
+ "Check for Updates": "Nach Updates suchen",
+ "Each time CargoHatch starts": "Bei jedem Start von CargoHatch",
+ "Once a day": "Einmal am Tag",
+ "Once a week": "Einmal in der Woche",
+ "Check Now": "Jetzt suchen",
+ "Open the Download Page": "Download-Seite öffnen",
+ "Skip This Version": "Diese Version überspringen",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Dies ist CargoHatch %1. Beim Suchen wird GitHub gefragt, welche Version die neueste ist; nichts wird heruntergeladen und nichts gesendet außer Ihrer Version.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 ist erschienen. Sie haben %2.",
+ "Looking…": "Suche läuft…",
+ "Should CargoHatch look for new versions?": "Soll CargoHatch nach neuen Versionen suchen?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Es fragt GitHub einmal in der Woche, welche Version die neueste ist, und sagt Bescheid, wenn es eine neue gibt. Nichts wird heruntergeladen, und unter Hilfe → Nach Updates suchen lässt sich das ändern.",
+ "Look Once a Week": "Einmal pro Woche suchen",
+ "Don't Look": "Nicht suchen"
 }

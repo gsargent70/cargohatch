@@ -1832,5 +1832,28 @@
  },
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "other": "Sebuah drive hilang saat %n berkas sedang ditulis ke sana, dan salinan yang belum selesai masih ada. Salinan itu tidak berguna dan memakan ruang."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch tidak punya entri di peluncur aplikasi.",
+ "%1 on %2": "%1 di %2",
+ "Check for Updates…": "Periksa Pembaruan…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Ini adalah seluruh drive atau share: tidak dapat dipotong, diganti namanya, atau dihapus.",
+ "The answer from GitHub didn't name a release.": "Jawaban dari GitHub tidak menyebutkan rilis apa pun.",
+ "Look for a new version:": "Cari versi baru:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 dilewati: Anda akan diberi tahu tentang versi berikutnya.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 adalah versi terbaru.",
+ "Couldn't find out: %1": "Tidak dapat mengetahui: %1",
+ "Check for Updates": "Periksa Pembaruan",
+ "Each time CargoHatch starts": "Setiap kali CargoHatch dimulai",
+ "Once a day": "Sekali sehari",
+ "Once a week": "Sekali seminggu",
+ "Check Now": "Periksa Sekarang",
+ "Open the Download Page": "Buka Halaman Unduhan",
+ "Skip This Version": "Lewati Versi Ini",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Ini CargoHatch %1. Pencarian menanyakan ke GitHub versi mana yang terbaru; tidak ada yang diunduh dan tidak ada yang dikirim selain versi yang Anda miliki.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 sudah rilis. Anda memiliki %2.",
+ "Looking…": "Mencari…",
+ "Should CargoHatch look for new versions?": "Haruskah CargoHatch mencari versi baru?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Seminggu sekali ia menanyakan ke GitHub versi mana yang terbaru, dan memberi tahu Anda jika ada yang baru. Tidak ada yang diunduh, dan Bantuan → Periksa Pembaruan dapat mengubahnya.",
+ "Look Once a Week": "Cari Seminggu Sekali",
+ "Don't Look": "Jangan Cari"
 }

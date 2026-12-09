@@ -1832,5 +1832,28 @@
  },
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "other": "Một ổ đĩa đã bị ngắt khi đang ghi %n tệp vào đó, và các bản sao chưa hoàn tất vẫn còn ở đó. Chúng vô dụng và chiếm chỗ."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch không có mục trong trình khởi chạy ứng dụng.",
+ "%1 on %2": "%1 trên %2",
+ "Check for Updates…": "Kiểm tra cập nhật…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Đây là toàn bộ ổ đĩa hoặc thư mục chia sẻ: không thể cắt, đổi tên hay xóa.",
+ "The answer from GitHub didn't name a release.": "Câu trả lời từ GitHub không nêu bản phát hành nào.",
+ "Look for a new version:": "Tìm phiên bản mới:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "Đã bỏ qua CargoHatch %1: bạn sẽ được báo về phiên bản tiếp theo sau nó.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 là phiên bản mới nhất.",
+ "Couldn't find out: %1": "Không tìm ra được: %1",
+ "Check for Updates": "Kiểm tra cập nhật",
+ "Each time CargoHatch starts": "Mỗi lần CargoHatch khởi động",
+ "Once a day": "Mỗi ngày một lần",
+ "Once a week": "Mỗi tuần một lần",
+ "Check Now": "Kiểm tra ngay",
+ "Open the Download Page": "Mở trang tải xuống",
+ "Skip This Version": "Bỏ qua phiên bản này",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Đây là CargoHatch %1. Khi tìm, CargoHatch hỏi GitHub phiên bản nào mới nhất; không tải xuống gì và không gửi gì ngoài phiên bản bạn đang dùng.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 đã ra mắt. Bạn đang có %2.",
+ "Looking…": "Đang tìm…",
+ "Should CargoHatch look for new versions?": "CargoHatch có nên tìm phiên bản mới không?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Mỗi tuần một lần, nó hỏi GitHub phiên bản nào mới nhất và báo cho bạn khi có bản mới. Không tải xuống gì, và Trợ giúp → Kiểm tra cập nhật thay đổi điều này.",
+ "Look Once a Week": "Tìm mỗi tuần một lần",
+ "Don't Look": "Không tìm"
 }

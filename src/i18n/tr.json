@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "Bir sürücüye dosya yazılırken sürücü gitti ve bitmemiş kopya hâlâ orada. Hiçbir işe yaramaz ve yer kaplar.",
   "other": "Bir sürücüye %n dosya yazılırken sürücü gitti ve bitmemiş kopyalar hâlâ orada. Hiçbir işe yaramazlar ve yer kaplarlar."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch'in uygulama başlatıcıda bir girdisi yok.",
+ "%1 on %2": "%2 üzerinde %1",
+ "Check for Updates…": "Güncellemeleri Denetle…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Bu bir sürücünün ya da paylaşımın tamamı: kesilemez, yeniden adlandırılamaz veya silinemez.",
+ "The answer from GitHub didn't name a release.": "GitHub'ın yanıtında bir sürüm adı yoktu.",
+ "Look for a new version:": "Yeni sürüm ara:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 atlandı: ondan sonraki sürümden haberiniz olacak.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 en yeni sürüm.",
+ "Couldn't find out: %1": "Öğrenilemedi: %1",
+ "Check for Updates": "Güncellemeleri Denetle",
+ "Each time CargoHatch starts": "CargoHatch her başladığında",
+ "Once a day": "Günde bir kez",
+ "Once a week": "Haftada bir kez",
+ "Check Now": "Şimdi Denetle",
+ "Open the Download Page": "İndirme Sayfasını Aç",
+ "Skip This Version": "Bu Sürümü Atla",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Bu CargoHatch %1. Arama, GitHub'a en yeni sürümün hangisi olduğunu sorar; hiçbir şey indirilmez ve sahip olduğunuz sürüm dışında hiçbir şey gönderilmez.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 çıktı. Sizdeki %2.",
+ "Looking…": "Aranıyor…",
+ "Should CargoHatch look for new versions?": "CargoHatch yeni sürümleri arasın mı?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Haftada bir kez GitHub'a en yeni sürümün hangisi olduğunu sorar ve yenisi çıktığında size söyler. Hiçbir şey indirilmez ve Yardım → Güncellemeleri Denetle bunu değiştirir.",
+ "Look Once a Week": "Haftada Bir Ara",
+ "Don't Look": "Arama"
 }

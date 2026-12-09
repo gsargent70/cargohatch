@@ -1832,5 +1832,28 @@
  },
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "other": "Sebuah pemacu hilang semasa %n fail sedang ditulis padanya, dan salinan yang belum siap masih ada di situ. Ia tidak berguna dan mengambil ruang."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch tiada entri dalam pelancar aplikasi.",
+ "%1 on %2": "%1 pada %2",
+ "Check for Updates…": "Semak Kemas Kini…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Ini ialah keseluruhan pemacu atau perkongsian: ia tidak boleh dipotong, dinamakan semula atau dipadam.",
+ "The answer from GitHub didn't name a release.": "Jawapan daripada GitHub tidak menamakan sebarang keluaran.",
+ "Look for a new version:": "Cari versi baharu:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 dilangkau: anda akan dimaklumkan tentang versi seterusnya.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 ialah versi terbaharu.",
+ "Couldn't find out: %1": "Tidak dapat mengetahui: %1",
+ "Check for Updates": "Semak Kemas Kini",
+ "Each time CargoHatch starts": "Setiap kali CargoHatch bermula",
+ "Once a day": "Sekali sehari",
+ "Once a week": "Sekali seminggu",
+ "Check Now": "Semak Sekarang",
+ "Open the Download Page": "Buka Halaman Muat Turun",
+ "Skip This Version": "Langkau Versi Ini",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Ini ialah CargoHatch %1. Carian bertanya kepada GitHub versi mana yang terbaharu; tiada apa-apa dimuat turun dan tiada apa-apa dihantar selain versi yang anda ada.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 sudah keluar. Anda ada %2.",
+ "Looking…": "Mencari…",
+ "Should CargoHatch look for new versions?": "Patutkah CargoHatch mencari versi baharu?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Ia bertanya kepada GitHub seminggu sekali versi mana yang terbaharu, dan memberitahu anda apabila ada yang baharu. Tiada apa-apa dimuat turun, dan Bantuan → Semak Kemas Kini boleh mengubahnya.",
+ "Look Once a Week": "Cari Seminggu Sekali",
+ "Don't Look": "Jangan Cari"
 }

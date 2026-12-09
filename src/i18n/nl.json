@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "Een schijf verdween terwijl er een bestand naar werd geschreven, en de onvoltooide kopie staat er nog. Die is nergens goed voor en neemt ruimte in.",
   "other": "Een schijf verdween terwijl er %n bestanden naar werden geschreven, en de onvoltooide kopieën staan er nog. Die zijn nergens goed voor en nemen ruimte in."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch heeft geen item in de programmastarter.",
+ "%1 on %2": "%1 op %2",
+ "Check for Updates…": "Zoeken naar updates…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Dit is een hele schijf of share: die kan niet worden geknipt, hernoemd of verwijderd.",
+ "The answer from GitHub didn't name a release.": "Het antwoord van GitHub noemde geen uitgave.",
+ "Look for a new version:": "Zoeken naar een nieuwe versie:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 wordt overgeslagen: u hoort van de versie daarna.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 is de nieuwste versie.",
+ "Couldn't find out: %1": "Kon het niet achterhalen: %1",
+ "Check for Updates": "Zoeken naar updates",
+ "Each time CargoHatch starts": "Elke keer dat CargoHatch start",
+ "Once a day": "Eens per dag",
+ "Once a week": "Eens per week",
+ "Check Now": "Nu zoeken",
+ "Open the Download Page": "Downloadpagina openen",
+ "Skip This Version": "Deze versie overslaan",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Dit is CargoHatch %1. Bij het zoeken wordt GitHub gevraagd welke versie de nieuwste is; er wordt niets gedownload en niets verstuurd behalve uw versie.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 is uit. U hebt %2.",
+ "Looking…": "Zoeken…",
+ "Should CargoHatch look for new versions?": "Moet CargoHatch naar nieuwe versies zoeken?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Het vraagt GitHub eens per week welke versie de nieuwste is en laat het weten als er een nieuwe is. Er wordt niets gedownload, en via Help → Zoeken naar updates kunt u dit wijzigen.",
+ "Look Once a Week": "Eens per week zoeken",
+ "Don't Look": "Niet zoeken"
 }

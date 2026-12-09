@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "Drif hvarf á meðan skrá var skrifuð á það, og óklárað afritið er þar enn. Það gagnast ekkert og tekur pláss.",
   "other": "Drif hvarf á meðan %n skrár voru skrifaðar á það, og ókláruðu afritin eru þar enn. Þau gagnast ekkert og taka pláss."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch hefur enga færslu í forritaræsinum.",
+ "%1 on %2": "%1 á %2",
+ "Check for Updates…": "Leita að uppfærslum…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Þetta er heilt drif eða sameign: það er ekki hægt að klippa það, endurnefna eða eyða því.",
+ "The answer from GitHub didn't name a release.": "Svarið frá GitHub nefndi enga útgáfu.",
+ "Look for a new version:": "Leita að nýrri útgáfu:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 er sleppt: þú færð að vita af næstu útgáfu á eftir henni.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 er nýjasta útgáfan.",
+ "Couldn't find out: %1": "Tókst ekki að komast að því: %1",
+ "Check for Updates": "Leita að uppfærslum",
+ "Each time CargoHatch starts": "Í hvert skipti sem CargoHatch ræsist",
+ "Once a day": "Einu sinni á dag",
+ "Once a week": "Einu sinni í viku",
+ "Check Now": "Leita núna",
+ "Open the Download Page": "Opna niðurhalssíðuna",
+ "Skip This Version": "Sleppa þessari útgáfu",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Þetta er CargoHatch %1. Leitin spyr GitHub hvaða útgáfa sé nýjust; engu er hlaðið niður og ekkert sent nema útgáfan sem þú ert með.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 er komin út. Þú ert með %2.",
+ "Looking…": "Leita…",
+ "Should CargoHatch look for new versions?": "Á CargoHatch að leita að nýjum útgáfum?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Það spyr GitHub einu sinni í viku hvaða útgáfa sé nýjust og lætur þig vita þegar ný er komin. Engu er hlaðið niður og Hjálp → Leita að uppfærslum breytir þessu.",
+ "Look Once a Week": "Leita einu sinni í viku",
+ "Don't Look": "Ekki leita"
 }

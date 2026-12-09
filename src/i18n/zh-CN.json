@@ -1832,5 +1832,28 @@
  },
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "other": "正在向驱动器写入 %n 个文件时，驱动器被移除，未完成的副本仍留在那里。它们没有用处，还占用空间。"
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch 在应用启动器中没有条目。",
+ "%1 on %2": "%2 上的 %1",
+ "Check for Updates…": "检查更新…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "这是整个驱动器或共享：不能剪切、重命名或删除。",
+ "The answer from GitHub didn't name a release.": "GitHub 的回复中没有给出发布版本。",
+ "Look for a new version:": "查找新版本：",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "已跳过 CargoHatch %1：之后的下一个版本发布时会通知你。",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 是最新版本。",
+ "Couldn't find out: %1": "无法得知：%1",
+ "Check for Updates": "检查更新",
+ "Each time CargoHatch starts": "每次启动 CargoHatch 时",
+ "Once a day": "每天一次",
+ "Once a week": "每周一次",
+ "Check Now": "立即检查",
+ "Open the Download Page": "打开下载页面",
+ "Skip This Version": "跳过此版本",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "这是 CargoHatch %1。查找时会询问 GitHub 哪个版本最新；不会下载任何内容，除了你的版本号外也不会发送任何内容。",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 已发布。你使用的是 %2。",
+ "Looking…": "正在查找…",
+ "Should CargoHatch look for new versions?": "要让 CargoHatch 查找新版本吗？",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "它每周询问一次 GitHub 哪个版本最新，有新版本时告诉你。不会下载任何内容，可在 帮助 → 检查更新 中更改。",
+ "Look Once a Week": "每周查找一次",
+ "Don't Look": "不查找"
 }

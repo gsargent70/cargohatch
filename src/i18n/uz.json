@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "Diskka fayl yozilayotganda disk uzilib qoldi va tugallanmagan nusxa hali ham oʻsha yerda. U hech narsaga yaramaydi va joy egallaydi.",
   "other": "Diskka %n ta fayl yozilayotganda disk uzilib qoldi va tugallanmagan nusxalar hali ham oʻsha yerda. Ular hech narsaga yaramaydi va joy egallaydi."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch ilovalar ishga tushirgichida yozuvga ega emas.",
+ "%1 on %2": "%1, %2 da",
+ "Check for Updates…": "Yangilanishlarni tekshirish…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Bu butun disk yoki umumiy resurs: uni kesib olish, qayta nomlash yoki o‘chirish mumkin emas.",
+ "The answer from GitHub didn't name a release.": "GitHub javobida hech qanday reliz ko‘rsatilmadi.",
+ "Look for a new version:": "Yangi versiyani qidirish:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 o‘tkazib yuborildi: undan keyingi versiya haqida xabar olasiz.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 eng yangi versiya.",
+ "Couldn't find out: %1": "Bilib bo‘lmadi: %1",
+ "Check for Updates": "Yangilanishlarni tekshirish",
+ "Each time CargoHatch starts": "CargoHatch har safar ishga tushganda",
+ "Once a day": "Kuniga bir marta",
+ "Once a week": "Haftasiga bir marta",
+ "Check Now": "Hozir tekshirish",
+ "Open the Download Page": "Yuklab olish sahifasini ochish",
+ "Skip This Version": "Bu versiyani o‘tkazib yuborish",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Bu CargoHatch %1. Qidiruv GitHub’dan qaysi versiya eng yangi ekanini so‘raydi; hech narsa yuklab olinmaydi va sizdagi versiyadan boshqa hech narsa yuborilmaydi.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 chiqdi. Sizda %2.",
+ "Looking…": "Qidirilmoqda…",
+ "Should CargoHatch look for new versions?": "CargoHatch yangi versiyalarni qidirsinmi?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "U haftasiga bir marta GitHub’dan qaysi versiya eng yangi ekanini so‘raydi va yangisi chiqqanda sizga aytadi. Hech narsa yuklab olinmaydi, buni Yordam → Yangilanishlarni tekshirish orqali o‘zgartirish mumkin.",
+ "Look Once a Week": "Haftasiga bir marta qidirish",
+ "Don't Look": "Qidirmaslik"
 }

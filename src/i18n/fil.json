@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "Nawala ang isang drive habang may sinusulat na file dito, at naroon pa ang hindi tapos na kopya. Wala itong silbi, at kumukuha ng espasyo.",
   "other": "Nawala ang isang drive habang may sinusulat na %n file dito, at naroon pa ang mga hindi tapos na kopya. Wala silang silbi, at kumukuha ng espasyo."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "Walang entry ang CargoHatch sa app launcher.",
+ "%1 on %2": "%1 sa %2",
+ "Check for Updates…": "Tingnan Kung May Update…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Isa itong buong drive o share: hindi ito maaaring i-cut, palitan ng pangalan o burahin.",
+ "The answer from GitHub didn't name a release.": "Walang binanggit na release ang sagot mula sa GitHub.",
+ "Look for a new version:": "Maghanap ng bagong bersyon:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "Nilaktawan ang CargoHatch %1: malalaman mo ang susunod na bersyon pagkatapos nito.",
+ "CargoHatch %1 is the newest version.": "Ang CargoHatch %1 ang pinakabagong bersyon.",
+ "Couldn't find out: %1": "Hindi nalaman: %1",
+ "Check for Updates": "Tingnan Kung May Update",
+ "Each time CargoHatch starts": "Tuwing nagsisimula ang CargoHatch",
+ "Once a day": "Isang beses sa isang araw",
+ "Once a week": "Isang beses sa isang linggo",
+ "Check Now": "Tingnan Ngayon",
+ "Open the Download Page": "Buksan ang Pahina ng Download",
+ "Skip This Version": "Laktawan ang Bersyong Ito",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Ito ang CargoHatch %1. Kapag naghanap, tinatanong ang GitHub kung aling bersyon ang pinakabago; walang dina-download at walang ipinapadala maliban sa bersyon mo.",
+ "CargoHatch %1 is out. You have %2.": "Labas na ang CargoHatch %1. Ang nasa iyo ay %2.",
+ "Looking…": "Naghahanap…",
+ "Should CargoHatch look for new versions?": "Maghahanap ba ang CargoHatch ng mga bagong bersyon?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Tinatanong nito ang GitHub isang beses sa isang linggo kung aling bersyon ang pinakabago, at sinasabi sa iyo kapag may bago. Walang dina-download, at mababago ito sa Tulong → Tingnan Kung May Update.",
+ "Look Once a Week": "Maghanap Isang Beses sa Isang Linggo",
+ "Don't Look": "Huwag Maghanap"
 }

@@ -1832,5 +1832,28 @@
  },
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "other": "ไดรฟ์หายไประหว่างที่กำลังเขียนไฟล์ %n ไฟล์ลงไป และสำเนาที่ไม่เสร็จยังอยู่ที่นั่น สำเนาเหล่านั้นใช้ประโยชน์ไม่ได้และกินพื้นที่"
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch ไม่มีรายการในตัวเรียกใช้แอป",
+ "%1 on %2": "%1 บน %2",
+ "Check for Updates…": "ตรวจหาการอัปเดต…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "นี่คือไดรฟ์หรือการแชร์ทั้งหมด: ไม่สามารถตัด เปลี่ยนชื่อ หรือลบได้",
+ "The answer from GitHub didn't name a release.": "คำตอบจาก GitHub ไม่ได้ระบุรุ่นใด",
+ "Look for a new version:": "ค้นหารุ่นใหม่:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "ข้าม CargoHatch %1 แล้ว: คุณจะได้รับแจ้งเมื่อมีรุ่นถัดไปหลังจากนั้น",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 เป็นรุ่นล่าสุด",
+ "Couldn't find out: %1": "ไม่สามารถทราบได้: %1",
+ "Check for Updates": "ตรวจหาการอัปเดต",
+ "Each time CargoHatch starts": "ทุกครั้งที่ CargoHatch เริ่มทำงาน",
+ "Once a day": "วันละครั้ง",
+ "Once a week": "สัปดาห์ละครั้ง",
+ "Check Now": "ตรวจหาตอนนี้",
+ "Open the Download Page": "เปิดหน้าดาวน์โหลด",
+ "Skip This Version": "ข้ามรุ่นนี้",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "นี่คือ CargoHatch %1 การค้นหาจะถาม GitHub ว่ารุ่นใดใหม่ที่สุด ไม่มีการดาวน์โหลดสิ่งใด และไม่ส่งสิ่งใดนอกจากรุ่นที่คุณมี",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 ออกแล้ว คุณมี %2",
+ "Looking…": "กำลังค้นหา…",
+ "Should CargoHatch look for new versions?": "ให้ CargoHatch ค้นหารุ่นใหม่หรือไม่?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "จะถาม GitHub สัปดาห์ละครั้งว่ารุ่นใดใหม่ที่สุด และแจ้งคุณเมื่อมีรุ่นใหม่ ไม่มีการดาวน์โหลดสิ่งใด และเปลี่ยนได้ที่ วิธีใช้ → ตรวจหาการอัปเดต",
+ "Look Once a Week": "ค้นหาสัปดาห์ละครั้ง",
+ "Don't Look": "ไม่ต้องค้นหา"
 }

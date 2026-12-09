@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "একটি ড্রাইভে ফাইল লেখার সময় ড্রাইভটি সরে গেছে, আর অসম্পূর্ণ কপিটি এখনও সেখানে আছে। এটি কোনো কাজের নয়, এবং জায়গা নেয়।",
   "other": "একটি ড্রাইভে %nটি ফাইল লেখার সময় ড্রাইভটি সরে গেছে, আর অসম্পূর্ণ কপিগুলো এখনও সেখানে আছে। এগুলো কোনো কাজের নয়, এবং জায়গা নেয়।"
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "অ্যাপ লঞ্চারে CargoHatch-এর কোনো এন্ট্রি নেই।",
+ "%1 on %2": "%2-এ %1",
+ "Check for Updates…": "আপডেট খুঁজুন…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "এটি একটি পুরো ড্রাইভ বা শেয়ার: এটি কাটা, নাম বদলানো বা মোছা যায় না।",
+ "The answer from GitHub didn't name a release.": "GitHub-এর উত্তরে কোনো রিলিজের নাম ছিল না।",
+ "Look for a new version:": "নতুন সংস্করণ খুঁজুন:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 এড়িয়ে যাওয়া হয়েছে: এর পরের সংস্করণের খবর আপনি পাবেন।",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 সবচেয়ে নতুন সংস্করণ।",
+ "Couldn't find out: %1": "জানা যায়নি: %1",
+ "Check for Updates": "আপডেট খুঁজুন",
+ "Each time CargoHatch starts": "প্রতিবার CargoHatch চালু হলে",
+ "Once a day": "দিনে একবার",
+ "Once a week": "সপ্তাহে একবার",
+ "Check Now": "এখনই খুঁজুন",
+ "Open the Download Page": "ডাউনলোড পৃষ্ঠা খুলুন",
+ "Skip This Version": "এই সংস্করণটি এড়িয়ে যান",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "এটি CargoHatch %1। খোঁজার সময় GitHub-কে জিজ্ঞেস করা হয় কোন সংস্করণটি সবচেয়ে নতুন; কিছুই ডাউনলোড হয় না, আর আপনার সংস্করণ ছাড়া কিছুই পাঠানো হয় না।",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 বেরিয়েছে। আপনার কাছে আছে %2।",
+ "Looking…": "খোঁজা হচ্ছে…",
+ "Should CargoHatch look for new versions?": "CargoHatch কি নতুন সংস্করণ খুঁজবে?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "এটি সপ্তাহে একবার GitHub-কে জিজ্ঞেস করে কোন সংস্করণটি সবচেয়ে নতুন, আর নতুন এলে আপনাকে জানায়। কিছুই ডাউনলোড হয় না, আর সাহায্য → আপডেট খুঁজুন থেকে এটি বদলানো যায়।",
+ "Look Once a Week": "সপ্তাহে একবার খুঁজুন",
+ "Don't Look": "খুঁজবেন না"
 }

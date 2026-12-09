@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "ஒரு இயக்ககத்தில் கோப்பு எழுதப்படும்போது அது அகன்றுவிட்டது, முடிக்கப்படாத நகல் இன்னும் அங்கே உள்ளது. அதனால் பயனில்லை, இடத்தை எடுக்கிறது.",
   "other": "ஒரு இயக்ககத்தில் %n கோப்புகள் எழுதப்படும்போது அது அகன்றுவிட்டது, முடிக்கப்படாத நகல்கள் இன்னும் அங்கே உள்ளன. அவற்றால் பயனில்லை, இடத்தை எடுக்கின்றன."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "பயன்பாட்டுத் துவக்கியில் CargoHatch-க்குப் பதிவு இல்லை.",
+ "%1 on %2": "%2 இல் %1",
+ "Check for Updates…": "புதுப்பிப்புகளைச் சரிபார்…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "இது முழு இயக்ககம் அல்லது பகிர்வு: இதை வெட்டவோ, மறுபெயரிடவோ, நீக்கவோ முடியாது.",
+ "The answer from GitHub didn't name a release.": "GitHub-இன் பதிலில் எந்த வெளியீடும் குறிப்பிடப்படவில்லை.",
+ "Look for a new version:": "புதிய பதிப்பைத் தேடு:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 தவிர்க்கப்பட்டது: அதற்கு அடுத்த பதிப்பு பற்றி உங்களுக்குத் தெரிவிக்கப்படும்.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 தான் புதிய பதிப்பு.",
+ "Couldn't find out: %1": "அறிய முடியவில்லை: %1",
+ "Check for Updates": "புதுப்பிப்புகளைச் சரிபார்",
+ "Each time CargoHatch starts": "CargoHatch தொடங்கும் ஒவ்வொரு முறையும்",
+ "Once a day": "நாளுக்கு ஒருமுறை",
+ "Once a week": "வாரத்துக்கு ஒருமுறை",
+ "Check Now": "இப்போது சரிபார்",
+ "Open the Download Page": "பதிவிறக்கப் பக்கத்தைத் திற",
+ "Skip This Version": "இந்தப் பதிப்பைத் தவிர்",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "இது CargoHatch %1. தேடும்போது எந்தப் பதிப்பு புதியது என்று GitHub-இடம் கேட்கப்படும்; எதுவும் பதிவிறக்கப்படாது, உங்கள் பதிப்பைத் தவிர எதுவும் அனுப்பப்படாது.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 வெளிவந்துள்ளது. உங்களிடம் %2 உள்ளது.",
+ "Looking…": "தேடுகிறது…",
+ "Should CargoHatch look for new versions?": "CargoHatch புதிய பதிப்புகளைத் தேடட்டுமா?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "வாரத்துக்கு ஒருமுறை எந்தப் பதிப்பு புதியது என்று GitHub-இடம் கேட்டு, புதியது வந்தால் உங்களுக்குச் சொல்லும். எதுவும் பதிவிறக்கப்படாது, உதவி → புதுப்பிப்புகளைச் சரிபார் இதை மாற்றும்.",
+ "Look Once a Week": "வாரத்துக்கு ஒருமுறை தேடு",
+ "Don't Look": "தேடாதே"
 }

@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "Hifadhi iliondoka wakati faili lilikuwa likiandikwa kwake, na nakala isiyokamilika bado ipo. Haina faida, na inachukua nafasi.",
   "other": "Hifadhi iliondoka wakati faili %n yalikuwa yakiandikwa kwake, na nakala zisizokamilika bado zipo. Hazina faida, na zinachukua nafasi."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch haina ingizo kwenye kizinduzi cha programu.",
+ "%1 on %2": "%1 kwenye %2",
+ "Check for Updates…": "Angalia Masasisho…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Hii ni hifadhi au kushiriki kuzima: haiwezi kukatwa, kubadilishwa jina wala kufutwa.",
+ "The answer from GitHub didn't name a release.": "Jibu kutoka GitHub halikutaja toleo lolote.",
+ "Look for a new version:": "Tafuta toleo jipya:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 imerukwa: utajulishwa kuhusu toleo linalofuata baada yake.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 ndilo toleo jipya zaidi.",
+ "Couldn't find out: %1": "Haikuweza kujua: %1",
+ "Check for Updates": "Angalia Masasisho",
+ "Each time CargoHatch starts": "Kila mara CargoHatch inapoanza",
+ "Once a day": "Mara moja kwa siku",
+ "Once a week": "Mara moja kwa wiki",
+ "Check Now": "Angalia Sasa",
+ "Open the Download Page": "Fungua Ukurasa wa Kupakua",
+ "Skip This Version": "Ruka Toleo Hili",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Hii ni CargoHatch %1. Kutafuta huiuliza GitHub ni toleo gani jipya zaidi; hakuna kinachopakuliwa na hakuna kinachotumwa isipokuwa toleo ulilo nalo.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 imetoka. Una %2.",
+ "Looking…": "Inatafuta…",
+ "Should CargoHatch look for new versions?": "Je, CargoHatch itafute matoleo mapya?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Huiuliza GitHub mara moja kwa wiki ni toleo gani jipya zaidi, na hukuambia kunapokuwa na jipya. Hakuna kinachopakuliwa, na Msaada → Angalia Masasisho hubadilisha hili.",
+ "Look Once a Week": "Tafuta Mara Moja kwa Wiki",
+ "Don't Look": "Usitafute"
 }

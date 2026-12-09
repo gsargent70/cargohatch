@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "En stasjon forsvant mens en fil ble skrevet til den, og den uferdige kopien ligger der fortsatt. Den er til ingen nytte og tar plass.",
   "other": "En stasjon forsvant mens %n filer ble skrevet til den, og de uferdige kopiene ligger der fortsatt. De er til ingen nytte og tar plass."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch har ingen oppføring i programstarteren.",
+ "%1 on %2": "%1 på %2",
+ "Check for Updates…": "Se etter oppdateringer…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Dette er en hel stasjon eller deling: den kan ikke klippes ut, gis nytt navn eller slettes.",
+ "The answer from GitHub didn't name a release.": "Svaret fra GitHub nevnte ingen utgivelse.",
+ "Look for a new version:": "Se etter en ny versjon:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 hoppes over: du får høre om neste versjon etter den.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 er den nyeste versjonen.",
+ "Couldn't find out: %1": "Fikk ikke funnet ut: %1",
+ "Check for Updates": "Se etter oppdateringer",
+ "Each time CargoHatch starts": "Hver gang CargoHatch starter",
+ "Once a day": "Én gang om dagen",
+ "Once a week": "Én gang i uken",
+ "Check Now": "Se etter nå",
+ "Open the Download Page": "Åpne nedlastingssiden",
+ "Skip This Version": "Hopp over denne versjonen",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Dette er CargoHatch %1. Søket spør GitHub hvilken versjon som er nyest; ingenting lastes ned, og ingenting sendes utenom versjonen du har.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 er ute. Du har %2.",
+ "Looking…": "Ser etter…",
+ "Should CargoHatch look for new versions?": "Skal CargoHatch se etter nye versjoner?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Den spør GitHub én gang i uken hvilken versjon som er nyest, og sier fra når det finnes en ny. Ingenting lastes ned, og Hjelp → Se etter oppdateringer endrer dette.",
+ "Look Once a Week": "Se etter én gang i uken",
+ "Don't Look": "Ikke se etter"
 }

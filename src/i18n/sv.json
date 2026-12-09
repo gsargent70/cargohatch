@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "En enhet försvann medan en fil skrevs till den, och den ofärdiga kopian finns kvar. Den är till ingen nytta och tar plats.",
   "other": "En enhet försvann medan %n filer skrevs till den, och de ofärdiga kopiorna finns kvar. De är till ingen nytta och tar plats."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch har ingen post i programstartaren.",
+ "%1 on %2": "%1 på %2",
+ "Check for Updates…": "Sök efter uppdateringar…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Det här är en hel enhet eller utdelning: den kan inte klippas ut, byta namn eller tas bort.",
+ "The answer from GitHub didn't name a release.": "Svaret från GitHub nämnde ingen utgåva.",
+ "Look for a new version:": "Sök efter en ny version:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 hoppas över: du får höra om nästa version efter den.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 är den senaste versionen.",
+ "Couldn't find out: %1": "Kunde inte ta reda på det: %1",
+ "Check for Updates": "Sök efter uppdateringar",
+ "Each time CargoHatch starts": "Varje gång CargoHatch startar",
+ "Once a day": "En gång om dagen",
+ "Once a week": "En gång i veckan",
+ "Check Now": "Sök nu",
+ "Open the Download Page": "Öppna nedladdningssidan",
+ "Skip This Version": "Hoppa över den här versionen",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Det här är CargoHatch %1. Sökningen frågar GitHub vilken version som är den senaste; inget laddas ned och inget skickas utöver versionen du har.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 har kommit. Du har %2.",
+ "Looking…": "Söker…",
+ "Should CargoHatch look for new versions?": "Ska CargoHatch söka efter nya versioner?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Den frågar GitHub en gång i veckan vilken version som är den senaste och säger till när det finns en ny. Inget laddas ned, och Hjälp → Sök efter uppdateringar ändrar detta.",
+ "Look Once a Week": "Sök en gång i veckan",
+ "Don't Look": "Sök inte"
 }

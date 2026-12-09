@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "एक ड्राइव पर फ़ाइल लिखते समय ड्राइव हट गई, और अधूरी कॉपी अब भी वहीं है। वह किसी काम की नहीं है और जगह घेरती है।",
   "other": "एक ड्राइव पर %n फ़ाइलें लिखते समय ड्राइव हट गई, और अधूरी कॉपियाँ अब भी वहीं हैं। वे किसी काम की नहीं हैं और जगह घेरती हैं।"
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "ऐप लॉन्चर में CargoHatch की कोई प्रविष्टि नहीं है।",
+ "%1 on %2": "%2 पर %1",
+ "Check for Updates…": "अपडेट देखें…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "यह पूरी ड्राइव या शेयर है: इसे काटा, नाम बदला या हटाया नहीं जा सकता।",
+ "The answer from GitHub didn't name a release.": "GitHub के उत्तर में किसी रिलीज़ का नाम नहीं था।",
+ "Look for a new version:": "नया संस्करण खोजें:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 छोड़ दिया गया है: इसके बाद वाले संस्करण की जानकारी आपको मिलेगी।",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 सबसे नया संस्करण है।",
+ "Couldn't find out: %1": "पता नहीं चल सका: %1",
+ "Check for Updates": "अपडेट देखें",
+ "Each time CargoHatch starts": "हर बार जब CargoHatch शुरू हो",
+ "Once a day": "दिन में एक बार",
+ "Once a week": "हफ़्ते में एक बार",
+ "Check Now": "अभी देखें",
+ "Open the Download Page": "डाउनलोड पेज खोलें",
+ "Skip This Version": "यह संस्करण छोड़ें",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "यह CargoHatch %1 है। खोजने पर GitHub से पूछा जाता है कि सबसे नया संस्करण कौन-सा है; कुछ भी डाउनलोड नहीं होता और आपके संस्करण के सिवा कुछ नहीं भेजा जाता।",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 आ गया है। आपके पास %2 है।",
+ "Looking…": "खोज रहा है…",
+ "Should CargoHatch look for new versions?": "क्या CargoHatch नए संस्करण खोजे?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "यह हफ़्ते में एक बार GitHub से पूछता है कि सबसे नया संस्करण कौन-सा है, और नया आने पर आपको बताता है। कुछ भी डाउनलोड नहीं होता, और सहायता → अपडेट देखें से इसे बदला जा सकता है।",
+ "Look Once a Week": "हफ़्ते में एक बार खोजें",
+ "Don't Look": "न खोजें"
 }

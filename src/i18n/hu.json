@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "Egy meghajtó eltűnt, miközben egy fájl íródott rá, és a befejezetlen másolat még mindig ott van. Semmire sem jó, és helyet foglal.",
   "other": "Egy meghajtó eltűnt, miközben %n fájl íródott rá, és a befejezetlen másolatok még mindig ott vannak. Semmire sem jók, és helyet foglalnak."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "A CargoHatch nem szerepel az alkalmazásindítóban.",
+ "%1 on %2": "%1 itt: %2",
+ "Check for Updates…": "Frissítések keresése…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Ez egy teljes meghajtó vagy megosztás: nem lehet kivágni, átnevezni vagy törölni.",
+ "The answer from GitHub didn't name a release.": "A GitHub válasza nem nevezett meg kiadást.",
+ "Look for a new version:": "Új verzió keresése:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "A CargoHatch %1 kihagyva: az utána következő verzióról értesül.",
+ "CargoHatch %1 is the newest version.": "A CargoHatch %1 a legújabb verzió.",
+ "Couldn't find out: %1": "Nem sikerült kideríteni: %1",
+ "Check for Updates": "Frissítések keresése",
+ "Each time CargoHatch starts": "A CargoHatch minden indításakor",
+ "Once a day": "Naponta egyszer",
+ "Once a week": "Hetente egyszer",
+ "Check Now": "Keresés most",
+ "Open the Download Page": "Letöltési oldal megnyitása",
+ "Skip This Version": "Ennek a verziónak a kihagyása",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Ez a CargoHatch %1. A keresés megkérdezi a GitHubot, melyik a legújabb verzió; semmi nem töltődik le, és a meglévő verzión kívül semmi nem kerül elküldésre.",
+ "CargoHatch %1 is out. You have %2.": "Megjelent a CargoHatch %1. Önnek a %2 van meg.",
+ "Looking…": "Keresés…",
+ "Should CargoHatch look for new versions?": "Keressen a CargoHatch új verziókat?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Hetente egyszer megkérdezi a GitHubot, melyik a legújabb verzió, és szól, ha van új. Semmi nem töltődik le, és ezt a Súgó → Frissítések keresése menüben lehet módosítani.",
+ "Look Once a Week": "Keresés hetente egyszer",
+ "Don't Look": "Ne keressen"
 }

@@ -1832,5 +1832,28 @@
  },
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "other": "파일 %n개를 쓰는 도중에 드라이브가 사라져 완성되지 않은 사본이 아직 남아 있습니다. 쓸모가 없고 공간만 차지합니다."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch가 앱 실행기에 등록되어 있지 않습니다.",
+ "%1 on %2": "%2의 %1",
+ "Check for Updates…": "업데이트 확인…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "드라이브 또는 공유 전체입니다. 잘라내거나 이름을 바꾸거나 삭제할 수 없습니다.",
+ "The answer from GitHub didn't name a release.": "GitHub의 응답에 릴리스가 없습니다.",
+ "Look for a new version:": "새 버전 찾기:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1을(를) 건너뜁니다. 그다음 버전이 나오면 알려 드립니다.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1이(가) 최신 버전입니다.",
+ "Couldn't find out: %1": "알아내지 못했습니다: %1",
+ "Check for Updates": "업데이트 확인",
+ "Each time CargoHatch starts": "CargoHatch를 시작할 때마다",
+ "Once a day": "하루에 한 번",
+ "Once a week": "일주일에 한 번",
+ "Check Now": "지금 확인",
+ "Open the Download Page": "다운로드 페이지 열기",
+ "Skip This Version": "이 버전 건너뛰기",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "CargoHatch %1입니다. 확인하면 GitHub에 최신 버전을 묻습니다. 아무것도 내려받지 않으며 사용 중인 버전 외에는 아무것도 보내지 않습니다.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1이(가) 나왔습니다. 사용 중인 버전은 %2입니다.",
+ "Looking…": "찾는 중…",
+ "Should CargoHatch look for new versions?": "CargoHatch가 새 버전을 찾을까요?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "일주일에 한 번 GitHub에 최신 버전을 묻고, 새 버전이 있으면 알려 드립니다. 아무것도 내려받지 않으며 도움말 → 업데이트 확인에서 바꿀 수 있습니다.",
+ "Look Once a Week": "일주일에 한 번 찾기",
+ "Don't Look": "찾지 않기"
 }

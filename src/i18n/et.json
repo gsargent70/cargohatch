@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "Ketas kadus faili kirjutamise ajal ja lõpetamata koopia on endiselt seal. Sellest pole kasu ja see võtab ruumi.",
   "other": "Ketas kadus %n faili kirjutamise ajal ja lõpetamata koopiad on endiselt seal. Neist pole kasu ja need võtavad ruumi."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatchil pole rakenduste käivitajas kirjet.",
+ "%1 on %2": "%1 masinas %2",
+ "Check for Updates…": "Otsi uuendusi…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "See on terve ketas või jagatud kaust: seda ei saa lõigata, ümber nimetada ega kustutada.",
+ "The answer from GitHub didn't name a release.": "GitHubi vastus ei nimetanud ühtegi väljalaset.",
+ "Look for a new version:": "Otsi uut versiooni:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 jäetakse vahele: kuulete sellele järgnevast versioonist.",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 on uusim versioon.",
+ "Couldn't find out: %1": "Ei õnnestunud välja selgitada: %1",
+ "Check for Updates": "Otsi uuendusi",
+ "Each time CargoHatch starts": "Iga kord, kui CargoHatch käivitub",
+ "Once a day": "Kord päevas",
+ "Once a week": "Kord nädalas",
+ "Check Now": "Otsi kohe",
+ "Open the Download Page": "Ava allalaadimise leht",
+ "Skip This Version": "Jäta see versioon vahele",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "See on CargoHatch %1. Otsimine küsib GitHubilt, milline versioon on uusim; midagi ei laadita alla ega saadeta peale teie versiooni.",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 on väljas. Teil on %2.",
+ "Looking…": "Otsin…",
+ "Should CargoHatch look for new versions?": "Kas CargoHatch peaks uusi versioone otsima?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "See küsib kord nädalas GitHubilt, milline versioon on uusim, ja annab teada, kui tuleb uus. Midagi ei laadita alla ning seda saab muuta menüüs Abi → Otsi uuendusi.",
+ "Look Once a Week": "Otsi kord nädalas",
+ "Don't Look": "Ära otsi"
 }

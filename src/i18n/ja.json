@@ -1832,5 +1832,28 @@
  },
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "other": "%n 個のファイルを書き込んでいる途中でドライブが取り外され、未完成のコピーが残っています。使い道がなく、容量を占めています。"
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "CargoHatch はアプリランチャーに登録されていません。",
+ "%1 on %2": "%2 上の %1",
+ "Check for Updates…": "アップデートを確認…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "これはドライブまたは共有全体です。切り取り、名前の変更、削除はできません。",
+ "The answer from GitHub didn't name a release.": "GitHub の応答にリリースが示されていませんでした。",
+ "Look for a new version:": "新しいバージョンの確認:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "CargoHatch %1 はスキップしました。その次のバージョンが出たらお知らせします。",
+ "CargoHatch %1 is the newest version.": "CargoHatch %1 が最新バージョンです。",
+ "Couldn't find out: %1": "確認できませんでした: %1",
+ "Check for Updates": "アップデートを確認",
+ "Each time CargoHatch starts": "CargoHatch の起動ごと",
+ "Once a day": "1 日に 1 回",
+ "Once a week": "週に 1 回",
+ "Check Now": "今すぐ確認",
+ "Open the Download Page": "ダウンロードページを開く",
+ "Skip This Version": "このバージョンをスキップ",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "これは CargoHatch %1 です。確認では GitHub に最新のバージョンを問い合わせます。何もダウンロードせず、お使いのバージョン以外は何も送信しません。",
+ "CargoHatch %1 is out. You have %2.": "CargoHatch %1 が公開されました。お使いのバージョンは %2 です。",
+ "Looking…": "確認中…",
+ "Should CargoHatch look for new versions?": "CargoHatch で新しいバージョンを確認しますか?",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "週に 1 回 GitHub に最新のバージョンを問い合わせ、新しいものがあればお知らせします。何もダウンロードしません。ヘルプ → アップデートを確認 で変更できます。",
+ "Look Once a Week": "週に 1 回確認する",
+ "Don't Look": "確認しない"
 }

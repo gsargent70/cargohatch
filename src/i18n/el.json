@@ -1905,5 +1905,28 @@
  "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
   "one": "Ένας δίσκος αποσυνδέθηκε ενώ γραφόταν ένα αρχείο σε αυτόν, και το ημιτελές αντίγραφο είναι ακόμα εκεί. Δεν χρησιμεύει σε τίποτα και πιάνει χώρο.",
   "other": "Ένας δίσκος αποσυνδέθηκε ενώ γράφονταν %n αρχεία σε αυτόν, και τα ημιτελή αντίγραφα είναι ακόμα εκεί. Δεν χρησιμεύουν σε τίποτα και πιάνουν χώρο."
- }
+ },
+ "CargoHatch has no entry in the app launcher.": "Το CargoHatch δεν έχει καταχώριση στην εκκίνηση εφαρμογών.",
+ "%1 on %2": "%1 στο %2",
+ "Check for Updates…": "Έλεγχος για ενημερώσεις…",
+ "That's a whole drive or share: it can't be cut, renamed or deleted.": "Είναι ολόκληρη μονάδα ή κοινόχρηστος πόρος: δεν μπορεί να αποκοπεί, να μετονομαστεί ή να διαγραφεί.",
+ "The answer from GitHub didn't name a release.": "Η απάντηση του GitHub δεν ανέφερε έκδοση.",
+ "Look for a new version:": "Αναζήτηση νέας έκδοσης:",
+ "CargoHatch %1 is skipped: you'll hear of the next version after it.": "Το CargoHatch %1 παραλείπεται: θα μάθετε για την επόμενη έκδοση μετά από αυτό.",
+ "CargoHatch %1 is the newest version.": "Το CargoHatch %1 είναι η νεότερη έκδοση.",
+ "Couldn't find out: %1": "Δεν ήταν δυνατό να βρεθεί: %1",
+ "Check for Updates": "Έλεγχος για ενημερώσεις",
+ "Each time CargoHatch starts": "Κάθε φορά που ξεκινά το CargoHatch",
+ "Once a day": "Μία φορά την ημέρα",
+ "Once a week": "Μία φορά την εβδομάδα",
+ "Check Now": "Έλεγχος τώρα",
+ "Open the Download Page": "Άνοιγμα της σελίδας λήψης",
+ "Skip This Version": "Παράλειψη αυτής της έκδοσης",
+ "This is CargoHatch %1. Looking asks GitHub which version is the newest; nothing is downloaded or sent but the version you have.": "Αυτό είναι το CargoHatch %1. Η αναζήτηση ρωτά το GitHub ποια έκδοση είναι η νεότερη· τίποτα δεν λαμβάνεται και τίποτα δεν στέλνεται εκτός από την έκδοση που έχετε.",
+ "CargoHatch %1 is out. You have %2.": "Κυκλοφόρησε το CargoHatch %1. Έχετε το %2.",
+ "Looking…": "Αναζήτηση…",
+ "Should CargoHatch look for new versions?": "Να αναζητά το CargoHatch νέες εκδόσεις;",
+ "It asks GitHub once a week which version is the newest, and tells you when there's a new one. Nothing is downloaded, and Help → Check for Updates changes this.": "Ρωτά το GitHub μία φορά την εβδομάδα ποια έκδοση είναι η νεότερη και σας ενημερώνει όταν υπάρχει νέα. Τίποτα δεν λαμβάνεται, και το Βοήθεια → Έλεγχος για ενημερώσεις το αλλάζει.",
+ "Look Once a Week": "Αναζήτηση μία φορά την εβδομάδα",
+ "Don't Look": "Χωρίς αναζήτηση"
 }
