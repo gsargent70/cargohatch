@@ -18,6 +18,38 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
+Nothing new: every check so far passed before 1.0.0.
+
+### Every release
+
+- [x] Install the release package (`sudo pacman -U` the file attached to the
+      release; `omarchy-pkg-add cargohatch` once it's in Omarchy's packages).
+      CargoHatch shows in the app launcher with its icon, and the window gets
+      the icon too.
+      2026-12-05 (automated, test desktop): v0.9.5's package (from the
+      release, not installed): the launcher entry validates, the icon is
+      there at all seven sizes, every linked library is covered by a
+      dependency, and the binary runs (--version says 0.9.5) with no
+      test hooks in it. The entry named two main menu categories, so
+      some menus could list it twice; fixed for the next release.
+      Installing it and seeing it in the launcher is yours.
+      2026-12-06 (by hand): 0.9.10 installed with `sudo pacman -U`; it's
+      in the launcher with its icon, and the window has the icon. (Left
+      open: it's for every release.)
+      2026-12-07 (by hand): every release so far has been installed this
+      way along the way, so this counts as checked for 1.0. Still worth a
+      look at each release.
+- [x] Open two windows with some tabs, quit with Ctrl+Q and start again: the
+      windows, tabs and settings come back.
+      2026-12-05 (automated, test desktop): at every restart today (File → Quit):
+      windows, tabs and settings came back. Installing the package is
+      yours.
+
+## Done
+
+Everything below passed by hand (or by script, where it says so) before
+CargoHatch 1.0.0, newest first.
+
 ### The 1.0 polish pass, last round (v0.9.12)
 
 - [x] Tile CargoHatch beside another window and turn on **Dual Display**
@@ -1155,32 +1187,3 @@ The tests only see made-up `gio` output, so these matter most.
 - [x] Move a file to the trash on a USB stick, then find it in the desktop's
       trash.
       2026-12-02: It did remove the file from the usb stick but it did not appear in the desktop trash
-
-### Every release
-
-- [x] Install the release package (`sudo pacman -U` the file attached to the
-      release; `omarchy-pkg-add cargohatch` once it's in Omarchy's packages).
-      CargoHatch shows in the app launcher with its icon, and the window gets
-      the icon too.
-      2026-12-05 (automated, test desktop): v0.9.5's package (from the
-      release, not installed): the launcher entry validates, the icon is
-      there at all seven sizes, every linked library is covered by a
-      dependency, and the binary runs (--version says 0.9.5) with no
-      test hooks in it. The entry named two main menu categories, so
-      some menus could list it twice; fixed for the next release.
-      Installing it and seeing it in the launcher is yours.
-      2026-12-06 (by hand): 0.9.10 installed with `sudo pacman -U`; it's
-      in the launcher with its icon, and the window has the icon. (Left
-      open: it's for every release.)
-      2026-12-07 (by hand): every release so far has been installed this
-      way along the way, so this counts as checked for 1.0. Still worth a
-      look at each release.
-- [x] Open two windows with some tabs, quit with Ctrl+Q and start again: the
-      windows, tabs and settings come back.
-      2026-12-05 (automated, test desktop): at every restart today (File → Quit):
-      windows, tabs and settings came back. Installing the package is
-      yours.
-
-## Done
-
-Nothing yet.

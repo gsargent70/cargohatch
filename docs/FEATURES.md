@@ -629,6 +629,7 @@ A design choice. Each step builds on the ones before. libarchive, which pacman i
 - **v0.6.0** (2026-12-01): ARC-01, ARC-04, ARC-10, ARC-11
 - **v0.7.0** (2026-12-01): ARC-02, ARC-05, ARC-13, ARC-12, ARC-03, COPY-15, ARC-14, COPY-17, ARC-17, ARC-16, ARC-15, ARC-07, ARC-06, TREE-09, NAV-04, ARC-09
 - **v0.8.0** (2026-12-02): FCMD-13, FCMD-10, FCMD-03, FCMD-09, FCMD-02, FCMD-19, FCMD-22, COPY-11, DEL-05, DEL-06, NAV-13, NAV-14, NAV-16, NAV-09, NAV-10, REN-12, REN-02, TREE-10, FAV-06, SEL-15, SORT-06, COPY-23, CFG-01, TAB-22, CFG-13, CFG-07, CFG-03, LST-36, LST-37, FAV-03, FAV-04, FAV-02
+- **v1.0.0** (2026-12-08): the first full release: the Road to 1.0 done (no changes since v0.9.12)
 - **v0.9.12** (2026-12-08): the last round of the 1.0 polish pass: narrow lists keep their columns in view, a lone tab shortens its name
 - **v0.9.11** (2026-12-07): FCMD-24 log lines name what and where, COPY-24 unfinished copies offered for removal
 - **v0.9.10** (2026-12-06): ARC-15 Open With for files inside archives

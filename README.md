@@ -13,8 +13,8 @@ moving files around. It has two sides, tabs on each, a folder tree and a
 favourites bar, and you can drive almost everything from the keyboard. It
 follows your desktop's theme, and was made with Omarchy in mind.
 
-**Status:** pre-release. It's in daily use, but settings and behaviour may
-still change between versions.
+**Status:** 1.0. It's in daily use, every feature has been tried by hand
+on a real desktop, and settings carry forward from one version to the next.
 
 ## What it does
 

@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.0.0 (2026-12-08)
+
+The first full release. Nothing has changed since 0.9.12, and there are no
+new dependencies: 1.0 marks that CargoHatch is ready to be anyone's everyday
+file manager. Settings from any 0.9 version carry forward.
+
+What came together on the way to 1.0:
+
+- Copies you can trust: an error window with Retry and Skip Identical, an
+  operations log, and Undo for copy, move, rename and delete. Big jobs take
+  turns, one per drive, in a jobs bar.
+- Thumbnails from the desktop's shared cache, so pictures, videos and PDFs
+  show quickly and other file managers reuse them.
+- Network shares: smb://, sftp:// and nfs:// through the desktop's own
+  connections, alongside USB sticks, phones and cameras.
+- Archives you can browse, change and make, finding (including quick
+  searches from the index), duplicates, folder synchronising and
+  collections.
+- CargoHatch in 50 languages, following the language Omarchy is set to.
+- A polish pass as a first-time user: clearer messages when something goes
+  wrong, tidier settings, and lists, tabs and the folder tree that behave
+  in narrow, tiled windows.
+- Every feature has been tried by hand on a real desktop, as well as by the
+  automated tests.
+
 ## 0.9.12 (2026-12-08)
 
 Narrow windows, tidied in the last round of the 1.0 polish pass. No new
