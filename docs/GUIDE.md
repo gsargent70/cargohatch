@@ -273,6 +273,13 @@ says **Read only**, and the choice is kept with the tab. It's a guard for
 browsing a backup or someone else's files: the same folder in another tab,
 or in another program, can still be changed.
 
+**Keep Inside This Folder**, last in the same menu, fences the tab in: it
+can go anywhere inside the folder it's in now, but not above or beside it.
+Up stops there and **Go → Root** goes there; going anywhere outside it, by
+the location bar, the tree, Back or a favourite, is refused with a message.
+The menu then says **Keep Inside** and the folder's name; choose it again to
+let the tab out. It's kept with the tab, like the locks.
+
 ### Home folders and linked tabs
 
 Each tab has a home folder, the one it first opened. **Tabs → Go to the

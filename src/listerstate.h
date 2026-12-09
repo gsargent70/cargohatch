@@ -38,6 +38,8 @@ struct ListerState {
         QStringList tree;
         // LST-23.
         bool readOnly = false;
+        // NAV-12: the folder the tab is kept inside.
+        QString limit;
     };
     struct Side {
         QList<Tab> tabs;

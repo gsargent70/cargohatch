@@ -86,6 +86,7 @@ void ListerState::save(QSettings &settings, const QString &group, bool tabsOnly)
             optional("tree", tab.tree, !tab.tree.isEmpty());
             optional("format", tab.format, !tab.format.isEmpty());
             optional("readOnly", tab.readOnly, tab.readOnly);
+            optional("limit", tab.limit, !tab.limit.isEmpty());
         }
         settings.endArray();
     }
@@ -140,6 +141,7 @@ ListerState ListerState::load(QSettings &settings, const QString &group) {
             tab.format = settings.value("format").toString();
             tab.tree = settings.value("tree").toStringList();
             tab.readOnly = settings.value("readOnly", false).toBool();
+            tab.limit = settings.value("limit").toString();
             state.sides[s].tabs << tab;
         }
         settings.endArray();

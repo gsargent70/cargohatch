@@ -156,6 +156,13 @@ public:
     // renaming, deleting, creating, moving out or putting files in. The
     // same folder in another tab is not affected.
     bool isReadOnly() const { return m_readOnly; }
+    // NAV-12: the folder this tab can't leave, or empty. Going anywhere
+    // outside it is refused with a message; Up stops there, and Root goes
+    // there. Set to the current folder by Tabs → Lock Tab → Keep Inside
+    // This Folder.
+    QString limit() const { return m_limit; }
+    void setLimit(const QString &folder);
+    bool isInsideLimit(const QString &path) const;
     void setReadOnly(bool readOnly);
     // Shows why, and returns true, if the tab is read-only, or shows the
     // inside of an archive (ARC-01), which can't be changed yet.
@@ -421,6 +428,7 @@ private:
     int m_itemCount = -1;
     QString m_label;
     Lock m_lock = Lock::None;
+    QString m_limit;
     QString m_lockedPath;
     QPointer<FolderTab> m_reuseTarget;
     QString m_home;

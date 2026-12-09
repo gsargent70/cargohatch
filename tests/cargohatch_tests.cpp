@@ -2874,6 +2874,53 @@ private slots:
         QCOMPARE(TabOptions::load(empty).locationButtons, (QStringList{"back", "forward", "up"}));
     }
 
+    void tabKeepsInsideAFolder()
+    {
+        QTemporaryDir dir;
+        for (auto name : {"top/inner/deep", "elsewhere"})
+            QDir(dir.path()).mkpath(name);
+        const QString top = dir.path() + "/top";
+        FolderTab tab(top + "/inner");
+        tab.setLimit(top);
+        QVERIFY(tab.isInsideLimit(top + "/inner/deep"));
+        QVERIFY(!tab.isInsideLimit(dir.path() + "/topper"));
+
+        // Inside is fine; outside is refused, saying why.
+        QVERIFY(tab.openPath(top + "/inner/deep"));
+        QVERIFY(!tab.openPath(dir.path() + "/elsewhere"));
+        QCOMPARE(tab.currentPath(), top + "/inner/deep");
+        QVERIFY(tab.statusText().contains("kept inside"));
+        // A file's path outside too.
+        QVERIFY(!tab.openPath("/etc/hostname"));
+        // Up stops at the folder; Root goes to it.
+        tab.goUp();
+        tab.goUp();
+        QCOMPARE(tab.currentPath(), top);
+        QVERIFY(!tab.locationButton("up")->isEnabled());
+        tab.goUp();
+        QCOMPARE(tab.currentPath(), top);
+        tab.openPath(top + "/inner/deep");
+        tab.goRoot();
+        QCOMPARE(tab.currentPath(), top);
+
+        // Back into somewhere outside is refused too.
+        FolderTab other(dir.path() + "/elsewhere");
+        other.openPath(top);
+        other.setLimit(top);
+        QVERIFY(!other.goBack());
+        QCOMPARE(other.currentPath(), top);
+
+        // Kept with the window, and off again.
+        ListerState state;
+        state.sides[0].tabs << FileDisplay::tabState(&tab);
+        QTemporaryDir config;
+        QSettings settings(config.filePath("c.conf"), QSettings::IniFormat);
+        state.save(settings, "w");
+        QCOMPARE(ListerState::load(settings, "w").sides[0].tabs.value(0).limit, top);
+        tab.setLimit({});
+        QVERIFY(tab.openPath(dir.path() + "/elsewhere"));
+    }
+
     void listerRemembersTabOptions()
     {
         QTemporaryDir dir;
@@ -14349,7 +14396,8 @@ private slots:
         FolderTab *tab = w.activeTab();
         // Every kind of lock the tab's own menu has.
         QCOMPARE(entries(w, {"Tabs", "Lock Tab"}),
-                 QStringList({"Unlocked", "Locked", "Locked, Changes Allowed", "Locked, Reusing One Tab", "Read Only"}));
+                 QStringList({"Unlocked", "Locked", "Locked, Changes Allowed", "Locked, Reusing One Tab", "Read Only",
+                              "Keep Inside This Folder"}));
         menuEntry(w, {"Tabs", "Lock Tab", "Locked, Changes Allowed"})->trigger();
         QCOMPARE(tab->lock(), FolderTab::Lock::AllowChanges);
         QVERIFY(entries(w, {"Tabs", "Lock Tab"}).contains("Return to Locked Folder"));

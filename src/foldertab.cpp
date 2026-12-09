@@ -485,6 +485,11 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
         setError(error);
         return false;
     }
+    if (!isInsideLimit(path)) {
+        setError(tr("This tab is kept inside %1. Turn that off under Tabs → Lock Tab.")
+                     .arg(QDir::toNativeSeparators(m_limit)));
+        return false;
+    }
 
     if (m_home.isEmpty())
         m_home = path;
@@ -556,7 +561,7 @@ bool FolderTab::goForward(int steps) {
 
 void FolderTab::goUp() {
     // From the path alone: a folder inside an archive isn't on the disk.
-    if (m_path.isEmpty() || m_path == QLatin1String("/"))
+    if (m_path.isEmpty() || m_path == QLatin1String("/") || m_path == m_limit)
         return;
     const int slash = int(m_path.lastIndexOf('/'));
     openPath(slash <= 0 ? QStringLiteral("/") : m_path.left(slash));
@@ -566,6 +571,9 @@ void FolderTab::goRoot() {
     QString root = QStorageInfo(m_path).rootPath();
     if (root.isEmpty() || root == m_path)
         root = QStringLiteral("/");
+    // NAV-12: the top of a tab kept inside a folder is that folder.
+    if (!isInsideLimit(root))
+        root = m_limit;
     if (root != m_path)
         openPath(root);
 }
@@ -597,6 +605,19 @@ void FolderTab::setLock(Lock lock, const QString &lockedPath) {
     if (lock != Lock::Reuse)
         m_reuseTarget = nullptr;
     emit decorationChanged();
+}
+
+void FolderTab::setLimit(const QString &folder) {
+    const QString limit = folder.isEmpty() ? QString() : QDir::cleanPath(folder);
+    if (limit == m_limit)
+        return;
+    m_limit = limit;
+    updateButtons();
+    emit decorationChanged();
+}
+
+bool FolderTab::isInsideLimit(const QString &path) const {
+    return m_limit.isEmpty() || path == m_limit || isBelow(path, m_limit);
 }
 
 void FolderTab::setReadOnly(bool readOnly) {
@@ -934,7 +955,7 @@ void FolderTab::clearError() {
 void FolderTab::updateButtons() {
     m_back->setEnabled(m_history.canGoBack());
     m_forward->setEnabled(m_history.canGoForward());
-    m_up->setEnabled(m_path != "/");
+    m_up->setEnabled(m_path != "/" && m_path != m_limit);
 }
 
 void FolderTab::fillHistoryMenu(QToolButton *button, bool back) {

@@ -371,6 +371,7 @@ FolderTab *FileDisplay::restoreTab(const ListerState::Tab &state, int index) {
     if (state.lock != 0)
         tab->setLock(FolderTab::Lock(state.lock), state.lockedPath);
     tab->setReadOnly(state.readOnly);
+    tab->setLimit(state.limit);
     insertTab(tab, qBound(0, index, tabCount()));
     return tab;
 }
@@ -387,6 +388,7 @@ ListerState::Tab FileDisplay::tabState(const FolderTab *tab) {
     state.format = tab->format().toString();
     state.tree = tab->treeBranches();
     state.readOnly = tab->isReadOnly();
+    state.limit = tab->limit();
     return state;
 }
 
@@ -801,6 +803,16 @@ void FileDisplay::fillLockMenu(QMenu *menu, FolderTab *target) {
     readOnly->setCheckable(true);
     readOnly->setChecked(target->isReadOnly());
     connect(readOnly, &QAction::triggered, target, &FolderTab::setReadOnly);
+    // NAV-12: kept inside the folder it's in now.
+    QAction *inside = menu->addAction(target->limit().isEmpty()
+                                          ? tr("Keep Inside This Folder")
+                                          : tr("Keep Inside %1").arg(QFileInfo(target->limit()).fileName().isEmpty()
+                                                                         ? target->limit()
+                                                                         : QFileInfo(target->limit()).fileName()));
+    inside->setCheckable(true);
+    inside->setChecked(!target->limit().isEmpty());
+    connect(inside, &QAction::triggered, target,
+            [target](bool on) { target->setLimit(on ? target->currentPath() : QString()); });
 }
 
 // Colours (TAB-10), named after the theme's hues so they follow it.
