@@ -798,7 +798,9 @@ before may ask whether to trust it. Once connected, the share is in the
 folder tree with the drives, and works like a folder, if a slower one;
 **Eject Drive** on it, or **Go → Eject This Drive** from inside it,
 disconnects it. A share connected already, by CargoHatch or another
-program, opens straight away.
+program, opens straight away. Its tab, the window title and the location
+bar call it by its name ("photos on nas"), not by the folder gio keeps it
+in under /run.
 
 ### Ejecting drives
 

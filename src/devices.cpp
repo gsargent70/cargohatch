@@ -131,6 +131,57 @@ QString pathFor(const QString &uri) {
     return gvfsFolder() + '/' + scheme + QStringLiteral(":host=") + host;
 }
 
+QString rootOf(const QString &path) {
+    const QString gvfs = QDir::cleanPath(gvfsFolder());
+    const QString clean = QDir::cleanPath(path);
+    if (!clean.startsWith(gvfs + '/'))
+        return {};
+    const QString rest = clean.mid(gvfs.size() + 1);
+    const QString first = rest.section('/', 0, 0);
+    return first.contains(':') ? gvfs + '/' + first : QString();
+}
+
+QString nameFromFolder(const QString &folderName) {
+    const int colon = int(folderName.indexOf(':'));
+    if (colon <= 0)
+        return {};
+    const QString kind = folderName.left(colon);
+    QHash<QString, QString> keys;
+    for (const QString &pair : folderName.mid(colon + 1).split(',', Qt::SkipEmptyParts)) {
+        const int equals = int(pair.indexOf('='));
+        if (equals > 0)
+            keys.insert(pair.left(equals), QUrl::fromPercentEncoding(pair.mid(equals + 1).toUtf8()));
+    }
+    if (kind == QLatin1String("smb-share") && keys.contains("server") && keys.contains("share"))
+        return QCoreApplication::translate("Devices", "%1 on %2", "a share on a server").arg(keys["share"], keys["server"]);
+    QString host = keys.value(QStringLiteral("host"), keys.value(QStringLiteral("server")));
+    if (host.isEmpty())
+        return {};
+    // Phones and cameras are named by their maker and model: "Google_Pixel_7".
+    if (kind == QLatin1String("mtp") || kind == QLatin1String("gphoto2")) {
+        host.replace('_', ' ');
+        // gphoto2 adds the port: "[usb:001,004]".
+        if (host.startsWith('['))
+            return {};
+    }
+    return host;
+}
+
+QString nameOf(const QString &root) {
+    for (const Device &d : Watcher::instance()->devices())
+        if (d.mounted && QDir::cleanPath(d.path) == QDir::cleanPath(root) && !d.name.isEmpty())
+            return d.name;
+    const QString made = nameFromFolder(QFileInfo(root).fileName());
+    return made.isEmpty() ? QFileInfo(root).fileName() : made;
+}
+
+QString shownPath(const QString &path) {
+    const QString root = rootOf(path);
+    if (root.isEmpty())
+        return path;
+    return nameOf(root) + QDir::cleanPath(path).mid(root.size());
+}
+
 QList<Device> parse(const QByteArray &output) {
     QList<Device> devices;
     QSet<QString> mounted;

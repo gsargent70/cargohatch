@@ -3523,6 +3523,53 @@ private slots:
         QCOMPARE(w.state().layoutName, QString("Mine"));
     }
 
+    void aShareIsShownByItsName()
+    {
+        // NET-15: gvfs's folder name stays out of tabs, titles and the
+        // location bar.
+        QCOMPARE(Devices::nameFromFolder("smb-share:server=nas,share=photos"), QString("photos on nas"));
+        QCOMPARE(Devices::nameFromFolder("smb-share:domain=WORK,server=nas,share=my%20docs,user=me"),
+                 QString("my docs on nas"));
+        QCOMPARE(Devices::nameFromFolder("sftp:host=box,user=me"), QString("box"));
+        QCOMPARE(Devices::nameFromFolder("dav:host=web,ssl=true,prefix=%2Fdav"), QString("web"));
+        QCOMPARE(Devices::nameFromFolder("mtp:host=Google_Pixel_7_1234"), QString("Google Pixel 7 1234"));
+        QCOMPARE(Devices::nameFromFolder("gphoto2:host=%5Busb%3A001%2C004%5D"), QString());
+        QCOMPARE(Devices::nameFromFolder("photos"), QString());
+
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        const QString gvfs = base + "/gvfs";
+        const QString share = gvfs + "/smb-share:server=nas,share=photos";
+        QDir().mkpath(share + "/2024/june");
+        Devices::setGvfsFolder(gvfs);
+        auto restore = qScopeGuard([] { Devices::setGvfsFolder({}); });
+        QCOMPARE(Devices::rootOf(share + "/2024/june"), share);
+        QCOMPARE(Devices::rootOf(share), share);
+        QCOMPARE(Devices::rootOf(gvfs), QString());
+        QCOMPARE(Devices::rootOf(base), QString());
+        QCOMPARE(Devices::shownPath(share + "/2024"), QString("photos on nas/2024"));
+        QCOMPARE(Devices::shownPath(base), base);
+
+        const auto crumbs = Breadcrumb::crumbs(share + "/2024/june", share + "/2024/june");
+        QCOMPARE(crumbs.size(), 3);
+        QCOMPARE(crumbs.at(0).label, QString("photos on nas"));
+        QCOMPARE(crumbs.at(0).path, share);
+        QCOMPARE(crumbs.at(1).path, share + "/2024");
+        QCOMPARE(crumbs.at(2).label, QString("june"));
+        QCOMPARE(Breadcrumb::crumbs(base, {}).first().label, QString("/"));
+
+        MainWindow w(share);
+        QTRY_COMPARE(w.activeTab()->currentPath(), share);
+        QCOMPARE(w.activeTab()->title(), QString("photos on nas"));
+        QCOMPARE(w.windowTitle(), QString("photos on nas — CargoHatch"));
+        TabOptions options = w.tabOptions();
+        options.windowTitle = "path";
+        w.setTabOptions(options);
+        w.activeTab()->openPath(share + "/2024");
+        QTRY_COMPARE(w.windowTitle(), QString("photos on nas/2024 — CargoHatch"));
+        QCOMPARE(w.activeTab()->title(), QString("2024"));
+    }
+
     // --- File model, view modes, columns and sorting (VIEW-01/02, SORT-01..03)
 
     void viewFormatRoundTrips()

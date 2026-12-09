@@ -1622,7 +1622,8 @@ QString MainWindow::windowTitleFor(const FolderTab *source) const {
     QString folder = source->title();
     if (m_options.windowTitle == QLatin1String("path")) {
         // The home folder is written ~, as the shell does.
-        folder = QDir::toNativeSeparators(source->currentPath());
+        // NET-15: a share by its name.
+        folder = QDir::toNativeSeparators(Devices::shownPath(source->currentPath()));
         const QString home = QDir::homePath();
         if (folder == home || folder.startsWith(home + '/'))
             folder = '~' + folder.mid(home.size());

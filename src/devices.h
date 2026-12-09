@@ -42,6 +42,21 @@ bool isRemoteAddress(const QString &text);
 // address's kind, server, share and user; empty if it isn't mounted.
 QString localPathFor(const QString &uri);
 
+// NET-15: the folder gvfs made for the share or device `path` is on
+// ("<gvfs>/smb-share:server=nas,share=photos"), or empty if it isn't on one.
+QString rootOf(const QString &path);
+// A name for that folder, for tabs, titles and the location bar: gio's own
+// ("photos on nas") while it lists the mount, otherwise one made from the
+// folder's name.
+QString nameOf(const QString &root);
+// The name made from a gvfs folder's name alone: "photos on nas" for
+// "smb-share:server=nas,share=photos", the server for sftp, ftp and dav,
+// the device for phones and cameras. Empty if it isn't one gvfs makes.
+QString nameFromFolder(const QString &folderName);
+// `path` as shown: under a share, its name and the rest of the path
+// ("photos on nas/2024"); otherwise `path` itself.
+QString shownPath(const QString &path);
+
 // A question gio asks while connecting: the user, domain or password, or
 // a choice (whether to trust a server it doesn't know).
 struct Prompt {

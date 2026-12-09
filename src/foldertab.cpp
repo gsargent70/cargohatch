@@ -692,6 +692,10 @@ void FolderTab::setLinkedTab(FolderTab *tab) {
 }
 
 QString FolderTab::title() const {
+    // NET-15: a share's own folder by the share's name, not gvfs's.
+    const QString root = Devices::rootOf(m_path);
+    if (!root.isEmpty() && QDir::cleanPath(m_path) == root)
+        return Devices::nameOf(root);
     const QString name = QFileInfo(m_path).fileName();
     return name.isEmpty() ? m_path : name;
 }

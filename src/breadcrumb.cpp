@@ -1,6 +1,7 @@
 #include "breadcrumb.h"
 
 #include "archives.h"
+#include "devices.h"
 
 #include <QCollator>
 #include <QDir>
@@ -87,9 +88,19 @@ QList<Crumb> Breadcrumb::crumbs(const QString &path, const QString &ghost) {
     if (path.isEmpty())
         return list;
 
-    list.append({QStringLiteral("/"), QStringLiteral("/"), false});
+    // NET-15: a share starts at its own crumb, named as the share, rather
+    // than with gvfs's folders under /run.
+    const QString root = Devices::rootOf(path);
     QString built;
-    for (const QString &part : path.split('/', Qt::SkipEmptyParts)) {
+    QString rest = path;
+    if (!root.isEmpty()) {
+        list.append({Devices::nameOf(root), root, false});
+        built = root;
+        rest = QDir::cleanPath(path).mid(root.size());
+    } else {
+        list.append({QStringLiteral("/"), QStringLiteral("/"), false});
+    }
+    for (const QString &part : rest.split('/', Qt::SkipEmptyParts)) {
         built += '/' + part;
         list.append({part, built, false});
     }
