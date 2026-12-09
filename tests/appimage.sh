@@ -13,7 +13,8 @@
 set -eu
 IMAGE="${1:-}"
 if [ -z "$IMAGE" ]; then
-    IMAGE="$(ls -t dist/CargoHatch-*.AppImage 2>/dev/null | head -n 1 || true)"
+    ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+    IMAGE="$(ls -t "$ROOT"/dist/CargoHatch-*.AppImage 2>/dev/null | head -n 1 || true)"
 fi
 if [ -z "$IMAGE" ] || [ ! -f "$IMAGE" ]; then
     echo "SKIP appimage: none built (bin/build-appimage)"
