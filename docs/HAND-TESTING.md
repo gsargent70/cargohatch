@@ -18,7 +18,16 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
-Nothing new: every check so far passed before 1.0.0.
+### Wave 1, v1.1 (unreleased)
+
+- [ ] NAV-22: with CargoHatch set to open folders (Preferences → Desktop →
+      Open Folders from Other Programs Here) and then quit, download a file
+      in the browser and choose **Show in Folder**: CargoHatch starts, with
+      the file picked out. Quitting and doing it again works the same.
+      Why by hand: it needs your real browser and your desktop's own
+      session bus (dbus-broker), which the automated test can't stand in
+      for; tests/activation.sh checks the same steps on a private
+      dbus-daemon.
 
 ### Every release
 

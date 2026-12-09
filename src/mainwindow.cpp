@@ -64,6 +64,7 @@
 #include "selectpattern.h"
 #include "foldertab.h"
 #include "foldertree.h"
+#include "instance.h"
 #include "listermanager.h"
 #include "nameformat.h"
 #include "savedsets.h"
@@ -698,7 +699,11 @@ void MainWindow::chooseDualFolder() {
 void MainWindow::makeDefaultFileManager() {
     // NAV-16: folders opened anywhere on the desktop open here.
     QString error;
-    if (Applications::setDefault(QStringLiteral("cargohatch.desktop"), QStringLiteral("inode/directory"), &error))
+    // NAV-22: with "Show in folder" starting it while it's closed.
+    if (Applications::setDefault(QStringLiteral("cargohatch.desktop"), QStringLiteral("inode/directory"), &error) &&
+        Instance::installService(Instance::program(), Instance::argumentsFor(m_settings ? m_settings->fileName()
+                                                                                         : QString()),
+                                 &error))
         showBriefly(tr("Folders now open in CargoHatch."));
     else
         activeTab()->showError(error);

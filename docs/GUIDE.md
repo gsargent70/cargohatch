@@ -1692,8 +1692,12 @@ CargoHatch begins with them, and keeps its own once they change something.
 
 **Preferences → Desktop → Open Folders from Other Programs Here** makes CargoHatch the
 desktop's file manager: folders opened from other programs, such as a
-browser's downloads list or a folder link in an email, open in it. While
-CargoHatch is running, it also answers programs that ask the desktop to
-show a file in its folder (a browser's **Show in Folder**), opening the
-folder with the file picked out, unless another file manager is already
-answering them.
+browser's downloads list or a folder link in an email, open in it. It
+also answers programs that ask the desktop to show a file in its folder (a
+browser's **Show in Folder**), opening the folder with the file picked
+out, unless another file manager is already answering them. If CargoHatch
+isn't running, the desktop starts it for that; it does so through a file
+in `~/.local/share/dbus-1/services`, which CargoHatch writes with this
+setting. Choose another file manager for folders and CargoHatch takes the
+file away the next time it starts. It never touches one another program
+put there.

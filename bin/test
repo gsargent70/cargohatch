@@ -16,3 +16,10 @@ CARGOHATCH_NAMED_TEMPS=1 LD_PRELOAD="$PWD/notmpfile.so" QT_QPA_PLATFORM=offscree
 # The translations keep their placeholders, menu letters and plural forms
 # (LOOK-06); strings not translated yet are counted, not failed.
 python3 "$ROOT/tools/i18n.py" check
+# NAV-22: D-Bus starts CargoHatch for "Show in folder", on a private bus.
+# Needs the program (bin/build) first.
+if [ -x "$ROOT/build/cargohatch" ]; then
+    sh "$ROOT/tests/activation.sh" "$ROOT/build/cargohatch"
+else
+    echo "SKIP activation: run bin/build first"
+fi

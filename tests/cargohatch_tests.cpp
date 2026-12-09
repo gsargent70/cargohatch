@@ -9957,6 +9957,42 @@ private slots:
             window->close();
     }
 
+    void theServiceFileStartsCargoHatchForShowInFolder()
+    {
+        // NAV-22: the file D-Bus reads; tests/activation.sh runs it.
+        QTemporaryDir dir;
+        Instance::setServiceFolder(dir.path() + "/services");
+        auto restore = qScopeGuard([] { Instance::setServiceFolder({}); });
+        const QString file = Instance::serviceFile();
+        QCOMPARE(file, dir.path() + "/services/org.freedesktop.FileManager1.service");
+        const QString text = Instance::serviceText("/opt/My Apps/CargoHatch.AppImage", {"--config", "/a/b.ini"});
+        QVERIFY2(text.contains("\n[D-BUS Service]\nName=org.freedesktop.FileManager1\n"), qPrintable(text));
+        QVERIFY2(text.contains("\nExec=\"/opt/My Apps/CargoHatch.AppImage\" --config /a/b.ini --service\n"),
+                 qPrintable(text));
+        QVERIFY(text.startsWith("# Written by CargoHatch"));
+        QCOMPARE(Instance::argumentsFor({}), QStringList());
+        QCOMPARE(Instance::argumentsFor(Instance::defaultConfigFile()), QStringList());
+        QCOMPARE(Instance::argumentsFor(dir.path() + "/x.ini"), QStringList({"--config", dir.path() + "/x.ini"}));
+
+        QVERIFY(Instance::installService("/usr/bin/cargohatch"));
+        QCOMPARE(read(file), Instance::serviceText("/usr/bin/cargohatch").toUtf8());
+        // At start: rewritten when the program has moved, gone when not wanted.
+        Instance::syncService(true, "/home/me/CargoHatch.AppImage");
+        QCOMPARE(read(file), Instance::serviceText("/home/me/CargoHatch.AppImage").toUtf8());
+        Instance::syncService(false, "/home/me/CargoHatch.AppImage");
+        QVERIFY(!QFileInfo::exists(file));
+
+        // Another program's file is never replaced or removed.
+        const QByteArray theirs = "[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec=/usr/bin/other\n";
+        write(file, theirs);
+        QVERIFY(Instance::installService("/usr/bin/cargohatch"));
+        Instance::syncService(true, "/usr/bin/cargohatch");
+        QCOMPARE(read(file), theirs);
+        Instance::syncService(false, "/usr/bin/cargohatch");
+        Instance::removeService();
+        QCOMPARE(read(file), theirs);
+    }
+
     void listShowsAParentItem()
     {
         QTemporaryDir dir;

@@ -9,7 +9,11 @@
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusReply>
+#include <QCoreApplication>
 #include <QDir>
+#include <QFile>
+#include <QSaveFile>
+#include <QStandardPaths>
 #include <QFileInfo>
 #include <QSettings>
 #include <QUrl>
@@ -19,6 +23,41 @@ namespace {
 const char *const kService = "io.github.gsargent70.CargoHatch";
 const char *const kPath = "/io/github/gsargent70/CargoHatch";
 const char *const kInterface = "io.github.gsargent70.CargoHatch";
+// The first line of a service file CargoHatch wrote, so another
+// program's is never replaced or removed.
+const char *const kServiceMark = "# Written by CargoHatch: Settings → Open Folders from Other Programs Here";
+QString s_serviceFolder;
+
+// Quoted as D-Bus reads Exec lines, for paths with spaces.
+QString quotedArgument(const QString &argument) {
+    static const QString special = QStringLiteral(" \t\n\"'\\");
+    bool plain = !argument.isEmpty();
+    for (const QChar c : argument)
+        plain = plain && !special.contains(c);
+    if (plain)
+        return argument;
+    QString out = argument;
+    out.replace('\\', QStringLiteral("\\\\")).replace('"', QStringLiteral("\\\""));
+    return '"' + out + '"';
+}
+
+// The bus reads service files when it starts, and watches only folders that
+// were there then: told to read them again, it finds a new one at once.
+void reloadBus() {
+    if (!s_serviceFolder.isEmpty())
+        return; // a test's folder, which the real bus doesn't read
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    if (bus.isConnected())
+        bus.call(QDBusMessage::createMethodCall(QStringLiteral("org.freedesktop.DBus"),
+                                                QStringLiteral("/org/freedesktop/DBus"),
+                                                QStringLiteral("org.freedesktop.DBus"), QStringLiteral("ReloadConfig")),
+                 QDBus::Block, 2000);
+}
+
+bool isOurs(const QString &path) {
+    QFile file(path);
+    return file.open(QIODevice::ReadOnly) && file.readLine().trimmed() == QByteArray(kServiceMark);
+}
 
 void bringForward(MainWindow *window) {
     if (!window)
@@ -154,3 +193,74 @@ MainWindow *Instance::showItemProperties(const QStringList &uris) {
 }
 
 #include "instance.moc"
+
+void Instance::setServiceFolder(const QString &folder) {
+    s_serviceFolder = folder;
+}
+
+QString Instance::serviceFile() {
+    const QString folder = !s_serviceFolder.isEmpty()
+                               ? s_serviceFolder
+                               : QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) +
+                                     QStringLiteral("/dbus-1/services");
+    return folder + QStringLiteral("/org.freedesktop.FileManager1.service");
+}
+
+QString Instance::program() {
+    // An AppImage runs from a folder of its own that's gone once it ends;
+    // the file itself is what starts it again.
+    const QString appImage = qEnvironmentVariable("APPIMAGE");
+    return !appImage.isEmpty() ? appImage : QCoreApplication::applicationFilePath();
+}
+
+QString Instance::serviceText(const QString &program, const QStringList &arguments) {
+    QStringList exec{quotedArgument(program)};
+    for (const QString &argument : arguments)
+        exec << quotedArgument(argument);
+    exec << QStringLiteral("--service");
+    return QStringLiteral("%1\n[D-BUS Service]\nName=org.freedesktop.FileManager1\nExec=%2\n")
+        .arg(QString::fromUtf8(kServiceMark), exec.join(' '));
+}
+
+bool Instance::installService(const QString &program, const QStringList &arguments, QString *error) {
+    const QString path = serviceFile();
+    if (QFile::exists(path) && !isOurs(path))
+        return true;
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QSaveFile file(path);
+    if (file.open(QIODevice::WriteOnly)) {
+        file.write(serviceText(program, arguments).toUtf8());
+        if (file.commit()) {
+            reloadBus();
+            return true;
+        }
+    }
+    if (error)
+        *error = QCoreApplication::translate("Instance", "%1 couldn't be written.").arg(path);
+    return false;
+}
+
+void Instance::removeService() {
+    if (isOurs(serviceFile()) && QFile::remove(serviceFile()))
+        reloadBus();
+}
+
+void Instance::syncService(bool wanted, const QString &program, const QStringList &arguments) {
+    if (!wanted) {
+        removeService();
+        return;
+    }
+    QFile file(serviceFile());
+    // Rewritten only when it would say something else: the AppImage moved.
+    if (file.open(QIODevice::ReadOnly) && file.readAll() == serviceText(program, arguments).toUtf8())
+        return;
+    file.close();
+    installService(program, arguments);
+}
+
+QStringList Instance::argumentsFor(const QString &configFile) {
+    if (configFile.isEmpty() ||
+        QFileInfo(configFile).absoluteFilePath() == QFileInfo(defaultConfigFile()).absoluteFilePath())
+        return {};
+    return {QStringLiteral("--config"), QFileInfo(configFile).absoluteFilePath()};
+}

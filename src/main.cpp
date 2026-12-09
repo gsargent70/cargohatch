@@ -9,12 +9,14 @@
 #include <QSettings>
 #include <QSocketNotifier>
 #include <QStyleFactory>
+#include <QTimer>
 
 #include <csignal>
 #include <memory>
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include "applications.h"
 #include "archives.h"
 #include "folderaliases.h"
 #include "instance.h"
@@ -86,6 +88,11 @@ int main(int argc, char *argv[]) {
                                         "computers, instead of ~/.config/cargohatch/cargohatch.ini."),
         "file");
     parser.addOption(configOption);
+    // NAV-22: started by D-Bus for "Show in folder" (Instance::serviceFile):
+    // no window until it's asked for one.
+    QCommandLineOption serviceOption("service");
+    serviceOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(serviceOption);
     parser.process(app);
 
     // ~/.config/cargohatch/cargohatch.ini, with /etc/xdg/cargohatch/
@@ -112,7 +119,8 @@ int main(int argc, char *argv[]) {
     for (const QString &arg : parser.positionalArguments())
         args << Instance::pathOf(arg, QDir::currentPath());
     const bool separate = parser.isSet(separateOption) || parser.isSet(layoutOption);
-    if (!separate && Instance::forward(args, settings.fileName()))
+    const bool service = parser.isSet(serviceOption);
+    if (!separate && !service && Instance::forward(args, settings.fileName()))
         return 0;
     FolderAliases::setUser(TabOptions::load(settings).aliases);
     // Files taken out of archives to be opened, from earlier days (ARC-10).
@@ -120,8 +128,26 @@ int main(int argc, char *argv[]) {
     ListerManager listers(&settings);
     Instance instance(&listers);
     instance.setConfigFile(settings.fileName());
-    if (!separate)
+    if (service) {
+        // Another CargoHatch, or another file manager, answers already.
+        if (separate || !instance.serve())
+            return 1;
+        // A window comes with the call that started it; if none does, it
+        // ends rather than staying on unseen. The last window closing ends
+        // it as usual.
+        QTimer::singleShot(60000, &app, [&listers] {
+            if (listers.windows().isEmpty())
+                QApplication::quit();
+        });
+    } else if (!separate) {
         instance.serve();
+    }
+    if (!separate)
+        Instance::syncService(Applications::defaultFor(QStringLiteral("inode/directory")).id ==
+                                  QLatin1String("cargohatch.desktop"),
+                              Instance::program(), Instance::argumentsFor(settings.fileName()));
+    if (service)
+        return app.exec();
     // The remembered window comes back as it was; a folder given on the
     // command line opens in its active tab, and any more in windows of
     // their own.
