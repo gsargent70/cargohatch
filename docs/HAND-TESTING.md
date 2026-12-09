@@ -20,22 +20,26 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### The 1.0 polish pass, last round (v0.9.12)
 
-- [ ] Tile CargoHatch beside another window and turn on **Dual Display**
+- [x] Tile CargoHatch beside another window and turn on **Dual Display**
       (Ctrl+Shift+D) and the **Viewer Pane** (F11): in each side's list
       the Name column narrows so Size (and Type, if there's room) stays
       in view. Make the window full screen again: Name goes back to its
       usual width.
-- [ ] While a side is narrow, drag the Name column's edge wider, then
+      2026-12-08 (by hand, 0.9.12): passed.
+- [x] While a side is narrow, drag the Name column's edge wider, then
       quit and start CargoHatch again (or save the format as the default
       first): the width you dragged it to is the one kept.
-- [ ] In a narrow side with only one tab, a long folder name is
+      2026-12-08 (by hand, 0.9.12): passed.
+- [x] In a narrow side with only one tab, a long folder name is
       shortened in the middle (Doc…nts) and the tab bar shows no ◂ ▸
       arrows. Open a second tab: both tabs keep their usual size and the
       arrows come back if they don't fit.
-- [ ] **Settings → Preferences…**: the ✕ on the **Close** button (and
+      2026-12-08 (by hand, 0.9.12): passed.
+- [x] **Settings → Preferences…**: the ✕ on the **Close** button (and
       on the buttons of other windows) is easy to see in the dark theme.
       Offscreen it drew nearly black on the dark button; that may only be
       the offscreen icon theme.
+      2026-12-08 (by hand, 0.9.12): passed.
 
 ### FCMD-24, COPY-24: the log names things; unfinished copies (v0.9.11)
 
