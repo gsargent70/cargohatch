@@ -22,6 +22,11 @@ bool isEjectable(const QString &mountPoint, const QString &device, const QString
 // otherwise. `device`, if given, is set to its device.
 QString ejectableMount(const QString &path, QString *device = nullptr);
 
+// TREE-11: whether `path` is a whole drive or share rather than a folder
+// on one: a mount point, or a share or phone gvfs shows as a folder of its
+// own. Those can't be cut, renamed or deleted.
+bool isWholeDrive(const QString &path);
+
 // The programs with a file or folder open on the drive mounted at
 // `mountPoint`, as "name (process id)", so a busy drive can say who's
 // keeping it. Only the user's own programs can be seen.

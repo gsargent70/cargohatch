@@ -738,7 +738,9 @@ folder in it opens that folder. **Go → Move the Keyboard To → Folder Tree** 
 keyboard into it. Moving with the arrow keys opens each folder after a
 moment's pause, or straight away with Enter; Ctrl+Enter opens it in a new
 tab and Shift+Enter on the other side. Esc or Tab goes back to the files. Folders in the tree have a right-click menu too, which can
-open a terminal in them, and files can be dropped on them.
+open a terminal in them, and files can be dropped on them. A drive's or
+share's own menu leaves out Cut, Rename, Move to Trash and Delete
+Permanently, and their keys say why: a whole drive is ejected, not deleted.
 
 Drag the edge between the tree and the files to make it wider or
 narrower; the window remembers that width. A narrow window squeezes the

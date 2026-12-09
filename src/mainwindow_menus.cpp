@@ -297,7 +297,10 @@ QMenu *MainWindow::treeMenu(int t, const QString &path) {
     connect(menu->addAction(tr("Open on Other Side")), &QAction::triggered, tree,
             [tree, path] { emit tree->otherSideRequested(path); });
     menu->addSeparator();
-    connect(menu->addAction(tr("Cut")), &QAction::triggered, tree, [tree, path] { emit tree->cutRequested(path); });
+    // TREE-11: none of cutting, renaming or deleting applies to a whole drive.
+    const bool wholeDrive = Drives::isWholeDrive(path);
+    if (!wholeDrive)
+        connect(menu->addAction(tr("Cut")), &QAction::triggered, tree, [tree, path] { emit tree->cutRequested(path); });
     connect(menu->addAction(tr("Copy")), &QAction::triggered, tree, [tree, path] { emit tree->copyRequested(path); });
     connect(menu->addAction(tr("Paste Into Folder")), &QAction::triggered, tree,
             [tree, path] { emit tree->pasteRequested(path); });
@@ -309,12 +312,14 @@ QMenu *MainWindow::treeMenu(int t, const QString &path) {
     // TREE-10, with the keys that do it in the tree.
     connect(menu->addAction(tr("Create Folder…") + QStringLiteral("\tF7")), &QAction::triggered, tree,
             [tree, path] { emit tree->createFolderRequested(path); });
-    connect(menu->addAction(tr("Rename…") + QStringLiteral("\tF2")), &QAction::triggered, tree,
-            [tree, path] { emit tree->renameRequested(path); });
-    connect(menu->addAction(tr("Move to Trash") + QStringLiteral("\tDelete")), &QAction::triggered, tree,
-            [tree, path] { emit tree->trashRequested(path); });
-    connect(menu->addAction(tr("Delete Permanently") + QStringLiteral("\tShift+Delete")), &QAction::triggered, tree,
-            [tree, path] { emit tree->deleteRequested(path); });
+    if (!wholeDrive) {
+        connect(menu->addAction(tr("Rename…") + QStringLiteral("\tF2")), &QAction::triggered, tree,
+                [tree, path] { emit tree->renameRequested(path); });
+        connect(menu->addAction(tr("Move to Trash") + QStringLiteral("\tDelete")), &QAction::triggered, tree,
+                [tree, path] { emit tree->trashRequested(path); });
+        connect(menu->addAction(tr("Delete Permanently") + QStringLiteral("\tShift+Delete")), &QAction::triggered,
+                tree, [tree, path] { emit tree->deleteRequested(path); });
+    }
     menu->addSeparator();
     connect(menu->addAction(tr("Open in Terminal")), &QAction::triggered, this, [this, path] { openTerminal(path); });
     connect(menu->addAction(tr("Add to Favourites…")), &QAction::triggered, this, [this, path] { addFavorite(path); });

@@ -365,6 +365,8 @@ void MainWindow::createTrees() {
         });
         connect(tree, &FolderTree::leaveRequested, this, [this, t] { treeTab(t)->setFocus(); });
         connect(tree, &FolderTree::cutRequested, this, [this](const QString &path) {
+            if (refuseWholeDrive(path))
+                return;
             FileClipboard::instance()->setFiles({path}, true);
             showBriefly(tr("%n items cut. Paste moves them.", "", 1));
         });
@@ -375,10 +377,19 @@ void MainWindow::createTrees() {
         connect(tree, &FolderTree::pasteRequested, this, [this](const QString &path) { pasteFiles(path); });
         connect(tree, &FolderTree::refused, this, [this] { showBriefly(tr("Use the file list to duplicate or select.")); });
         // TREE-10.
-        connect(tree, &FolderTree::renameRequested, this, [this](const QString &path) { renameFolder(path); });
+        connect(tree, &FolderTree::renameRequested, this, [this](const QString &path) {
+            if (!refuseWholeDrive(path))
+                renameFolder(path);
+        });
         connect(tree, &FolderTree::createFolderRequested, this, [this](const QString &path) { createFolder(path); });
-        connect(tree, &FolderTree::trashRequested, this, [this](const QString &path) { deletePaths({path}, false); });
-        connect(tree, &FolderTree::deleteRequested, this, [this](const QString &path) { deletePaths({path}, true); });
+        connect(tree, &FolderTree::trashRequested, this, [this](const QString &path) {
+            if (!refuseWholeDrive(path))
+                deletePaths({path}, false);
+        });
+        connect(tree, &FolderTree::deleteRequested, this, [this](const QString &path) {
+            if (!refuseWholeDrive(path))
+                deletePaths({path}, true);
+        });
         connect(tree, &FolderTree::closeRequested, this, [this] { setTreeShown(false); });
         connect(tree, &FolderTree::menuRequested, this, [this, t](const QString &path, const QPoint &position) {
             treeMenu(t, path)->popup(position);
@@ -1269,4 +1280,12 @@ void MainWindow::openFound(const QStringList &paths) {
         openFromArchive(tab, inArchives);
     if (!folder.isEmpty())
         tab->openPath(folder);
+}
+
+bool MainWindow::refuseWholeDrive(const QString &path) {
+    // TREE-11: a drive or share is ejected or disconnected, not deleted.
+    if (!Drives::isWholeDrive(path))
+        return false;
+    showBriefly(tr("That's a whole drive or share: it can't be cut, renamed or deleted."));
+    return true;
 }

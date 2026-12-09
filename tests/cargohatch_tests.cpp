@@ -11460,6 +11460,61 @@ private slots:
         QTRY_COMPARE(w.activeTab()->currentPath(), base + "/new/inner");
     }
 
+    void aWholeDriveCantBeCutRenamedOrDeletedFromTheTree()
+    {
+        // TREE-11: a drive's or share's own menu in the folder tree leaves
+        // out what can't apply to it, and the keys refuse.
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        const QString gvfs = base + "/gvfs";
+        const QString share = gvfs + "/smb-share:server=nas,share=photos";
+        QDir().mkpath(share + "/2024");
+        Devices::setGvfsFolder(gvfs);
+        auto restore = qScopeGuard([] { Devices::setGvfsFolder({}); });
+        QVERIFY(Drives::isWholeDrive(share));
+        QVERIFY(Drives::isWholeDrive(share + "/"));
+        QVERIFY(Drives::isWholeDrive("/"));
+        QVERIFY(!Drives::isWholeDrive(share + "/2024"));
+        QVERIFY(!Drives::isWholeDrive(base));
+        QVERIFY(!Drives::isWholeDrive({}));
+
+        MainWindow w(base);
+        w.resize(900, 600);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTree *tree = w.windowTree();
+        auto menuFor = [&](const QString &path) {
+            const auto before = w.findChildren<QMenu *>();
+            emit tree->menuRequested(path, w.mapToGlobal(QPoint(50, 50)));
+            QStringList texts;
+            for (QMenu *menu : w.findChildren<QMenu *>())
+                if (!before.contains(menu)) {
+                    for (QAction *a : menu->actions())
+                        texts << a->text().section('\t', 0, 0);
+                    menu->close();
+                }
+            return texts;
+        };
+        const QStringList folder = menuFor(base);
+        QVERIFY2(folder.contains("Copy") && folder.contains("Cut") && folder.contains("Rename…") &&
+                     folder.contains("Move to Trash") && folder.contains("Delete Permanently"),
+                 qPrintable(folder.join('|')));
+        const QStringList drive = menuFor(share);
+        QVERIFY2(drive.contains("Copy") && drive.contains("Open in New Tab"), qPrintable(drive.join('|')));
+        for (const char *gone : {"Cut", "Rename…", "Move to Trash", "Delete Permanently"})
+            QVERIFY2(!drive.contains(gone), gone);
+
+        // The keys go through the same signals: nothing happens to the share.
+        FileClipboard::instance()->clear();
+        emit tree->cutRequested(share);
+        QVERIFY(FileClipboard::instance()->files().paths.isEmpty());
+        emit tree->trashRequested(share);
+        emit tree->deleteRequested(share);
+        QTest::qWait(200);
+        QVERIFY(QFileInfo(share + "/2024").isDir());
+        QVERIFY(w.statusBar()->currentMessage().contains("whole drive"));
+    }
+
     void jobsTakeTurnsOnADrive()
     {
         QTemporaryDir dir;

@@ -607,6 +607,8 @@ private:
     FolderTab *treeTab(int t) const;
     void showSide(int side, bool shown);
     QMenu *treeMenu(int t, const QString &path);
+    // TREE-11: says why a whole drive or share is left alone, and whether it was.
+    bool refuseWholeDrive(const QString &path);
     QAction *m_showTree, *m_treeOptions, *m_focusTree;
     QAction *m_preferences = nullptr;
     // FAV-03, FAV-02.

@@ -1,4 +1,5 @@
 #include "drives.h"
+#include "devices.h"
 
 #include <QDBusArgument>
 #include <QDBusConnection>
@@ -430,4 +431,15 @@ void UDisksEjector::eject(const QString &device, QObject *context, std::function
     ejection->context = context;
     ejection->done = std::move(done);
     ejection->start();
+}
+
+bool Drives::isWholeDrive(const QString &path) {
+    const QString clean = QDir::cleanPath(path);
+    if (clean.isEmpty())
+        return false;
+    const QFileInfo info(clean);
+    if (QDir::cleanPath(info.absolutePath()) == QDir::cleanPath(Devices::gvfsFolder()))
+        return true;
+    const QStorageInfo storage(clean);
+    return storage.isValid() && QDir::cleanPath(storage.rootPath()) == clean;
 }
