@@ -8,6 +8,8 @@
 #include <QWidget>
 
 class QBuffer;
+class QFileSystemWatcher;
+class QTimer;
 class QLabel;
 class QMovie;
 class QStackedWidget;
@@ -77,6 +79,10 @@ private:
     void updateTitle();
     void showMenu(const QPoint &at);
     void clearMovie();
+    // VWR-20: the picture shown is watched, and read again when it changes
+    // on disk; one deleted or moved away is stepped past.
+    void watch();
+    void checkFiles();
 
     QStringList m_paths;
     int m_index = -1;
@@ -92,6 +98,8 @@ private:
     QHash<QString, Preview> m_cache;
     QSet<QString> m_reading;
     QThreadPool *m_pool;
+    QFileSystemWatcher *m_watcher;
+    QTimer *m_changed;
     QStackedWidget *m_pages;
     QLabel *m_message;
     ImageView *m_view;

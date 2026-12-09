@@ -8,6 +8,7 @@
 #include <QBuffer>
 #include <QCloseEvent>
 #include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QFutureWatcher>
 #include <QKeyEvent>
 #include <QLabel>
@@ -49,6 +50,8 @@ Preview::Limits limits() {
 ImageViewer::ImageViewer(QWidget *parent)
     : QWidget(parent, Qt::Window),
       m_pool(readPool()),
+      m_watcher(new QFileSystemWatcher(this)),
+      m_changed(new QTimer(this)),
       m_pages(new QStackedWidget(this)),
       m_message(new QLabel(m_pages)),
       m_view(new ImageView(m_pages)),
@@ -80,6 +83,12 @@ ImageViewer::ImageViewer(QWidget *parent)
     connect(m_view, &ImageView::doubleClicked, this, [this] { setFullScreen(!m_fullScreen); });
     connect(m_view, &ImageView::menuRequested, this, &ImageViewer::showMenu);
     connect(m_view, &ImageView::zoomChanged, this, &ImageViewer::updateDetails);
+    // Saving often comes as a burst of changes; look once they settle.
+    m_changed->setSingleShot(true);
+    m_changed->setInterval(300);
+    connect(m_changed, &QTimer::timeout, this, &ImageViewer::checkFiles);
+    connect(m_watcher, &QFileSystemWatcher::fileChanged, m_changed, qOverload<>(&QTimer::start));
+    connect(m_watcher, &QFileSystemWatcher::directoryChanged, m_changed, qOverload<>(&QTimer::start));
 
     // Most of the screen, to start with.
     if (const QScreen *screen = parent && parent->screen() ? parent->screen() : QApplication::primaryScreen())
@@ -224,8 +233,71 @@ void ImageViewer::present(const Preview &preview) {
         break;
     }
     updateDetails();
+    watch();
     readAhead();
     emit loaded();
+}
+
+void ImageViewer::watch() {
+    if (!m_watcher->files().isEmpty())
+        m_watcher->removePaths(m_watcher->files());
+    if (!m_watcher->directories().isEmpty())
+        m_watcher->removePaths(m_watcher->directories());
+    const QFileInfo info(path());
+    // Something inside an archive isn't on the disk to watch.
+    if (path().isEmpty() || !info.exists())
+        return;
+    m_watcher->addPath(info.absoluteFilePath());
+    m_watcher->addPath(info.absolutePath());
+}
+
+void ImageViewer::checkFiles() {
+    const QString current = path();
+    if (current.isEmpty())
+        return;
+    if (m_loading) {
+        m_changed->start(); // look again once it's read
+        return;
+    }
+    // Neighbours read ahead may be out of date too, or gone.
+    auto stale = [](const Preview &p) {
+        const QFileInfo info(p.path);
+        return !info.exists() || info.size() != p.size || info.lastModified() != p.modified;
+    };
+    for (auto it = m_cache.begin(); it != m_cache.end();) {
+        if (it.key() != current && stale(it.value()))
+            it = m_cache.erase(it);
+        else
+            ++it;
+    }
+    if (!QFileInfo::exists(current)) {
+        // The next picture takes its place, or the one before at the end.
+        const QString gone = QFileInfo(current).fileName();
+        m_cache.remove(current);
+        m_paths.removeAt(m_index);
+        if (m_paths.isEmpty()) {
+            m_index = -1;
+            m_preview = Preview();
+            clearMovie();
+            watch();
+            updateTitle();
+            updateDetails();
+            showMessage(tr("%1 has been deleted or moved.").arg(gone));
+            emit loaded();
+            return;
+        }
+        m_index = qMin(m_index, int(m_paths.size()) - 1);
+        showCurrent();
+        return;
+    }
+    if (m_preview.path == current && stale(m_preview)) {
+        // Read again; the zoom and turn stay, as it's the same picture.
+        m_cache.remove(current);
+        m_loading = true;
+        request(current);
+        return;
+    }
+    watch(); // saved as a new file with the same contents and time
 }
 
 void ImageViewer::showMessage(const QString &text) {

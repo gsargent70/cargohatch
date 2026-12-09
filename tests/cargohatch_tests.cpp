@@ -7412,6 +7412,53 @@ private slots:
         QVERIFY(!viewer.isVisible());
     }
 
+    void theImageViewerFollowsChangesOnDisk()
+    {
+        // VWR-20: a picture saved again is read again, keeping its turn;
+        // one deleted is stepped past, and the last one says it's gone.
+        QTemporaryDir dir;
+        QImage red(40, 20, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        const QStringList paths{dir.path() + "/a.png", dir.path() + "/b.png", dir.path() + "/c.png"};
+        for (const QString &p : paths)
+            QVERIFY(red.save(p));
+        ImageViewer viewer;
+        viewer.resize(400, 300);
+        viewer.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&viewer));
+        viewer.open(paths, 1);
+        QTRY_COMPARE(viewer.preview().imageSize, QSize(40, 20));
+        QTRY_VERIFY(viewer.hasRead(paths[2]));
+        QTest::keyClick(&viewer, Qt::Key_R);
+        QCOMPARE(viewer.view()->quarterTurns(), 1);
+
+        QImage blue(60, 30, QImage::Format_RGB32);
+        blue.fill(Qt::blue);
+        QVERIFY(blue.save(paths[1]));
+        QTRY_COMPARE_WITH_TIMEOUT(viewer.preview().imageSize, QSize(60, 30), 5000);
+        QCOMPARE(viewer.view()->quarterTurns(), 1);
+        QCOMPARE(viewer.index(), 1);
+
+        // A neighbour read ahead and changed since is read again too.
+        QVERIFY(blue.save(paths[2]));
+        QTRY_VERIFY_WITH_TIMEOUT(!viewer.hasRead(paths[2]) ||
+                                     viewer.preview().path != paths[2], 5000);
+
+        QVERIFY(QFile::remove(paths[1]));
+        QTRY_COMPARE_WITH_TIMEOUT(viewer.path(), paths[2], 5000);
+        QCOMPARE(viewer.paths(), QStringList({paths[0], paths[2]}));
+        QTRY_COMPARE(viewer.preview().path, paths[2]);
+        QCOMPARE(viewer.preview().imageSize, QSize(60, 30));
+        QVERIFY(viewer.windowTitle().startsWith("c.png (2 of 2)"));
+
+        // At the end, the one before takes its place.
+        QVERIFY(QFile::remove(paths[2]));
+        QTRY_COMPARE_WITH_TIMEOUT(viewer.path(), paths[0], 5000);
+        QVERIFY(QFile::remove(paths[0]));
+        QTRY_VERIFY_WITH_TIMEOUT(viewer.messageText().contains("a.png has been deleted or moved"), 5000);
+        QVERIFY(viewer.paths().isEmpty());
+    }
+
     void picturesOpenInTheImageViewer()
     {
         QTemporaryDir dir;

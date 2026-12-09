@@ -1104,6 +1104,10 @@ are fitted to it; smaller ones stay their own size, unless you turn on
 flipping. See-through parts show a checkerboard. Turning and flipping
 only change how the picture is shown, never the file.
 
+If a picture is saved again while it's shown (from a photo editor, say),
+the viewer shows the new version, keeping its zoom and turn. If it's
+deleted or moved away, the viewer goes on to the next one.
+
 To open pictures in the viewer when you double-click them or press Enter,
 rather than in their application, turn on **Preferences → Viewer → Open
 pictures in the image viewer**.
