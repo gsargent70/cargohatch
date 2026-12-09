@@ -361,6 +361,8 @@ public slots:
     void editAliases();
     // CFG-16.
     void showAbout();
+    // CFG-09: Help → Check for Updates, in the AppImage.
+    void showUpdates();
     // CUST-17: every key, gathered from the menus.
     void showShortcuts();
     // CFG-17: the user guide, beside the window.
@@ -690,6 +692,7 @@ private:
     QMenu *m_fileMenu, *m_viewMenu, *m_goMenu, *m_lockMenu, *m_tabBarMenu, *m_closedMenu;
     QMenu *m_windowMenu, *m_closedWindowsMenu, *m_helpMenu;
     QAction *m_about;
+    QAction *m_checkUpdates;
     QAction *m_newWindow, *m_duplicateWindow, *m_reopenWindow, *m_saveDefault;
     QAction *m_closeWindow;
     QAction *m_evenSplit, *m_widenSide, *m_narrowSide;

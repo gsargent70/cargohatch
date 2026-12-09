@@ -1,4 +1,4 @@
-QT += core gui widgets concurrent dbus multimedia multimediawidgets qml gui-private
+QT += core gui widgets concurrent dbus multimedia multimediawidgets qml gui-private network
 
 CONFIG += c++17 release
 TARGET = cargohatch
@@ -29,6 +29,7 @@ HEADERS += \
     src/foldertreemodel.h \
     src/foldertree.h \
     src/frozentreeview.h \
+    src/updates.h \
     src/pathcompleter.h \
     src/preview.h \
     src/batchrename.h \
@@ -90,6 +91,7 @@ SOURCES += \
     src/foldertreemodel.cpp \
     src/foldertree.cpp \
     src/frozentreeview.cpp \
+    src/updates.cpp \
     src/pathcompleter.cpp \
     src/preview.cpp \
     src/batchrename.cpp \

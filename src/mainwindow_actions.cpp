@@ -1,6 +1,7 @@
 // MainWindow: building the menus and actions, and naming them in the current language.
 
 #include "mainwindow.h"
+#include "updates.h"
 
 #include <QAbstractItemView>
 #include <QAction>
@@ -640,6 +641,10 @@ void MainWindow::createActions() {
     m_guide = action(m_helpMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F1)}, [this] { showGuide(); });
     m_shortcuts = action(m_helpMenu, {QKeySequence(Qt::Key_F1)}, [this] { showShortcuts(); });
     m_helpMenu->addSeparator();
+    // CFG-09: only the AppImage looks for updates; packages get theirs from
+    // the package manager.
+    m_checkUpdates = action(m_helpMenu, {}, [this] { showUpdates(); });
+    m_checkUpdates->setVisible(Updates::isOffered());
     m_about = action(m_helpMenu, {}, [this] { showAbout(); });
 }
 
@@ -851,6 +856,7 @@ void MainWindow::retranslate() {
     m_helpMenu->setTitle(tr("&Help"));
     m_guide->setText(tr("User Guide"));
     m_shortcuts->setText(tr("Keyboard Shortcuts"));
+    m_checkUpdates->setText(tr("Check for Updates…"));
     m_about->setText(tr("About CargoHatch"));
     updateChrome();
 }

@@ -21,9 +21,11 @@
 #include "folderaliases.h"
 #include "instance.h"
 #include "listermanager.h"
+#include "mainwindow.h"
 #include "taboptions.h"
 #include "theme.h"
 #include "translator.h"
+#include "updates.h"
 #ifdef CARGOHATCH_TEST_CONTROL
 #include "foldertab.h"
 #include "testcontrol.h"
@@ -167,6 +169,12 @@ int main(int argc, char *argv[]) {
     }
     for (int i = 1; i < args.size(); ++i)
         listers.openDefault(args.at(i));
+    // CFG-09: the AppImage asks once whether to look for new versions, once
+    // its window is up, but not over a folder another program asked for.
+    QTimer::singleShot(1500, &app, [&settings, &listers, mayAsk = args.isEmpty() && layout.isEmpty()] {
+        const QList<MainWindow *> windows = listers.windows();
+        Updates::atStart(&settings, windows.isEmpty() ? nullptr : windows.first(), mayAsk);
+    });
 
     // LST-37: logging out ends the program with SIGTERM (SIGHUP from a
     // closing terminal, SIGINT from Ctrl+C); it saves its windows first, as

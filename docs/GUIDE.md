@@ -1679,6 +1679,18 @@ and when you log out or shut down (it saves them on the way out, as quitting
 does), so they come back even after a crash. The **Window → Recently
 Closed Windows** list is kept between starts too.
 
+### New versions
+
+The Arch package is updated by pacman, with the rest of the system. The
+AppImage can't be, so it asks, the first time it starts, whether to look
+for new versions once a week. If you say yes, it asks GitHub which version
+is the newest (nothing else is sent, and nothing is downloaded) and says so
+only when there's a newer one, with a button to its download page and
+**Skip This Version**. **Help → Check for Updates** changes how often it
+looks (never, each time it starts, daily or weekly) and has **Check Now**.
+Started to open a folder for another program, it leaves the question for a
+later start.
+
 ### Sharing settings
 
 `cargohatch --config ~/Sync/cargohatch.ini` keeps the settings in a file of

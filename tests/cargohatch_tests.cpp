@@ -104,6 +104,7 @@
 #include "viewformat.h"
 #include "foldertab.h"
 #include "frozentreeview.h"
+#include "updates.h"
 #include "history.h"
 #include "leftbehind.h"
 #include "listermanager.h"
@@ -3522,6 +3523,116 @@ private slots:
         QCOMPARE(w.windowTitle(), inner + " — CargoHatch");
         // Kept with the window.
         QCOMPARE(w.state().layoutName, QString("Mine"));
+    }
+
+    void theAppImageTellsOfNewVersions()
+    {
+        // CFG-09: GitHub's answer, read from a file in place of the network.
+        using namespace Updates;
+        const QByteArray release = "{\"tag_name\":\"v1.2.0\",\"html_url\":\"https://x/r/v1.2.0\"}";
+        QCOMPARE(parse(release)->version, QString("1.2.0"));
+        QCOMPARE(parse(release)->page, QString("https://x/r/v1.2.0"));
+        QVERIFY(!parse("{\"tag_name\":\"v1.2.0\",\"prerelease\":true}"));
+        QVERIFY(!parse("{\"tag_name\":\"v1.2.0\",\"draft\":true}"));
+        QVERIFY(!parse("{\"tag_name\":\"nightly\"}"));
+        QVERIFY(!parse("not json"));
+        QVERIFY(compare("1.10.0", "1.9.3") > 0);
+        QVERIFY(compare("1.0", "1.0.0") == 0);
+        QVERIFY(compare("1.0.0", "1.0.1") < 0);
+        const QDateTime now = QDateTime::currentDateTimeUtc();
+        QVERIFY(isDue(Cadence::EachStart, now, now));
+        QVERIFY(!isDue(Cadence::Daily, now.addSecs(-3600), now));
+        QVERIFY(isDue(Cadence::Daily, now.addDays(-1), now));
+        QVERIFY(!isDue(Cadence::Weekly, now.addDays(-6), now));
+        QVERIFY(isDue(Cadence::Weekly, now.addDays(-8), now));
+        QVERIFY(isDue(Cadence::Weekly, QDateTime(), now));
+        QVERIFY(isDue(Cadence::Weekly, now.addDays(3), now)); // a clock put back
+        QVERIFY(!isDue(Cadence::Never, QDateTime(), now));
+        QVERIFY(!isDue(Cadence::Unasked, QDateTime(), now));
+
+        const QString version = QApplication::applicationVersion();
+        QApplication::setApplicationVersion("1.1.0");
+        auto restoreVersion = qScopeGuard([version] { QApplication::setApplicationVersion(version); });
+        QTemporaryDir dir;
+        const QString feed = dir.path() + "/latest.json";
+        qputenv("CARGOHATCH_UPDATE_URL", QUrl::fromLocalFile(feed).toString().toUtf8());
+        auto restore = qScopeGuard([] {
+            qunsetenv("CARGOHATCH_UPDATE_URL");
+            Updates::setOffered(std::nullopt);
+            Updates::setAsker({});
+        });
+        QSettings settings(dir.path() + "/s.ini", QSettings::IniFormat);
+        const QString newer = QString::number(QApplication::applicationVersion().section('.', 0, 0).toInt() + 1) + ".0.0";
+        const QString newerJson = "{\"tag_name\":\"v%1\",\"html_url\":\"https://example.org/v%1\"}";
+        write(feed, newerJson.arg(newer).toUtf8());
+
+        // Not an AppImage: nothing is asked or looked for, and there's no menu item.
+        Updates::setOffered(false);
+        int asked = 0;
+        Updates::setAsker([&] { ++asked; return Cadence::Weekly; });
+        Updates::atStart(&settings, nullptr, true);
+        QCOMPARE(asked, 0);
+        QCOMPARE(cadence(settings), Cadence::Unasked);
+        {
+            MainWindow w(dir.path());
+            bool listed = false;
+            for (QAction *a : w.menuBar()->actions().last()->menu()->actions())
+                listed = listed || (a->text() == "Check for Updates…" && a->isVisible());
+            QVERIFY(!listed);
+        }
+
+        // An AppImage started to open a folder: not asked this time.
+        Updates::setOffered(true);
+        Updates::atStart(&settings, nullptr, false);
+        QCOMPARE(asked, 0);
+        // Started plainly: asked once, and the look finds the new version.
+        QWidget parent;
+        Updates::atStart(&settings, &parent, true);
+        QCOMPARE(asked, 1);
+        QCOMPARE(cadence(settings), Cadence::Weekly);
+        Dialog *news = nullptr;
+        QTRY_VERIFY((news = parent.findChild<Dialog *>()));
+        QVERIFY2(news->statusText().contains(newer + " is out"), qPrintable(news->statusText()));
+        QVERIFY(news->pageButton()->isVisibleTo(news) && news->skipButton()->isVisibleTo(news));
+        QVERIFY(settings.value("updates/lastCheck").toDateTime().isValid());
+        news->skipButton()->click();
+        QCOMPARE(settings.value("updates/skipped").toString(), newer);
+        delete news;
+        // Not asked again; a week isn't up, so no look either.
+        Updates::atStart(&settings, &parent, true);
+        QCOMPARE(asked, 1);
+        QTest::qWait(300);
+        QVERIFY(!parent.findChild<Dialog *>());
+        // Each start: it looks, but the skipped version isn't told of again.
+        setCadence(settings, Cadence::EachStart);
+        Updates::atStart(&settings, &parent, true);
+        QTest::qWait(500);
+        QVERIFY(!parent.findChild<Dialog *>());
+
+        // Help → Check for Updates: the cadence, and Check Now.
+        {
+            MainWindow w(dir.path());
+            QAction *item = nullptr;
+            for (QAction *a : w.menuBar()->actions().last()->menu()->actions())
+                if (a->text() == "Check for Updates…")
+                    item = a;
+            QVERIFY(item && item->isVisible());
+        }
+        Dialog dialog(&settings);
+        QCOMPARE(dialog.cadenceBox()->currentText(), QString("Each time CargoHatch starts"));
+        dialog.cadenceBox()->setCurrentIndex(dialog.cadenceBox()->findData(int(Cadence::Daily)));
+        emit dialog.cadenceBox()->activated(dialog.cadenceBox()->currentIndex());
+        QCOMPARE(cadence(settings), Cadence::Daily);
+        dialog.checkNow();
+        QTRY_VERIFY2(dialog.statusText().contains(newer + " is out"), qPrintable(dialog.statusText()));
+        const QString sameJson = "{\"tag_name\":\"v%1\"}";
+        write(feed, sameJson.arg(QApplication::applicationVersion()).toUtf8());
+        dialog.checkNow();
+        QTRY_VERIFY2(dialog.statusText().contains("is the newest version"), qPrintable(dialog.statusText()));
+        QVERIFY(!dialog.skipButton()->isVisibleTo(&dialog));
+        QFile::remove(feed);
+        dialog.checkNow();
+        QTRY_VERIFY2(dialog.statusText().startsWith("Couldn't find out"), qPrintable(dialog.statusText()));
     }
 
     void aShareIsShownByItsName()

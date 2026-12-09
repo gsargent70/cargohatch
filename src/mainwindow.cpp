@@ -65,6 +65,7 @@
 #include "foldertab.h"
 #include "foldertree.h"
 #include "instance.h"
+#include "updates.h"
 #include "listermanager.h"
 #include "nameformat.h"
 #include "savedsets.h"
@@ -1792,6 +1793,19 @@ void MainWindow::editAliases() {
     TabOptions options = m_options;
     options.aliases = dialog.aliases();
     setTabOptions(options);
+}
+
+void MainWindow::showUpdates() {
+    if (!m_settings)
+        return;
+    auto *dialog = findChild<Updates::Dialog *>();
+    if (!dialog) {
+        dialog = new Updates::Dialog(m_settings, this);
+        dialog->setAttribute(Qt::WA_DeleteOnClose);
+    }
+    dialog->show();
+    dialog->raise();
+    dialog->activateWindow();
 }
 
 void MainWindow::showAbout() {
