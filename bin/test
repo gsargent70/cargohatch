@@ -9,8 +9,8 @@ qmake6 "$ROOT/tests/cargohatch_tests.pro"
 # One job per 2.5 GB of free memory (at least 1, at most the CPU count), so
 # a big build can't run the machine out of memory.
 jobs=$(( $(awk '/MemAvailable/ {print $2}' /proc/meminfo) / 2621440 ))
-(( jobs < 1 )) && jobs=1
-(( jobs > $(nproc) )) && jobs=$(nproc)
+[ "$jobs" -lt 1 ] && jobs=1
+[ "$jobs" -gt "$(nproc)" ] && jobs=$(nproc)
 make -j"$jobs"
 QT_QPA_PLATFORM=offscreen ./cargohatch_tests
 # IDEA-37: once more where files can't be made without a name, as on a FAT
