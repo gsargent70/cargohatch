@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.1.0 (2026-12-09)
+
+CargoHatch for other distributions, and the small things the 1.0 hand
+checks turned up. No new dependencies for the Arch package, and settings
+carry forward.
+
+- **An AppImage** for distributions other than Arch: download
+  `CargoHatch-1.1.0-x86_64.AppImage`, make it runnable and start it. It runs
+  on Ubuntu 22.04, Debian 12 and anything newer (glibc 2.35 or later).
+  Start at login and Open Folders from Other Programs Here work from it too,
+  and choosing it for folders adds it to the app launcher. It can't read
+  the extra picture formats that kimageformats adds (AVIF, HEIF, JPEG XL);
+  ImageMagick still can.
+- **New versions, for the AppImage:** the first time it starts, it asks
+  whether to look for new versions once a week. If you say yes, it asks
+  GitHub which version is the newest and tells you only when there's a
+  newer one, with a link to its download page. Nothing is downloaded, and
+  Help → Check for Updates changes how often it looks. The Arch package is
+  still updated by pacman.
+- **Show in Folder** from a browser starts CargoHatch when it isn't
+  running, if it opens folders for other programs.
+- **Network shares** show by their name ("photos on nas") in the tab, the
+  window title and the location bar, rather than gvfs's folder name.
+- **The Name column stays put** when you scroll a wide Details list
+  sideways.
+- **The image viewer follows changes on disk:** an edited picture is shown
+  again as it is now, and a deleted one is skipped.
+- **A whole drive or share** in the folder tree no longer offers Cut,
+  Rename, Move to Trash or Delete Permanently.
+- The new words are in all 50 languages.
+
 ## 1.0.0 (2026-12-08)
 
 The first full release. Nothing has changed since 0.9.12, and there are no

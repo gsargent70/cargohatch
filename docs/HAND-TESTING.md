@@ -18,7 +18,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ## To test
 
-### Wave 1, v1.1 (unreleased)
+### Wave 1, v1.1.0
 
 - [ ] NAV-22: with CargoHatch set to open folders (Preferences → Desktop →
       Open Folders from Other Programs Here) and then quit, download a file
