@@ -1,0 +1,52 @@
+#!/bin/sh
+# CFG-18: runs inside the packaging/appimage container (bin/build-appimage
+# starts it) in /build/cargohatch, a copy of the tree at the git commit
+# asked for. Builds CargoHatch against Qt's own binaries, gathers Qt and the
+# libraries it needs into an AppDir, and makes the AppImage in /out.
+set -eu
+cd /build/cargohatch
+
+version=$(sed -n 's/.*setApplicationVersion("\([^"]*\)").*/\1/p' src/main.cpp)
+arch=$(uname -m)
+name="CargoHatch-$version-$arch.AppImage"
+
+# The program, built here against Qt's own binaries.
+mkdir -p build/appimage
+(cd build/appimage && qmake "../../cargohatch.pro" && make -j"$(nproc)")
+
+appdir=/tmp/CargoHatch.AppDir
+rm -rf "$appdir"
+install -Dm755 build/appimage/cargohatch "$appdir/usr/bin/cargohatch"
+install -Dm644 pkgbuild/cargohatch.desktop "$appdir/usr/share/applications/cargohatch.desktop"
+for size in 16 32 48 64 128 256 512; do
+    install -Dm644 "assets/icons/hicolor/${size}x${size}/apps/cargohatch.png" \
+        "$appdir/usr/share/icons/hicolor/${size}x${size}/apps/cargohatch.png"
+done
+install -Dm644 LICENSE "$appdir/usr/share/licenses/cargohatch/LICENSE"
+
+# Qt's libraries and plugins, and the libraries they need that a desktop
+# may not have, with RUNPATHs pointing at them; no LD_LIBRARY_PATH, which
+# programs CargoHatch starts would inherit. Wayland and X11 both, and the
+# pictures and sound CargoHatch reads.
+export QMAKE="$QT_DIR/bin/qmake"
+export EXTRA_PLATFORM_PLUGINS="libqwayland.so"
+export EXTRA_QT_PLUGINS="waylandcompositor;wayland-decoration-client;wayland-graphics-integration-client;wayland-shell-integration;imageformats;multimedia"
+linuxdeploy --appdir "$appdir" \
+    --executable "$appdir/usr/bin/cargohatch" \
+    --desktop-file "$appdir/usr/share/applications/cargohatch.desktop" \
+    --icon-file assets/icons/hicolor/256x256/apps/cargohatch.png \
+    --plugin qt
+
+# Our own AppRun: it starts the program and nothing else, so no variable
+# is set that programs CargoHatch opens would inherit. Qt finds its plugins
+# through the qt.conf linuxdeploy writes beside the program.
+rm -f "$appdir/AppRun" "$appdir/AppRun.wrapped"
+rm -rf "$appdir/apprun-hooks"
+install -m755 packaging/appimage/AppRun "$appdir/AppRun"
+test -f "$appdir/usr/bin/qt.conf"
+
+# What the AppImage holds, for the checks in tests/appimage.sh.
+(cd "$appdir" && find . -type f -o -type l | sort) >"/out/$name.contents"
+
+ARCH="$arch" appimagetool --no-appstream "$appdir" "/out/$name"
+echo "build-in-container: /out/$name"

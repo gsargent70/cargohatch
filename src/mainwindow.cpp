@@ -64,6 +64,7 @@
 #include "selectpattern.h"
 #include "foldertab.h"
 #include "foldertree.h"
+#include "appimage.h"
 #include "instance.h"
 #include "updates.h"
 #include "listermanager.h"
@@ -700,8 +701,10 @@ void MainWindow::chooseDualFolder() {
 void MainWindow::makeDefaultFileManager() {
     // NAV-16: folders opened anywhere on the desktop open here.
     QString error;
-    // NAV-22: with "Show in folder" starting it while it's closed.
-    if (Applications::setDefault(QStringLiteral("cargohatch.desktop"), QStringLiteral("inode/directory"), &error) &&
+    // NAV-22: with "Show in folder" starting it while it's closed. CFG-18:
+    // an AppImage writes its own launcher entry first, to be the default.
+    if (AppImage::installDesktopEntry(&error) &&
+        Applications::setDefault(QStringLiteral("cargohatch.desktop"), QStringLiteral("inode/directory"), &error) &&
         Instance::installService(Instance::program(), Instance::argumentsFor(m_settings ? m_settings->fileName()
                                                                                          : QString()),
                                  &error))

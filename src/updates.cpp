@@ -1,5 +1,7 @@
 #include "updates.h"
 
+#include "appimage.h"
+
 #include <QApplication>
 #include <QComboBox>
 #include <QDesktopServices>
@@ -46,7 +48,7 @@ void tell(QSettings *settings, QWidget *parent, const Release &release) {
 bool isOffered() {
     if (s_offered)
         return *s_offered;
-    return !qEnvironmentVariable("APPIMAGE").isEmpty();
+    return !AppImage::file().isEmpty();
 }
 
 void setOffered(std::optional<bool> offered) {

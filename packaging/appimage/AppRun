@@ -1,0 +1,7 @@
+#!/bin/sh
+# Starts CargoHatch from the AppImage. Nothing is exported: Qt finds its
+# plugins through usr/bin/qt.conf, and its libraries through the RUNPATHs
+# linuxdeploy set, so programs CargoHatch opens get the desktop's own
+# environment, not the AppImage's.
+HERE=$(dirname "$(readlink -f "$0")")
+exec "$HERE/usr/bin/cargohatch" "$@"

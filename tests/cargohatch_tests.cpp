@@ -105,6 +105,7 @@
 #include "foldertab.h"
 #include "frozentreeview.h"
 #include "updates.h"
+#include "appimage.h"
 #include "history.h"
 #include "leftbehind.h"
 #include "listermanager.h"
@@ -2909,6 +2910,66 @@ private slots:
         manager.openDefault(dir.path() + "/b");
         manager.saveSession();
         QCOMPARE(SavedSets::loadWindows(settings, "session").size(), 2);
+    }
+
+    void theAppImageFitsIntoTheDesktop()
+    {
+        // CFG-18: its variables kept from other programs, its file started
+        // at login, and a launcher entry of its own to be the folder default.
+        qputenv("APPIMAGE", "/opt/My Apps/CargoHatch-1.1.0-x86_64.AppImage");
+        qputenv("APPDIR", "/tmp/.mount_CargoXYZ");
+        qputenv("ARGV0", "CargoHatch");
+        qputenv("OWD", "/home/me");
+        AppImage::takeEnvironment();
+        auto restore = qScopeGuard([] {
+            AppImage::setForTests({});
+            Applications::setFolders({}, {});
+        });
+        for (const char *name : {"APPIMAGE", "APPDIR", "ARGV0", "OWD"})
+            QVERIFY2(qEnvironmentVariableIsEmpty(name), name);
+        QCOMPARE(AppImage::file(), QString("/opt/My Apps/CargoHatch-1.1.0-x86_64.AppImage"));
+        QCOMPARE(AppImage::folder(), QString("/tmp/.mount_CargoXYZ"));
+        QCOMPARE(AppImage::program(), AppImage::file());
+        QCOMPARE(Instance::program(), AppImage::file());
+        QVERIFY(Updates::isOffered());
+
+        FakeHome home;
+        QVERIFY(Autostart::setOn(true));
+        QVERIFY2(read(Autostart::file()).contains("\nExec=\"/opt/My Apps/CargoHatch-1.1.0-x86_64.AppImage\"\n"),
+                 read(Autostart::file()).constData());
+
+        // The entry, with the icon from inside the AppImage.
+        QTemporaryDir dir;
+        const QString data = dir.path() + "/data";
+        const QString mount = dir.path() + "/mount";
+        QDir().mkpath(mount + "/usr/share/icons/hicolor/256x256/apps");
+        write(mount + "/usr/share/icons/hicolor/256x256/apps/cargohatch.png", "png");
+        AppImage::setForTests("/opt/My Apps/CargoHatch.AppImage", mount);
+        Applications::setFolders({data}, dir.path() + "/config");
+        QCOMPARE(AppImage::desktopEntryFile(), data + "/applications/cargohatch.desktop");
+        QVERIFY(AppImage::installDesktopEntry());
+        const QByteArray entry = read(AppImage::desktopEntryFile());
+        QVERIFY2(entry.contains("\nExec=\"/opt/My Apps/CargoHatch.AppImage\" %U\n"), entry.constData());
+        QVERIFY(entry.contains("\nMimeType=inode/directory;\n"));
+        QCOMPARE(read(data + "/icons/hicolor/256x256/apps/cargohatch.png"), QByteArray("png"));
+        QVERIFY(Applications::byId("cargohatch.desktop").isValid());
+        // Moved: written again.
+        AppImage::setForTests("/home/me/Apps/CargoHatch.AppImage", mount);
+        QVERIFY(AppImage::installDesktopEntry());
+        QVERIFY(read(AppImage::desktopEntryFile()).contains("\nExec=/home/me/Apps/CargoHatch.AppImage %U\n"));
+        // One the user (or a package) put there is left alone.
+        write(AppImage::desktopEntryFile(), "[Desktop Entry]\nType=Application\nName=Mine\nExec=mine %U\n");
+        Applications::reread();
+        QVERIFY(AppImage::installDesktopEntry());
+        QVERIFY(read(AppImage::desktopEntryFile()).contains("Name=Mine"));
+        // Not an AppImage, and no entry: it says so.
+        QFile::remove(AppImage::desktopEntryFile());
+        Applications::reread();
+        AppImage::setForTests({});
+        QString error;
+        QVERIFY(!AppImage::installDesktopEntry(&error));
+        QVERIFY(!error.isEmpty());
+        QVERIFY(!Updates::isOffered());
     }
 
     void startsAtLogin()

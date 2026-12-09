@@ -8,6 +8,8 @@
 // login.
 namespace Autostart {
 
+// `argument` quoted as desktop entries' Exec lines need, for paths with spaces.
+QString quoted(const QString &argument);
 // The entry's path.
 QString file();
 // Whether CargoHatch's entry is there and not turned off.

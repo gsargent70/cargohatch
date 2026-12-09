@@ -250,6 +250,14 @@ QList<App> all() {
     return apps;
 }
 
+QString userFolder() {
+    return dataFolders().constFirst() + QStringLiteral("/applications");
+}
+
+void reread() {
+    ++s_generation;
+}
+
 App byId(const QString &id) {
     const Catalogue &c = catalogue();
     const int i = c.byId.value(id, -1);

@@ -1,5 +1,6 @@
 #include "instance.h"
 
+#include "appimage.h"
 #include "folderaliases.h"
 #include "foldertab.h"
 #include "listermanager.h"
@@ -209,8 +210,7 @@ QString Instance::serviceFile() {
 QString Instance::program() {
     // An AppImage runs from a folder of its own that's gone once it ends;
     // the file itself is what starts it again.
-    const QString appImage = qEnvironmentVariable("APPIMAGE");
-    return !appImage.isEmpty() ? appImage : QCoreApplication::applicationFilePath();
+    return AppImage::program();
 }
 
 QString Instance::serviceText(const QString &program, const QStringList &arguments) {

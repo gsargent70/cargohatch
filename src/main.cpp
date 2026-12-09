@@ -16,6 +16,7 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include "appimage.h"
 #include "applications.h"
 #include "archives.h"
 #include "folderaliases.h"
@@ -33,6 +34,9 @@
 #endif
 
 int main(int argc, char *argv[]) {
+    // CFG-18: the AppImage's variables are noted, then kept from every
+    // program CargoHatch starts.
+    AppImage::takeEnvironment();
     QApplication app(argc, argv);
     app.setApplicationName("cargohatch");
     app.setApplicationDisplayName("CargoHatch");
@@ -144,6 +148,9 @@ int main(int argc, char *argv[]) {
     } else if (!separate) {
         instance.serve();
     }
+    // An AppImage moved since its launcher entry was written gets it again.
+    if (!separate && !AppImage::file().isEmpty() && QFileInfo::exists(AppImage::desktopEntryFile()))
+        AppImage::installDesktopEntry();
     if (!separate)
         Instance::syncService(Applications::defaultFor(QStringLiteral("inode/directory")).id ==
                                   QLatin1String("cargohatch.desktop"),

@@ -30,6 +30,7 @@ HEADERS += \
     src/foldertree.h \
     src/frozentreeview.h \
     src/updates.h \
+    src/appimage.h \
     src/pathcompleter.h \
     src/preview.h \
     src/batchrename.h \
@@ -92,6 +93,7 @@ SOURCES += \
     src/foldertree.cpp \
     src/frozentreeview.cpp \
     src/updates.cpp \
+    src/appimage.cpp \
     src/pathcompleter.cpp \
     src/preview.cpp \
     src/batchrename.cpp \

@@ -1,4 +1,5 @@
 #include "autostart.h"
+#include "appimage.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -8,8 +9,6 @@
 #include <QStandardPaths>
 
 namespace Autostart {
-
-namespace {
 
 // Quoted as the desktop entry rules ask, for paths with spaces.
 QString quoted(const QString &argument) {
@@ -24,8 +23,6 @@ QString quoted(const QString &argument) {
         .replace('`', QStringLiteral("\\`"));
     return '"' + out + '"';
 }
-
-} // namespace
 
 QString file() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) +
@@ -54,7 +51,8 @@ bool setOn(bool on, const QStringList &arguments, QString *error) {
         return false;
     }
     QDir().mkpath(QFileInfo(path).absolutePath());
-    QStringList exec{QStringLiteral("cargohatch")};
+    // CFG-18: an AppImage is started by its file.
+    QStringList exec{AppImage::file().isEmpty() ? QStringLiteral("cargohatch") : quoted(AppImage::file())};
     for (const QString &argument : arguments)
         exec << quoted(argument);
     QSaveFile entry(path);

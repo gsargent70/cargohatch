@@ -63,6 +63,12 @@ QList<QPair<App, QStringList>> byDefaultApp(const QStringList &files);
 // as `xdg-mime default` does. False, with `error` set, if it couldn't.
 bool setDefault(const QString &appId, const QString &mimeName, QString *error = nullptr);
 
+// The user's own applications folder ($XDG_DATA_HOME/applications), where
+// an entry written there is found first.
+QString userFolder();
+// Reads the entries again at the next look, after one has been written.
+void reread();
+
 // For tests: where .desktop files and mimeapps.list are looked for, in
 // place of XDG_DATA_HOME and XDG_DATA_DIRS (each with "applications"
 // inside) and XDG_CONFIG_HOME; and a launcher that gets each command line
