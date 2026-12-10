@@ -12,6 +12,9 @@ made and edited on itch.io.
 - **Pricing:** No payments, with donations open ("$0 or donate").
 - **Cover image:** `cargohatch-itchio-cover.png` (630 × 500), drawn by
   `make-cover.sh`.
+- **Theme (Edit theme on the page):** banner `cargohatch-itchio-banner.png`,
+  drawn by `make-banner.sh`, centred; BG `#08171d`, BG 2 `#0d252d`, text
+  `#e3f0ec`, links `#ffc145`.
 - **Screenshots:** the pictures in `screenshots/`, in order, taken by
   `bin/itch-screenshots` from made-up files.
 - **Release status:** Released. **Platforms:** Linux (set by the channels).
@@ -29,7 +32,7 @@ made and edited on itch.io.
 
 ## Description
 
-**Stow it. Sort it. Ship it.**
+**The two-sided file manager for Linux.**
 
 CargoHatch is a file manager for Linux, made for people who spend their day
 moving files around. It has two sides, tabs on each, a folder tree and a
