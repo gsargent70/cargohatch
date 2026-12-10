@@ -7217,7 +7217,12 @@ private slots:
         o.collapseOthers = true;
         tree.setOptions(o, {});
         QStringList open;
-        tree.setOpenFolders([&] { return open; });
+        tree.setOpenTabs([&] {
+            QList<FolderTree::OpenTab> tabs;
+            for (const QString &path : open)
+                tabs.append({path, QColor()});
+            return tabs;
+        });
         auto branches = [&] {
             QStringList list;
             for (const QString &key : tree.expanded())
@@ -7341,6 +7346,90 @@ private slots:
         QVERIFY(TreeOptions::load(settings) == options.tree);
         TreeOptionsDialog dialog(options.tree);
         QVERIFY(dialog.options() == options.tree);
+    }
+
+    void treeMarksTheWayToOpenFolders()
+    {
+        const FakeHome home;
+        const QString h = home.path();
+        for (const char *name : {"/a/b/c", "/m/n", "/x"})
+            QDir().mkpath(h + name);
+        MainWindow w(h + "/a/b");
+        w.resize(900, 600);
+        w.show();
+        w.setTreeShown(true);
+        FolderTree *tree = w.windowTree();
+        QTRY_COMPARE(tree->currentPath(), h + "/a/b");
+        auto marks = [&](const QString &path) {
+            QModelIndex at = tree->model()->rootFor(h);
+            while (at.isValid() && tree->model()->path(at) != path)
+                at = tree->model()->childTowards(at, path);
+            // As text: "way" for the current folder's, then each tab's
+            // colour, filled "*" or a ring "o".
+            QStringList text;
+            if (!at.isValid())
+                return QString("missing");
+            const FolderTreeView::Marks m = tree->view()->marks(at);
+            if (m.onTheWay)
+                text << "way";
+            for (const FolderTreeView::Spot &s : m.spots)
+                text << (s.here ? "*" : "o") + (s.color.isValid() ? s.color.name() : QString());
+            return text.join(' ');
+        };
+        // Off until asked for.
+        QCOMPARE(marks(h), QString());
+        QCOMPARE(marks(h + "/a"), QString());
+        const QImage plain = tree->view()->viewport()->grab().toImage();
+
+        TabOptions options = w.tabOptions();
+        options.tree.markCurrent = true;
+        w.setTabOptions(options);
+        QCOMPARE(marks(h), QString("way"));
+        QCOMPARE(marks(h + "/a"), QString("way"));
+        QCOMPARE(marks(h + "/a/b"), QString()); // highlighted already
+        QCOMPARE(marks(h + "/m"), QString());
+        const QImage bold = tree->view()->viewport()->grab().toImage();
+        QVERIFY(bold != plain);
+
+        options.tree.markTabs = true;
+        w.setTabOptions(options);
+        FileDisplay *display = w.display(0);
+        display->addTab(h + "/m/n");
+        display->tab(1)->setColorName("red");
+        display->setCurrentIndex(0);
+        QTRY_COMPARE(tree->currentPath(), h + "/a/b");
+        const QString red = display->tabBar()->tabColor(1).name();
+        QCOMPARE(marks(h), "way o o" + red);
+        QCOMPARE(marks(h + "/a"), QString("way o"));
+        QCOMPARE(marks(h + "/a/b"), QString("*"));
+        QCOMPARE(marks(h + "/m"), "o" + red);
+        QCOMPARE(marks(h + "/x"), QString());
+        QVERIFY(tree->view()->viewport()->grab().toImage() != bold);
+        // Tabs of one colour share a spot, filled if either is there.
+        display->addTab(h + "/m");
+        display->tab(2)->setColorName("red");
+        display->setCurrentIndex(0);
+        QCOMPARE(marks(h + "/m"), "*" + red);
+        // The file system's own way to the same folders isn't marked.
+        const QModelIndex slash = tree->model()->rootFor("/");
+        QVERIFY(slash.isValid());
+        QVERIFY(tree->view()->marks(slash).spots.isEmpty());
+        // Closed tabs lose theirs.
+        display->closeTab(2);
+        display->closeTab(1);
+        QCOMPARE(marks(h + "/m"), QString());
+
+        // Without full rows, and right to left, it draws as well.
+        options.tree.fullRow = false;
+        w.setTabOptions(options);
+        QVERIFY(!tree->view()->viewport()->grab().isNull());
+        tree->view()->setLayoutDirection(Qt::RightToLeft);
+        QVERIFY(!tree->view()->viewport()->grab().isNull());
+        QTemporaryDir config;
+        QSettings settings(config.path() + "/c.conf", QSettings::IniFormat);
+        options.tree.save(settings);
+        QVERIFY(TreeOptions::load(settings) == options.tree);
+        QVERIFY(TreeOptionsDialog(options.tree).options() == options.tree);
     }
 
     void pinnedBranchesStayOpen()

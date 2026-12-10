@@ -11,6 +11,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 #include "filedrag.h"
 #include "icons.h"
 #include "textsize.h"
@@ -36,6 +38,8 @@ public:
     using QStyledItemDelegate::QStyledItemDelegate;
     TreeOptions options;
 
+    static int spotSize(const QStyleOptionViewItem &option) { return qMax(5, option.fontMetrics.height() * 2 / 5); }
+
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override {
         QSize size = QStyledItemDelegate::sizeHint(option, index);
         size.rheight() += options.extraHeight;
@@ -45,10 +49,50 @@ public:
     }
 
     void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override {
+        const auto *view = qobject_cast<const FolderTreeView *>(option.widget);
+        const FolderTreeView::Marks marks = view ? view->marks(index) : FolderTreeView::Marks();
         QStyleOptionViewItem opt = option;
+        initStyleOption(&opt, index);
+        if (marks.onTheWay) {
+            opt.font.setBold(true);
+            opt.fontMetrics = QFontMetrics(opt.font);
+        }
+        // Room at the end of the row for the spots, which the name gives up.
+        const int size = spotSize(option), gap = qMax(3, size / 2);
+        const int room = marks.spots.isEmpty() ? 0 : int(marks.spots.size()) * (size + gap) + gap;
+        const QStyle *style = view ? view->style() : QApplication::style();
         if (!options.fullRow)
-            opt.rect.setWidth(qMin(opt.rect.width(), QStyledItemDelegate::sizeHint(option, index).width() + 4));
-        QStyledItemDelegate::paint(painter, opt, index);
+            opt.rect.setWidth(qMin(qMax(0, opt.rect.width() - room),
+                                   style->sizeFromContents(QStyle::CT_ItemViewItem, &opt, {}, option.widget).width() + 4));
+        if (room > 0) {
+            const int margin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, &opt, option.widget) + 1;
+            const int width = style->subElementRect(QStyle::SE_ItemViewItemText, &opt, option.widget).width() - 2 * margin;
+            opt.text = opt.fontMetrics.elidedText(opt.text, opt.textElideMode, width - (options.fullRow ? room : 0));
+        }
+        style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, option.widget);
+
+        if (room == 0)
+            return;
+        const bool onHighlight = options.fullRow && (option.state & QStyle::State_Selected);
+        const QPalette::ColorGroup group =
+            option.state & QStyle::State_Active ? QPalette::Active : QPalette::Inactive;
+        const QColor plain =
+            option.palette.color(group, onHighlight ? QPalette::HighlightedText : QPalette::PlaceholderText);
+        const bool rightToLeft = option.direction == Qt::RightToLeft;
+        painter->save();
+        painter->setRenderHint(QPainter::Antialiasing);
+        for (int i = 0; i < marks.spots.size(); ++i) {
+            const FolderTreeView::Spot &spot = marks.spots.at(i);
+            // The first is nearest the name.
+            const int in = gap + (int(marks.spots.size()) - 1 - i) * (size + gap);
+            const QRectF circle(rightToLeft ? option.rect.left() + in : option.rect.right() + 1 - in - size,
+                                option.rect.center().y() - size / 2, size, size);
+            const QColor color = spot.color.isValid() ? spot.color : plain;
+            painter->setPen(QPen(color, 1.5));
+            painter->setBrush(spot.here ? QBrush(color) : Qt::NoBrush);
+            painter->drawEllipse(circle.adjusted(0.75, 0.75, -0.75, -0.75));
+        }
+        painter->restore();
     }
 };
 
@@ -276,6 +320,7 @@ FolderTree::FolderTree(QWidget *parent)
       m_close(new QToolButton(m_header)) {
     m_view->setObjectName(QStringLiteral("folderTree"));
     m_view->setModel(m_model);
+    m_view->setMarks([this](const QModelIndex &index) { return marksFor(index); });
     m_close->setAutoRaise(true);
     m_close->setFocusPolicy(Qt::NoFocus);
     m_close->setIconSize(QSize(14, 14));
@@ -469,8 +514,8 @@ void FolderTree::arrived(const QModelIndex &index) {
             m_view->expand(target);
     }
     if (m_options.collapseOthers && !m_locked) {
-        const QStringList open =
-            m_options.collapseUnlessOpen && m_openFolders ? m_openFolders() : QStringList();
+        const QList<OpenTab> open =
+            m_options.collapseUnlessOpen && m_openTabs ? m_openTabs() : QList<OpenTab>();
         QSet<QModelIndex> keep;
         for (QModelIndex up = target; up.isValid(); up = up.parent())
             keep.insert(up);
@@ -488,10 +533,10 @@ void FolderTree::arrived(const QModelIndex &index) {
                 for (const QString &pin : m_options.pinned)
                     wanted |= pin.section('\t', 0, 0) == m_model->path(m_model->rootOf(child)) &&
                               isUnder(TreeOptions::pinPath(pin), m_model->path(child));
-                for (const QString &folder : open)
+                for (const OpenTab &tab : open)
                     // Open in a tab, in the part of the tree it would show.
-                    wanted |= folder != m_model->path(child) && isUnder(folder, m_model->path(child)) &&
-                              m_model->rootOf(child) == m_model->rootFor(folder);
+                    wanted |= tab.path != m_model->path(child) && isUnder(tab.path, m_model->path(child)) &&
+                              m_model->rootOf(child) == m_model->rootFor(tab.path);
                 if (!wanted)
                     close << child;
             }
@@ -501,6 +546,37 @@ void FolderTree::arrived(const QModelIndex &index) {
     }
     m_view->selectionModel()->setCurrentIndex(target, QItemSelectionModel::ClearAndSelect);
     m_view->scrollTo(target);
+    m_view->viewport()->update(); // the marks on the way to it
+}
+
+FolderTreeView::Marks FolderTree::marksFor(const QModelIndex &index) const {
+    FolderTreeView::Marks marks;
+    const QString path = m_model->path(index);
+    if (path.isEmpty())
+        return marks;
+    if (m_options.markCurrent && m_current.isValid())
+        for (QModelIndex up = m_current.parent(); up.isValid() && !marks.onTheWay; up = up.parent())
+            marks.onTheWay = up == index;
+    if (!m_options.markTabs || !m_openTabs)
+        return marks;
+    const QModelIndex root = m_model->rootOf(index);
+    const QModelIndex here = m_current.isValid() ? m_model->rootOf(m_current) : QModelIndex();
+    for (const OpenTab &tab : m_openTabs()) {
+        if (!isUnder(tab.path, path))
+            continue;
+        // In the part of the tree it would show; the current folder where
+        // it does show.
+        if (root != (here.isValid() && tab.path == m_target ? here : m_model->rootFor(tab.path)))
+            continue;
+        const FolderTreeView::Spot spot{tab.color, tab.path == path};
+        auto same = std::find_if(marks.spots.begin(), marks.spots.end(),
+                                 [&](const FolderTreeView::Spot &s) { return s.color == spot.color; });
+        if (same == marks.spots.end())
+            marks.spots << spot;
+        else
+            same->here |= spot.here;
+    }
+    return marks;
 }
 
 void FolderTree::open(const QModelIndex &index) {

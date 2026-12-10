@@ -602,7 +602,11 @@ void FileDisplay::updateTabLabel(FolderTab *tab) {
                                 : m_options.tabFolderIcons ? folderIcon(tab->currentPath())
                                                          : QIcon());
     const QString colorName = !tab->colorName().isEmpty() ? tab->colorName() : m_options.colorFor(tab->currentPath());
-    m_tabBar->setTabColor(index, colorName.isEmpty() ? QColor() : hue(colorName));
+    const QColor color = colorName.isEmpty() ? QColor() : hue(colorName);
+    if (color != m_tabBar->tabColor(index)) {
+        m_tabBar->setTabColor(index, color);
+        emit tabColorChanged();
+    }
     scheduleOverflowCheck();
 }
 

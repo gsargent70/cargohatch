@@ -407,6 +407,9 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     treeFlag(tr("Select the full row"), &TreeOptions::fullRow);
     treeFlag(tr("Separate groups of top-level items"), &TreeOptions::separateRoots);
     treeFlag(tr("Show the heading"), &TreeOptions::header);
+    treeFlag(tr("Mark the way to the current folder"), &TreeOptions::markCurrent);
+    treeFlag(tr("Mark the folders open in tabs"), &TreeOptions::markTabs,
+             tr("A spot in the tab's colour, and a ring on the folders above it"));
     d->addGroup(tr("Contents"));
     treeFlag(tr("Favourites"), &TreeOptions::favorites);
     treeFlag(tr("Hidden folders, when hidden files show"), &TreeOptions::hidden);

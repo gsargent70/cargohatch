@@ -24,6 +24,10 @@ struct TreeOptions {
     bool fullRow = true;
     bool separateRoots = true;
     bool header = true;
+    // TREE-02: the names on the way to the current folder in bold, and a
+    // spot beside the folders open in tabs and those on the way to them.
+    bool markCurrent = false;
+    bool markTabs = false;
 
     // Hidden folders, when the global filters let them show.
     bool hidden = true;
@@ -77,7 +81,7 @@ private:
     QComboBox *m_count, *m_side, *m_style;
     QCheckBox *m_secondOnRight;
     QSpinBox *m_indent, *m_extraHeight;
-    QCheckBox *m_fullRow, *m_separateRoots, *m_header;
+    QCheckBox *m_fullRow, *m_separateRoots, *m_header, *m_markCurrent, *m_markTabs;
     QCheckBox *m_hidden, *m_system, *m_favorites, *m_drives, *m_trash, *m_collections, *m_archives, *m_removeDynamic;
     QCheckBox *m_autoExpand, *m_expandSelected, *m_collapseOthers, *m_collapseUnlessOpen;
     QCheckBox *m_remember, *m_rememberTabs;

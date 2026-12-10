@@ -619,6 +619,8 @@ private:
     void syncTrees();
     // The tab tree `t` follows.
     FolderTab *treeTab(int t) const;
+    // TREE-02: draws the marks for open tabs again.
+    void updateTreeMarks();
     void showSide(int side, bool shown);
     QMenu *treeMenu(int t, const QString &path);
     // TREE-11: says why a whole drive or share is left alone, and whether it was.

@@ -458,12 +458,12 @@ void MainWindow::createTrees() {
         connect(tree, &FolderTree::menuRequested, this, [this, t](const QString &path, const QPoint &position) {
             treeMenu(t, path)->popup(position);
         });
-        tree->setOpenFolders([this] {
-            QStringList folders;
+        tree->setOpenTabs([this] {
+            QList<FolderTree::OpenTab> tabs;
             for (const FileDisplay *display : m_displays)
                 for (int i = 0; i < display->tabCount(); ++i)
-                    folders << display->tab(i)->currentPath();
-            return folders;
+                    tabs.append({display->tab(i)->currentPath(), display->tabBar()->tabColor(i)});
+            return tabs;
         });
     }
     // The displays get the room; trees keep their width. A width dragged
@@ -549,9 +549,16 @@ void MainWindow::placeTrees() {
     });
 }
 
+void MainWindow::updateTreeMarks() {
+    if (m_options.tree.markTabs)
+        for (FolderTree *tree : m_trees)
+            tree->view()->viewport()->update();
+}
+
 void MainWindow::syncTrees() {
     if (!m_treeShown || m_closing)
         return;
+    updateTreeMarks();
     for (int t = 0; t < 3; ++t) {
         FolderTab *tab = treeTab(t);
         // A locked tree keeps its branches too, whichever tab shows.

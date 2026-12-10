@@ -25,6 +25,8 @@ const std::pair<const char *, bool TreeOptions::*> kFlags[] = {
     {"fullRow", &TreeOptions::fullRow},
     {"separateRoots", &TreeOptions::separateRoots},
     {"header", &TreeOptions::header},
+    {"markCurrent", &TreeOptions::markCurrent},
+    {"markTabs", &TreeOptions::markTabs},
     {"hidden", &TreeOptions::hidden},
     {"system", &TreeOptions::system},
     {"drives", &TreeOptions::drives},
@@ -100,6 +102,8 @@ TreeOptionsDialog::TreeOptionsDialog(const TreeOptions &o, QWidget *parent)
       m_fullRow(new QCheckBox(tr("Select the full row"), this)),
       m_separateRoots(new QCheckBox(tr("Separate groups of top-level items"), this)),
       m_header(new QCheckBox(tr("Show the heading"), this)),
+      m_markCurrent(new QCheckBox(tr("Mark the way to the current folder"), this)),
+      m_markTabs(new QCheckBox(tr("Mark the folders open in tabs"), this)),
       m_hidden(new QCheckBox(tr("Hidden folders, when hidden files show"), this)),
       m_system(new QCheckBox(tr("System folders (/proc, /sys, /dev…)"), this)),
       m_favorites(new QCheckBox(tr("Favourites"), this)),
@@ -131,6 +135,9 @@ TreeOptionsDialog::TreeOptionsDialog(const TreeOptions &o, QWidget *parent)
     m_fullRow->setChecked(o.fullRow);
     m_separateRoots->setChecked(o.separateRoots);
     m_header->setChecked(o.header);
+    m_markCurrent->setChecked(o.markCurrent);
+    m_markTabs->setChecked(o.markTabs);
+    m_markTabs->setToolTip(tr("A spot in the tab's colour, and a ring on the folders above it"));
     m_hidden->setChecked(o.hidden);
     m_system->setChecked(o.system);
     m_favorites->setChecked(o.favorites);
@@ -175,7 +182,7 @@ TreeOptionsDialog::TreeOptionsDialog(const TreeOptions &o, QWidget *parent)
     };
     auto *grid = new QGridLayout;
     grid->addWidget(group(tr("Position"), {m_secondOnRight}, place), 0, 0);
-    grid->addWidget(group(tr("Appearance"), {m_fullRow, m_separateRoots, m_header}, look), 1, 0);
+    grid->addWidget(group(tr("Appearance"), {m_fullRow, m_separateRoots, m_header, m_markCurrent, m_markTabs}, look), 1, 0);
     grid->addWidget(group(tr("Contents"), {m_favorites, m_hidden, m_system, m_drives, m_trash, m_collections, m_archives, m_removeDynamic}), 0, 1);
     grid->addWidget(group(tr("Following"), {m_autoExpand, m_expandSelected, m_collapseOthers,
                                             indented(m_collapseUnlessOpen), m_remember, m_rememberTabs}), 1, 1);
@@ -210,6 +217,8 @@ TreeOptions TreeOptionsDialog::options() const {
     o.fullRow = m_fullRow->isChecked();
     o.separateRoots = m_separateRoots->isChecked();
     o.header = m_header->isChecked();
+    o.markCurrent = m_markCurrent->isChecked();
+    o.markTabs = m_markTabs->isChecked();
     o.hidden = m_hidden->isChecked();
     o.system = m_system->isChecked();
     o.favorites = m_favorites->isChecked();

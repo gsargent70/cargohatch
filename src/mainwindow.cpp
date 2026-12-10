@@ -203,6 +203,7 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
                     contextMenu(onItems)->popup(position);
                 });
         connect(display, &FileDisplay::tabCountChanged, this, &MainWindow::updateChrome);
+        connect(display, &FileDisplay::tabColorChanged, this, &MainWindow::updateTreeMarks);
         connect(display, &FileDisplay::tabClosed, this, [this, side](FolderTab *tab, int index) {
             m_closedTabs.prepend({side, index, FileDisplay::tabState(tab)});
             while (m_closedTabs.size() > kMaxClosedTabs)

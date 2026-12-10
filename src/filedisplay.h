@@ -110,6 +110,7 @@ signals:
     void tabPreviewChanged(FolderTab *tab);
     void tabRenamed(const QString &folder, const QList<QPair<QString, QString>> &moves);
     void tabCountChanged();
+    void tabColorChanged();
     void moveTabRequested(int index);
     // Split Tabs to the Right (TAB-14): the tab at `index` and those after
     // it go to the other side, or to a new window.

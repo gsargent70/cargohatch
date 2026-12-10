@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QColor>
 #include <QPersistentModelIndex>
 #include <QPointer>
 #include <QTimer>
@@ -20,6 +21,20 @@ class FolderTreeView : public QTreeView {
     Q_OBJECT
 
 public:
+    // TREE-02: a folder open in a tab, or on the way to one.
+    struct Spot {
+        QColor color; // invalid for a tab without one
+        bool here = false;
+        bool operator==(const Spot &o) const { return color == o.color && here == o.here; }
+    };
+    struct Marks {
+        bool onTheWay = false; // to the current folder
+        QList<Spot> spots;     // one for each colour
+    };
+    // What to draw beside `index`, asked for as it is painted.
+    void setMarks(std::function<Marks(const QModelIndex &index)> marks) { m_marks = std::move(marks); }
+    Marks marks(const QModelIndex &index) const { return m_marks ? m_marks(index) : Marks(); }
+
     explicit FolderTreeView(QWidget *parent = nullptr);
     void setTreeOptions(const TreeOptions &options);
     void relayout() { scheduleDelayedItemsLayout(); }
@@ -55,6 +70,7 @@ protected:
     void drawRow(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
 
 private:
+    std::function<Marks(const QModelIndex &)> m_marks;
     TreeOptions m_options;
     QTimer m_keyTimer;
 };
@@ -92,8 +108,13 @@ public:
     // Scrolls to the current folder.
     void showCurrent();
 
-    // Which folders are open in tabs, for "except those open in other tabs".
-    void setOpenFolders(std::function<QStringList()> folders) { m_openFolders = std::move(folders); }
+    // Which folders are open in tabs, for "except those open in other tabs"
+    // and their marks (TREE-02).
+    struct OpenTab {
+        QString path;
+        QColor color;
+    };
+    void setOpenTabs(std::function<QList<OpenTab>()> tabs) { m_openTabs = std::move(tabs); }
 
     // How wide it would like to be, when there is room.
     void setPreferredWidth(int width);
@@ -124,6 +145,7 @@ private:
     // Carries on towards the folder being followed, as far as has been read.
     void advance();
     void arrived(const QModelIndex &index);
+    FolderTreeView::Marks marksFor(const QModelIndex &index) const;
     void restoreBranches(const QModelIndex &parent);
     // TREE-05: expands the pinned branches that have been read, and the way
     // to those under the top-level item `root`, or under all of them.
@@ -138,7 +160,7 @@ private:
     QLabel *m_title;
     QToolButton *m_close;
     TreeOptions m_options;
-    std::function<QStringList()> m_openFolders;
+    std::function<QList<OpenTab>()> m_openTabs;
     // The folder to get to, and whether it has been reached.
     QString m_target;
     bool m_arrived = false;
