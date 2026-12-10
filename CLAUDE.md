@@ -1,0 +1,19 @@
+# CargoHatch: notes for working on this repo
+
+Building and testing are described in [README.md](README.md#build-and-test).
+
+## Testing
+
+### Before adding a keyboard shortcut or GUI test
+
+- Search the existing keys for conflicts before assigning one: **Help →
+  Keyboard Shortcuts** (built from the menus by `src/shortcutsdialog.cpp`,
+  plus the few keys with no menu entry), and the keys typed straight into
+  the file list (`FolderTab::quickKey` in `src/foldertab.cpp`). The
+  `everyKeyDoesOneThing` test catches two menu commands sharing a key, but
+  not a clash with a typed key such as `/`, `\` or `?`.
+- GUI tests must not depend on installed fonts, on temporary folder names,
+  or on reading buttons from a picture (OCR). Find widgets by object name
+  (`#fileDetails`; see [docs/TEST-CONTROL.md](docs/TEST-CONTROL.md)) or
+  check the program's state. CI runs in a bare container, with few fonts
+  and other folders in `/`.
