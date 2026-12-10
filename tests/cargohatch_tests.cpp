@@ -7376,12 +7376,17 @@ private slots:
                 text << (s.here ? "*" : "o") + (s.color.isValid() ? s.color.name() : QString());
             return text.join(' ');
         };
-        // Off until asked for.
+        // The way to the current folder is marked unless turned off; tabs
+        // aren't until asked for.
+        TabOptions options = w.tabOptions();
+        QVERIFY(options.tree.markCurrent);
+        QVERIFY(!options.tree.markTabs);
+        options.tree.markCurrent = false;
+        w.setTabOptions(options);
         QCOMPARE(marks(h), QString());
         QCOMPARE(marks(h + "/a"), QString());
         const QImage plain = tree->view()->viewport()->grab().toImage();
 
-        TabOptions options = w.tabOptions();
         options.tree.markCurrent = true;
         w.setTabOptions(options);
         QCOMPARE(marks(h), QString("way"));

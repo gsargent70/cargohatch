@@ -821,8 +821,8 @@ right-click menu, sets:
   the other branches except those open in other tabs.
 - **Appearance**: arrows or plus and minus boxes, the indent, the row
   height, selecting the full row, and a heading. **Mark the way to the
-  current folder** puts the names of the folders above it in bold. **Mark
-  the folders open in tabs** puts a spot in the tab's colour at the end of
+  current folder** (on to begin with) puts the names of the folders above it
+  in bold. **Mark the folders open in tabs** puts a spot in the tab's colour at the end of
   each one's row, and a ring on the folders above it, so you can see where
   your tabs are in a closed-up tree.
 

@@ -26,7 +26,7 @@ struct TreeOptions {
     bool header = true;
     // TREE-02: the names on the way to the current folder in bold, and a
     // spot beside the folders open in tabs and those on the way to them.
-    bool markCurrent = false;
+    bool markCurrent = true;
     bool markTabs = false;
 
     // Hidden folders, when the global filters let them show.
