@@ -34,8 +34,8 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       dragging a name still picks the right file. Why by hand: smooth
       touchpad scrolling and how it looks on your screen; the test
       compares pixels offscreen only.
-- [ ] CFG-18: once v1.1.0 is released, download the AppImage from the
-      release page (not the one built here), `chmod +x` it and start it
+- [ ] CFG-18: download the newest AppImage from the release page
+      (not the one built here), `chmod +x` it and start it
       from `~/Applications`. The window follows your theme as the package
       does, pictures, video and sound preview, and **Open With** a GUI
       program (an editor, a picture viewer) starts it normally. Why by
@@ -43,11 +43,11 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       tests/appimage.sh checks libraries and a start offscreen, in Arch,
       Debian and Fedora.
 - [ ] CFG-09: in that AppImage, say **Look Once a Week** at the first
-      start; then Help → Check for Updates → Check Now says 1.1.0 is the
-      newest. Why by hand: it asks the real GitHub, which the tests stand
+      start; then Help → Check for Updates → Check Now says it is the
+      newest. (An older one, such as 1.1.0, says 1.2.0 is out.) Why by hand: it asks the real GitHub, which the tests stand
       in for with a file.
 - [ ] itch.io: after the page is made and `packaging/itch/publish.sh`
-      has uploaded 1.1.0, the page shows both downloads with the cover,
+      has uploaded the newest release, the page shows both downloads with the cover,
       and the itch app installs and starts the AppImage. Why by hand:
       your itch account and the itch app.
 

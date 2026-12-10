@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.2.0 (2026-12-10)
+
+Getting around faster: jumping to a folder by typing, a folder tree that
+shows where your tabs are, and a location bar with more on it. No new
+dependencies, and settings carry forward.
+
+- **Quick Go** (Ctrl+G): type a few letters of a folder's name and pick it
+  from your open tabs, aliases, favourites, and frequent and recent folders.
+  Enter goes there, Ctrl+Enter opens a new tab, Shift+Enter the other side.
+- **The folder tree:**
+  - The folders above the one you're in have their names in bold.
+    Preferences → Folder tree turns that off, or adds a spot in the tab's
+    colour beside each folder open in a tab.
+  - **Keep Expanded**, on a folder's right-click menu, pins its branch open.
+  - **View → Lock Folder Tree** keeps the tree as it is while you move
+    around.
+- **The location bar:**
+  - **View → Location Bar Buttons** picks its buttons: Back, Forward and Up,
+    and new ones to show the folder on the other side, swap folders, turn on
+    the dual display and close the tab.
+  - The first › lists your favourites and drives before the folders in `/`,
+    and leaves out system folders such as `/usr`. Preferences → Finding
+    changes what it lists.
+- **Keep Inside This Folder** (Tabs → Lock Tab) lets a tab go anywhere inside
+  a folder, but not out of it.
+- **Typed first in the file list,** `/` goes to a folder alias, `\` opens the
+  filter bar and `?` opens Find Files. `?` used to show the keyboard
+  shortcuts, which are on F1.
+- **Go to Next Selected** (Ctrl+F3) and **Previous** (Ctrl+Shift+F3) step
+  through the selected items without changing the selection; First and Last
+  are in Edit → Select.
+- **The Name column** can be dragged as wide as you like, with the other
+  columns a scroll away. Until you do, it still makes room for them in a
+  narrow list.
+- **Fixed:** scrolled sideways, a very wide Name column's heading covered the
+  ones beside it.
+- The new words are in all 50 languages.
+
 ## 1.1.0 (2026-12-09)
 
 CargoHatch for other distributions, and the small things the 1.0 hand
