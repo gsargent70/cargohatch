@@ -57,6 +57,7 @@ HEADERS += \
     src/filefilter.h \
     src/filtereditor.h \
     src/filterdialogs.h \
+    src/filterscan.h \
     src/textmatch.h \
     src/filesortproxy.h \
     src/tiledelegate.h \
@@ -125,6 +126,7 @@ SOURCES += \
     src/filefilter.cpp \
     src/filtereditor.cpp \
     src/filterdialogs.cpp \
+    src/filterscan.cpp \
     src/textmatch.cpp \
     src/filesortproxy.cpp \
     src/tiledelegate.cpp \

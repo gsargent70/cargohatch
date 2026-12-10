@@ -184,6 +184,19 @@ public slots:
     OperationRunner *linkSelection(FileOperation::LinkType type, const QString &folder = {});
     void linkSelectionTo();
     void copySelectionTo(bool move, FolderTab *from = nullptr);
+    // FILT-07, COPY-12: the same for the files a filter picks out of the
+    // selection, or of the whole folder if nothing is selected; it asks for
+    // the filter, and shows what it found first. Without another side it
+    // asks where to as well.
+    OperationRunner *copyFiltered(bool move, const QString &folder = {}, FolderTab *from = nullptr);
+    // DEL-07.
+    OperationRunner *deleteFiltered(bool reverse);
+    // FILT-07: F5, F6 and Delete ask for a filter each time, in this window
+    // while it's open.
+    bool filtersCopies() const { return m_filterCopies; }
+    bool filtersDeletes() const { return m_filterDeletes; }
+    void setFiltersCopies(bool on);
+    void setFiltersDeletes(bool on);
     // Copies the selection into its own folder under new names.
     OperationRunner *duplicateSelection();
     // DEL-01: to the trash, or for good after asking. `reverse` is Shift
@@ -684,6 +697,9 @@ private:
     QAction *m_selectAll, *m_selectFiles, *m_selectFolders, *m_selectNone, *m_invertSelection;
     QAction *m_reselect, *m_selectMatching, *m_selectByFilter;
     QList<QAction *> m_selectExtremes, m_selectSimilar;
+    QMenu *m_filteredMenu;
+    QAction *m_copyFiltered, *m_moveFiltered, *m_deleteFiltered, *m_filterCopiesAction, *m_filterDeletesAction;
+    bool m_filterCopies = false, m_filterDeletes = false;
     QMenu *m_savedSelections, *m_typeFilterMenu, *m_hideMenu;
     QAction *m_showEverything, *m_hideSelected, *m_hideUnselected, *m_unhide;
     void fillSavedSelections();

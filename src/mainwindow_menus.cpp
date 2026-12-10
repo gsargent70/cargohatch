@@ -546,8 +546,8 @@ QMenu *MainWindow::contextMenu(bool onItems) {
             });
     };
     if (partnerTab()) {
-        transfer(tr("Copy to Other Side"), m_copyToOther, [this](FolderTab *t) { copySelection(false, {}, t); });
-        transfer(tr("Move to Other Side"), m_moveToOther, [this](FolderTab *t) { copySelection(true, {}, t); });
+        transfer(tr("Copy to Other Side"), m_copyToOther, [this](FolderTab *t) { m_filterCopies ? copyFiltered(false, {}, t) : copySelection(false, {}, t); });
+        transfer(tr("Move to Other Side"), m_moveToOther, [this](FolderTab *t) { m_filterCopies ? copyFiltered(true, {}, t) : copySelection(true, {}, t); });
     }
     transfer(tr("Copy To…"), m_copyTo, [this](FolderTab *t) { copySelectionTo(false, t); });
     transfer(tr("Move To…"), m_moveTo, [this](FolderTab *t) { copySelectionTo(true, t); });

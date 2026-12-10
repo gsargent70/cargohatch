@@ -103,6 +103,7 @@
 #include "filefilter.h"
 #include "filtereditor.h"
 #include "filterdialogs.h"
+#include <QListWidget>
 #include "filesortproxy.h"
 #include "viewformat.h"
 #include "foldertab.h"
@@ -11925,6 +11926,165 @@ private slots:
         again.accept();
         QTRY_VERIFY(again.findChild<QLabel *>("filterError")->text().contains("Nothing"));
         QCOMPARE(again.result(), 0);
+    }
+
+    // --- Filtered copies, moves and deletes (FILT-07, COPY-12, DEL-07) ----
+
+    void filteredFilesArePickedFirst()
+    {
+        using W = FileFilter::What;
+        using O = FileFilter::Op;
+        QTemporaryDir dir;
+        const QString d = dir.path() + "/from", to = dir.path() + "/to";
+        for (const char *f : {"one/deep", "two", "node_modules/x", "photos.jpg", "bare"})
+            QDir(d).mkpath(f);
+        QDir().mkpath(to);
+        write(d + "/one/a.jpg", "1");
+        write(d + "/one/deep/a.jpg", "22");
+        write(d + "/two/A.JPG", "333");
+        write(d + "/two/a (2).jpg", "4444");
+        write(d + "/two/notes.txt", "x");
+        write(d + "/node_modules/x/skip.jpg", "x");
+        write(d + "/photos.jpg/inside.txt", "x");
+        QVERIFY(QFile::link(d + "/two", d + "/one/link.jpg"));
+        const FileFilter jpg = group(O::All, {rule(W::Name, O::Wildcards, "*.jpg")});
+        const FileFilter::Matcher matcher(jpg);
+        FilterScan::Options options;
+        options.exclude = "node_modules; .git";
+        const auto found = [&](const FilterScan &scan) {
+            QStringList list;
+            for (const FilterScan::File &f : scan.files)
+                list << f.path.mid(d.size() + 1) + '>' + f.folder + '>' + f.newName;
+            list.sort();
+            return list;
+        };
+        // Folders that match aren't picked, nor links followed.
+        QCOMPARE(found(FilterScan::of({d + "/one", d + "/two", d + "/node_modules", d + "/photos.jpg"}, matcher, options)),
+                 QStringList({"one/a.jpg>one>", "one/deep/a.jpg>one/deep>", "one/link.jpg>one>", "two/A.JPG>two>",
+                              "two/a (2).jpg>two>"}));
+        options.subfolders = false;
+        QCOMPARE(found(FilterScan::of({d + "/one", d + "/two/A.JPG"}, matcher, options)), QStringList({"two/A.JPG>>"}));
+        // All into one folder: no two names alike, however they're made.
+        options.subfolders = options.flatten = true;
+        const FilterScan flat = FilterScan::of({d + "/one", d + "/two"}, matcher, options);
+        QCOMPARE(flat.files.size(), 5);
+        QCOMPARE(flat.bytes, 10);
+        QSet<QString> names;
+        for (const FilterScan::File &f : flat.files)
+            names.insert((f.newName.isEmpty() ? QFileInfo(f.path).fileName() : f.newName).toLower());
+        QCOMPARE(names, QSet<QString>({"a.jpg", "a (2).jpg", "a (3).jpg", "a (4).jpg", "link.jpg"}));
+        // The same file twice is one.
+        QCOMPARE(FilterScan::of({d + "/one", d + "/one/a.jpg"}, matcher, options).files.size(), 3);
+
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        MainWindow w(d, &settings);
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 5);
+        // Runs the window: looks, checks what it says, then goes ahead.
+        QString said, button;
+        QStringList listed;
+        const auto act = [&](const std::function<OperationRunner *()> &start, const FileFilter &filter,
+                             const FilterScan::Options &with) {
+            QTimer::singleShot(0, &w, [&] {
+                auto *dialog = w.findChild<FilteredFilesDialog *>();
+                QVERIFY(dialog);
+                dialog->editor()->setFilter(filter);
+                dialog->setOptions(with);
+                dialog->accept();
+                QVERIFY(QTest::qWaitFor([&] { return !dialog->isWorking() && dialog->hasLooked(); }));
+                auto *ok = dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+                // Changing anything means looking again.
+                dialog->editor()->setFilter(filter);
+                QVERIFY(!dialog->hasLooked());
+                dialog->accept();
+                QVERIFY(QTest::qWaitFor([&] { return !dialog->isWorking() && dialog->hasLooked(); }));
+                said = dialog->findChild<QLabel *>("filterError")->text();
+                button = ok->text();
+                listed.clear();
+                auto *list = dialog->findChild<QListWidget *>("filterFound");
+                for (int i = 0; i < list->count(); ++i)
+                    listed << list->item(i)->text();
+                listed.sort();
+                dialog->accept();
+            });
+            OperationRunner *runner = start();
+            if (!runner)
+                return false;
+            QSignalSpy done(runner, &OperationRunner::finished);
+            return done.wait(5000);
+        };
+
+        // Copied with their folders; what isn't picked makes none.
+        tab->selectNames({"one", "two", "node_modules", "bare"});
+        options.flatten = false;
+        QVERIFY(act([&] { return w.copyFiltered(false, to); }, jpg, options));
+        QCOMPARE(button.remove('&'), QString("Copy 5 Files"));
+        QVERIFY(said.contains("5 files"));
+        QVERIFY(listed.contains("one/deep/a.jpg"));
+        QCOMPARE(read(to + "/one/deep/a.jpg"), QByteArray("22"));
+        QCOMPARE(read(to + "/two/a (2).jpg"), QByteArray("4444"));
+        QVERIFY(QFileInfo(to + "/one/link.jpg").isSymLink());
+        QCOMPARE(QDir(to).entryList(QDir::AllEntries | QDir::NoDotAndDotDot), QStringList({"one", "two"}));
+        QVERIFY(!QFileInfo::exists(to + "/two/notes.txt"));
+        QVERIFY(QFileInfo::exists(d + "/one/a.jpg"));
+        // It can be undone, folders and all.
+        w.undo();
+        QTRY_VERIFY(QDir(to).isEmpty());
+        QVERIFY(QFileInfo::exists(d + "/one/a.jpg"));
+
+        // Moved into one folder, every one of them still there, even with
+        // everything set to be replaced without asking.
+        TabOptions replace = w.tabOptions();
+        replace.whenExists = WhenExistsNames::id(WhenExists::Replace);
+        w.setTabOptions(replace);
+        options.flatten = true;
+        const FileFilter files = group(O::All, {rule(W::Name, O::Wildcards, "*.jpg"), rule(W::Kind, O::Is, "link", 0, true)});
+        tab->selectNames({"one", "two"});
+        QVERIFY(act([&] { return w.copyFiltered(true, to); }, files, options));
+        QCOMPARE(button.remove('&'), QString("Move 4 Files"));
+        QSet<QByteArray> texts;
+        for (const QString &name : QDir(to).entryList(QDir::Files))
+            texts.insert(read(to + '/' + name));
+        QCOMPARE(texts, QSet<QByteArray>({"1", "22", "333", "4444"}));
+        QVERIFY(!QFileInfo::exists(d + "/one/a.jpg"));
+        QVERIFY(QFileInfo::exists(d + "/two/notes.txt"));
+        w.undo();
+        QTRY_VERIFY(QFileInfo::exists(d + "/one/a.jpg") && QDir(to).entryList(QDir::Files).isEmpty());
+        QCOMPARE(read(d + "/two/A.JPG"), QByteArray("333"));
+
+        // Deleted: the files and not their folders. With nothing selected,
+        // from everything here.
+        tab->selectNone();
+        options = {};
+        options.exclude = "node_modules";
+        QVERIFY(act([&] { return w.deleteFiltered(true); }, group(O::All, {rule(W::Name, O::Wildcards, "*.txt")}), options));
+        QCOMPARE(button.remove('&'), QString("Delete 2 Files Permanently"));
+        QVERIFY(!QFileInfo::exists(d + "/two/notes.txt"));
+        QVERIFY(!QFileInfo::exists(d + "/photos.jpg/inside.txt"));
+        QVERIFY(QFileInfo(d + "/photos.jpg").isDir());
+        QVERIFY(QFileInfo::exists(d + "/two/A.JPG"));
+
+        // Switched on for every copy and delete, F5 asks for the filter.
+        QVERIFY(!w.filtersCopies() && !w.filtersDeletes());
+        w.setFiltersDeletes(true);
+        tab->selectNames({"two"});
+        bool asked = false;
+        QTimer::singleShot(0, &w, [&] {
+            auto *dialog = w.findChild<FilteredFilesDialog *>();
+            asked = dialog;
+            // It starts with the filter used last.
+            if (dialog) {
+                QCOMPARE(dialog->filter().rules.first().text, QString("*.txt"));
+                QCOMPARE(dialog->options().exclude, QString("node_modules"));
+                dialog->reject();
+            }
+        });
+        for (QAction *a : w.findChildren<QAction *>())
+            if (a->shortcut() == QKeySequence(Qt::Key_Delete))
+                a->trigger();
+        QVERIFY(asked);
+        QVERIFY(QFileInfo::exists(d + "/two/A.JPG"));
     }
 
     // --- Filters (FILT-06, FIND-02) ----------------------------------------

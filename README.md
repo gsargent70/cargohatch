@@ -102,6 +102,9 @@ on a real desktop, and settings carry forward from one version to the next.
 **Selecting and finding**
 - Type in the list to jump to a name; every match is highlighted and marked
   on the scroll bar.
+- Filters built from rules (name, size, date, type, contents, in any
+  combination) pick what to select, find, copy, move or delete, and show you
+  the files first.
 - The filter bar (Ctrl+F) shows only the names that match, by part of a name,
   wildcards or a regular expression.
 - Select by pattern (Ctrl+S), invert the selection, or get back the selection
@@ -248,10 +251,12 @@ CargoHatch is written in C++17 with Qt 6 Widgets and built with qmake.
 | Delete, Shift+Delete | Move to the trash, delete for good |
 | Ctrl+A, Esc | Select all, select none |
 | Ctrl+S | Select by pattern |
+| Ctrl+Alt+S | Select by a filter |
 | Typing in the list | Find a name; F3 and Shift+F3 for the next and previous match |
 | Ctrl+F | Filter bar |
 | Ctrl+Shift+F | Find files |
 | Ctrl+H | Show hidden files |
+| Ctrl+Shift+H | Show everything in this tab, filters or not |
 | Ctrl+1 … Ctrl+7 | View modes |
 | Ctrl+T, Ctrl+W | New tab, close tab |
 | Ctrl+Shift+T | Reopen the last closed tab |

@@ -82,6 +82,7 @@ protected:
     void setMessage(const QString &message);
     // While it works, only Cancel does anything.
     void setWorking(bool working);
+    QPushButton *okButton() const { return m_ok; }
 
 private:
     void validate();

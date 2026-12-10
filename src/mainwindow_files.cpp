@@ -58,6 +58,7 @@
 #include "fileclipboard.h"
 #include "fileops.h"
 #include "filesortproxy.h"
+#include "filterdialogs.h"
 #include "folderpicker.h"
 #include "operationrunner.h"
 #include "propertiesdialog.h"
@@ -272,7 +273,121 @@ void MainWindow::copySelectionTo(bool move, FolderTab *from) {
     dialog.setPrompt(move ? tr("Move %1 to:").arg(what) : tr("Copy %1 to:").arg(what), move ? tr("Move") : tr("Copy"));
     dialog.setCompletionOptions(m_options.completionOptions());
     if (dialog.exec() == QDialog::Accepted)
-        copySelection(move, dialog.folder(), from);
+        m_filterCopies ? copyFiltered(move, dialog.folder(), from) : copySelection(move, dialog.folder(), from);
+}
+
+void MainWindow::setFiltersCopies(bool on) {
+    m_filterCopies = on;
+    m_filterCopiesAction->setChecked(on);
+}
+
+void MainWindow::setFiltersDeletes(bool on) {
+    m_filterDeletes = on;
+    m_filterDeletesAction->setChecked(on);
+}
+
+namespace {
+
+// What a filtered operation looks through: the selection, or everything in
+// the folder if nothing is selected, hidden files too, as they're part of it.
+QStringList filteredItems(FolderTab *tab) {
+    QStringList paths = tab->selectedPaths();
+    if (paths.isEmpty())
+        for (int row = 0; row < tab->model()->rowCount(); ++row)
+            if (!tab->model()->entry(row).isParent)
+                paths << tab->model()->filePath(row);
+    return paths;
+}
+
+} // namespace
+
+OperationRunner *MainWindow::copyFiltered(bool move, const QString &folder, FolderTab *from) {
+    FolderTab *source = from ? from : sourceTab();
+    if (source->isInArchive()) {
+        activeTab()->showError(tr("Filters can't copy straight out of an archive. Copy the items out first."));
+        return nullptr;
+    }
+    if (move && source->refuseIfReadOnly())
+        return nullptr;
+    const bool fromCollection = Collections::isInside(source->currentPath());
+    const QStringList items = Collections::resolve(filteredItems(source));
+    if (items.isEmpty()) {
+        activeTab()->showError(tr("There's nothing here to copy or move."));
+        return nullptr;
+    }
+    QString target = folder;
+    if (target.isEmpty()) {
+        FolderTab *destination = from ? partnerTab() : destinationTab();
+        if (destination) {
+            if (destination->refusesChanges()) {
+                activeTab()->showError(destination->isInArchive() ? destination->whyRefused()
+                                                                  : tr("The other side is read-only."));
+                return nullptr;
+            }
+            target = destination->currentPath();
+        } else {
+            ChooseFolderDialog dialog(move ? tr("Move Filtered") : tr("Copy Filtered"), source->currentPath(),
+                                      source->currentPath(), folderPicker(), this);
+            dialog.setPrompt(move ? tr("Move the files that pass the filter to:")
+                                  : tr("Copy the files that pass the filter to:"),
+                             tr("Next"));
+            dialog.setCompletionOptions(m_options.completionOptions());
+            if (dialog.exec() != QDialog::Accepted)
+                return nullptr;
+            target = dialog.folder();
+        }
+    }
+    if (Archives::isInside(target) || Collections::isInside(target)) {
+        activeTab()->showError(tr("Filters can only copy and move to a folder on the disk."));
+        return nullptr;
+    }
+    FilteredFilesDialog dialog(move ? FilteredFilesDialog::For::Move : FilteredFilesDialog::For::Copy, items,
+                               QDir::cleanPath(target), m_settings, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return nullptr;
+    QStringList sources, targets, names;
+    for (const FilterScan::File &file : dialog.scan().files) {
+        sources << file.path;
+        targets << (file.folder.isEmpty() ? target : target + '/' + file.folder);
+        names << file.newName;
+    }
+    auto *operation =
+        new FileOperation(move ? FileOperation::Kind::Move : FileOperation::Kind::Copy, sources, target);
+    operation->setTargets(targets);
+    operation->setTargetNames(names);
+    OperationRunner *runner = startOperation(operation, source);
+    if (move && fromCollection) {
+        const QString collection = source->currentPath();
+        connect(runner, &OperationRunner::finished, this, [collection] { Collections::prune(collection); });
+    }
+    return runner;
+}
+
+OperationRunner *MainWindow::deleteFiltered(bool reverse) {
+    FolderTab *tab = activeTab();
+    if (tab->refuseIfReadOnly())
+        return nullptr;
+    if (tab->isInArchive() || Collections::isInside(tab->currentPath())) {
+        tab->showError(tr("Filters can only delete from a folder on the disk."));
+        return nullptr;
+    }
+    const QStringList items = filteredItems(tab);
+    if (items.isEmpty()) {
+        tab->showError(tr("There's nothing here to delete."));
+        return nullptr;
+    }
+    const bool permanently = m_options.useTrash == reverse;
+    FilteredFilesDialog dialog(permanently ? FilteredFilesDialog::For::Delete : FilteredFilesDialog::For::Trash, items,
+                               {}, m_settings, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return nullptr;
+    QStringList paths;
+    for (const FilterScan::File &file : dialog.scan().files)
+        paths << file.path;
+    // The window has listed and counted them, so it isn't asked again.
+    return startOperation(new FileOperation(permanently ? FileOperation::Kind::Delete : FileOperation::Kind::Trash,
+                                            paths),
+                          tab);
 }
 
 OperationRunner *MainWindow::duplicateSelection() {

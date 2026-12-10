@@ -169,10 +169,13 @@ public:
     // free name, instead of being an error. For pasting (CLIP-01).
     void setCopyOntoItself(bool copy) { m_copyOntoItself = copy; }
     void setLinkType(LinkType type) { m_linkType = type; }
-    // FIND-09: for a copy, the folder each source goes into, in the order
-    // of the sources, instead of the one destination.
+    // FIND-09, COPY-12: for a copy or a move, the folder each source goes
+    // into, in the order of the sources, instead of the one destination.
+    // Folders that aren't there are made.
     void setTargets(const QStringList &folders) { m_targets = folders; }
     QStringList targets() const { return m_targets; }
+    // COPY-12: with targets, the name each source gets; empty for its own.
+    void setTargetNames(const QStringList &names) { m_targetNames = names; }
     // Extracting, each archive's items go into a new folder named after
     // it, unless they are a single folder already.
     void setExtractToOwnFolders(bool own) { m_ownFolders = own; }
@@ -301,7 +304,8 @@ private:
     // False once the archive can't go on: cancelled, or it can't be written.
     // A folder's contents too, unless `recurse` is false.
     bool addToArchive(Archives::Writer &writer, const QString &path, const QString &inner, bool recurse = true);
-    void transfer(const QString &source, const QString &folder, bool topLevel);
+    // `as` is the name it gets there, if not its own.
+    void transfer(const QString &source, const QString &folder, bool topLevel, const QString &as = {});
     bool copyFile(const QString &source, const QString &target, bool append);
     bool copyLink(const QString &source, const QString &target);
     // Links never replace anything: a taken name gets a number.
@@ -333,6 +337,7 @@ private:
     template <typename Step> bool attempt(Step step);
     bool askRetry(const QString &message);
     QStringList m_targets;
+    QStringList m_targetNames;
     QString m_destination;
     WhenExists m_policy = WhenExists::Ask;
     bool m_policyForAll = false;

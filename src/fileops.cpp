@@ -300,14 +300,26 @@ void FileOperation::run() {
     emit progress(0, m_total, 0, 0, {});
 
     // Each source's own folder (FIND-09), or the one destination.
-    const bool targeted = !m_targets.isEmpty() && m_kind == Kind::Copy;
+    const bool targeted = !m_targets.isEmpty() && (m_kind == Kind::Copy || m_kind == Kind::Move);
     QStringList folders = targeted ? m_targets : QStringList{QDir::cleanPath(m_destination)};
     if (!m_duplicate) {
         folders.removeDuplicates();
         for (QString &folder : folders) {
             folder = QDir::cleanPath(folder);
             const Stat d = statOf(folder);
-            if (!d.ok && !QDir().mkpath(folder)) {
+            // The topmost folder that's new stands for all of it when a
+            // copy is undone, as for a folder copied whole. (A move puts
+            // its files back, and leaves the empty folders.)
+            QStringList fresh;
+            if (targeted && m_kind == Kind::Copy)
+                for (QString at = folder; !statOf(at).ok && at.size() > 1; at = QFileInfo(at).path())
+                    fresh << at;
+            if (!d.ok && QDir().mkpath(folder)) {
+                if (!fresh.isEmpty() && !m_newFolders.contains(QFileInfo(fresh.last()).path()))
+                    m_steps << LoggedStep::created(fresh.last());
+                for (const QString &made : std::as_const(fresh))
+                    m_newFolders.insert(made);
+            } else if (!d.ok) {
                 fail(tr("Couldn't create the folder %1.").arg(folder));
                 if (!targeted)
                     return;
@@ -332,7 +344,7 @@ void FileOperation::run() {
         if (targeted) {
             const QString folder = QDir::cleanPath(m_targets.value(i));
             if (QFileInfo(folder).isDir())
-                transfer(clean, folder, true);
+                transfer(clean, folder, true, m_targetNames.value(i));
             continue;
         }
         transfer(clean, m_duplicate ? QFileInfo(clean).path() : destination, true);
@@ -497,7 +509,7 @@ bool FileOperation::resolve(const Incoming &in, QString *target, bool *append) {
     return false;
 }
 
-void FileOperation::transfer(const QString &source, const QString &folder, bool topLevel) {
+void FileOperation::transfer(const QString &source, const QString &folder, bool topLevel, const QString &as) {
     if (!waitWhilePaused())
         return;
     const Stat s = statOf(source);
@@ -507,7 +519,7 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         return;
     }
     const qint64 size = s.isFile() ? s.st.st_size : 0;
-    QString target = folder + '/' + name;
+    QString target = folder + '/' + (as.isEmpty() ? name : as);
     if (m_duplicate && topLevel)
         target = folder + '/' + freeName(folder, name);
 

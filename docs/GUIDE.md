@@ -1336,7 +1336,8 @@ last search is filled in each time the panel opens.
 
 ### Filters
 
-A filter is a list of rules about files, used by Find's **Rules…**. Each
+A filter is a list of rules about files, used by Find's **Rules…**, **Select
+by Filter…** and the [filtered copies and deletes](#only-some-of-the-files). Each
 line is one rule: choose what it looks at, how to compare, and with what.
 
 - **Name**: wildcards that match the whole name (`*.jpg;*.png`), text
@@ -1456,6 +1457,30 @@ so anything left shows.
   the same file, on the same drive). **Symbolic Links To…** asks where.
   **Edit → Paste as Link** does the same with what's on the clipboard.
 
+### Only some of the files
+
+**Edit → Filtered → Copy Filtered…** and **Move Filtered…** take just the
+files that pass a [filter](#filters) out of the selected items and the
+folders among them, or out of the whole folder if nothing is selected. They
+go to the other side, or with no other side, to a folder you choose.
+
+- **Look inside folders** goes into the folders, all the way down; without
+  it only the selected files are looked at. **Skip folders called** names
+  folders to pass by, such as `node_modules; .git`.
+- The files keep the folders they're in, which are made again at the other
+  end; folders with nothing to copy aren't. **Put all the files in one
+  folder, without their own folders** leaves the folders out, and numbers
+  files with the same name ("photo (2).jpg"), so none is lost.
+
+**Find the Files** lists what the filter picks, and how much it comes to.
+Nothing is copied until you then press **Copy … Files**, and changing a rule
+means looking again. A folder is never picked itself, only the files in it,
+and a link is copied as a link.
+
+**Edit → Filtered → Always Filter Copies and Moves** asks for the filter
+every time you use F5, F6, **Copy To** or **Move To** in this window, until
+you turn it off or close the window. Pasting and dragging aren't filtered.
+
 ### When a name is taken
 
 When an item with the same name is already there, CargoHatch asks, showing
@@ -1564,6 +1589,13 @@ Same Drive, Copy Between Drives**, which is the usual way, or always
   where they can be put back from.
 - **File → Delete Permanently** (Shift+Delete) deletes them for good, after
   asking.
+
+- **Edit → Filtered → Delete Filtered…** deletes just the files that pass a
+  [filter](#filters), from the selected items and the folders among them, or
+  from the whole folder if nothing is selected. It lists them first, as
+  [Copy Filtered](#only-some-of-the-files) does, and the folders themselves
+  stay. They go wherever Delete sends things. **Always Filter Deletes** asks
+  for the filter every time you press Delete in this window.
 
 **Go → Trash…** shows what's in the trash, the newest first: each item's
 name, the folder it came from and when it was deleted. It's the desktop's

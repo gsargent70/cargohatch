@@ -177,8 +177,8 @@ void MainWindow::createActions() {
                           [this] { showProperties(); });
     m_checksums = action(m_fileMenu, {}, [this] { showChecksums(); });
     m_fileMenu->addSeparator();
-    m_trash = action(m_fileMenu, {QKeySequence(Qt::Key_Delete)}, [this] { deleteSelection(false); });
-    m_deleteForever = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_Delete)}, [this] { deleteSelection(true); });
+    m_trash = action(m_fileMenu, {QKeySequence(Qt::Key_Delete)}, [this] { m_filterDeletes ? deleteFiltered(false) : deleteSelection(false); });
+    m_deleteForever = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_Delete)}, [this] { m_filterDeletes ? deleteFiltered(true) : deleteSelection(true); });
     m_emptyTrash = action(m_fileMenu, {}, [this] { showTrash(true); });
     m_fileMenu->addSeparator();
     m_newWindow = action(m_fileMenu, {QKeySequence(Qt::CTRL | Qt::Key_N)}, [this] {
@@ -227,10 +227,19 @@ void MainWindow::createActions() {
     m_copyNamesMenu->addSeparator();
     choice(m_copyNamesMenu, &TabOptions::copyNamesOneLine, QT_TR_NOOP("On One Line"));
     m_editMenu->addSeparator();
-    m_copyToOther = action(m_editMenu, {QKeySequence(Qt::Key_F5)}, [this] { copySelection(false); });
-    m_moveToOther = action(m_editMenu, {QKeySequence(Qt::Key_F6)}, [this] { copySelection(true); });
+    m_copyToOther = action(m_editMenu, {QKeySequence(Qt::Key_F5)}, [this] { m_filterCopies ? copyFiltered(false) : copySelection(false); });
+    m_moveToOther = action(m_editMenu, {QKeySequence(Qt::Key_F6)}, [this] { m_filterCopies ? copyFiltered(true) : copySelection(true); });
     m_copyTo = action(m_editMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F5)}, [this] { copySelectionTo(false); });
     m_moveTo = action(m_editMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F6)}, [this] { copySelectionTo(true); });
+    m_filteredMenu = m_editMenu->addMenu(QString());
+    m_copyFiltered = action(m_filteredMenu, {}, [this] { copyFiltered(false); });
+    m_moveFiltered = action(m_filteredMenu, {}, [this] { copyFiltered(true); });
+    m_deleteFiltered = action(m_filteredMenu, {}, [this] { deleteFiltered(false); });
+    m_filteredMenu->addSeparator();
+    m_filterCopiesAction = action(m_filteredMenu, {}, [this] { setFiltersCopies(!m_filterCopies); });
+    m_filterDeletesAction = action(m_filteredMenu, {}, [this] { setFiltersDeletes(!m_filterDeletes); });
+    for (QAction *a : {m_filterCopiesAction, m_filterDeletesAction})
+        a->setCheckable(true);
     // COPY-11.
     m_makeLinkMenu = m_editMenu->addMenu(QString());
     m_linkSymbolic = action(m_makeLinkMenu, {}, [this] { linkSelection(FileOperation::LinkType::Symbolic); });
@@ -748,6 +757,12 @@ void MainWindow::retranslate() {
     m_linkRelative->setText(tr("Relative Symbolic Links on the Other Side"));
     m_linkHard->setText(tr("Hard Links on the Other Side"));
     m_linkTo->setText(tr("Symbolic Links To…"));
+    m_filteredMenu->setTitle(tr("Filtered"));
+    m_copyFiltered->setText(tr("Copy Filtered…"));
+    m_moveFiltered->setText(tr("Move Filtered…"));
+    m_deleteFiltered->setText(tr("Delete Filtered…"));
+    m_filterCopiesAction->setText(tr("Always Filter Copies and Moves"));
+    m_filterDeletesAction->setText(tr("Always Filter Deletes"));
     m_copyNamesMenu->setTitle(tr("Copy Names"));
     for (int i = 0; i < m_copyNameActions.size(); ++i)
         m_copyNameActions.at(i)->setText(NameFormat::title(NameFormat::Style(i)));

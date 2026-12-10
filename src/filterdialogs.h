@@ -3,6 +3,7 @@
 #include "filtereditor.h"
 
 #include "filemodel.h"
+#include "filterscan.h"
 
 #include <QFutureWatcher>
 
@@ -10,6 +11,9 @@
 #include <memory>
 
 class QButtonGroup;
+class QCheckBox;
+class QLineEdit;
+class QListWidget;
 
 // A filter window whose OK does the matching first, on another thread, as
 // rules about contents read the files. The window stays while it looks;
@@ -82,4 +86,45 @@ private:
     QSettings *m_settings;
     QButtonGroup *m_actions;
     std::shared_ptr<QStringList> m_matched = std::make_shared<QStringList>();
+};
+
+// FILT-07, COPY-12, DEL-07: a filter for a copy, a move or a delete. OK
+// looks first, and lists the files; only then does it say how many it will
+// act on, and do it. Any change to the rules means looking again.
+class FilteredFilesDialog : public FilterWorkDialog {
+    Q_OBJECT
+
+public:
+    enum class For { Copy, Move, Trash, Delete };
+
+    // `items` are paths on the disk; `where` is the folder a copy or move
+    // goes to.
+    FilteredFilesDialog(For what, const QStringList &items, const QString &where, QSettings *settings,
+                        QWidget *parent = nullptr);
+
+    FilterScan::Options options() const;
+    void setOptions(const FilterScan::Options &options);
+    // Whether it has looked, and nothing has changed since.
+    bool hasLooked() const { return m_looked; }
+    const FilterScan &scan() const { return *m_scan; }
+    void accept() override;
+
+protected:
+    Work work(const FileFilter::Matcher &matcher) override;
+    bool finish() override;
+
+private:
+    // What's remembered goes under "copyFilter" or "deleteFilter".
+    QString key(const char *name) const;
+    bool isCopy() const { return m_for == For::Copy || m_for == For::Move; }
+    void startAgain();
+
+    For m_for;
+    QStringList m_items;
+    QSettings *m_settings;
+    QCheckBox *m_subfolders, *m_flatten;
+    QLineEdit *m_exclude;
+    QListWidget *m_list;
+    bool m_looked = false;
+    std::shared_ptr<FilterScan> m_scan = std::make_shared<FilterScan>();
 };
