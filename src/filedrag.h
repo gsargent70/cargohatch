@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QStyleOptionViewItem>
 #include <QObject>
 #include <QPointer>
 #include <QRect>
@@ -88,6 +89,12 @@ template <class View>
 class FileDragView : public View {
 public:
     FileDragView(std::function<void()> start, QWidget *parent) : View(parent), m_start(std::move(start)) {}
+    // What its items are drawn with, for working out where their parts are.
+    QStyleOptionViewItem itemOption() const {
+        QStyleOptionViewItem option;
+        this->initViewItemOption(&option);
+        return option;
+    }
 
 protected:
     void startDrag(Qt::DropActions) override { m_start(); }

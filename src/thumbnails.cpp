@@ -15,6 +15,7 @@
 #include <QMimeDatabase>
 #include <QMutex>
 #include <QProcess>
+#include <QSet>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 
@@ -55,6 +56,13 @@ QString cacheRoot() {
     if (!s_cacheFolder.isEmpty())
         return s_cacheFolder;
     return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/thumbnails";
+}
+
+// Where CargoHatch keeps what isn't a thumbnail to other programs.
+QString ownRoot() {
+    if (!s_cacheFolder.isEmpty())
+        return s_cacheFolder + "/cargohatch";
+    return QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/cargohatch";
 }
 
 int bucketFor(int size) {
@@ -357,12 +365,31 @@ QImage Thumbnails::thumbnail(const QString &path, const QString &mimeName, int s
     return fitted(image, size);
 }
 
+QImage Thumbnails::ownCached(const QString &path, const QString &kind) {
+    const qint64 mtime = QFileInfo(path).lastModified().toSecsSinceEpoch();
+    return fromCache(ownRoot() + '/' + kind + '/' + cacheName(path), uriOf(path), mtime);
+}
+
+void Thumbnails::keepOwn(const QString &path, const QString &kind, const QImage &image) {
+    if (!s_saving)
+        return;
+    const QFileInfo info(path);
+    store(image, ownRoot() + '/' + kind + '/' + cacheName(path), uriOf(path), info.lastModified().toSecsSinceEpoch(),
+          info.size(), QStringLiteral("image/png"));
+}
+
 qint64 Thumbnails::cacheSize() {
     qint64 total = 0;
-    QDirIterator it(cacheRoot(), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
-    while (it.hasNext()) {
-        it.next();
-        total += it.fileInfo().size();
+    QSet<QString> seen;
+    for (const QString &root : {cacheRoot(), ownRoot() + "/waveforms"}) {
+        QDirIterator it(root, QDir::Files | QDir::Hidden, QDirIterator::Subdirectories);
+        while (it.hasNext()) {
+            const QString file = it.next();
+            // In a test one is inside the other.
+            if (!seen.contains(file))
+                total += it.fileInfo().size();
+            seen.insert(file);
+        }
     }
     return total;
 }
@@ -374,6 +401,9 @@ bool Thumbnails::clearCache(QString *error) {
         if (dir.exists() && !dir.removeRecursively())
             ok = false;
     }
+    QDir own(ownRoot() + "/waveforms");
+    if (own.exists() && !own.removeRecursively())
+        ok = false;
     if (!ok && error)
         *error = QCoreApplication::translate("Thumbnails", "Some thumbnails couldn't be deleted.");
     return ok;

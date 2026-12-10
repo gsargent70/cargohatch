@@ -36,6 +36,18 @@ public:
     // SEL-14: underlines the name under the pointer.
     void setHoverUnderline(bool on) { m_hoverUnderline = on; }
 
+    // For Details and Power: the columns' colours and the like (VIEW-03), and
+    // how far the bar behind a cell reaches, from 0 to 1, or less for none
+    // (VIEW-04).
+    void setDetailed(std::function<double(const QModelIndex &)> graph) {
+        m_detailed = true;
+        m_graph = std::move(graph);
+    }
+    // VIEW-07: where the box to tick is, for an item drawn with `option`;
+    // empty when there are none.
+    virtual QRect tickRect(const QStyleOptionViewItem &option, const QModelIndex &index) const;
+    static bool hasTick(const QModelIndex &index);
+
     // Items are no wider than this, so a long name is cut short rather than
     // running into the next one; 0 for no limit.
     void setMaximumWidth(int width) { m_maximumWidth = width; }
@@ -75,6 +87,8 @@ private:
     Selection m_selection = Selection::Stem;
     std::shared_ptr<const FindMatcher> m_matcher;
     bool m_hoverUnderline = false;
+    bool m_detailed = false;
+    std::function<double(const QModelIndex &)> m_graph;
     int m_maximumWidth = 0;
     std::function<bool(const QModelIndex &, const QString &)> m_renamer;
     mutable int m_nextStart = -1;

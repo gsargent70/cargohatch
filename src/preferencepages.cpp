@@ -78,6 +78,24 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
             text, [items] { return items; }, [this, field] { return QVariant(m_options.*field); },
             [change, field](const QVariant &v) { change([&](TabOptions &o) { o.*field = v.toString(); }); }, tip);
     };
+    // How the lists look.
+    auto lookFlag = [this, d, change](const QString &text, bool ListLook::*field, const QString &tip = {}) {
+        d->addCheck(
+            text, [this, field] { return m_options.look.*field; },
+            [change, field](bool on) { change([&](TabOptions &o) { o.look.*field = on; }); }, tip);
+    };
+    // A drop-down list for one of its choices.
+    auto lookPick = [this, d, change](const QString &text, auto field, PreferencesDialog::Items items,
+                                      const QString &tip = {}) {
+        d->addChoice(
+            text, [items] { return items; }, [this, field] { return QVariant(int(m_options.look.*field)); },
+            [change, field](const QVariant &v) {
+                change([&](TabOptions &o) {
+                    o.look.*field = std::decay_t<decltype(o.look.*field)>(v.toInt());
+                });
+            },
+            tip);
+    };
     auto noAmpersand = [](QString text) { return text.remove('&'); };
 
     // Files: copying, moving, dropping.
@@ -145,6 +163,14 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Keep folders in name order"), &TabOptions::foldersAlphabetical,
          tr("Whatever the files are sorted by"));
     flag(tr("Put new items at the end"), &TabOptions::newAtEnd, tr("Until the list is sorted again"));
+    flag(tr("Ignore words at the start of names"), &TabOptions::sortSkipsWords,
+         tr("So The Wall sorts under W. The names themselves don't change"));
+    d->addKeywords(QT_TR_NOOP("the a an article prefix sort"));
+    d->addText(
+        tr("Words to ignore:"), [this] { return m_options.sortSkippedWords; },
+        [change](const QString &text) { change([&](TabOptions &o) { o.sortSkippedWords = text; }); },
+        tr("Separated by ;"));
+    d->enableWhen([this] { return m_options.sortSkipsWords; });
     d->addGroup(tr("Selecting and renaming"));
     flag(tr("Select the first item in a folder"), &TabOptions::selectFirst);
     const char *const renameParts[] = {QT_TR_NOOP("The name without extension selected"),
@@ -155,7 +181,102 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         renames.append({tr(renameParts[i]), TabOptions::renameSelectId(RenameDelegate::Selection(i))});
     pick(tr("Renaming starts with:"), &TabOptions::renameSelect, renames);
 
-    d->addGroup(tr("Thumbnails"));
+    d->addPage(tr("List appearance"));
+    d->addGroup(tr("Columns"));
+    d->addButton(tr("Column Appearance…"), [this, d] { editColumnLooks(-1, d); },
+                 tr("Each column's heading, colour, alignment and width"));
+    d->addKeywords(QT_TR_NOOP("column colour bold italic alignment heading width"));
+    lookFlag(tr("Draw graphs behind sizes and dates"), &ListLook::graphs,
+             tr("A bar for how big each item is beside the biggest, and how new beside the newest"));
+    d->addKeywords(QT_TR_NOOP("graph bar size date"));
+    d->addGroup(tr("Rows"));
+    const PreferencesDialog::Items lines{{tr("None"), int(ListLook::Line::None)},
+                                         {tr("Solid"), int(ListLook::Line::Solid)},
+                                         {tr("Dotted"), int(ListLook::Line::Dots)},
+                                         {tr("Dashed"), int(ListLook::Line::Dashes)}};
+    lookPick(tr("Lines between rows:"), &ListLook::rowLines, lines);
+    d->addKeywords(QT_TR_NOOP("grid lines"));
+    lookPick(tr("Lines between columns:"), &ListLook::columnLines, lines);
+    d->addKeywords(QT_TR_NOOP("grid lines"));
+    d->addNumber(tr("Strength of the lines:"), 5, 100, QStringLiteral(" %"),
+                 [this] { return m_options.look.lineStrength; },
+                 [change](int v) { change([&](TabOptions &o) { o.look.lineStrength = v; }); });
+    d->enableWhen([this] {
+        return m_options.look.rowLines != ListLook::Line::None || m_options.look.columnLines != ListLook::Line::None;
+    });
+    lookFlag(tr("Shade every other row"), &ListLook::shadeRows);
+    d->addKeywords(QT_TR_NOOP("stripes alternate zebra"));
+    lookFlag(tr("Highlight the whole row in Details"), &ListLook::fullRow,
+             tr("Off, only the name is highlighted, and a click beside the names selects nothing"));
+    d->addKeywords(QT_TR_NOOP("full row select"));
+    lookFlag(tr("Boxes to tick beside names"), &ListLook::tickBoxes,
+             tr("Ticking one adds the item to the selection, without holding Ctrl"));
+    d->addKeywords(QT_TR_NOOP("checkbox tick select"));
+    d->addGroup(tr("Names"));
+    lookPick(tr("Hide extensions:"), &ListLook::hideExtensions,
+             {{tr("Never"), int(ListLook::HideExtensions::Never)},
+              {tr("Of every file"), int(ListLook::HideExtensions::All)},
+              {tr("Only these"), int(ListLook::HideExtensions::Listed)}},
+             tr("Programs always show theirs. Renaming, finding and copying use the whole name"));
+    d->addKeywords(QT_TR_NOOP("extension hide suffix"));
+    d->addText(
+        tr("Extensions to hide:"), [this] { return m_options.look.hiddenExtensions; },
+        [change](const QString &text) { change([&](TabOptions &o) { o.look.hiddenExtensions = text; }); },
+        tr("Without dots, separated by ;"));
+    d->enableWhen([this] { return m_options.look.hideExtensions == ListLook::HideExtensions::Listed; });
+    lookFlag(tr("Show names that are all capitals in small letters"), &ListLook::tameCapitals,
+             tr("HOLIDAY.JPG shows as Holiday.jpg. The file's name doesn't change"));
+    d->addKeywords(QT_TR_NOOP("uppercase capitals"));
+    lookFlag(tr("Leave out invisible text direction marks"), &ListLook::stripMarks,
+             tr("They can make a name read differently from what it is"));
+    d->addKeywords(QT_TR_NOOP("unicode right-to-left direction marks"));
+    d->addGroup(tr("Dates"));
+    lookFlag(tr("Show recent days by name"), &ListLook::friendlyDates,
+             tr("Today, Yesterday, and the day of the week for the six days before"));
+    d->addKeywords(QT_TR_NOOP("today yesterday monday friendly relative dates"));
+    lookPick(tr("Times show:"), &ListLook::seconds,
+             {{tr("Hours and minutes"), int(ListLook::Seconds::None)},
+              {tr("Seconds too"), int(ListLook::Seconds::Whole)},
+              {tr("Thousandths of a second too"), int(ListLook::Seconds::Thousandths)}});
+    d->addKeywords(QT_TR_NOOP("seconds milliseconds time"));
+    d->addGroup(tr("Details"));
+    d->addButton(tr("Details in Tiles…"), [this, d] { editDetailFields(true, d); },
+                 tr("Which lines show under the name, for each kind of file"));
+    d->addKeywords(QT_TR_NOOP("tiles lines fields"));
+    d->addButton(tr("Details in Tips…"), [this, d] { editDetailFields(false, d); },
+                 tr("What shows when the pointer rests on a name, for each kind of file"));
+    d->addKeywords(QT_TR_NOOP("tooltips hover fields"));
+    d->enableWhen([this] { return m_options.detailTips; });
+
+    d->addPage(tr("Thumbnails"));
+    d->addGroup(tr("The pictures"));
+    PreferencesDialog::Items fits;
+    for (const auto &[fit, text] : thumbnailFits())
+        fits.append({text, int(fit)});
+    lookPick(tr("Pictures in their squares:"), &ListLook::thumbFit, fits);
+    d->addKeywords(QT_TR_NOOP("thumbnail fit fill crop enlarge"));
+    lookFlag(tr("Show names"), &ListLook::thumbNames);
+    lookFlag(tr("Draw a border round each picture"), &ListLook::thumbBorders);
+    lookFlag(tr("Show the type's icon in the corner"), &ListLook::thumbBadges);
+    lookFlag(tr("Show the dimensions"), &ListLook::thumbDimensions, tr("Of pictures and videos, in pixels"));
+    lookFlag(tr("Draw film edges on videos"), &ListLook::thumbFilm);
+    d->addGroup(tr("What has one"));
+    lookPick(tr("Folders show:"), &ListLook::folderPicture,
+             {{tr("Their icon"), int(ListLook::FolderPicture::Off)},
+              {tr("One of their pictures"), int(ListLook::FolderPicture::One)},
+              {tr("Up to four of their pictures"), int(ListLook::FolderPicture::Four)}},
+             tr("Not on network drives, where looking inside every folder would be slow"));
+    d->addKeywords(QT_TR_NOOP("folder thumbnail cover"));
+    d->addText(
+        tr("Pictures that stand for their folder:"), [this] { return m_options.look.folderPictureNames; },
+        [change](const QString &text) { change([&](TabOptions &o) { o.look.folderPictureNames = text; }); },
+        tr("Names, separated by ;. * and ? stand for any characters. One of these shows alone"));
+    d->enableWhen([this] { return m_options.look.folderPicture != ListLook::FolderPicture::Off; });
+    lookFlag(tr("Text files show their first lines"), &ListLook::textThumbs);
+    lookFlag(tr("Music and sounds show their waveform"), &ListLook::waveforms,
+             tr("When they have no cover picture. In the viewer pane too"));
+    d->addKeywords(QT_TR_NOOP("audio waveform music sound"));
+    d->addGroup(tr("Keeping them"));
     flag(tr("Keep thumbnails in the shared cache"), &TabOptions::thumbnailCache,
          tr("In ~/.cache/thumbnails, where other file managers and viewers find them too, so each is made once"));
     d->addKeywords(QT_TR_NOOP("thumbnail cache pictures previews"));

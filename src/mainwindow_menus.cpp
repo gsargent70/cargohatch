@@ -91,23 +91,66 @@
 #include "jobsbar.h"
 #include "jobs.h"
 #include "thumbnails.h"
+#include "thumbdelegate.h"
 #include "collections.h"
 #include "operationlog.h"
 
 void MainWindow::fillColumnsMenu() {
     m_columnsMenu->clear();
+    activeTab()->fillColumnsMenu(m_columnsMenu);
+}
+
+const QList<QPair<ListLook::Fit, QString>> &MainWindow::thumbnailFits() {
+    static QList<QPair<ListLook::Fit, QString>> fits;
+    fits = {{ListLook::Fit::Reduce, tr("Fit, Small Ones as They Are")},
+            {ListLook::Fit::Enlarge, tr("Fit, Enlarging Small Ones")},
+            {ListLook::Fit::Pixels, tr("Fit, Enlarging with Square Pixels")},
+            {ListLook::Fit::Fill, tr("Fill, Cutting Off the Edges")}};
+    return fits;
+}
+
+void MainWindow::fillThumbnailsMenu() {
+    m_thumbnailsMenu->clear();
     FolderTab *tab = activeTab();
-    const ViewFormat format = tab->format();
-    for (int c = 0; c < Columns::count(); ++c) {
-        QAction *a = m_columnsMenu->addAction(Columns::title(Column(c)));
+    const bool showing = tab->format().mode == ViewFormat::Mode::Thumbnails;
+    const int size = tab->thumbnailSize();
+    const auto resize = [this, tab](const QString &text, int to, bool enabled) {
+        QAction *a = m_thumbnailsMenu->addAction(text);
+        a->setEnabled(enabled);
+        connect(a, &QAction::triggered, tab, [tab, to] { tab->setThumbnailSize(to); });
+    };
+    // Ctrl+wheel does it too; the sizes are this tab's own.
+    resize(tr("Bigger Thumbnails"), ThumbDelegate::bigger(size), showing && size < ThumbDelegate::sizes().last());
+    resize(tr("Smaller Thumbnails"), ThumbDelegate::smaller(size), showing && size > ThumbDelegate::sizes().first());
+    resize(tr("Normal Thumbnail Size"), ViewFormat().thumbnailSize, showing && size != ViewFormat().thumbnailSize);
+    const auto change = [this](auto edit) {
+        TabOptions options = m_options;
+        edit(options.look);
+        setTabOptions(options);
+    };
+    m_thumbnailsMenu->addSeparator();
+    const std::pair<bool ListLook::*, QString> extras[] = {
+        {&ListLook::thumbNames, tr("Names")},
+        {&ListLook::thumbBorders, tr("Borders")},
+        {&ListLook::thumbBadges, tr("Type Icons")},
+        {&ListLook::thumbDimensions, tr("Dimensions")},
+        {&ListLook::thumbFilm, tr("Film Edges on Videos")},
+    };
+    for (const auto &[field, text] : extras) {
+        QAction *a = m_thumbnailsMenu->addAction(text);
         a->setCheckable(true);
-        a->setChecked(format.hasColumn(Column(c)));
-        a->setEnabled(Column(c) != Column::Name);
-        connect(a, &QAction::triggered, this, [tab, c](bool on) { tab->setColumnVisible(Column(c), on); });
+        a->setChecked(m_options.look.*field);
+        connect(a, &QAction::triggered, this, [change, field](bool on) { change([&](ListLook &l) { l.*field = on; }); });
     }
-    m_columnsMenu->addSeparator();
-    connect(m_columnsMenu->addAction(tr("Size All Columns to Fit")), &QAction::triggered, tab,
-            &FolderTab::sizeColumnsToFit);
+    m_thumbnailsMenu->addSeparator();
+    auto *fits = new QActionGroup(m_thumbnailsMenu);
+    for (const auto &[fit, text] : thumbnailFits()) {
+        QAction *a = m_thumbnailsMenu->addAction(text);
+        a->setCheckable(true);
+        a->setChecked(m_options.look.thumbFit == fit);
+        fits->addAction(a);
+        connect(a, &QAction::triggered, this, [change, fit] { change([&](ListLook &l) { l.thumbFit = fit; }); });
+    }
 }
 
 void MainWindow::fillSortMenu() {
@@ -121,7 +164,7 @@ void MainWindow::fillSortMenu() {
         a->setChecked(format.sortColumn == Column(c));
         columns->addAction(a);
         connect(a, &QAction::triggered, this, [tab, c] {
-            tab->sortBy(Column(c), Columns::sortsDescendingFirst(Column(c)));
+            tab->sortBy(Column(c), ListLook::current().startsReversed(Column(c)));
         });
     }
     m_sortMenu->addSeparator();
@@ -151,6 +194,7 @@ void MainWindow::fillSortMenu() {
         {&TabOptions::foldersAlphabetical, tr("Keep Folders in Name Order")},
         {&TabOptions::naturalSort, tr("Sort Numbers by Value (2 before 10)")},
         {&TabOptions::wordSort, tr("Ignore Hyphens and Apostrophes")},
+        {&TabOptions::sortSkipsWords, tr("Ignore “The” and “A” at the Start")},
         {&TabOptions::extensionsSeparately, tr("Sort Names Before Extensions")},
         {&TabOptions::newAtEnd, tr("Put New Items at the End")},
     };
@@ -452,6 +496,8 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         menu->addMenu(m_modeMenu);
         menu->addMenu(m_sortMenu);
         menu->addMenu(m_columnsMenu);
+        if (tab->format().mode == ViewFormat::Mode::Thumbnails)
+            menu->addMenu(m_thumbnailsMenu);
         menu->addSeparator();
         menu->addAction(m_filterBar);
         menu->addMenu(m_typeFilterMenu);

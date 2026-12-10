@@ -7,6 +7,63 @@ FileSortProxy::FileSortProxy(FileModel *model, QObject *parent) :
     QSortFilterProxyModel(parent), m_model(model), m_matcher(m_filter) {
     setSourceModel(model);
     setDynamicSortFilter(true);
+    const auto changed = [this] { m_spans.clear(); };
+    connect(this, &QAbstractItemModel::rowsInserted, this, changed);
+    connect(this, &QAbstractItemModel::rowsRemoved, this, changed);
+    connect(this, &QAbstractItemModel::modelReset, this, changed);
+    connect(this, &QAbstractItemModel::dataChanged, this,
+            [this](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
+                // Thumbnails arriving change no sizes.
+                if (roles.isEmpty() || roles.contains(Qt::DisplayRole))
+                    m_spans.clear();
+            });
+}
+
+namespace {
+
+// What a bar behind this column's text stands for; less than 0 for nothing.
+double valueOf(const FileModel *model, const FileEntry &e, Column column) {
+    const auto date = [](const QDateTime &when) { return when.isValid() ? double(when.toMSecsSinceEpoch()) : -1.0; };
+    if (e.isParent)
+        return -1;
+    switch (column) {
+    case Column::Size: return e.isDir ? double(model->folderSize(e.name)) : double(e.size);
+    case Column::PackedSize: return e.isDir ? -1 : double(e.packedSize);
+    case Column::Modified: return date(e.modified);
+    case Column::Created: return date(e.created);
+    case Column::Accessed: return date(e.accessed);
+    case Column::Added: return date(e.added);
+    default: return -1;
+    }
+}
+
+} // namespace
+
+double FileSortProxy::share(const QModelIndex &index) const {
+    if (!index.isValid())
+        return -1;
+    const Column column = Column(index.column());
+    const double mine = valueOf(m_model, m_model->entry(mapToSource(index).row()), column);
+    if (mine < 0)
+        return -1;
+    auto it = m_spans.constFind(index.column());
+    if (it == m_spans.constEnd()) {
+        double least = -1, most = -1;
+        for (int row = 0; row < rowCount(); ++row) {
+            const double value = valueOf(m_model, m_model->entry(mapToSource(this->index(row, 0)).row()), column);
+            if (value < 0)
+                continue;
+            least = least < 0 ? value : qMin(least, value);
+            most = qMax(most, value);
+        }
+        it = m_spans.insert(index.column(), {least, most});
+    }
+    const auto [least, most] = *it;
+    // Sizes are measured from nothing; dates from the oldest here, which
+    // still gets a sliver.
+    if (column == Column::Size || column == Column::PackedSize)
+        return most > 0 ? mine / most : 0;
+    return most > least ? qMax(0.02, (mine - least) / (most - least)) : 1;
 }
 
 void FileSortProxy::setFolderOrder(ViewFormat::FolderOrder order) {

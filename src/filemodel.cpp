@@ -1,5 +1,8 @@
 #include "filemodel.h"
 #include "thumbnails.h"
+#include "listlook.h"
+#include "thumbmakers.h"
+#include "waveform.h"
 
 #include <sys/stat.h>
 
@@ -8,6 +11,7 @@
 #include <QFileIconProvider>
 #include <QFileInfo>
 #include <QFutureWatcher>
+#include <QGuiApplication>
 #include <QImageReader>
 #include <QLocale>
 #include <QMimeDatabase>
@@ -17,6 +21,7 @@
 #include <QThread>
 #include <QThreadPool>
 #include <QtConcurrent/QtConcurrentRun>
+#include <QtConcurrent/QtConcurrentTask>
 
 #include "archives.h"
 #include "fileclipboard.h"
@@ -47,7 +52,7 @@ QString permissionText(const FileEntry &entry) {
 }
 
 QString dateText(const QDateTime &date) {
-    return date.isValid() ? QLocale().toString(date, QLocale::ShortFormat) : QString();
+    return ListLook::current().dateText(date);
 }
 
 } // namespace
@@ -81,6 +86,13 @@ QThreadPool *thumbnailPool() {
     static QThreadPool *pool = [] {
         auto *p = new QThreadPool;
         p->setMaxThreadCount(qBound(2, QThread::idealThreadCount() / 2, 4));
+        // Files being read as the program ends are left, before what reads
+        // them goes.
+        qAddPostRoutine([] {
+            MediaWork::stopping = true;
+            thumbnailPool()->clear();
+            thumbnailPool()->waitForDone(2000);
+        });
         return p;
     }();
     return pool;
@@ -249,7 +261,7 @@ FileEntry FileModel::readEntry(const QFileInfo &info, const QMimeDatabase &mimes
 void FileModel::renameEntry(int row, const QString &newName) {
     if (row < 0 || row >= m_entries.size())
         return;
-    m_thumbnails.remove(m_entries.at(row).name);
+    forget(m_entries.at(row).name);
     m_rows.remove(m_entries.at(row).name);
     m_entries[row] = readEntry(QFileInfo(m_folder + '/' + newName), QMimeDatabase());
     m_entries[row].isListedHidden = hiddenNames(m_folder).contains(newName);
@@ -279,7 +291,10 @@ void FileModel::setFolder(const QString &path) {
     m_rows.clear();
     m_thumbnails.clear();
     m_thumbnailsPending.clear();
-    ++m_thumbnailGeneration;
+    m_facts.clear();
+    m_factsPending.clear();
+    m_network.reset();
+    *m_thumbnailWanted = ++m_thumbnailGeneration;
     *m_sizeCancel = true;
     m_sizeCancel = std::make_shared<std::atomic<bool>>(false);
     m_folderSizes.clear();
@@ -290,7 +305,8 @@ void FileModel::setFolder(const QString &path) {
     m_stale = false;
     QString archive;
     m_watched = Archives::split(path, &archive) ? archive : path;
-    m_noThumbnails = !archive.isEmpty() && QMimeDatabase().mimeTypeForFile(archive).name().contains("tar");
+    m_inArchive = !archive.isEmpty();
+    m_noThumbnails = m_inArchive && QMimeDatabase().mimeTypeForFile(archive).name().contains("tar");
     if (!m_watched.isEmpty())
         m_watcher.addPath(m_watched);
     if (m_inotify >= 0) {
@@ -394,7 +410,7 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
             --first;
         beginRemoveRows({}, first, row);
         for (int r = first; r <= row; ++r)
-            m_thumbnails.remove(m_entries.at(r).name);
+            forget(m_entries.at(r).name);
         m_entries.remove(first, row - first + 1);
         endRemoveRows();
         row = first - 1;
@@ -404,7 +420,7 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
     for (int row = 0; row < m_entries.size(); ++row) {
         const FileEntry &now = fresh.at(freshRows.value(m_entries.at(row).name));
         if (!m_entries.at(row).sameAs(now)) {
-            m_thumbnails.remove(now.name);
+            forget(now.name);
             m_entries[row] = now;
             emit dataChanged(index(row, 0), index(row, columnCount() - 1));
         }
@@ -577,6 +593,14 @@ const QCollatorSortKey &FileModel::key(const FileEntry &entry, int which) const 
     std::optional<QCollatorSortKey> &slot = which == 0 ? entry.nameKey : which == 1 ? entry.baseKey : entry.extensionKey;
     if (!slot) {
         QString text = which == 0 ? entry.name : which == 1 ? entry.baseName() : entry.extension();
+        if (which != 2)
+            for (const QString &word : m_sortOptions.skipWords)
+                // "The Wall" sorts under W; "Theory" and "The" stay put.
+                if (text.size() > word.size() + 1 && text.at(word.size()).isSpace() &&
+                    text.startsWith(word, Qt::CaseInsensitive)) {
+                    text = text.mid(word.size() + 1).trimmed();
+                    break;
+                }
         if (m_sortOptions.wordSort)
             text.remove('-').remove('\'').remove(QChar(0x2019));
         slot = m_collator.sortKey(text);
@@ -599,76 +623,260 @@ int FileModel::compareNames(int a, int b) const {
     return result != 0 ? result : x.name.compare(y.name);
 }
 
-void FileModel::setThumbnailSize(int size) {
-    if (size == m_thumbnailSize)
+void FileModel::setThumbnailSize(int size, double ratio) {
+    if (size == m_thumbnailSize && ratio == m_thumbnailRatio)
         return;
+    // Between two sizes the old pictures stay until the new ones are ready.
+    if (size == 0 || m_thumbnailSize == 0)
+        m_thumbnails.clear();
     m_thumbnailSize = size;
-    m_thumbnails.clear();
+    m_thumbnailRatio = ratio;
     m_thumbnailsPending.clear();
-    ++m_thumbnailGeneration; // drops thumbnails still being made at the old size
+    *m_thumbnailWanted = ++m_thumbnailGeneration; // drops thumbnails still being made at the old size
     if (!m_entries.isEmpty())
         emit dataChanged(index(0, 0), index(int(m_entries.size()) - 1, 0), {Qt::DecorationRole});
+}
+
+void FileModel::lookChanged() {
+    m_thumbnails.clear();
+    m_thumbnailsPending.clear();
+    m_makers.clear();
+    *m_thumbnailWanted = ++m_thumbnailGeneration;
+    if (!m_entries.isEmpty())
+        emit dataChanged(index(0, 0), index(int(m_entries.size()) - 1, columnCount() - 1));
+    emit headerDataChanged(Qt::Horizontal, 0, columnCount() - 1);
+}
+
+void FileModel::datesChanged() {
+    if (!m_entries.isEmpty())
+        emit dataChanged(index(0, 0), index(int(m_entries.size()) - 1, columnCount() - 1), {Qt::ToolTipRole});
+}
+
+void FileModel::forget(const QString &name) {
+    m_thumbnails.remove(name);
+    // One being made now is of the file as it was.
+    m_thumbnailsPending.remove(name);
+    m_facts.remove(name);
+    m_factsPending.remove(name);
+}
+
+bool FileModel::isOnNetwork() const {
+    if (!m_network)
+        m_network = FolderSize::isNetwork(m_folder);
+    return *m_network;
+}
+
+FileModel::Makers FileModel::makersFor(const FileEntry &e) const {
+    auto it = m_makers.constFind(e.mimeName);
+    if (it == m_makers.constEnd()) {
+        Makers makers;
+        makers.picture = Thumbnails::canMake(e.mimeName);
+        makers.text = ListLook::current().textThumbs && ThumbMakers::isText(e.mimeName);
+        makers.sound = ListLook::current().waveforms && e.mimeName.startsWith(QLatin1String("audio/"));
+        it = m_makers.insert(e.mimeName, makers);
+    }
+    Makers makers = *it;
+    makers.picture = makers.picture || ImageFormats::hasConverter(e.name);
+    return makers;
+}
+
+bool FileModel::canHaveThumbnail(const FileEntry &e) const {
+    if (m_thumbnailSize <= 0 || m_noThumbnails || e.isParent)
+        return false;
+    if (e.isDir)
+        // Looking inside every folder would be slow over a network.
+        return ListLook::current().folderPicture != ListLook::FolderPicture::Off && !m_inArchive && !isOnNetwork();
+    const Makers makers = makersFor(e);
+    return makers.picture || makers.text || (makers.sound && !m_inArchive && !isOnNetwork());
 }
 
 void FileModel::requestThumbnail(int row) const {
     const FileEntry &e = m_entries.at(row);
     if (m_thumbnailsPending.contains(e.name))
         return;
-    m_thumbnailsPending.insert(e.name);
+    const int request = ++m_requests;
+    m_thumbnailsPending.insert(e.name, request);
+    struct Result {
+        QImage image;
+        QSize drawn;
+        FileFacts facts;
+        bool stale = false;
+    };
     auto *self = const_cast<FileModel *>(this);
-    const QString path = filePath(row);
-    const QString name = e.name;
-    const QString mimeName = e.mimeName;
-    const int size = m_thumbnailSize;
+    const ListLook &look = ListLook::current();
+    // In the screen's own pixels.
+    const int side = qMin(1024, qRound(m_thumbnailSize * m_thumbnailRatio));
+    const double ratio = double(side) / m_thumbnailSize;
     const int generation = m_thumbnailGeneration;
-    const QString folder = m_folder;
-    auto *watcher = new QFutureWatcher<QImage>(self);
-    connect(watcher, &QFutureWatcherBase::finished, self, [self, watcher, name, generation, folder] {
+    const QString name = e.name;
+    auto *watcher = new QFutureWatcher<Result>(self);
+    connect(watcher, &QFutureWatcherBase::finished, self, [self, watcher, name, request, generation, side, ratio] {
         watcher->deleteLater();
-        if (generation != self->m_thumbnailGeneration || folder != self->m_folder)
+        // Not wanted any more, or of the file as it was before it changed.
+        if (generation != self->m_thumbnailGeneration || self->m_thumbnailsPending.value(name) != request)
             return;
         self->m_thumbnailsPending.remove(name);
-        const QImage image = watcher->result();
-        if (image.isNull())
+        const Result result = watcher->result();
+        if (result.stale)
             return;
-        self->m_thumbnails.insert(name, QIcon(QPixmap::fromImage(image)));
+        auto *thumb = new Thumb;
+        thumb->generation = generation;
+        if (!result.image.isNull()) {
+            QPixmap pixmap = QPixmap::fromImage(result.image);
+            pixmap.setDevicePixelRatio(ratio);
+            thumb->icon = QIcon(pixmap);
+            if (result.drawn.isValid())
+                thumb->covers = QSizeF(double(result.drawn.width()) / side, double(result.drawn.height()) / side);
+        }
+        self->m_thumbnails.insert(name, thumb, result.image.isNull() ? 1 : qMax(1, side * side * 4 / 1024));
+        if (!result.facts.isEmpty())
+            self->keepFacts(name, result.facts);
         const int at = self->rowOf(name);
         if (at >= 0)
             emit self->dataChanged(self->index(at, 0), self->index(at, 0), {Qt::DecorationRole});
     });
-    watcher->setFuture(QtConcurrent::run(thumbnailPool(), [path, mimeName, size] {
+    QImage folderIcon;
+    if (e.isDir) {
+        folderIcon = iconFor(e).pixmap(QSize(side, side), 1.0).toImage();
+        if (!folderIcon.isNull() && folderIcon.size() != QSize(side, side))
+            folderIcon = ThumbMakers::inSquare(folderIcon, side, ListLook::Fit::Enlarge);
+    }
+    auto make = [path = filePath(row), mimeName = e.mimeName, isDir = e.isDir, side, generation, folderIcon,
+                 wanted = m_thumbnailWanted, fit = look.thumbFit, folders = look.folderPicture,
+                 folderNames = look.folderPictureNames, dimensions = look.thumbDimensions,
+                 makers = e.isDir ? Makers() : makersFor(e),
+                 color = QGuiApplication::palette().color(QPalette::Accent)] {
+        Result result;
+        // Scrolled or zoomed on before its turn came.
+        if (*wanted != generation) {
+            result.stale = true;
+            return result;
+        }
+        const int asked = ThumbMakers::sideToAskFor(side, fit);
+        if (isDir) {
+            QList<QImage> pictures;
+            for (const QString &picture :
+                 ThumbMakers::folderPictures(path, folderNames, folders == ListLook::FolderPicture::One ? 1 : 4)) {
+                const QImage image = Thumbnails::thumbnail(
+                    picture, QMimeDatabase().mimeTypeForFile(picture, QMimeDatabase::MatchExtension).name(), side);
+                if (!image.isNull())
+                    pictures << image;
+            }
+            result.image = ThumbMakers::folderFront(folderIcon, pictures, side);
+            return result;
+        }
+        QImage image;
+        bool page = false;
         // VWR-08: whatever the viewer can read, camera RAW files included;
         // inside an archive, what Qt reads from memory (ARC-01).
         QString archive, inner;
-        QImage image;
         if (Archives::split(path, &archive, &inner)) {
             // Not worth running 7-Zip for every picture (ARC-11).
             if (Archives::readsThroughSevenZip(archive))
-                return image;
+                return result;
             QString error;
-            const QByteArray data = Archives::read(archive, inner, 64 << 20, &error);
-            QBuffer buffer;
-            buffer.setData(data);
-            QImageReader reader(&buffer);
-            reader.setAutoTransform(true);
-            const QSize full = reader.size();
-            if (full.isValid() && (full.width() > size || full.height() > size))
-                reader.setScaledSize(full.scaled(size, size, Qt::KeepAspectRatio));
-            image = reader.read();
+            const QByteArray data = Archives::read(archive, inner, makers.picture ? 64 << 20 : 1 << 20, &error);
+            if (makers.picture) {
+                QBuffer buffer;
+                buffer.setData(data);
+                QImageReader reader(&buffer);
+                reader.setAutoTransform(true);
+                const QSize full = reader.size();
+                if (dimensions && full.isValid())
+                    result.facts.dimensions =
+                        reader.transformation() & QImageIOHandler::TransformationRotate90 ? full.transposed() : full;
+                if (full.isValid() && (full.width() > asked || full.height() > asked))
+                    reader.setScaledSize(full.scaled(asked, asked, Qt::KeepAspectRatio));
+                image = reader.read();
+            }
+            if (image.isNull() && makers.text) {
+                image = ThumbMakers::textPage(data.left(ThumbMakers::kTextBytes), side);
+                page = true;
+            }
         } else {
             // VIEW-10: from the shared cache, or made and kept there.
-            image = Thumbnails::thumbnail(path, mimeName, size);
+            if (makers.picture)
+                image = Thumbnails::thumbnail(path, mimeName, asked);
+            if (!image.isNull() && dimensions)
+                result.facts = FileFacts::read(path, mimeName);
+            if (image.isNull() && makers.text) {
+                QFile file(path);
+                if (QFileInfo(path).isFile() && file.open(QIODevice::ReadOnly))
+                    image = ThumbMakers::textPage(file.read(ThumbMakers::kTextBytes), side);
+                page = !image.isNull();
+            }
+            if (image.isNull() && makers.sound) {
+                const QList<uchar> peaks = Waveform::peaks(path);
+                if (!peaks.isEmpty()) {
+                    image = QImage(side, side, QImage::Format_ARGB32_Premultiplied);
+                    image.fill(Qt::transparent);
+                    QPainter painter(&image);
+                    Waveform::draw(&painter, image.rect().adjusted(side / 16, side / 4, -side / 16, -side / 4), peaks,
+                                   color);
+                    painter.end();
+                    // Drawn to the square already: nothing to border.
+                    result.image = image;
+                    return result;
+                }
+            }
         }
-        if (image.isNull())
-            return image;
-        // Centred on a square, so every item's label lines up in the grid.
-        QImage square(size, size, QImage::Format_ARGB32_Premultiplied);
-        square.fill(Qt::transparent);
-        QPainter painter(&square);
-        painter.drawImage((size - image.width()) / 2, (size - image.height()) / 2, image);
-        painter.end();
-        return square;
+        // A page of text is drawn to fit; filling would cut off its first
+        // lines.
+        result.image = ThumbMakers::inSquare(image, side, page ? ListLook::Fit::Reduce : fit, &result.drawn);
+        return result;
+    };
+    // The last screenful asked for comes first: those scrolled past can
+    // wait.
+    watcher->setFuture(
+        QtConcurrent::task(std::move(make)).onThreadPool(*thumbnailPool()).withPriority(request / 50).spawn());
+}
+
+void FileModel::keepFacts(const QString &name, const FileFacts &facts) {
+    m_facts.insert(name, facts);
+    const int row = rowOf(name);
+    if (row < 0)
+        return;
+    emit dataChanged(index(row, 0), index(row, 0), {Qt::DecorationRole});
+    emit factsRead(row);
+}
+
+const FileFacts *FileModel::facts(int row) const {
+    const FileEntry &e = m_entries.at(row);
+    if (e.isDir || !FileFacts::canHave(e.mimeName) || m_inArchive)
+        return nullptr;
+    const auto it = m_facts.constFind(e.name);
+    if (it != m_facts.constEnd())
+        return &*it;
+    if (m_factsPending.contains(e.name))
+        return nullptr;
+    const int request = ++m_requests;
+    m_factsPending.insert(e.name, request);
+    auto *self = const_cast<FileModel *>(this);
+    auto *watcher = new QFutureWatcher<FileFacts>(self);
+    connect(watcher, &QFutureWatcherBase::finished, self, [self, watcher, name = e.name, request] {
+        watcher->deleteLater();
+        if (self->m_factsPending.value(name) != request)
+            return;
+        self->m_factsPending.remove(name);
+        self->keepFacts(name, watcher->result());
+    });
+    watcher->setFuture(QtConcurrent::run(thumbnailPool(), [path = filePath(row), mimeName = e.mimeName] {
+        return FileFacts::read(path, mimeName);
     }));
+    return nullptr;
+}
+
+QString FileModel::fieldText(int row, const QString &field) const {
+    if (DetailFields::isFact(field)) {
+        const FileFacts *known = facts(row);
+        return known ? known->text(field) : QString();
+    }
+    return text(row, Columns::fromId(field));
+}
+
+QString FileModel::shownName(int row) const {
+    const FileEntry &e = m_entries.at(row);
+    return e.isParent ? e.name : ListLook::current().shownName(e.name, e.isDir, e.mimeName);
 }
 
 void FileModel::retranslate() {
@@ -811,22 +1019,27 @@ QVariant FileModel::data(const QModelIndex &index, int role) const {
     const FileEntry &e = m_entries.at(index.row());
     switch (role) {
     case Qt::DisplayRole:
-        return text(index.row(), column);
+        return column == Column::Name ? shownName(index.row()) : text(index.row(), column);
     case Qt::EditRole:
         return column == Column::Name ? e.name : text(index.row(), column);
     case Qt::DecorationRole:
         if (column != Column::Name)
             return {};
-        if (m_thumbnailSize > 0 && !m_noThumbnails && !e.isDir &&
-            (ImageFormats::hasConverter(e.name) || Thumbnails::canMake(e.mimeName))) {
-            auto it = m_thumbnails.constFind(e.name);
-            if (it != m_thumbnails.constEnd())
-                return *it;
-            requestThumbnail(index.row());
+        if (canHaveThumbnail(e)) {
+            const Thumb *thumb = m_thumbnails.object(e.name);
+            if (!m_measuring && (!thumb || thumb->generation != m_thumbnailGeneration))
+                requestThumbnail(index.row());
+            if (thumb && !thumb->icon.isNull())
+                return thumb->icon;
         }
         return iconFor(e);
     case Qt::TextAlignmentRole:
         return Columns::rightAligned(column) ? QVariant(Qt::AlignRight | Qt::AlignVCenter) : QVariant();
+    case PictureRole: {
+        const Thumb *thumb = m_thumbnailSize > 0 ? m_thumbnails.object(e.name) : nullptr;
+        return thumb && thumb->generation == m_thumbnailGeneration && !thumb->covers.isEmpty() ? QVariant(thumb->covers)
+                                                                                              : QVariant();
+    }
     case FolderRole:
         return e.isDir;
     case CutRole:
@@ -837,16 +1050,18 @@ QVariant FileModel::data(const QModelIndex &index, int role) const {
         QStringList lines;
         if (s_detailTips) {
             lines << e.name;
-            if (e.isDir) {
-                lines << tr("Folder");
-                if (const qint64 total = m_folderSizes.value(e.name, -1); total >= 0)
-                    lines << tr("Size: %1").arg(sizeText(total));
-            } else {
-                lines << tr("Type: %1").arg(QMimeDatabase().mimeTypeForName(e.mimeName).comment());
-                lines << tr("Size: %1").arg(sizeText(e.size));
+            for (const QString &field :
+                 DetailFields::tip(ListLook::current(), DetailFields::kindOf(e.isDir, e.mimeName))) {
+                const QString value = fieldText(index.row(), field);
+                if (value.isEmpty())
+                    continue;
+                // A folder's type says it all.
+                lines << (e.isDir && field == QLatin1String("type") ? value
+                                                                     : tr("%1: %2").arg(DetailFields::title(field), value));
             }
-            if (e.modified.isValid())
-                lines << tr("Modified: %1").arg(QLocale().toString(e.modified, QLocale::ShortFormat));
+        } else if (m_thumbnailSize > 0 && !ListLook::current().thumbNames) {
+            // Nothing else says which file it is.
+            lines << e.name;
         }
         if (e.isLink)
             lines << tr("Link to %1").arg(e.linkTarget);
@@ -861,9 +1076,18 @@ QVariant FileModel::headerData(int section, Qt::Orientation orientation, int rol
     if (orientation != Qt::Horizontal || section < 0 || section >= Columns::count())
         return {};
     if (role == Qt::DisplayRole)
-        return Columns::title(Column(section));
-    if (role == Qt::TextAlignmentRole && Columns::rightAligned(Column(section)))
-        return QVariant(Qt::AlignRight | Qt::AlignVCenter);
+        return ListLook::current().columnTitle(Column(section));
+    if (role == Qt::TextAlignmentRole) {
+        // A heading stands over its column's text.
+        switch (ListLook::current().column(Column(section)).align) {
+        case ColumnLook::Align::Usual: break;
+        case ColumnLook::Align::Left: return QVariant(Qt::AlignLeft | Qt::AlignVCenter);
+        case ColumnLook::Align::Centre: return QVariant(Qt::AlignCenter);
+        case ColumnLook::Align::Right: return QVariant(Qt::AlignRight | Qt::AlignVCenter);
+        }
+        if (Columns::rightAligned(Column(section)))
+            return QVariant(Qt::AlignRight | Qt::AlignVCenter);
+    }
     return {};
 }
 

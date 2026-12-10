@@ -1,6 +1,7 @@
 // MainWindow: copying, moving, deleting, pasting, dropping, archives and new items.
 
 #include "mainwindow.h"
+#include "lookdialogs.h"
 
 #include <QAbstractItemView>
 #include <QAction>
@@ -892,6 +893,42 @@ void MainWindow::copyNames(const QString &format) {
     FileClipboard::instance()->setText(text);
     // One line can be shown whole; more are counted.
     showBriefly(paths.size() == 1 ? tr("Copied: %1").arg(text) : tr("Copied %n items as text.", "", int(paths.size())));
+}
+
+void MainWindow::copyColumns(FolderTab *tab, bool csv, int only) {
+    // One column on its own is a plain list, without a heading.
+    const QString text = tab->columnsText(csv, only < 0 && m_options.copyHeadings, only);
+    if (text.isEmpty())
+        return;
+    FileClipboard::instance()->setText(text);
+    const int rows = int(text.count('\n')) + 1 - (only < 0 && m_options.copyHeadings ? 1 : 0);
+    showBriefly(tr("Copied %n rows.", "", rows));
+}
+
+void MainWindow::editColumnLooks(int column, QWidget *parent) {
+    ColumnLooksDialog dialog(m_options.look.columns, column, parent ? parent : this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    TabOptions options = m_options;
+    options.look.columns = dialog.looks();
+    setTabOptions(options);
+}
+
+void MainWindow::editDetailFields(bool tiles, QWidget *parent) {
+    // A tile has room for a few lines; a tip for more.
+    DetailFieldsDialog dialog(tiles ? tr("Details in Tiles") : tr("Details in Tips"),
+                              tiles ? tr("Tick what shows under the name in Tiles, up to five lines, in this order. "
+                                         "A detail a file doesn't have is left out.")
+                                    : tr("Tick what shows when the pointer rests on a name, in this order. "
+                                         "A detail a file doesn't have is left out."),
+                              tiles ? m_options.look.tileFields : m_options.look.tipFields,
+                              tiles ? &DetailFields::usualTile : &DetailFields::usualTip, tiles ? 5 : 20,
+                              parent ? parent : this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    TabOptions options = m_options;
+    (tiles ? options.look.tileFields : options.look.tipFields) = dialog.fields();
+    setTabOptions(options);
 }
 
 void MainWindow::copyNamesAs() {

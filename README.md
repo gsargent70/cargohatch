@@ -54,6 +54,12 @@ on a real desktop, and settings carry forward from one version to the next.
   and tiles.
 - Columns for name, extension, size, type, dates, permissions, owner, group,
   link target and path. Show, hide, reorder and resize them.
+- Thumbnails of pictures, videos and PDFs, of folders (their cover or newest
+  pictures), text files and music (its waveform), from 48 to 512 pixels with
+  Ctrl and the mouse wheel.
+- Lists your way: colours and headings for columns, graphs behind sizes and
+  dates, grid lines, boxes to tick, Today and Yesterday for dates, and your
+  own details in tiles and tips. Copy the columns as a table or CSV.
 - Sort by any column, with folders first, last or mixed, and numbers by value
   (file2 before file10).
 - Each tab keeps its own view mode, columns and sort, and the list updates as
@@ -62,7 +68,8 @@ on a real desktop, and settings carry forward from one version to the next.
   patterns too.
 - A viewer pane (F11), beside or below the files, previews what's under the
   cursor: images, text, a hex dump of anything else, the first page of a
-  PDF, audio and video, and how much is in a folder. Lock it to keep a file
+  PDF, audio (with its tags and waveform) and video, and how much is in a
+  folder. Lock it to keep a file
   in view while you move on. Space shows the same, big, in QuickShow.
 - Pictures of most kinds, camera RAW files included, by the preview the
   camera saved in them; your own converter commands handle the rest.

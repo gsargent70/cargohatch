@@ -12,6 +12,10 @@
 
 #include "filemodel.h"
 #include "findbar.h"
+#include "listlook.h"
+#include "theme.h"
+
+#include <tuple>
 
 namespace {
 
@@ -59,6 +63,53 @@ void RenameDelegate::initStyleOption(QStyleOptionViewItem *option, const QModelI
         option->font.setUnderline(true);
     if (index.data(FileModel::CutRole).toBool())
         option->state &= ~QStyle::State_Enabled;
+    const ListLook &look = ListLook::current();
+    if (hasTick(index)) {
+        option->features |= QStyleOptionViewItem::HasCheckIndicator;
+        option->checkState = option->state & QStyle::State_Selected ? Qt::Checked : Qt::Unchecked;
+    }
+    if (!m_detailed)
+        return;
+    if (!look.fullRow) {
+        // The whole item's marks go on its name, whichever cell was clicked.
+        if (index.column() != int(Column::Name))
+            option->state &= ~(QStyle::State_Selected | QStyle::State_MouseOver | QStyle::State_HasFocus);
+        else if (const auto *view = qobject_cast<const QAbstractItemView *>(option->widget);
+                 view && view->hasFocus() && view->currentIndex().row() == index.row())
+            option->state |= QStyle::State_HasFocus;
+    }
+    const auto it = look.columns.constFind(Column(index.column()));
+    if (it == look.columns.constEnd())
+        return;
+    if (it->bold)
+        option->font.setBold(true);
+    if (it->italic)
+        option->font.setItalic(true);
+    option->fontMetrics = QFontMetrics(option->font);
+    if (!it->color.isEmpty())
+        option->palette.setColor(QPalette::Text, Theme::hueColor(it->color));
+    switch (it->align) {
+    case ColumnLook::Align::Usual: break;
+    case ColumnLook::Align::Left: option->displayAlignment = Qt::AlignLeft | Qt::AlignVCenter; break;
+    case ColumnLook::Align::Centre: option->displayAlignment = Qt::AlignCenter; break;
+    case ColumnLook::Align::Right: option->displayAlignment = Qt::AlignRight | Qt::AlignVCenter; break;
+    }
+    if (it->middleElide)
+        option->textElideMode = Qt::ElideMiddle;
+}
+
+bool RenameDelegate::hasTick(const QModelIndex &index) {
+    // The ".." item can't be selected, so it has nothing to tick.
+    return ListLook::current().tickBoxes && index.column() == int(Column::Name) && index.flags() & Qt::ItemIsSelectable;
+}
+
+QRect RenameDelegate::tickRect(const QStyleOptionViewItem &option, const QModelIndex &index) const {
+    if (!hasTick(index))
+        return {};
+    QStyleOptionViewItem opt = option;
+    initStyleOption(&opt, index);
+    const QStyle *style = opt.widget ? opt.widget->style() : QApplication::style();
+    return style->subElementRect(QStyle::SE_ItemViewItemCheckIndicator, &opt, opt.widget);
 }
 
 QSize RenameDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const {
@@ -82,7 +133,31 @@ void RenameDelegate::drawCursor(QPainter *painter, const QStyleOptionViewItem &o
     painter->restore();
 }
 
-void RenameDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const {
+void RenameDelegate::paint(QPainter *painter, const QStyleOptionViewItem &given, const QModelIndex &index) const {
+    QStyleOptionViewItem option = given;
+    const ListLook &look = ListLook::current();
+    if (m_detailed && look.graphs && m_graph && !(option.state & QStyle::State_Selected && look.fullRow)) {
+        const double part = m_graph(index);
+        if (part > 0) {
+            QRectF bar = QRectF(option.rect).adjusted(2, 2, -2, -2);
+            const double width = qMax(1.0, bar.width() * qMin(part, 1.0));
+            if (option.direction == Qt::RightToLeft)
+                bar.setLeft(bar.right() - width);
+            else
+                bar.setWidth(width);
+            QColor color = option.palette.color(QPalette::Accent);
+            color.setAlphaF(0.22f);
+            painter->fillRect(bar, color);
+        }
+    }
+    // VIEW-07: without full rows only the name itself is marked.
+    if (m_detailed && !look.fullRow && index.column() == int(Column::Name)) {
+        const int width = qMin(option.rect.width(), sizeHint(option, index).width());
+        if (option.direction == Qt::RightToLeft)
+            option.rect.setLeft(option.rect.right() - width + 1);
+        else
+            option.rect.setWidth(width);
+    }
     QStyledItemDelegate::paint(painter, option, index);
     drawCursor(painter, option, index);
     if (!m_matcher || index.column() != int(Column::Name))
@@ -102,8 +177,14 @@ void RenameDelegate::drawMatch(QPainter *painter, const QRect &rect, const QMode
                                const QColor &color) const {
     if (!m_matcher)
         return;
-    const QString name = index.data(Qt::EditRole).toString();
-    const auto [start, length] = m_matcher->match(name, index.data(FileModel::FolderRole).toBool());
+    // Found in the real name; marked in what's shown of it (VIEW-18), where
+    // the same letters are in the same places unless marks were left out.
+    const QString real = index.data(Qt::EditRole).toString();
+    const QString name = index.data(Qt::DisplayRole).toString();
+    const bool folder = index.data(FileModel::FolderRole).toBool();
+    auto [start, length] = m_matcher->match(real, folder);
+    if (start >= 0 && !real.startsWith(name, Qt::CaseInsensitive))
+        std::tie(start, length) = m_matcher->match(name, folder);
     if (start < 0)
         return;
     // The same lines the style breaks the name into.

@@ -219,6 +219,13 @@ public slots:
     // selected.
     void copyNames(const QString &format);
     void copyNamesAs();
+    // VIEW-23: the list as a table, or just the column `only`.
+    void copyColumns(FolderTab *tab, bool csv, int only = -1);
+    // VIEW-05: after midnight, writes dates named Today again.
+    void checkDay(const QDate &today);
+    // VIEW-03, VIEW-12, VIEW-20.
+    void editColumnLooks(int column = -1, QWidget *parent = nullptr);
+    void editDetailFields(bool tiles, QWidget *parent = nullptr);
     // IDEA-11: opens `tab`'s selected items: files in their applications,
     // folders in new tabs after it. Asks first if there are many.
     void openSelection(FolderTab *tab);
@@ -510,6 +517,10 @@ private:
     void fillClosedWindowsMenu();
     void fillTabGroupMenus();
     void fillColumnsMenu();
+    void fillThumbnailsMenu();
+    // How pictures go into their squares, with what the menu and the
+    // preferences call it (VIEW-09).
+    static const QList<QPair<ListLook::Fit, QString>> &thumbnailFits();
     void fillSortMenu();
     void fillLayoutMenus();
     void saveTabGroupAs();
@@ -629,6 +640,10 @@ private:
     FolderTree *m_trees[3] = {};
     // The text size the lists and trees were last given (VIEW-16).
     int m_textSize = 100;
+    ListLook m_look;
+    bool m_thumbnailers = true;
+    // The day the dates were last written for (VIEW-05).
+    QDate m_today = QDate::currentDate();
     bool m_treeShown = false;
     bool m_treeLocked = false;
     // Whose branches the trees show, when each tab has its own.
@@ -721,6 +736,7 @@ private:
     QAction *m_quickGoAction = nullptr;
     int m_wheelHistory = 0;
     int m_wheelText = 0;
+    int m_wheelThumbs = 0;
     QMenu *m_makeLinkMenu = nullptr;
     QAction *m_linkSymbolic = nullptr, *m_linkRelative = nullptr, *m_linkHard = nullptr, *m_linkTo = nullptr;
     QAction *m_newTextFile = nullptr;
@@ -748,7 +764,8 @@ private:
     QAction *m_saveGroup;
     QMenu *m_layoutsMenu, *m_openLayoutMenu, *m_hideLayoutMenu, *m_deleteLayoutMenu;
     QAction *m_saveLayout;
-    QMenu *m_modeMenu, *m_columnsMenu, *m_sortMenu;
+    QMenu *m_modeMenu, *m_columnsMenu, *m_sortMenu, *m_thumbnailsMenu;
+    QAction *m_copyTable, *m_copyCsv;
     QList<QAction *> m_modeActions;
     QActionGroup *m_modeGroup;
     QAction *m_cycleMode, *m_saveFormat, *m_resetFormat;

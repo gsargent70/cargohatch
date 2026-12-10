@@ -226,6 +226,11 @@ void MainWindow::createActions() {
     m_copyNamesAs = action(m_copyNamesMenu, {}, [this] { copyNamesAs(); });
     m_copyNamesMenu->addSeparator();
     choice(m_copyNamesMenu, &TabOptions::copyNamesOneLine, QT_TR_NOOP("On One Line"));
+    // VIEW-23.
+    m_copyNamesMenu->addSeparator();
+    m_copyTable = action(m_copyNamesMenu, {}, [this] { copyColumns(activeTab(), false); });
+    m_copyCsv = action(m_copyNamesMenu, {}, [this] { copyColumns(activeTab(), true); });
+    choice(m_copyNamesMenu, &TabOptions::copyHeadings, QT_TR_NOOP("With Column Headings"));
     m_editMenu->addSeparator();
     m_copyToOther = action(m_editMenu, {QKeySequence(Qt::Key_F5)}, [this] { m_filterCopies ? copyFiltered(false) : copySelection(false); });
     m_moveToOther = action(m_editMenu, {QKeySequence(Qt::Key_F6)}, [this] { m_filterCopies ? copyFiltered(true) : copySelection(true); });
@@ -332,6 +337,8 @@ void MainWindow::createActions() {
     });
     m_columnsMenu = m_viewMenu->addMenu(QString());
     connect(m_columnsMenu, &QMenu::aboutToShow, this, &MainWindow::fillColumnsMenu);
+    m_thumbnailsMenu = m_viewMenu->addMenu(QString());
+    connect(m_thumbnailsMenu, &QMenu::aboutToShow, this, &MainWindow::fillThumbnailsMenu);
     m_sortMenu = m_viewMenu->addMenu(QString());
     connect(m_sortMenu, &QMenu::aboutToShow, this, &MainWindow::fillSortMenu);
     m_defaultFormatMenu = m_viewMenu->addMenu(QString());
@@ -767,6 +774,8 @@ void MainWindow::retranslate() {
     for (int i = 0; i < m_copyNameActions.size(); ++i)
         m_copyNameActions.at(i)->setText(NameFormat::title(NameFormat::Style(i)));
     m_copyNamesAs->setText(tr("Custom Format…"));
+    m_copyTable->setText(tr("Columns as a Table"));
+    m_copyCsv->setText(tr("Columns as CSV"));
     updateTransferActions();
     m_selectAll->setText(tr("Select All"));
     m_selectMenu->setTitle(tr("Select"));
@@ -811,6 +820,7 @@ void MainWindow::retranslate() {
         m_modeActions.at(m)->setText(ViewFormat::modeTitle(ViewFormat::Mode(m)));
     m_cycleMode->setText(tr("Next View Mode"));
     m_columnsMenu->setTitle(tr("Columns"));
+    m_thumbnailsMenu->setTitle(tr("Thumbnails"));
     m_sortMenu->setTitle(tr("Sort By"));
     m_defaultFormatMenu->setTitle(tr("Default Format"));
     m_saveFormat->setText(tr("Make This Format the Default"));

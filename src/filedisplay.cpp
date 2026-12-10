@@ -335,6 +335,7 @@ void FileDisplay::applySortOptions(FolderTab *tab) const {
     sort.natural = m_options.naturalSort;
     sort.wordSort = m_options.wordSort;
     sort.extensionsSeparately = m_options.extensionsSeparately;
+    sort.skipWords = m_options.skippedWords();
     tab->setSortOptions(sort, m_options.foldersAlphabetical);
     // Not sorting, but shared by every tab in the same way.
     tab->setRenameSelection(m_options.renameSelection());
@@ -544,6 +545,13 @@ void FileDisplay::connectTab(FolderTab *tab) {
         options.filterMode = mode;
         emit optionsChangeRequested(options);
     });
+    connect(tab, &FolderTab::graphsRequested, this, [this](bool on) {
+        TabOptions options = m_options;
+        options.look.graphs = on;
+        emit optionsChangeRequested(options);
+    });
+    connect(tab, &FolderTab::columnLooksRequested, this, &FileDisplay::columnLooksRequested);
+    connect(tab, &FolderTab::copyColumnRequested, this, [this, tab](int column) { emit copyColumnRequested(tab, column); });
     connect(tab, &FolderTab::contextMenuRequested, this, [this, tab](const QPoint &position, bool onItems) {
         emit contextMenuRequested(tab, position, onItems);
     });

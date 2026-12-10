@@ -1,5 +1,7 @@
 #include "frozentreeview.h"
 
+#include "listlook.h"
+
 #include <QMouseEvent>
 #include <QPainter>
 #include <QScrollBar>
@@ -45,6 +47,63 @@ QRegion FrozenTreeView::visualRegionForSelection(const QItemSelection &selection
         for (const QRect &r : region)
             region += QRect(0, r.top(), frozen, r.height());
     return region;
+}
+
+namespace {
+
+Qt::PenStyle penStyle(ListLook::Line line) {
+    return line == ListLook::Line::Dots ? Qt::DotLine : line == ListLook::Line::Dashes ? Qt::DashLine : Qt::SolidLine;
+}
+
+} // namespace
+
+void FrozenTreeView::drawRow(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const {
+    QTreeView::drawRow(painter, option, index);
+    const ListLook &look = ListLook::current();
+    if (look.rowLines == ListLook::Line::None && look.columnLines == ListLook::Line::None)
+        return;
+    const QRect row = option.rect;
+    const QHeaderView *heading = header();
+    QColor color = palette().color(QPalette::Text);
+    color.setAlphaF(float(look.lineStrength / 100.0));
+    painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, false);
+    if (look.rowLines != ListLook::Line::None) {
+        painter->setPen(QPen(color, 1, penStyle(look.rowLines)));
+        const int end = qMin(viewport()->width(), heading->length() - heading->offset()) - 1;
+        painter->drawLine(row.left(), row.bottom(), qMax(row.left(), end), row.bottom());
+    }
+    if (look.columnLines != ListLook::Line::None) {
+        QPen pen(color, 1, penStyle(look.columnLines));
+        // The dots of one row carry on from the row above's.
+        pen.setDashOffset(row.top() % 8);
+        painter->setPen(pen);
+        for (int visual = 0; visual < heading->count(); ++visual) {
+            const int column = heading->logicalIndex(visual);
+            if (heading->isSectionHidden(column))
+                continue;
+            const int left = heading->sectionViewportPosition(column);
+            const int x = isRightToLeft() ? left : left + heading->sectionSize(column) - 1;
+            if (x >= 0 && x < viewport()->width())
+                painter->drawLine(x, row.top(), x, row.bottom());
+        }
+    }
+    painter->restore();
+}
+
+void FrozenTreeView::mousePressEvent(QMouseEvent *event) {
+    QTreeView::mousePressEvent(event);
+    // The press itself is the view's, so dragging on from here still selects
+    // the rows it passes; only the one under it isn't selected by it.
+    if (m_beside && event->button() == Qt::LeftButton &&
+        !(event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier)) && m_beside(event->position().toPoint()))
+        selectionModel()->clearSelection();
+}
+
+void FrozenTreeView::mouseDoubleClickEvent(QMouseEvent *event) {
+    if (m_beside && event->button() == Qt::LeftButton && m_beside(event->position().toPoint()))
+        return;
+    QTreeView::mouseDoubleClickEvent(event);
 }
 
 void FrozenTreeView::paintEvent(QPaintEvent *event) {

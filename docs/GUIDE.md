@@ -902,10 +902,56 @@ tab:
 - **Power** (Ctrl+5): like Details, but a click adds an item to the
   selection or takes it out, without holding Ctrl, for building up a
   selection with the mouse.
-- **Thumbnails** (Ctrl+6): pictures of images, 128 pixels across.
-- **Tiles** (Ctrl+7): large icons with the name, type and size beside them.
+- **Thumbnails** (Ctrl+6): pictures of what's in each file (see
+  [Thumbnails](#thumbnails)).
+- **Tiles** (Ctrl+7): large icons with the name, type and size beside them,
+  or the details you choose: **Preferences → List appearance → Details in
+  Tiles…** picks up to five lines for each kind of file, such as the artist
+  and length for music or the dimensions for pictures.
 
 **Next View Mode** (Ctrl+Shift+V) steps through them.
+
+### Thumbnails
+
+In Thumbnails mode:
+
+- **Pictures** show themselves, and videos, PDFs and documents their first
+  page or a scene, where a thumbnailer for them is installed.
+- **Folders** show up to four of their newest pictures, or those in the
+  folders inside when they have none of their own. A picture named `folder`,
+  `cover`, `front` or `albumart…` shows alone. Folders on network drives
+  keep their plain icon, as looking inside each would be slow.
+- **Text files** show their first lines.
+- **Music and sounds** without a cover picture show their waveform: how loud
+  they are from start to end.
+
+**Hold Ctrl and turn the mouse wheel** to make them bigger or smaller, from
+48 to 512 pixels across. **View → Thumbnails** has the same as **Bigger
+Thumbnails**, **Smaller Thumbnails** and **Normal Thumbnail Size**. Each tab
+keeps its own size, and **Make This Format the Default** keeps it for new
+tabs. (In the other modes, Ctrl and the wheel change the size of the text.)
+
+The same menu chooses what goes with each picture, in every tab:
+
+- **Names** under the pictures. Without them, rest the pointer on a picture
+  to see its name.
+- **Borders** round the pictures.
+- **Type Icons** in the corner, to tell a photo from a video.
+- **Dimensions** of pictures and videos, in pixels.
+- **Film Edges on Videos**.
+
+And how pictures go into their squares:
+
+- **Fit, Small Ones as They Are**: the whole picture, and one smaller than
+  its square isn't enlarged.
+- **Fit, Enlarging Small Ones**, smoothly, or **Fit, Enlarging with Square
+  Pixels**, which suits icons and pixel art.
+- **Fill, Cutting Off the Edges**: every square is full, and what doesn't fit
+  isn't shown.
+
+**Preferences → Thumbnails** has all of these, and turns off the folders'
+pictures, the text or the waveforms. **Pictures that stand for their
+folder** lists the names that show alone.
 
 Thumbnails are kept in the cache your desktop's other programs share
 (`~/.cache/thumbnails`), so each is made once: one a file manager or image
@@ -913,7 +959,7 @@ viewer made before shows here straight away, and one made here is there
 for them. A file that has changed since gets a new one. Pictures are drawn
 by CargoHatch; videos, PDFs and documents by the thumbnailers other
 programs install (ffmpegthumbnailer for videos, for example), when there
-are any. **Preferences → File lists → Thumbnails** can stop saving them in
+are any. **Preferences → Thumbnails** can stop saving them in
 the cache, or stop using thumbnailers, and shows how much room the cache
 takes, with **Clear the Thumbnail Cache…**.
 
@@ -940,6 +986,52 @@ for them again. When the columns don't fit, scroll sideways (with the scroll bar
 on a touchpad): the Name column stays at the left edge, with a line where the
 other columns slide under it, so you can always see which file a row is.
 
+**View → Columns → Column Appearance…** changes how a column looks in every
+tab: a heading of your own, the text's colour, bold or italic, its
+alignment, whether long text loses its middle rather than its end, the
+width it has when it's turned on, and which way round the first click on its
+heading sorts. The same is on a heading's right-click menu.
+
+**Graphs Behind Sizes and Dates**, in the same menu, draws a bar behind each
+one: how big the item is beside the biggest in the list, and how new beside
+the newest. Folders get one once their sizes are added up.
+
+To take the list elsewhere, **Edit → Copy Names → Columns as a Table**
+copies the columns you see for the selected items, or for all of them when
+none are selected, ready to paste into a spreadsheet. **Columns as CSV**
+does the same with commas, for a .csv file. Both start with a line of the
+headings while **With Column Headings** is ticked. **Copy This Column**, on a
+heading's right-click menu, copies just that one.
+
+### Rows, names and dates
+
+**Preferences → List appearance** has the rest of how lists look:
+
+- **Lines between rows** and **between columns**: solid, dotted or dashed,
+  as strong as you like, and **Shade every other row**.
+- **Highlight the whole row in Details**. Off, only the name is highlighted,
+  and a click beside the names selects nothing.
+- **Boxes to tick beside names**: ticking one adds the item to the selection
+  or takes it out, without holding Ctrl. They show in every view mode.
+- **Hide extensions**, of every file or only the ones you list. Programs
+  always show theirs, so `photo.jpg.sh` can't pass for a picture.
+- **Show names that are all capitals in small letters**: `HOLIDAY.JPG` shows
+  as `Holiday.jpg`.
+- **Leave out invisible text direction marks**, which can make a name read
+  differently from what it is.
+- **Show recent days by name**: Today, Yesterday, then the day of the week.
+  **Times show** adds seconds, or thousandths of a second. If a date is cut
+  short, double-click the edge of its heading.
+
+The names are only shown differently: renaming, finding, sorting and
+copying all use the file's real name.
+
+**Preferences → Mouse and keyboard → Show details when hovering over a
+name** shows a tip with the file's type, size and date. **Details in
+Tips…**, under List appearance, chooses what's in it for each kind of file,
+in your own order: a song's title, artist and album, say. Details read from
+inside a file take a moment to appear.
+
 ### Sorting
 
 Click a column heading to sort by it, and again to reverse it. **View → Sort
@@ -952,12 +1044,17 @@ By** has the same choices for every view mode, plus:
 - **Sort Numbers by Value (2 before 10)**: so `file2` comes before
   `file10`.
 - **Ignore Hyphens and Apostrophes**: so `co-op` sorts with `coop`.
+- **Ignore “The” and “A” at the Start**: so `The Wall` sorts under W.
+  **Preferences → File lists → Words to ignore** lists the words, for other
+  languages.
 - **Sort Names Before Extensions**: so `report.pdf` comes before
   `report-old.pdf`.
 - **Put New Items at the End**: items that appear while you're in a
   folder, copied in or newly made, go at the end of the list in the order
   they came, rather than jumping into their places. Sorting again, or
   coming back to the folder, puts them in place.
+
+A link to a folder sorts among the folders.
 
 **View → Default Format → Make This Format the Default** makes the tab's
 view mode, columns and sort the ones new tabs start with, and **Go Back to
@@ -1060,11 +1157,13 @@ side:
 - **A hex dump** of anything else, from the first 64 KB.
 - **The first page of a PDF**, if poppler is installed.
 - **Audio and video**, with a play button and a slider to move through it.
-  A video shows its first picture until you play it.
+  A video shows its first picture until you play it. Music shows its title
+  and artist, and its waveform, which fills with colour as it plays; click in
+  it to go to that place.
 - **For a folder**, how many items are in it.
 
 Below the preview are the item's type, size and date, and a picture's
-dimensions or a recording's length. The arrows in the pane's
+dimensions or a recording's length, album and genre. The arrows in the pane's
 title move the cursor through the list without leaving the pane.
 
 **View → Viewer Pane Layout** puts it **Beside the Files** or **Below the
@@ -1595,6 +1694,8 @@ Same Drive, Copy Between Drives**, which is the usual way, or always
   folder's name), `{alias}` (the path with a folder alias), `{url}`,
   `{quoted}`, `{size}`, `{bytes}` and `{date}`, with `\t` for a tab and `\n`
   for a new line. So `[{name}]({url})` makes Markdown links.
+- **Columns as a Table** and **Columns as CSV** copy the list as it shows
+  (see [Columns](#columns)).
 
 ## Deleting
 
@@ -1801,8 +1902,8 @@ Terminal** there. CargoHatch starts the terminal through
 ## Settings
 
 **Settings → Preferences…** (Ctrl+,) opens a window with every setting in
-it, in pages: Copying and moving, Deleting, File lists, Finding, Tabs,
-Appearance, Windows, Mouse and keyboard, Folder tree, Viewer, Favourites
+it, in pages: Copying and moving, Deleting, File lists, List appearance,
+Thumbnails, Finding, Tabs, Appearance, Windows, Mouse and keyboard, Folder tree, Viewer, Favourites
 and history, and Desktop. Type in the search field at the top to see only
 the settings that match, on the pages that have any: every word counts, so
 `trash ask` finds **Ask before moving to the trash**. **Show details when

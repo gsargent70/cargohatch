@@ -137,27 +137,27 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 |---|---|---|---|---|---|
 | VIEW-01 | View modes: Large icons, Small icons, List, Details, **Power** (details plus extra mouse/keyboard modes), Thumbnails, Tiles; cycle | L | L | Done v0.2.0 | Thumbnails fixed at 128px, in memory only (see VIEW-08, VIEW-10) |
 | VIEW-02 | **Details columns**: a very large set (see the column ideas at the end). Add, remove, reorder, resize, auto-size, freeze columns | L | L | Done v0.2.0 | 12 columns. Frozen columns split out as VIEW-25 |
-| VIEW-03 | Per-column appearance: colour, font style, alignment, default width, middle ellipsis, custom title, reverse initial sort | L | M | Idea |  |
-| VIEW-04 | Relative **graphs** behind size and date columns; free-space graphs for drives | L | M | Idea |  |
-| VIEW-05 | Friendly dates (Today, Monday…); show seconds or milliseconds | L | S | Idea |  |
-| VIEW-06 | Grid lines, horizontal or vertical (solid, alternate, dot, dash, fill, colour, opacity) | L | S | Idea |  |
-| VIEW-07 | Full-row select; checkbox mode (select by ticking) | L | S | Idea |  |
-| VIEW-08 | Thumbnail size (Ctrl+wheel), labels, borders, aspect/relative-dimension overlays, film sprockets on video, rating stars, file-type badge | L | L | Idea |  |
-| VIEW-09 | Thumbnail resize modes: fit/reduce, smooth/pixelated, fill-crop | L | S | Idea |  |
+| VIEW-03 | Per-column appearance: colour, font style, alignment, default width, middle ellipsis, custom title, reverse initial sort | L | M | Done (unreleased) | View → Columns → Column Appearance…, also on the headings' right-click menu: heading, colour (the theme's), bold, italic, alignment, middle shortening, starting width, first sort direction, for every tab |
+| VIEW-04 | Relative **graphs** behind size and date columns; free-space graphs for drives | L | M | Done (unreleased) | View → Columns → Graphs Behind Sizes and Dates, off at first. Sizes against the biggest in the list, dates between the oldest and the newest. Free-space graphs for drives belong with COLL-03 |
+| VIEW-05 | Friendly dates (Today, Monday…); show seconds or milliseconds | L | S | Done (unreleased) | Preferences → List appearance, off at first. Today, Yesterday, then weekdays for six days back; lists change over at midnight |
+| VIEW-06 | Grid lines, horizontal or vertical (solid, alternate, dot, dash, fill, colour, opacity) | L | S | Done (unreleased) | Preferences → List appearance: solid, dotted or dashed lines between rows and columns, their strength, and shading every other row |
+| VIEW-07 | Full-row select; checkbox mode (select by ticking) | L | S | Done (unreleased) | Preferences → List appearance. With full rows off, a click beside the names selects nothing. Tick boxes work in every view mode |
+| VIEW-08 | Thumbnail size (Ctrl+wheel), labels, borders, aspect/relative-dimension overlays, film sprockets on video, rating stars, file-type badge | L | L | Done (unreleased) | 48 to 512 pixels, kept by each tab; View → Thumbnails has the size, names, borders, type icons, dimensions and film edges. Rating stars come with VIEW-24; there's no overlay comparing pictures' dimensions |
+| VIEW-09 | Thumbnail resize modes: fit/reduce, smooth/pixelated, fill-crop | L | S | Done (unreleased) | Fit, fit and enlarge (smooth or square pixels), or fill, in View → Thumbnails |
 | VIEW-10 | **Thumbnail cache** with size cap, per drive type, lossless option, clear; thumbnail threads; preload before visible | L (freedesktop thumbnail spec) | L | Done v0.9.0 | Thumbnails come from and go into the freedesktop cache in ~/.cache/thumbnails (normal to xx-large, the file's address and date in the PNG, private to the user, written whole then renamed), shared with other file managers: checked against 300 thumbnails other programs made here, every name matched. Videos, PDFs and documents are made by the system's .thumbnailer programs (ffmpegthumbnailer, evince and the like), with failures noted so they aren't retried until the file changes. Made four at a time at most. Preferences → File lists → Thumbnails: keep them in the cache, use thumbnailers, the cache's size, Clear the Thumbnail Cache…. A size cap and settings by kind of drive aren't covered |
-| VIEW-11 | **Folder thumbnails** from `folder.jpg` or from contents (most recent images, look into sub-folders, wildcard); render styles | L | M | Idea |  |
-| VIEW-12 | Tiles mode with a configurable field definition (which metadata lines appear) | L | M | Idea | Fixed tiles (name, type, size) came with VIEW-01; this is the configurable part |
+| VIEW-11 | **Folder thumbnails** from `folder.jpg` or from contents (most recent images, look into sub-folders, wildcard); render styles | L | M | Done (unreleased) | On at first, as up to four of the newest pictures, or a folder.*, cover.*, front.* or albumart* alone (the names can be changed). Not on network drives or inside archives |
+| VIEW-12 | Tiles mode with a configurable field definition (which metadata lines appear) | L | M | Done (unreleased) | Preferences → List appearance → Details in Tiles…: up to five lines for each kind of file, from the columns, dimensions, length and music tags |
 | VIEW-13 | **Expandable folders** in the file display: tree-style inline expansion, Alt-click for deeper levels, collapse behaviours | L | L | Idea |  |
 | VIEW-14 | **Flat View**: show all files in all sub-folders as one list (modes: mixed, no folders, grouped) | L | L | Idea |  |
 | VIEW-15 | **Grouping** by any column, or by evaluator group schemes; collapse groups, order, folders on top, combine single groups | L | L | Idea |  |
 | VIEW-16 | Font scale per display mode (Ctrl+wheel) | L | S | Done v0.9.5 | One size for the file lists and the folder tree rather than one per mode: View → Bigger Text (Ctrl+=), Smaller Text (Ctrl+-) and Normal Text Size (Ctrl+0), or Ctrl+mouse wheel over the files, from 80% to 200% of the desktop's size; small icons grow with it and columns keep their proportions. Also in Preferences → Appearance, with Reset Appearance (theme and text size only) |
 | VIEW-17 | Icon overlays and status icons (cloud sync state, VCS/Tortoise icons) | A (git status) | M | Idea |  |
-| VIEW-18 | Name display: hide extensions (all, or by type), show localized names, change ALL-CAPS display, strip LTR/RTL marks | L | M | Idea |  |
+| VIEW-18 | Name display: hide extensions (all, or by type), show localized names, change ALL-CAPS display, strip LTR/RTL marks | L | M | Done (unreleased) | Preferences → List appearance. Programs always show their extension. Localized names left out on purpose: a file could then pass for another |
 | VIEW-19 | Blur filenames (privacy screenshot mode) | L | S | Idea |  |
-| VIEW-20 | Info tips (hover tooltips with metadata), configurable per file type | L | M | Idea |  |
+| VIEW-20 | Info tips (hover tooltips with metadata), configurable per file type | L | M | Done (unreleased) | Details in Tips…, for each kind of file, for the tips that Mouse and keyboard turns on |
 | VIEW-21 | Background images per pane, per folder (tile/stretch/fit/fill, opacity) | L | M | Idea |  |
 | VIEW-22 | Highlight cells: Ctrl-drag over cells and copy them | L | M | Idea |  |
-| VIEW-23 | Copy column data to clipboard (CSV/tab, with headings) | L | S | Idea |  |
+| VIEW-23 | Copy column data to clipboard (CSV/tab, with headings) | L | S | Done (unreleased) | Edit → Copy Names → Columns as a Table, Columns as CSV, With Column Headings; Copy This Column on a heading's menu |
 | VIEW-24 | Inline editing of the Rating column by clicking | L | S | Idea |  |
 | VIEW-26 | Name can be dragged wider than the list has room for, and stays that wide, the other columns scrolling sideways | L | S | Done v1.2.0 | Asked for 2026-12-10: since v0.9.12 Name always gave way to the other columns, even to a drag. It still does until it's dragged past the room there is; kept with the tab's format |
 | VIEW-25 | Frozen columns: Name stays put while scrolling sideways | L | M | Done v1.1.0 | Always on, in Details and Power; Split from VIEW-02; pairs well with VIEW-03 |
@@ -169,10 +169,10 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | SORT-01 | Sort by any column, reverse, smart toggle | L | M | Done v0.2.0 |  |
 | SORT-02 | Folders first / files first / mixed; keep folders alphabetical | L | M | Done v0.2.0 |  |
 | SORT-03 | **Natural numeric** sort; **word sort** (special hyphen handling); sort name and extension separately | L | M | Done v0.2.0 |  |
-| SORT-04 | Ignore prefixes ("The ", "A ") when sorting | L | S | Idea |  |
+| SORT-04 | Ignore prefixes ("The ", "A ") when sorting | L | S | Done (unreleased) | View → Sort By → Ignore “The” and “A” at the Start, off at first; the words are in Preferences → File lists |
 | SORT-05 | **Manual sort**: drag to reorder, with the order saved per folder | L (sidecar/xattr) | M | Idea |  |
 | SORT-06 | Sort newly created or copied files into place, or append them at the end | L | S | Done v0.8.0 | View → Sort By → Put New Items at the End (off: new items sort into place, as before): items that appear while a folder is shown go after the rest in the order they came, whichever way it's sorted, until it's sorted again or left |
-| SORT-07 | Shortcuts to folders sort like folders | L (symlinks) | S | Idea |  |
+| SORT-07 | Shortcuts to folders sort like folders | L (symlinks) | S | Done (unreleased) | Links to folders were already listed and sorted as folders; a test now keeps it so |
 
 ## 6. Folder formats (FMT)
 
@@ -404,9 +404,9 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | VWR-06 | Viewer mouse configuration (edge-click next/prev, wheel actions) | L | S | Idea |  |
 | VWR-07 | Text viewer with hex mode, find/replace, go to line, UTF-8 detection | L | L | Idea |  |
 | VWR-08 | Image formats: JPEG, PNG, GIF (animated), BMP, PCX, TGA, WebP, JPEG2000, camera RAW (LibRaw/dcraw settings), PNM; external converter commands for unknown formats | L | L | Done v0.5.0 | Every picture reader goes through one place, for the viewer pane, QuickShow and thumbnails. qt6-imageformats (WebP, TIFF, TGA, WBMP, ICNS) and libraw are now required. Camera RAW by the embedded preview, turned by the camera's orientation; developed at half size when there's none. kimageformats (AVIF, HEIF, JPEG XL, JPEG 2000, PCX, PSD, XCF…) and ImageMagick optional, the latter as a fallback. Settings → Viewer Pane → Image Converters…: "extensions: command %f" lines, tried first. RAW development settings not done |
-| VWR-09 | Audio tags and waveform thumbnails; movie thumbnails/preview | L (ffmpeg) | M | Idea | Video thumbnails come with VIEW-10, through ffmpegthumbnailer when it's installed; audio tags and waveforms are still to do |
+| VWR-09 | Audio tags and waveform thumbnails; movie thumbnails/preview | L (ffmpeg) | M | Done (unreleased) | Title, artist, album and genre, and a waveform to click in, in the viewer pane; waveforms as thumbnails when there's no cover. Read by Qt Multimedia, kept in CargoHatch's own cache. Video thumbnails come with VIEW-10, through ffmpegthumbnailer when it's installed. Writing tags is FCMD-06 |
 | VWR-10 | Document preview (Office/PDF via a plugin) | A (poppler; LibreOffice optional) | L | Idea | The first page of a PDF shows in the viewer pane (VWR-01); Office documents still to do |
-| VWR-11 | Text-file thumbnails | L | S | Idea |  |
+| VWR-11 | Text-file thumbnails | L | S | Done (unreleased) | The first lines, on a page, in Thumbnails mode; inside archives too |
 | VWR-12 | Viewer pane exclusions by folder | L | S | Done v0.5.0 | Settings → Viewer Pane → Folders Without Previews…: patterns as for tab colours (path or wildcards, folders inside included, ~ for home), Add Current Folder, and network drives (nfs, cifs/smb, sshfs, rclone, gvfs, davfs and the like). Excluded items load details only (type by name, no folder count), checked off the main thread |
 | VWR-13 | Map lookup of GPS coordinates (online services) | L | S | Idea |  |
 | VWR-14 | The viewer pane refreshes when the file it shows changes on disk, and moves on when it's deleted | L | S | Done v0.5.0 | Came up building VWR-01. Watches the file and its folder (so a save that renames a new file over the old still counts); reads it again when its size or time changes, keeping the text's scroll position; when it's gone, says so, unlocks, and follows the selection again once something is selected |

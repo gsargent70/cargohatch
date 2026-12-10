@@ -22,10 +22,12 @@ class FileSortProxy;
 class QAbstractItemView;
 class QContextMenuEvent;
 class QListView;
+class QMenu;
 class QModelIndex;
 class QStackedWidget;
 class QToolButton;
 class QTreeView;
+class ThumbDelegate;
 class TileDelegate;
 
 // One folder tab: its own navigation buttons, breadcrumb location bar, file
@@ -80,6 +82,16 @@ public:
     void setViewMode(ViewFormat::Mode mode);
     // VIEW-16: takes up the lists' text size (TextSize) after it changes.
     void applyTextSize();
+    // After the ListLook options change.
+    void applyLook();
+    // VIEW-08: how big Thumbnails mode's pictures are, in this tab.
+    int thumbnailSize() const { return m_format.thumbnailSize; }
+    void setThumbnailSize(int size);
+    // VIEW-07: where an item's box to tick is in its list; empty without.
+    QRect tickRect(const QModelIndex &index) const;
+    // VIEW-23: the selected rows, or all when none are, as a table: the
+    // columns showing, or just `only`, with tabs between them or as CSV.
+    QString columnsText(bool csv, bool headings, int only = -1) const;
     void setColumnVisible(Column column, bool visible);
     void sortBy(Column column, bool reverse);
     // A click on a heading: the same column again reverses; a new one
@@ -87,6 +99,9 @@ public:
     void sortByHeading(Column column);
     void setFolderOrder(ViewFormat::FolderOrder order);
     void sizeColumnsToFit();
+    // The choices for columns, for View → Columns and a heading's menu;
+    // `clicked` is the heading right-clicked, or -1.
+    void fillColumnsMenu(QMenu *menu, int clicked = -1);
     // How names compare and whether folders stay A to Z; shared by all tabs.
     void setSortOptions(const FileModel::SortOptions &options, bool foldersAlphabetical);
     Breadcrumb *breadcrumb() const { return m_breadcrumb; }
@@ -384,6 +399,11 @@ signals:
     void contextMenuRequested(const QPoint &position, bool onItems);
     // The filter bar's ways of matching are to be the ones to start with.
     void filterDefaultsRequested(const QuickFilter::Mode &mode);
+    // VIEW-03: the window opens Column Appearance at this column.
+    void columnLooksRequested(int column);
+    void graphsRequested(bool on);
+    // VIEW-23: a column to copy, by the heading's menu.
+    void copyColumnRequested(int column);
     // NAV-05: a location bar button that the window acts on: "other",
     // "swap", "dual" or "close".
     void locationButtonClicked(const QString &id);
@@ -425,6 +445,18 @@ private:
     void startDrag();
     // Where a name starts and ends in Details: pressing beside it selects.
     QRect nameRect(const QModelIndex &index) const;
+    QList<RenameDelegate *> delegates() const;
+    // VIEW-07: ticks or unticks the item whose box is at `pos`; false if
+    // there's none there.
+    bool tickAt(QAbstractItemView *view, const QPoint &pos, bool change);
+    // VIEW-20: the tip showing, filled in when what's inside the file has
+    // been read.
+    void updateTip(int row);
+    QPersistentModelIndex m_tipIndex;
+    QPoint m_tipAt;
+    QString m_tipText;
+    // A box was ticked by the press now held.
+    bool m_ticked = false;
     void acceptDrops(QAbstractItemView *view);
     QList<int> matchingRows(const FindMatcher &matcher, bool *anyStarts) const;
     void applyQuickFilter(const QuickFilter &filter);
@@ -446,6 +478,7 @@ private:
     QTreeView *m_details;
     QListView *m_icons;
     TileDelegate *m_tileDelegate;
+    ThumbDelegate *m_thumbDelegate;
     RenameDelegate *m_plainDelegate;
     RenameDelegate *m_detailsDelegate;
     ViewFormat m_format;

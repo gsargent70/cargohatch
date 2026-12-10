@@ -1,5 +1,6 @@
 #pragma once
 
+#include "filefacts.h"
 #include "preview.h"
 
 #include <QPointer>
@@ -14,6 +15,7 @@ class QMovie;
 class QPlainTextEdit;
 class QScrollArea;
 class QSlider;
+class WaveformView;
 class QStackedWidget;
 class QThreadPool;
 class QTimer;
@@ -162,6 +164,11 @@ private:
     QVideoWidget *m_video = nullptr;
     QLabel *m_audioLabel = nullptr;
     QSlider *m_position = nullptr;
+    // VWR-09: the shape of the sound, and the tags of what's playing.
+    WaveformView *m_waveform = nullptr;
+    FileFacts m_facts;
+    int m_factsRequest = 0;
+    void readMediaFacts();
     QLabel *m_time = nullptr;
     QMediaPlayer *m_player = nullptr;
     QAudioOutput *m_audio = nullptr;

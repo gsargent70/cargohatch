@@ -33,6 +33,12 @@ QString cacheName(const QString &path);
 qint64 cacheSize();
 bool clearCache(QString *error = nullptr);
 
+// The same kind of keeping for pictures only CargoHatch makes, such as a
+// song's waveform (VWR-09), in a folder of its own called `kind`: never
+// among the shared ones. Null when there's none for the file as it is now.
+QImage ownCached(const QString &path, const QString &kind);
+void keepOwn(const QString &path, const QString &kind, const QImage &image);
+
 // `png` with each (key, value) as plain tEXt just after its header.
 QByteArray withPlainText(const QByteArray &png, const QList<QPair<QByteArray, QByteArray>> &texts);
 

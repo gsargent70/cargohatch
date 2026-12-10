@@ -93,6 +93,7 @@
 #include "jobsbar.h"
 #include "jobs.h"
 #include "thumbnails.h"
+#include "thumbdelegate.h"
 #include "collections.h"
 #include "operationlog.h"
 
@@ -158,6 +159,11 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
     statusBar()->addWidget(m_status, 1);
     // A message shows even when the bar is off or split between the sides.
     connect(statusBar(), &QStatusBar::messageChanged, this, [this] { updateStatusBars(); });
+    // VIEW-05.
+    auto *day = new QTimer(this);
+    day->setTimerType(Qt::VeryCoarseTimer);
+    connect(day, &QTimer::timeout, this, [this] { checkDay(QDate::currentDate()); });
+    day->start(60000);
     m_errorTimer->setSingleShot(true);
     m_errorTimer->setInterval(8000);
     connect(m_errorTimer, &QTimer::timeout, this, [this] {
@@ -199,6 +205,9 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         });
         connect(display, &FileDisplay::linkRequested, this, [this, side](int index) { toggleLink(side, index); });
         connect(display, &FileDisplay::optionsChangeRequested, this, &MainWindow::setTabOptions);
+        connect(display, &FileDisplay::columnLooksRequested, this, [this](int column) { editColumnLooks(column); });
+        connect(display, &FileDisplay::copyColumnRequested, this,
+                [this](FolderTab *tab, int column) { copyColumns(tab, false, column); });
         connect(display, &FileDisplay::contextMenuRequested, this,
                 [this, side](FolderTab *, const QPoint &position, bool onItems) {
                     activateSide(side);
@@ -555,6 +564,8 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
                 tree->view()->applyTextSize();
     }
     FolderAliases::setUser(options.aliases);
+    // Before the lists read them.
+    ListLook::setCurrent(options.look);
     for (FileDisplay *display : m_displays) {
         display->setOptions(options);
         display->setLastTabClosable(options.closeWindowWithLastTab);
@@ -594,6 +605,13 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     Jobs::instance()->setOnePerDrive(options.onePerDrive);
     Thumbnails::setSaving(options.thumbnailCache);
     Thumbnails::setThumbnailers(options.thumbnailers);
+    if (m_look != options.look || m_thumbnailers != options.thumbnailers) {
+        m_look = options.look;
+        m_thumbnailers = options.thumbnailers;
+        for (FileDisplay *display : m_displays)
+            for (int i = 0; i < display->tabCount(); ++i)
+                display->tab(i)->applyLook();
+    }
     Jobs::instance()->setProgressWindows(options.progressWindows);
     OperationLog::instance()->setLimit(options.logLimit);
     updateQuickShowText();
@@ -605,6 +623,17 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     updateOptionActions();
     updateChrome();
     refreshPreferences();
+}
+
+void MainWindow::checkDay(const QDate &today) {
+    if (today == m_today)
+        return;
+    m_today = today;
+    // What was Today is Yesterday now.
+    if (m_options.look.friendlyDates)
+        for (FileDisplay *display : m_displays)
+            for (int i = 0; i < display->tabCount(); ++i)
+                display->tab(i)->model()->datesChanged();
 }
 
 void MainWindow::setWindowRole(FileDisplay::Role role, bool locked) {
@@ -1240,6 +1269,16 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
         return true;
     } else if (event->type() == QEvent::Wheel && sideOf(widget) >= 0 &&
                (static_cast<QWheelEvent *>(event)->modifiers() & ~Qt::KeypadModifier) == Qt::ControlModifier) {
+        // VIEW-08: over thumbnails it's the pictures.
+        if (FolderTab *tab = m_displays[sideOf(widget)]->currentTab();
+            tab && tab->format().mode == ViewFormat::Mode::Thumbnails && widget == tab->fileView()->viewport()) {
+            m_wheelThumbs += static_cast<QWheelEvent *>(event)->angleDelta().y();
+            int size = tab->thumbnailSize();
+            for (; qAbs(m_wheelThumbs) >= 120; m_wheelThumbs -= m_wheelThumbs > 0 ? 120 : -120)
+                size = m_wheelThumbs > 0 ? ThumbDelegate::bigger(size) : ThumbDelegate::smaller(size);
+            tab->setThumbnailSize(size);
+            return true;
+        }
         // VIEW-16: Ctrl+wheel makes the text bigger or smaller, a notch at a
         // time.
         m_wheelText += static_cast<QWheelEvent *>(event)->angleDelta().y();

@@ -129,7 +129,8 @@ QString ViewFormat::toString() const {
         .arg(modeId(mode), cols.join(','), Columns::id(sortColumn))
         .arg(reverse ? 1 : 0)
         .arg(kOrders[int(folderOrder)]) +
-        (wideName ? QStringLiteral(";wideName=1") : QString());
+        (wideName ? QStringLiteral(";wideName=1") : QString()) +
+        (thumbnailSize != 128 ? QStringLiteral(";thumbnails=%1").arg(thumbnailSize) : QString());
 }
 
 ViewFormat ViewFormat::fromString(const QString &text) {
@@ -166,6 +167,11 @@ ViewFormat ViewFormat::fromString(const QString &text) {
             format.reverse = value == "1";
         } else if (key == "wideName") {
             format.wideName = value == "1";
+        } else if (key == "thumbnails") {
+            bool ok = false;
+            const int size = value.toInt(&ok);
+            if (ok)
+                format.thumbnailSize = qBound(32, size, 512);
         } else if (key == "folders") {
             for (int i = 0; i < 3; ++i)
                 if (value == kOrders[i])

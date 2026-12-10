@@ -23,6 +23,7 @@
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QHelpEvent>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QListView>
@@ -50,7 +51,9 @@
 #include "icons.h"
 #include "selectpattern.h"
 #include "textsize.h"
+#include "thumbdelegate.h"
 #include "tiledelegate.h"
+#include "listlook.h"
 
 namespace {
 // REN-12 and SEL-15, from the settings.
@@ -92,6 +95,7 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
       m_details(new FileDragView<FrozenTreeView>([this] { startDrag(); }, this)),
       m_icons(new FileDragView<QListView>([this] { startDrag(); }, this)),
       m_tileDelegate(new TileDelegate(m_proxy, this)),
+      m_thumbDelegate(new ThumbDelegate(m_proxy, this)),
       m_plainDelegate(new RenameDelegate(this)),
       m_detailsDelegate(new RenameDelegate(this)),
       m_breadcrumb(new Breadcrumb(this)),
@@ -113,11 +117,16 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     m_icons->setObjectName(QStringLiteral("fileIcons"));
     m_breadcrumb->setObjectName(QStringLiteral("location"));
     m_details->setModel(m_proxy);
+    m_detailsDelegate->setDetailed([this](const QModelIndex &index) { return m_proxy->share(index); });
     m_details->setItemDelegate(m_detailsDelegate);
+    static_cast<FrozenTreeView *>(m_details)->setBeside([this](const QPoint &pos) {
+        const QModelIndex index = m_details->indexAt(pos);
+        return !ListLook::current().fullRow && m_format.mode == ViewFormat::Mode::Details && index.isValid() &&
+               !nameRect(index).contains(pos);
+    });
     m_details->setRootIsDecorated(false);
     m_details->setItemsExpandable(false);
     m_details->setUniformRowHeights(true);
-    m_details->setAllColumnsShowFocus(true);
     m_details->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_details->setSelectionBehavior(QAbstractItemView::SelectRows);
     m_details->setFrameShape(QFrame::NoFrame);
@@ -178,7 +187,7 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
         view->setHorizontalScrollBar(new MatchScrollBar(Qt::Horizontal, view));
         connect(view, &QAbstractItemView::activated, this, [this](const QModelIndex &index) { activate(index); });
     }
-    for (RenameDelegate *delegate : {m_plainDelegate, m_detailsDelegate, static_cast<RenameDelegate *>(m_tileDelegate)}) {
+    for (RenameDelegate *delegate : delegates()) {
         delegate->setRenamer([this](const QModelIndex &index, const QString &name) {
             return renameItem(index.data(Qt::EditRole).toString(), name);
         });
@@ -382,6 +391,7 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
                     countItems();
             });
     connect(m_model, &FileModel::settled, this, &FolderTab::selectPending);
+    connect(m_model, &FileModel::factsRead, this, &FolderTab::updateTip);
     // After every read, the panel shows whether the folder could be read.
     connect(m_model, &FileModel::settled, this, [this] {
         if (m_model->error().isEmpty())
@@ -1155,6 +1165,22 @@ bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
         if (watched == view || watched == view->viewport())
             return showContextMenu(view, static_cast<QContextMenuEvent *>(event));
     }
+    // VIEW-07: a box to tick, before anything else the press could mean.
+    if ((event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick) &&
+        watched == fileView()->viewport() && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton &&
+        tickAt(fileView(), static_cast<QMouseEvent *>(event)->position().toPoint(), true))
+        return true;
+    if (event->type() == QEvent::MouseButtonRelease && watched == fileView()->viewport() && m_ticked) {
+        m_ticked = false;
+        return true;
+    }
+    // Where the tip is about to show, in case more is found out (VIEW-20).
+    if (event->type() == QEvent::ToolTip && watched == fileView()->viewport()) {
+        auto *help = static_cast<QHelpEvent *>(event);
+        m_tipIndex = fileView()->indexAt(help->pos());
+        m_tipAt = help->globalPos();
+        m_tipText = m_tipIndex.isValid() ? m_tipIndex.data(Qt::ToolTipRole).toString() : QString();
+    }
     const bool power = m_format.mode == ViewFormat::Mode::Power;
     if (power && watched == m_details->viewport() && m_mouse->power(m_details, event))
         return true;
@@ -1278,6 +1304,8 @@ void FolderTab::changeEvent(QEvent *event) {
         retranslate();
     else if (event->type() == QEvent::PaletteChange || event->type() == QEvent::LayoutDirectionChange)
         updateIcons();
+    else if (event->type() == QEvent::DevicePixelRatioChange)
+        applyMode();
     QWidget::changeEvent(event);
 }
 

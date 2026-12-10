@@ -133,6 +133,9 @@ signals:
     void linkRequested(int index);
     // A right click in `tab`'s file list (CUST-15).
     void contextMenuRequested(FolderTab *tab, const QPoint &position, bool onItems);
+    // VIEW-03, VIEW-23: from a heading's menu.
+    void columnLooksRequested(int column);
+    void copyColumnRequested(FolderTab *tab, int column);
     // The user changed an option from inside the display: a folder colour
     // rule from a tab's menu, or the filter bar's defaults.
     void optionsChangeRequested(const TabOptions &options);

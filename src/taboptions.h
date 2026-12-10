@@ -9,6 +9,7 @@
 #include "folderaliases.h"
 #include "folderpairs.h"
 #include "globalfilter.h"
+#include "listlook.h"
 #include "listmouse.h"
 #include "pathcompleter.h"
 #include "quickfilter.h"
@@ -102,6 +103,11 @@ struct TabOptions {
     bool wordSort = false;
     bool extensionsSeparately = false;
     bool foldersAlphabetical = false;
+    // SORT-04: words left out of account at the start of a name, separated
+    // by ; or ,.
+    bool sortSkipsWords = false;
+    QString sortSkippedWords = QStringLiteral("The; A; An");
+    QStringList skippedWords() const;
 
     // What a copy or move does about names already taken (COPY-02), as a
     // WhenExistsNames id.
@@ -228,6 +234,8 @@ struct TabOptions {
     bool detailTips = false;
     // SEL-13, SEL-14: Power mode's buttons, hovering, and dragging on names.
     ListMouseOptions mouse;
+    // How the lists and thumbnails look.
+    ListLook look;
     // CFG-03: what opens when the program starts without being told:
     // the last window closed ("last"), every window open when it last
     // ended ("all"), or the layout `startupLayout` ("layout").
@@ -270,6 +278,8 @@ struct TabOptions {
     bool viewerSkipNetwork = false;
     // CLIP-03.
     bool copyNamesOneLine = false;
+    // VIEW-23: copied columns start with a line of their headings.
+    bool copyHeadings = true;
     QStringList nameFormats;
 
     // The hue for `path` from the first matching rule, or empty.

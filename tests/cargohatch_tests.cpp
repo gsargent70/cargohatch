@@ -24,6 +24,12 @@
 #include <QTreeView>
 #include <QtTest>
 
+#include "filefacts.h"
+#include "listlook.h"
+#include "lookdialogs.h"
+#include "thumbmakers.h"
+#include "tiledelegate.h"
+#include "waveform.h"
 #include "aboutdialog.h"
 #include "shortcutsdialog.h"
 #include "breadcrumb.h"
@@ -4607,6 +4613,879 @@ private slots:
         o.defaultFormat = tab->format().toString();
         w.setTabOptions(o);
         QCOMPARE(w.display(0)->addTab(dir.path())->format().mode, ViewFormat::Mode::Tiles);
+    }
+
+    // --- Thumbnails and the look of the list (v1.4) ---------------------
+
+    void listLooksAreKept()
+    {
+        QTemporaryDir dir;
+        QSettings settings(dir.path() + "/s.ini", QSettings::IniFormat);
+        QCOMPARE(ListLook::load(settings), ListLook());
+        ListLook look;
+        look.thumbNames = false;
+        look.thumbBorders = look.thumbBadges = look.thumbDimensions = look.thumbFilm = true;
+        look.thumbFit = ListLook::Fit::Pixels;
+        look.folderPicture = ListLook::FolderPicture::One;
+        look.folderPictureNames = "poster.*";
+        look.textThumbs = look.waveforms = false;
+        ColumnLook size;
+        size.title = "Bytes";
+        size.color = Theme::hueNames().first();
+        size.bold = size.italic = size.middleElide = size.reverseFirst = true;
+        size.align = ColumnLook::Align::Centre;
+        size.width = 222;
+        look.columns.insert(Column::Size, size);
+        look.graphs = look.friendlyDates = look.shadeRows = look.tickBoxes = true;
+        look.seconds = ListLook::Seconds::Thousandths;
+        look.rowLines = ListLook::Line::Dots;
+        look.columnLines = ListLook::Line::Dashes;
+        look.lineStrength = 60;
+        look.fullRow = false;
+        look.hideExtensions = ListLook::HideExtensions::Listed;
+        look.hiddenExtensions = "txt; md";
+        look.tameCapitals = look.stripMarks = true;
+        look.tileFields.insert("music", {"artist", "album"});
+        look.tipFields.insert("folder", {});
+        TabOptions options;
+        options.look = look;
+        options.sortSkipsWords = true;
+        options.sortSkippedWords = "Der, Die; Das";
+        options.copyHeadings = false;
+        options.save(settings);
+        const TabOptions back = TabOptions::load(settings);
+        QVERIFY(back.look == look);
+        QCOMPARE(back.skippedWords(), (QStringList{"Der", "Die", "Das"}));
+        QVERIFY(!back.copyHeadings);
+        // Damaged values leave the defaults.
+        settings.setValue("columns/looks", "{nonsense");
+        settings.setValue("thumbnails/fit", "sideways");
+        settings.setValue("list/lineStrength", 5000);
+        settings.setValue("details/tiles", "{\"music\":[\"nothing\",\"artist\",\"artist\"],\"aliens\":[]}");
+        const ListLook damaged = ListLook::load(settings);
+        QVERIFY(damaged.columns.isEmpty());
+        QCOMPARE(damaged.thumbFit, ListLook::Fit::Reduce);
+        QCOMPARE(damaged.lineStrength, 100);
+        QCOMPARE(damaged.tileFields, (QMap<QString, QStringList>{{"music", {"artist"}}}));
+    }
+
+    void ctrlWheelChangesTheThumbnailSize()
+    {
+        QTemporaryDir dir;
+        QImage image(800, 400, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(dir.path() + "/red.png"));
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        tab->setViewMode(ViewFormat::Mode::Thumbnails);
+        auto wheel = [&](int delta) {
+            QWidget *list = tab->fileView()->viewport();
+            const QPointF at = list->rect().center();
+            QWheelEvent event(at, list->mapToGlobal(at), {}, {0, delta}, Qt::NoButton, Qt::ControlModifier,
+                              Qt::NoScrollPhase, false);
+            QApplication::sendEvent(list, &event);
+        };
+        QCOMPARE(tab->thumbnailSize(), 128);
+        wheel(120);
+        QCOMPARE(tab->thumbnailSize(), 160);
+        wheel(60);
+        QCOMPARE(tab->thumbnailSize(), 160); // half a notch
+        wheel(60);
+        QCOMPARE(tab->thumbnailSize(), 192);
+        QCOMPARE(w.tabOptions().textSize, 100);
+        QCOMPARE(tab->fileView()->iconSize(), QSize(192, 192));
+        // The new size's own picture, filling it, not the old one stretched.
+        const QModelIndex index = tab->model()->index(0, 0);
+        QTRY_COMPARE(index.data(Qt::DecorationRole).value<QIcon>().availableSizes().value(0).width(),
+                     qRound(192 * tab->devicePixelRatioF()));
+        QCOMPARE(index.data(FileModel::PictureRole).toSizeF(), QSizeF(1, 0.5));
+        // As far as it goes, and kept with the tab.
+        for (int i = 0; i < 20; ++i)
+            wheel(120);
+        QCOMPARE(tab->thumbnailSize(), 512);
+        QCOMPARE(ViewFormat::fromString(tab->format().toString()).thumbnailSize, 512);
+        MainWindow back(w.state());
+        QCOMPARE(back.activeTab()->thumbnailSize(), 512);
+        for (int i = 0; i < 20; ++i)
+            wheel(-120);
+        QCOMPARE(tab->thumbnailSize(), 48);
+        // Elsewhere the wheel still changes the text.
+        tab->setViewMode(ViewFormat::Mode::Details);
+        wheel(120);
+        QCOMPARE(tab->thumbnailSize(), 48);
+        QCOMPARE(w.tabOptions().textSize, 110);
+    }
+
+    void thumbnailsCarryTheirExtras()
+    {
+        const LookGuard guard;
+        QTemporaryDir dir;
+        QImage image(256, 128, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(dir.path() + "/red.png"));
+        FolderTab tab(dir.path());
+        tab.resize(400, 400);
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        tab.setViewMode(ViewFormat::Mode::Thumbnails);
+        QTRY_COMPARE(tab.itemCount(), 1);
+        const QModelIndex index = tab.model()->index(0, 0);
+        QTRY_VERIFY(index.data(FileModel::PictureRole).isValid());
+        // How many pixels of the item aren't the picture's red.
+        auto grab = [&] {
+            const QRect item = tab.fileView()->visualRect(tab.proxy()->index(0, 0));
+            return tab.fileView()->viewport()->grab(item).toImage();
+        };
+        auto redOf = [](const QImage &shot) {
+            int red = 0;
+            for (int y = 0; y < shot.height(); ++y)
+                for (int x = 0; x < shot.width(); ++x)
+                    red += shot.pixelColor(x, y) == QColor(Qt::red);
+            return red;
+        };
+        const int plain = redOf(grab());
+        QVERIFY(plain >= 128 * 64);
+        ListLook look;
+        auto use = [&] {
+            ListLook::setCurrent(look);
+            tab.applyLook();
+            QTRY_VERIFY(index.data(FileModel::PictureRole).isValid());
+        };
+        // A border covers the picture's outermost pixels: 2 × (128 + 64) − 4.
+        look.thumbBorders = true;
+        use();
+        const double ratio = tab.devicePixelRatioF();
+        QCOMPARE(plain - redOf(grab()), qRound(380 * ratio * ratio));
+        look = {};
+        look.thumbBadges = true;
+        use();
+        QVERIFY(redOf(grab()) < plain);
+        look = {};
+        look.thumbDimensions = true;
+        use();
+        QTRY_VERIFY(tab.model()->facts(0));
+        QCOMPARE(tab.model()->facts(0)->text("dimensions"), QString("256 × 128"));
+        QTRY_VERIFY(redOf(grab()) < plain);
+        // Without names the items are only as big as their pictures.
+        const QSize before = tab.fileView()->visualRect(tab.proxy()->index(0, 0)).size();
+        look = {};
+        look.thumbNames = false;
+        use();
+        QCOMPARE(redOf(grab()), plain);
+        QVERIFY(tab.fileView()->visualRect(tab.proxy()->index(0, 0)).height() < before.height());
+    }
+
+    void onlyThumbnailsInViewAreMade()
+    {
+        QTemporaryDir dir;
+        QImage image(200, 100, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        for (int i = 0; i < 100; ++i)
+            QVERIFY(image.save(dir.path() + QString("/p%1.png").arg(i)));
+        FolderTab tab(dir.path());
+        tab.resize(700, 500);
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        tab.setViewMode(ViewFormat::Mode::Thumbnails);
+        QTRY_COMPARE(tab.itemCount(), 100);
+        auto made = [&] {
+            int count = 0;
+            for (int row = 0; row < 100; ++row)
+                count += tab.model()->index(row, 0).data(FileModel::PictureRole).isValid();
+            return count;
+        };
+        auto shows = [&](int row) {
+            return tab.model()->index(tab.proxy()->mapToSource(tab.proxy()->index(row, 0)).row(), 0)
+                .data(FileModel::PictureRole)
+                .isValid();
+        };
+        QTRY_VERIFY(shows(0));
+        QTest::qWait(300);
+        QVERIFY2(made() >= 4 && made() < 50, qPrintable(QString::number(made())));
+        QVERIFY(!shows(99));
+        tab.fileView()->scrollToBottom();
+        QTRY_VERIFY(shows(99));
+    }
+
+    void picturesFitTheirSquaresOrFillThem()
+    {
+        using Fit = ListLook::Fit;
+        // Red on the left, blue on the right.
+        auto wide = [](int width, int height) {
+            QImage image(width, height, QImage::Format_RGB32);
+            image.fill(Qt::red);
+            QPainter(&image).fillRect(width / 2, 0, width, height, Qt::blue);
+            return image;
+        };
+        QSize drawn;
+        QImage square = ThumbMakers::inSquare(wide(40, 20), 100, Fit::Reduce, &drawn);
+        QCOMPARE(square.size(), QSize(100, 100));
+        QCOMPARE(drawn, QSize(40, 20));
+        QCOMPARE(square.pixelColor(10, 50).alpha(), 0);
+        ThumbMakers::inSquare(wide(400, 200), 100, Fit::Reduce, &drawn);
+        QCOMPARE(drawn, QSize(100, 50));
+        ThumbMakers::inSquare(wide(40, 20), 100, Fit::Enlarge, &drawn);
+        QCOMPARE(drawn, QSize(100, 50));
+        // Square pixels have no colours between.
+        square = ThumbMakers::inSquare(wide(4, 2), 100, Fit::Pixels, &drawn);
+        QCOMPARE(drawn, QSize(100, 50));
+        for (int x = 0; x < 100; ++x)
+            QCOMPARE(square.pixelColor(x, 50), x < 50 ? QColor(Qt::red) : QColor(Qt::blue));
+        // Filled to the corners, the middle kept.
+        square = ThumbMakers::inSquare(wide(400, 200), 100, Fit::Fill, &drawn);
+        QCOMPARE(drawn, QSize(100, 100));
+        QCOMPARE(square.pixelColor(1, 1), QColor(Qt::red));
+        QCOMPARE(square.pixelColor(98, 98), QColor(Qt::blue));
+        QVERIFY(ThumbMakers::inSquare({}, 100, Fit::Fill).isNull());
+    }
+
+    void foldersShowThePicturesInside()
+    {
+        const LookGuard guard;
+        QTemporaryDir dir;
+        auto picture = [](const QString &path, const QColor &color, int age) {
+            QImage image(64, 64, QImage::Format_RGB32);
+            image.fill(color);
+            QVERIFY(image.save(path));
+            setModified(path, QDateTime::currentDateTime().addDays(-age));
+        };
+        for (const char *name : {"photos", "album", "nested/inner", "empty"})
+            QDir(dir.path()).mkpath(name);
+        const QString photos = dir.path() + "/photos";
+        for (int i = 0; i < 6; ++i)
+            picture(photos + QString("/p%1.png").arg(i), Qt::green, i);
+        picture(dir.path() + "/album/a.png", Qt::green, 0);
+        picture(dir.path() + "/album/Cover.PNG", Qt::red, 9);
+        picture(dir.path() + "/nested/inner/deep.png", Qt::red, 0);
+        write(dir.path() + "/empty/notes.txt", "x");
+        const QString names = ListLook::usualFolderPictureNames();
+        // The newest; a cover alone; those a folder further down if need be.
+        QCOMPARE(ThumbMakers::folderPictures(photos, names, 4),
+                 (QStringList{photos + "/p0.png", photos + "/p1.png", photos + "/p2.png", photos + "/p3.png"}));
+        QCOMPARE(ThumbMakers::folderPictures(dir.path() + "/album", names, 4),
+                 QStringList{dir.path() + "/album/Cover.PNG"});
+        QCOMPARE(ThumbMakers::folderPictures(dir.path() + "/nested", names, 4),
+                 QStringList{dir.path() + "/nested/inner/deep.png"});
+        QVERIFY(ThumbMakers::folderPictures(dir.path() + "/empty", names, 4).isEmpty());
+
+        FileModel model;
+        model.setThumbnailSize(128);
+        model.setFolder(dir.path());
+        QTRY_COMPARE(model.rowCount(), 4);
+        auto middle = [&](const QString &name) {
+            const QIcon icon = model.index(model.rowOf(name), 0).data(Qt::DecorationRole).value<QIcon>();
+            return icon.pixmap(QSize(128, 128), 1.0).toImage().pixelColor(64, 72);
+        };
+        QTRY_COMPARE(middle("album"), QColor(Qt::red));
+        QTRY_COMPARE(middle("nested"), QColor(Qt::red));
+        QVERIFY(middle("empty") != QColor(Qt::red));
+        ListLook look;
+        look.folderPicture = ListLook::FolderPicture::Off;
+        ListLook::setCurrent(look);
+        model.lookChanged();
+        QVERIFY(middle("album") != QColor(Qt::red));
+        QTest::qWait(100);
+        QVERIFY(middle("album") != QColor(Qt::red));
+    }
+
+    void textFilesShowTheirFirstLines()
+    {
+        const LookGuard guard;
+        QCOMPARE(ThumbMakers::textPage("hello\nworld\n", 100).size(), QSize(80, 100));
+        QVERIFY(ThumbMakers::textPage("   \n ", 100).isNull());
+        QVERIFY(ThumbMakers::textPage(QByteArray("\x00\x01\x02\xff\x00\x00", 6), 100).isNull());
+        QVERIFY(ThumbMakers::isText("text/x-python"));
+        QVERIFY(ThumbMakers::isText("application/x-shellscript"));
+        QVERIFY(!ThumbMakers::isText("application/zip"));
+        QTemporaryDir dir;
+        write(dir.path() + "/notes.txt", QByteArray("some words here\n").repeated(40));
+        QVERIFY(makeArchive(dir.path() + "/box.zip", "zip", {{"inside.txt", QByteArray("packed words\n").repeated(40)}}));
+        FileModel model;
+        model.setThumbnailSize(128);
+        for (const auto &[folder, name] : {std::pair{dir.path(), QString("notes.txt")},
+                                           std::pair{dir.path() + "/box.zip", QString("inside.txt")}}) {
+            model.setFolder(folder);
+            QTRY_VERIFY(model.rowOf(name) >= 0);
+            const QModelIndex index = model.index(model.rowOf(name), 0);
+            index.data(Qt::DecorationRole);
+            QTRY_COMPARE(index.data(FileModel::PictureRole).toSizeF(), QSizeF(102 / 128.0, 1));
+        }
+        ListLook look;
+        look.textThumbs = false;
+        ListLook::setCurrent(look);
+        model.lookChanged();
+        model.index(0, 0).data(Qt::DecorationRole);
+        QTest::qWait(100);
+        QVERIFY(!model.index(0, 0).data(FileModel::PictureRole).isValid());
+    }
+
+    void soundsShowTheirWaveform()
+    {
+        const LookGuard guard;
+        QTemporaryDir dir;
+        const QString wav = dir.path() + "/tone.wav";
+        writeWav(wav, 2.0); // silent, then loud
+        const QList<uchar> peaks = Waveform::peaks(wav);
+        if (peaks.isEmpty())
+            QSKIP("Qt can't read sound here");
+        QCOMPARE(peaks.size(), Waveform::kPeaks);
+        QCOMPARE(int(peaks.at(100)), 0);
+        QVERIFY(peaks.at(400) > 250);
+        // Kept, though not among the thumbnails other programs share, and
+        // not for a file that has changed since.
+        QVERIFY(!Thumbnails::ownCached(wav, "waveforms").isNull());
+        QCOMPARE(Waveform::peaks(wav), peaks);
+        setModified(wav, QDateTime::currentDateTime().addDays(-3));
+        QVERIFY(Thumbnails::ownCached(wav, "waveforms").isNull());
+
+        const FileFacts facts = FileFacts::read(wav, "audio/x-wav");
+        QCOMPARE(facts.text("length"), QString("0:02"));
+        write(dir.path() + "/broken.wav", "not sound at all");
+        QVERIFY(Waveform::peaks(dir.path() + "/broken.wav").isEmpty());
+
+        FileModel model;
+        model.setThumbnailSize(128);
+        model.setFolder(dir.path());
+        QTRY_COMPARE(model.rowCount(), 2);
+        auto shown = [&] {
+            const QIcon icon = model.index(model.rowOf("tone.wav"), 0).data(Qt::DecorationRole).value<QIcon>();
+            return icon.pixmap(QSize(128, 128), 1.0).toImage();
+        };
+        // Bars high on the right, where it's loud, and not on the left.
+        auto covered = [](const QImage &image, int from, int to) {
+            int count = 0;
+            for (int x = from; x < to; ++x)
+                count += image.pixelColor(x, 40).alpha() > 0;
+            return count;
+        };
+
+        QTRY_VERIFY(covered(shown(), 70, 118) > 20 && covered(shown(), 10, 58) == 0);
+
+        // In the viewer pane, and a click goes there.
+        ViewerPane pane;
+        pane.resize(400, 400);
+        pane.show();
+        pane.showPath(wav);
+        QTRY_VERIFY(pane.findChild<WaveformView *>() && pane.findChild<WaveformView *>()->isVisible());
+        auto *view = pane.findChild<WaveformView *>();
+        QCOMPARE(view->peaks(), peaks);
+        QTRY_VERIFY(pane.detailsText().contains("0:02"));
+        QSignalSpy seeks(view, &WaveformView::seekRequested);
+        QTest::mouseClick(view, Qt::LeftButton, {}, QPoint(view->width() / 2, view->height() / 2));
+        QCOMPARE(seeks.count(), 1);
+        QVERIFY(qAbs(view->played() - 0.5) < 0.02);
+        pane.stop();
+    }
+
+    void oggTagsAreRead()
+    {
+        auto number = [](quint32 value) {
+            QByteArray bytes(4, 0);
+            qToLittleEndian(value, bytes.data());
+            return bytes;
+        };
+        auto line = [&](const QByteArray &text) { return number(quint32(text.size())) + text; };
+        const QByteArray tags = line("maker") + number(4) + line("title=A Song") + line("ARTIST=Someone") +
+                                line("TRACKNUMBER=7") + line("genre=Folk");
+        for (const QByteArray &start : {QByteArray("\x03vorbis", 7), QByteArray("OpusTags")}) {
+            FileFacts facts;
+            FileFacts::readOggTags("OggS....." + start + tags, &facts);
+            QCOMPARE(facts.title, QString("A Song"));
+            QCOMPARE(facts.artist, QString("Someone"));
+            QCOMPARE(facts.track, QString("7"));
+            QCOMPARE(facts.genre, QString("Folk"));
+        }
+        // Cut short anywhere, it reads what's there and no further.
+        const QByteArray whole = "OggS\x03vorbis" + tags;
+        for (int size = 0; size < whole.size(); ++size) {
+            FileFacts facts;
+            FileFacts::readOggTags(whole.left(size), &facts);
+            QVERIFY(facts.genre.isEmpty());
+        }
+        FileFacts facts;
+        FileFacts::readOggTags("OggS\x03vorbis" + number(0xffffffff) + tags, &facts);
+        QVERIFY(facts.isEmpty());
+        QCOMPARE(FileFacts::lengthText(3765000), QString("1:02:45"));
+        QCOMPARE(FileFacts::lengthText(-1), QString());
+    }
+
+    void columnsHaveLooksOfTheirOwn()
+    {
+        const LookGuard guard;
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "x");
+        MainWindow w(dir.path());
+        w.resize(1000, 500);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        QTimer::singleShot(0, &w, [] {
+            auto *d = qobject_cast<ColumnLooksDialog *>(QApplication::activeModalWidget());
+            QVERIFY(d);
+            QCOMPARE(d->findChild<QListWidget *>("columns")->currentRow(), int(Column::Size));
+            auto *title = d->findChild<QLineEdit *>("title");
+            QTest::keyClicks(title, "Bytes");
+            auto *color = d->findChild<QComboBox *>("color");
+            color->setCurrentIndex(1);
+            auto *align = d->findChild<QComboBox *>("align");
+            align->setCurrentIndex(align->findData(int(ColumnLook::Align::Left)));
+            d->findChild<QSpinBox *>("width")->setValue(5);
+            // Another column shows its own, and this one's are kept.
+            d->findChild<QListWidget *>("columns")->setCurrentRow(int(Column::Type));
+            QCOMPARE(title->text(), QString());
+            d->findChild<QListWidget *>("columns")->setCurrentRow(int(Column::Size));
+            QCOMPARE(title->text(), QString("Bytes"));
+            d->accept();
+        });
+        w.editColumnLooks(int(Column::Size));
+        const ColumnLook look = w.tabOptions().look.column(Column::Size);
+        QCOMPARE(look.title, QString("Bytes"));
+        QCOMPARE(look.width, 20); // never too narrow to see
+        QCOMPARE(w.tabOptions().look.columns.size(), 1);
+        const FileModel *model = tab->model();
+        QCOMPARE(model->headerData(int(Column::Size), Qt::Horizontal).toString(), QString("Bytes"));
+        QCOMPARE(model->headerData(int(Column::Size), Qt::Horizontal, Qt::TextAlignmentRole).toInt(),
+                 int(Qt::AlignLeft | Qt::AlignVCenter));
+        // The text in the column takes the colour, at the left.
+        const QColor color = Theme::hueColor(Theme::hueNames().first());
+        const QModelIndex cell = tab->proxy()->index(0, int(Column::Size));
+        const QRect r = tab->detailsView()->visualRect(cell);
+        tab->selectNone();
+        const QImage shot = tab->detailsView()->viewport()->grab(r).toImage();
+        auto near = [&](const QColor &c) {
+            return qAbs(c.red() - color.red()) + qAbs(c.green() - color.green()) + qAbs(c.blue() - color.blue()) < 90;
+        };
+        int left = 0, right = 0;
+        for (int y = 0; y < shot.height(); ++y)
+            for (int x = 0; x < shot.width(); ++x)
+                if (near(shot.pixelColor(x, y)))
+                    (x < shot.width() * 3 / 4 ? left : right)++;
+        QVERIFY(left > 0);
+        QCOMPARE(right, 0);
+        // The first click sorts the other way round.
+        TabOptions options = w.tabOptions();
+        options.look.columns[Column::Size].reverseFirst = true;
+        w.setTabOptions(options);
+        tab->sortByHeading(Column::Size);
+        QVERIFY(!tab->format().reverse);
+        // Turned on afresh, it has the width asked for.
+        options.look.columns[Column::Size].width = 222;
+        w.setTabOptions(options);
+        tab->setColumnVisible(Column::Size, false);
+        tab->setColumnVisible(Column::Size, true);
+        QCOMPARE(tab->detailsView()->header()->sectionSize(int(Column::Size)), 222);
+    }
+
+    void graphsCompareSizesAndDates()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/big.bin", QByteArray(1000, 'x'));
+        write(dir.path() + "/half.bin", QByteArray(500, 'x'));
+        write(dir.path() + "/none.bin", "");
+        QDir(dir.path()).mkdir("folder");
+        const QDateTime now = QDateTime::currentDateTime();
+        setModified(dir.path() + "/big.bin", now.addDays(-10));
+        setModified(dir.path() + "/half.bin", now.addDays(-5));
+        setModified(dir.path() + "/none.bin", now);
+        FileModel model;
+        FileSortProxy proxy(&model);
+        model.setFolder(dir.path());
+        QTRY_COMPARE(proxy.rowCount(), 4);
+        auto share = [&](const char *name, Column column) {
+            return proxy.share(proxy.mapFromSource(model.index(model.rowOf(name), int(column))));
+        };
+        QCOMPARE(share("big.bin", Column::Size), 1.0);
+        QCOMPARE(share("half.bin", Column::Size), 0.5);
+        QCOMPARE(share("none.bin", Column::Size), 0.0);
+        QCOMPARE(share("folder", Column::Size), -1.0); // not added up
+        QCOMPARE(share("big.bin", Column::Type), -1.0);
+        QVERIFY(qAbs(share("half.bin", Column::Modified) - 0.5) < 0.01);
+        QCOMPARE(share("big.bin", Column::Modified), 0.02);
+        // The scale follows the list.
+        write(dir.path() + "/bigger.bin", QByteArray(2000, 'x'));
+        model.refresh();
+        QTRY_COMPARE(share("big.bin", Column::Size), 0.5);
+
+        // Drawn behind the text, in proportion.
+        const LookGuard guard;
+        FolderTab tab(dir.path());
+        tab.resize(900, 400);
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        QTRY_COMPARE(tab.itemCount(), 5);
+        tab.selectNone();
+        auto length = [&](const char *name) {
+            const QModelIndex index =
+                tab.proxy()->mapFromSource(tab.model()->index(tab.model()->rowOf(name), int(Column::Size)));
+            const QImage shot = tab.detailsView()->viewport()->grab(tab.detailsView()->visualRect(index)).toImage();
+            const QColor background = shot.pixelColor(0, 3);
+            int covered = 0;
+            for (int x = 0; x < shot.width(); ++x)
+                covered += shot.pixelColor(x, 3) != background;
+            return double(covered) / shot.width();
+        };
+        QCOMPARE(length("bigger.bin"), 0.0);
+        ListLook look;
+        look.graphs = true;
+        ListLook::setCurrent(look);
+        tab.applyLook();
+        QVERIFY(length("bigger.bin") > 0.9);
+        QVERIFY(qAbs(length("big.bin") - 0.5) < 0.05);
+    }
+
+    void recentDaysHaveNames()
+    {
+        const LookGuard guard;
+        const QLocale before;
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedKingdom));
+        ListLook look;
+        const QDate today(2026, 12, 10); // a Thursday
+        auto at = [&](int daysAgo) {
+            return look.dateText(QDateTime(today.addDays(-daysAgo), QTime(9, 5, 7, 42)), today);
+        };
+        QCOMPARE(at(0), QString("10/12/2026 09:05"));
+        look.friendlyDates = true;
+        QCOMPARE(at(0), QString("Today 09:05"));
+        QCOMPARE(at(1), QString("Yesterday 09:05"));
+        QCOMPARE(at(2), QString("Tuesday 09:05"));
+        QCOMPARE(at(6), QString("Friday 09:05"));
+        QCOMPARE(at(7), QString("03/12/2026 09:05")); // Thursday would be unclear
+        QCOMPARE(at(-1), QString("11/12/2026 09:05"));
+        look.seconds = ListLook::Seconds::Whole;
+        QCOMPARE(at(0), QString("Today 09:05:07"));
+        look.friendlyDates = false;
+        look.seconds = ListLook::Seconds::Thousandths;
+        QCOMPARE(at(0), QString("10/12/2026 09:05:07.042"));
+        QCOMPARE(look.dateText(QDateTime(), today), QString());
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
+        look.seconds = ListLook::Seconds::Whole;
+        QVERIFY2(at(0).contains(":05:07") && at(0).contains("AM"), qPrintable(at(0)));
+        QLocale::setDefault(before);
+
+        // At midnight the lists write them again.
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "x");
+        MainWindow w(dir.path());
+        TabOptions options = w.tabOptions();
+        options.look.friendlyDates = true;
+        w.setTabOptions(options);
+        QTRY_COMPARE(w.activeTab()->itemCount(), 1);
+        QVERIFY(w.activeTab()->model()->text(0, Column::Modified).startsWith("Today "));
+        QSignalSpy changed(w.activeTab()->model(), &FileModel::dataChanged);
+        w.checkDay(QDate::currentDate());
+        QCOMPARE(changed.count(), 0);
+        w.checkDay(QDate::currentDate().addDays(1));
+        QCOMPARE(changed.count(), 1);
+    }
+
+    void listsCanHaveLinesAndStripes()
+    {
+        const LookGuard guard;
+        QTemporaryDir dir;
+        for (const char *name : {"a", "b", "c", "d"})
+            write(dir.path() + "/" + name, "");
+        FolderTab tab(dir.path());
+        tab.resize(900, 400);
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        QTRY_COMPARE(tab.itemCount(), 4);
+        tab.selectNone();
+        // How many colours differ from the background along a row's bottom
+        // edge and a column's right edge, where there's never any text.
+        QHeaderView *header = tab.detailsView()->header();
+        auto lines = [&] {
+            const QImage shot = tab.detailsView()->viewport()->grab().toImage();
+            const double ratio = tab.devicePixelRatioF();
+            const QRect row = tab.detailsView()->visualRect(tab.proxy()->index(1, int(Column::Type)));
+            const int right = header->sectionViewportPosition(int(Column::Type)) +
+                              header->sectionSize(int(Column::Type)) - 1;
+            const QColor background = shot.pixelColor(shot.width() - 1, shot.height() - 1);
+            int along = 0, down = 0;
+            for (int x = row.left() + 4; x < row.right() - 4; ++x)
+                along += shot.pixelColor(int(x * ratio), int(row.bottom() * ratio)) != background;
+            for (int y = row.top() + 2; y < row.bottom() - 2; ++y)
+                down += shot.pixelColor(int(right * ratio), int(y * ratio)) != background;
+            return std::pair(along, down);
+        };
+        QCOMPARE(lines(), std::pair(0, 0));
+        ListLook look;
+        look.rowLines = ListLook::Line::Solid;
+        ListLook::setCurrent(look);
+        tab.applyLook();
+        const int width = lines().first;
+        QVERIFY(width > 40);
+        QCOMPARE(lines().second, 0);
+        look.rowLines = ListLook::Line::Dots;
+        look.columnLines = ListLook::Line::Solid;
+        ListLook::setCurrent(look);
+        tab.applyLook();
+        QVERIFY(lines().first > 0 && lines().first < width);
+        QVERIFY(lines().second > 8);
+        look = {};
+        look.shadeRows = true;
+        ListLook::setCurrent(look);
+        tab.applyLook();
+        QVERIFY(tab.detailsView()->alternatingRowColors());
+    }
+
+    void namesAloneCanBeHighlighted()
+    {
+        const LookGuard guard;
+        QTemporaryDir dir;
+        for (const char *name : {"a", "b", "c"})
+            write(dir.path() + "/" + name, "");
+        FolderTab tab(dir.path());
+        tab.resize(900, 400);
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        QTRY_COMPARE(tab.itemCount(), 3);
+        QWidget *list = tab.detailsView()->viewport();
+        const auto place = [&](int row, Column column) {
+            return tab.detailsView()->visualRect(tab.proxy()->index(row, int(column))).center();
+        };
+        tab.selectNone();
+        QTest::mouseClick(list, Qt::LeftButton, {}, place(1, Column::Type));
+        QCOMPARE(tab.selectedCount(), 1);
+        ListLook look;
+        look.fullRow = false;
+        ListLook::setCurrent(look);
+        tab.applyLook();
+        QTest::mouseClick(list, Qt::LeftButton, {}, place(1, Column::Type));
+        QCOMPARE(tab.selectedCount(), 0);
+        const QRect name = tab.detailsView()->visualRect(tab.proxy()->index(1, 0));
+        QTest::mouseClick(list, Qt::LeftButton, {}, QPoint(name.left() + 10, name.center().y()));
+        QCOMPARE(tab.selectedCount(), 1);
+        // The rest of the row stays unmarked.
+        const QImage shot = list->grab().toImage();
+        const double ratio = tab.devicePixelRatioF();
+        auto colorAt = [&](int row, Column column) {
+            const QRect r = tab.detailsView()->visualRect(tab.proxy()->index(row, int(column)));
+            return shot.pixelColor(int((r.right() - 3) * ratio), int((r.top() + 3) * ratio));
+        };
+        QCOMPARE(colorAt(1, Column::Type), colorAt(2, Column::Type));
+        QCOMPARE(colorAt(1, Column::Name), colorAt(2, Column::Name));
+        QVERIFY(shot.pixelColor(int((name.left() + 8) * ratio), int((name.top() + 3) * ratio)) !=
+                colorAt(2, Column::Name));
+    }
+
+    void boxesTickItems()
+    {
+        const LookGuard guard;
+        QTemporaryDir dir;
+        for (const char *name : {"a", "b", "c"})
+            write(dir.path() + "/" + name, "");
+        FileModel::setShowParent(true);
+        const auto off = qScopeGuard([] { FileModel::setShowParent(false); });
+        FolderTab tab(dir.path());
+        tab.resize(700, 500);
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        QTRY_COMPARE(tab.itemCount(), 3);
+        ListLook look;
+        look.tickBoxes = true;
+        ListLook::setCurrent(look);
+        tab.applyLook();
+        for (int m = 0; m < int(ViewFormat::Mode::Count); ++m) {
+            tab.setViewMode(ViewFormat::Mode(m));
+            tab.selectNone();
+            QAbstractItemView *view = tab.fileView();
+            auto tick = [&](const char *name) {
+                const QModelIndex index = tab.proxy()->mapFromSource(tab.model()->index(tab.model()->rowOf(name), 0));
+                view->scrollTo(index);
+                const QRect box = tab.tickRect(index);
+                QVERIFY2(!box.isEmpty() && view->viewport()->rect().contains(box), qPrintable(QString::number(m)));
+                QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, box.center());
+            };
+            // No Ctrl needed to add, nor to take away.
+            tick("a");
+            tick("c");
+            QCOMPARE(namesOf(tab.selectedPaths()), toSet({"a", "c"}));
+            tick("a");
+            QCOMPARE(namesOf(tab.selectedPaths()), toSet({"c"}));
+        }
+        QVERIFY(tab.tickRect(tab.proxy()->mapFromSource(tab.model()->index(tab.model()->rowOf(".."), 0))).isEmpty());
+    }
+
+    void tilesShowTheDetailsChosen()
+    {
+        const LookGuard guard;
+        QTemporaryDir dir;
+        QImage image(30, 20, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(dir.path() + "/red.png"));
+        write(dir.path() + "/notes.txt", "hello");
+        QDir(dir.path()).mkdir("folder");
+        FileModel model;
+        FileSortProxy proxy(&model);
+        TileDelegate delegate(&proxy);
+        model.setFolder(dir.path());
+        QTRY_COMPARE(model.rowCount(), 3);
+        auto lines = [&](const char *name) { return delegate.lines(model.rowOf(name)); };
+        QCOMPARE(lines("notes.txt"), (QStringList{"notes.txt", model.text(model.rowOf("notes.txt"), Column::Type),
+                                                  FileModel::sizeText(5)}));
+        QCOMPARE(lines("folder").size(), 3);
+        const QFontMetrics metrics((QFont()));
+        const int usual = TileDelegate::tileSize(metrics).height();
+
+        QMap<QString, QStringList> fields;
+        {
+            DetailFieldsDialog dialog("Tiles", "About", {}, &DetailFields::usualTile, 5);
+            QVERIFY(dialog.fields().isEmpty()); // only what differs is kept
+            auto *kind = dialog.findChild<QComboBox *>("kind");
+            kind->setCurrentIndex(kind->findData("picture"));
+            auto *list = dialog.findChild<QListWidget *>("fields");
+            int ticked = 0;
+            for (int i = 0; i < list->count(); ++i) {
+                QListWidgetItem *item = list->item(i);
+                const QString id = item->data(Qt::UserRole).toString();
+                if (id == "dimensions")
+                    item->setCheckState(Qt::Checked);
+                else if (id == "type")
+                    item->setCheckState(Qt::Unchecked);
+                ticked += item->checkState() == Qt::Checked;
+            }
+            QCOMPARE(ticked, 2);
+            // No more than fit.
+            for (int i = 0; i < list->count(); ++i)
+                if (list->item(i)->flags() & Qt::ItemIsEnabled)
+                    list->item(i)->setCheckState(Qt::Checked);
+            fields = dialog.fields();
+            QCOMPARE(fields.value("picture").size(), 5);
+            kind->setCurrentIndex(kind->findData("folder"));
+            for (int i = 0; i < list->count(); ++i)
+                QVERIFY(!DetailFields::isFact(list->item(i)->data(Qt::UserRole).toString()));
+        }
+        ListLook look;
+        look.tileFields = {{"picture", {"dimensions", "size", "artist", "type", "modified"}}, {"folder", {}}};
+        ListLook::setCurrent(look);
+        QTRY_COMPARE(lines("red.png").value(1), QString("30 × 20"));
+        QCOMPARE(lines("red.png").size(), 5); // it has no artist
+        QCOMPARE(lines("folder"), QStringList{"folder"});
+        QVERIFY(TileDelegate::tileSize(metrics).height() > usual);
+    }
+
+    void tipsShowTheDetailsChosen()
+    {
+        const LookGuard guard;
+        QTemporaryDir dir;
+        QImage image(30, 20, QImage::Format_RGB32);
+        image.fill(Qt::red);
+        QVERIFY(image.save(dir.path() + "/red.png"));
+        FileModel model;
+        model.setFolder(dir.path());
+        QTRY_COMPARE(model.rowCount(), 1);
+        ListLook look;
+        look.tipFields.insert("picture", {"dimensions"});
+        ListLook::setCurrent(look);
+        FileModel::setDetailTips(true);
+        const auto off = qScopeGuard([] { FileModel::setDetailTips(false); });
+        QSignalSpy read(&model, &FileModel::factsRead);
+        QCOMPARE(model.index(0, 0).data(Qt::ToolTipRole).toString(), QString("red.png")); // still being read
+        QTRY_COMPARE(read.count(), 1);
+        QCOMPARE(model.index(0, 0).data(Qt::ToolTipRole).toString(), QString("red.png\nDimensions: 30 × 20"));
+        // Read again once the file changes.
+        QVERIFY(image.scaled(60, 40).save(dir.path() + "/red.png"));
+        setModified(dir.path() + "/red.png", QDateTime::currentDateTime().addSecs(-100));
+        model.refresh();
+        QTRY_COMPARE(model.index(0, 0).data(Qt::ToolTipRole).toString(), QString("red.png\nDimensions: 60 × 40"));
+    }
+
+    void namesCanBeShownTidier()
+    {
+        const LookGuard guard;
+        ListLook look;
+        const QString text = "text/plain";
+        QCOMPARE(look.shownName("HOLIDAY.JPG", false, "image/jpeg"), QString("HOLIDAY.JPG"));
+        look.hideExtensions = ListLook::HideExtensions::All;
+        QCOMPARE(look.shownName("notes.txt", false, text), QString("notes"));
+        QCOMPARE(look.shownName("v1.2", true, "inode/directory"), QString("v1.2"));
+        QCOMPARE(look.shownName(".bashrc", false, text), QString(".bashrc"));
+        // A program can't pass for a picture.
+        QCOMPARE(look.shownName("photo.jpg.sh", false, "application/x-shellscript"), QString("photo.jpg.sh"));
+        QCOMPARE(look.shownName("photo.jpg.desktop", false, "application/x-desktop"), QString("photo.jpg.desktop"));
+        look.hideExtensions = ListLook::HideExtensions::Listed;
+        look.hiddenExtensions = "*.md, .TXT";
+        QCOMPARE(look.shownName("notes.txt", false, text), QString("notes"));
+        QCOMPARE(look.shownName("photo.jpg", false, "image/jpeg"), QString("photo.jpg"));
+        look = {};
+        look.tameCapitals = true;
+        QCOMPARE(look.shownName("HOLIDAY.JPG", false, "image/jpeg"), QString("Holiday.jpg"));
+        QCOMPARE(look.shownName("README.txt", false, text), QString("README.txt"));
+        QCOMPARE(look.shownName("123", false, text), QString("123"));
+        look = {};
+        look.stripMarks = true;
+        QCOMPARE(look.shownName(QString("a") + QChar(0x202E) + "txt.exe", false, text), QString("atxt.exe"));
+
+        // Only shown: the real name is what's renamed, found and copied.
+        QTemporaryDir dir;
+        write(dir.path() + "/notes.txt", "x");
+        look = {};
+        look.hideExtensions = ListLook::HideExtensions::All;
+        ListLook::setCurrent(look);
+        FolderTab tab(dir.path());
+        QTRY_COMPARE(tab.itemCount(), 1);
+        const QModelIndex index = tab.model()->index(0, 0);
+        QCOMPARE(index.data().toString(), QString("notes"));
+        QCOMPARE(index.data(Qt::EditRole).toString(), QString("notes.txt"));
+        QCOMPARE(tab.columnsText(false, false, 0), QString("notes.txt"));
+        tab.selectNames({"notes.txt"});
+        QTRY_COMPARE(namesOf(tab.selectedPaths()), toSet({"notes.txt"}));
+    }
+
+    void columnsAreCopiedAsTables()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/a, \"b\".txt", "12345");
+        write(dir.path() + "/c\td", "");
+        MainWindow w(dir.path());
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        for (int c = 1; c < Columns::count(); ++c)
+            tab->setColumnVisible(Column(c), Column(c) == Column::Size);
+        const QString five = FileModel::sizeText(5), none = FileModel::sizeText(0);
+        // Everything when nothing is selected.
+        QCOMPARE(tab->columnsText(false, true),
+                 "Name\tSize\na, \"b\".txt\t" + five + "\nc d\t" + none);
+        QCOMPARE(tab->columnsText(true, false), "\"a, \"\"b\"\".txt\"," + five + "\nc\td," + none);
+        tab->selectNames({"c\td"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        QCOMPARE(tab->columnsText(true, false), "c\td," + none);
+        QCOMPARE(tab->columnsText(false, false, int(Column::Size)), none);
+        w.copyColumns(tab, true);
+        QCOMPARE(QGuiApplication::clipboard()->text(), "Name,Size\nc\td," + none);
+        w.copyColumns(tab, false, int(Column::Size));
+        QCOMPARE(QGuiApplication::clipboard()->text(), none);
+    }
+
+    void sortingSkipsLeadingWords()
+    {
+        QTemporaryDir dir;
+        for (auto name : {"The Wall", "Animals", "a saucerful", "Theory", "Zebra", "The"})
+            write(dir.path() + "/" + name, "x");
+        // A link to a folder is sorted among the folders (SORT-07).
+        QDir(dir.path()).mkdir("real");
+        QVERIFY(QFile::link(dir.path() + "/real", dir.path() + "/zlink"));
+        FileModel model;
+        FileSortProxy proxy(&model);
+        model.setFolder(dir.path());
+        QTRY_COMPARE(model.rowCount(), 8);
+        auto order = [&] {
+            QStringList names;
+            for (int r = 0; r < proxy.rowCount(); ++r)
+                names << proxy.index(r, 0).data().toString();
+            return names;
+        };
+        proxy.sort(int(Column::Name), Qt::AscendingOrder);
+        QCOMPARE(order(), (QStringList{"real", "zlink", "a saucerful", "Animals", "The", "The Wall", "Theory", "Zebra"}));
+        FileModel::SortOptions options;
+        options.skipWords = {"The", "A"};
+        model.setSortOptions(options);
+        proxy.resort();
+        QCOMPARE(order(), (QStringList{"real", "zlink", "Animals", "a saucerful", "The", "Theory", "The Wall", "Zebra"}));
     }
 
     // --- File operations (COPY-01, COPY-02, DEL-01) -----------------------
@@ -16388,6 +17267,41 @@ private:
     {
         QFile file(path);
         return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray("<missing>");
+    }
+
+    static QSet<QString> namesOf(const QStringList &paths)
+    {
+        QSet<QString> names;
+        for (const QString &path : paths)
+            names << QFileInfo(path).fileName();
+        return names;
+    }
+
+    // Puts the look of the lists back, which is the whole program's.
+    struct LookGuard {
+        LookGuard() { ListLook::setCurrent({}); }
+        ~LookGuard() { ListLook::setCurrent({}); }
+    };
+
+    // Half silence, then half a loud tone, so no other program is needed to
+    // make a sound.
+    static void writeWav(const QString &path, double seconds)
+    {
+        const int rate = 8000;
+        QByteArray samples;
+        for (int i = 0; i < int(rate * seconds); ++i) {
+            const qint16 value = i < rate * seconds / 2 ? 0 : qint16(30000 * std::sin(i * 0.5));
+            samples.append(reinterpret_cast<const char *>(&value), 2);
+        }
+        auto number = [](quint32 value, int bytes) {
+            QByteArray text;
+            for (int i = 0; i < bytes; ++i)
+                text.append(char(value >> (8 * i)));
+            return text;
+        };
+        write(path, "RIFF" + number(36 + samples.size(), 4) + "WAVEfmt " + number(16, 4) + number(1, 2) + number(1, 2) +
+                        number(rate, 4) + number(rate * 2, 4) + number(2, 2) + number(16, 2) + "data" +
+                        number(samples.size(), 4) + samples);
     }
 
     static void setModified(const QString &path, const QDateTime &when)

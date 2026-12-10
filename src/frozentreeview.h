@@ -25,10 +25,21 @@ public:
     QModelIndex indexAt(const QPoint &point) const override;
     QRect visualRect(const QModelIndex &index) const override;
 
+    // VIEW-07: whether a place is part of no item, though it's on a row: a
+    // click there selects nothing.
+    void setBeside(std::function<bool(const QPoint &)> beside) { m_beside = std::move(beside); }
+
 protected:
+    // Lines between rows and columns (VIEW-06).
+    void drawRow(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
+    void mousePressEvent(QMouseEvent *event) override;
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
     void paintEvent(QPaintEvent *event) override;
     void scrollContentsBy(int dx, int dy) override;
     QRegion visualRegionForSelection(const QItemSelection &selection) const override;
+
+private:
+    std::function<bool(const QPoint &)> m_beside;
 };
 
 // The heading row to go with it: the first heading stays at the left edge,

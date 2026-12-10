@@ -31,6 +31,7 @@
 #include <QMouseEvent>
 #include <QFrame>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QLabel>
 #include <QStackedWidget>
 #include <QStorageInfo>
@@ -52,7 +53,11 @@
 #include "icons.h"
 #include "selectpattern.h"
 #include "textsize.h"
+#include "thumbdelegate.h"
 #include "tiledelegate.h"
+#include "listlook.h"
+
+#include <QToolTip>
 
 QAbstractItemView *FolderTab::fileView() const {
     return m_format.isDetailed() ? static_cast<QAbstractItemView *>(m_details) : m_icons;
@@ -130,15 +135,115 @@ void FolderTab::applyTextSize() {
     applyMode();
 }
 
+void FolderTab::applyLook() {
+    m_model->lookChanged();
+    applyMode();
+    fitNameColumn();
+    m_details->viewport()->update();
+    m_icons->viewport()->update();
+}
+
+void FolderTab::setThumbnailSize(int size) {
+    size = qBound(ThumbDelegate::sizes().first(), size, ThumbDelegate::sizes().last());
+    if (size == m_format.thumbnailSize)
+        return;
+    m_format = format(); // keep any column changes made by hand
+    m_format.thumbnailSize = size;
+    if (m_format.mode == ViewFormat::Mode::Thumbnails)
+        applyMode();
+    emit formatChanged();
+}
+
+QList<RenameDelegate *> FolderTab::delegates() const {
+    return {m_plainDelegate, m_detailsDelegate, m_tileDelegate, m_thumbDelegate};
+}
+
+QRect FolderTab::tickRect(const QModelIndex &index) const {
+    if (!index.isValid() || !RenameDelegate::hasTick(index))
+        return {};
+    const QAbstractItemView *view = fileView();
+    QStyleOptionViewItem option = view == m_details
+                                      ? static_cast<FileDragView<FrozenTreeView> *>(m_details)->itemOption()
+                                      : static_cast<FileDragView<QListView> *>(m_icons)->itemOption();
+    option.rect = view->visualRect(index);
+    return static_cast<const RenameDelegate *>(view->itemDelegateForIndex(index))->tickRect(option, index);
+}
+
+bool FolderTab::tickAt(QAbstractItemView *view, const QPoint &pos, bool change) {
+    if (!ListLook::current().tickBoxes)
+        return false;
+    const QModelIndex index = view->indexAt(pos).siblingAtColumn(int(Column::Name));
+    // A little room round it, as it's small.
+    const QRect box = tickRect(index);
+    if (box.isEmpty() || !box.adjusted(-3, -4, 3, 4).contains(pos))
+        return false;
+    if (change) {
+        view->setFocus();
+        view->selectionModel()->setCurrentIndex(index, QItemSelectionModel::Toggle | QItemSelectionModel::Rows);
+        m_ticked = true;
+    }
+    return true;
+}
+
+void FolderTab::updateTip(int row) {
+    if (!m_tipIndex.isValid() || !QToolTip::isVisible() || QToolTip::text() != m_tipText ||
+        m_proxy->mapToSource(m_tipIndex).row() != row)
+        return;
+    m_tipText = m_tipIndex.data(Qt::ToolTipRole).toString();
+    QToolTip::showText(m_tipAt, m_tipText, fileView()->viewport(), fileView()->visualRect(m_tipIndex));
+}
+
+QString FolderTab::columnsText(bool csv, bool headings, int only) const {
+    QList<Column> columns;
+    if (only >= 0)
+        columns << Column(only);
+    else
+        for (const ViewFormat::ColumnState &c : format().columns)
+            columns << c.column;
+    const auto cell = [csv](QString text) {
+        if (csv) {
+            static const QRegularExpression special(QStringLiteral("[\",\r\n]"));
+            return text.contains(special) ? '"' + text.replace('"', QStringLiteral("\"\"")) + '"' : text;
+        }
+        // A tab or a new line inside a name would break the table.
+        return text.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
+    };
+    const QString between = csv ? QStringLiteral(",") : QStringLiteral("\t");
+    QStringList lines;
+    const auto add = [&](const std::function<QString(Column)> &value) {
+        QStringList cells;
+        for (const Column c : std::as_const(columns))
+            cells << cell(value(c));
+        lines << cells.join(between);
+    };
+    if (headings)
+        add([](Column c) { return ListLook::current().columnTitle(c); });
+    const QItemSelectionModel *model = m_details->selectionModel();
+    const bool all = selectedCount() == 0;
+    for (int row = 0; row < m_proxy->rowCount(); ++row) {
+        const int at = m_proxy->mapToSource(m_proxy->index(row, 0)).row();
+        // Names in full, whatever the list hides of them.
+        if (!m_model->entry(at).isParent && (all || model->isRowSelected(row, QModelIndex())))
+            add([&](Column c) { return m_model->text(at, c); });
+    }
+    return lines.join('\n');
+}
+
 void FolderTab::applyMode() {
     const bool hadFocus = m_views->isAncestorOf(QApplication::focusWidget());
     const QModelIndex current = fileView()->currentIndex();
     const QFontMetrics metrics = m_icons->fontMetrics();
     const int line = metrics.height();
     const int small = TextSize::iconSize();
-    m_model->setThumbnailSize(m_format.mode == ViewFormat::Mode::Thumbnails ? 128 : 0);
+    const int thumb = m_format.thumbnailSize;
+    const bool names = ListLook::current().thumbNames;
+    m_model->setThumbnailSize(m_format.mode == ViewFormat::Mode::Thumbnails ? thumb : 0, devicePixelRatioF());
+    m_thumbDelegate->setThumbnailSize(thumb);
+    m_details->setAlternatingRowColors(ListLook::current().shadeRows);
+    m_details->setAllColumnsShowFocus(ListLook::current().fullRow);
     m_icons->setItemDelegate(m_format.mode == ViewFormat::Mode::Tiles ? static_cast<QStyledItemDelegate *>(m_tileDelegate)
-                                                                      : m_plainDelegate);
+                             : m_format.mode == ViewFormat::Mode::Thumbnails ? m_thumbDelegate
+                                                                             : m_plainDelegate);
     m_plainDelegate->setMaximumWidth(0);
     switch (m_format.mode) {
     case ViewFormat::Mode::Details:
@@ -161,8 +266,8 @@ void FolderTab::applyMode() {
         // List mode's downward flow would otherwise stay.
         m_icons->setFlow(QListView::LeftToRight);
         m_icons->setWrapping(true);
-        m_icons->setIconSize(QSize(128, 128));
-        m_icons->setGridSize(QSize(qMax(152, metrics.averageCharWidth() * 20), 128 + line * 2 + 24));
+        m_icons->setIconSize(QSize(thumb, thumb));
+        m_icons->setGridSize(ThumbDelegate::cell(thumb, metrics, names));
         m_icons->setWordWrap(true);
         break;
     case ViewFormat::Mode::SmallIcons:
@@ -209,7 +314,7 @@ void FolderTab::setColumnVisible(Column column, bool visible) {
         return;
     QHeaderView *header = m_details->header();
     if (visible && header->isSectionHidden(int(column)) && header->sectionSize(int(column)) < 20)
-        header->resizeSection(int(column), Columns::defaultWidth(column));
+        header->resizeSection(int(column), ListLook::current().columnWidth(column));
     header->setSectionHidden(int(column), !visible);
     fitNameColumn();
     m_format = format();
@@ -231,7 +336,7 @@ void FolderTab::sortByHeading(Column column) {
     if (column == m_format.sortColumn)
         sortBy(column, !m_format.reverse);
     else
-        sortBy(column, Columns::sortsDescendingFirst(column));
+        sortBy(column, ListLook::current().startsReversed(column));
 }
 
 void FolderTab::setFolderOrder(ViewFormat::FolderOrder order) {
@@ -252,24 +357,39 @@ void FolderTab::setSortOptions(const FileModel::SortOptions &options, bool folde
     m_proxy->resort();
 }
 
+void FolderTab::fillColumnsMenu(QMenu *menu, int clicked) {
+    QHeaderView *header = m_details->header();
+    for (int c = 0; c < Columns::count(); ++c) {
+        QAction *a = menu->addAction(Columns::title(Column(c)));
+        a->setCheckable(true);
+        a->setChecked(!header->isSectionHidden(c));
+        a->setEnabled(Column(c) != Column::Name);
+        connect(a, &QAction::triggered, this, [this, c](bool on) { setColumnVisible(Column(c), on); });
+    }
+    menu->addSeparator();
+    if (clicked >= 0) {
+        connect(menu->addAction(tr("Size Column to Fit")), &QAction::triggered, this,
+                [this, clicked] { m_details->resizeColumnToContents(clicked); });
+        connect(menu->addAction(tr("Copy This Column")), &QAction::triggered, this,
+                [this, clicked] { emit copyColumnRequested(clicked); });
+    }
+    connect(menu->addAction(tr("Size All Columns to Fit")), &QAction::triggered, this, &FolderTab::sizeColumnsToFit);
+    menu->addSeparator();
+    connect(menu->addAction(tr("Column Appearance…")), &QAction::triggered, this,
+            [this, clicked] { emit columnLooksRequested(clicked); });
+    QAction *graphs = menu->addAction(tr("Graphs Behind Sizes and Dates"));
+    graphs->setCheckable(true);
+    graphs->setChecked(ListLook::current().graphs);
+    connect(graphs, &QAction::triggered, this, &FolderTab::graphsRequested);
+}
+
 void FolderTab::showHeaderMenu(const QPoint &pos) {
     QHeaderView *header = m_details->header();
     // VIEW-25: over the frozen Name heading, it's that one.
     const auto *frozen = qobject_cast<const FrozenHeader *>(header);
     const int clicked = frozen && pos.x() < frozen->frozenWidth() ? header->logicalIndex(0) : header->logicalIndexAt(pos);
     QMenu menu(this);
-    for (int c = 0; c < Columns::count(); ++c) {
-        QAction *a = menu.addAction(Columns::title(Column(c)));
-        a->setCheckable(true);
-        a->setChecked(!header->isSectionHidden(c));
-        a->setEnabled(Column(c) != Column::Name);
-        connect(a, &QAction::triggered, this, [this, c](bool on) { setColumnVisible(Column(c), on); });
-    }
-    menu.addSeparator();
-    QAction *fit = menu.addAction(tr("Size Column to Fit"));
-    fit->setEnabled(clicked >= 0);
-    connect(fit, &QAction::triggered, this, [this, clicked] { m_details->resizeColumnToContents(clicked); });
-    connect(menu.addAction(tr("Size All Columns to Fit")), &QAction::triggered, this, &FolderTab::sizeColumnsToFit);
+    fillColumnsMenu(&menu, clicked);
     menu.exec(header->mapToGlobal(pos));
 }
 
@@ -686,7 +806,7 @@ void FolderTab::startRename() {
 }
 
 void FolderTab::setRenameSelection(RenameDelegate::Selection selection) {
-    for (RenameDelegate *delegate : {m_plainDelegate, m_detailsDelegate, static_cast<RenameDelegate *>(m_tileDelegate)})
+    for (RenameDelegate *delegate : delegates())
         delegate->setSelection(selection);
 }
 
@@ -842,7 +962,7 @@ void FolderTab::updateMouse() {
                                                       : QAbstractItemView::ExtendedSelection);
     const bool opens = singleClickOpens() && m_format.mode != ViewFormat::Mode::Power;
     const bool underline = opens && ListMouse::options().hoverUnderline;
-    for (RenameDelegate *delegate : {m_plainDelegate, m_detailsDelegate, static_cast<RenameDelegate *>(m_tileDelegate)})
+    for (RenameDelegate *delegate : delegates())
         delegate->setHoverUnderline(underline);
     for (QAbstractItemView *view : {static_cast<QAbstractItemView *>(m_details), static_cast<QAbstractItemView *>(m_icons)}) {
         // Moves without a button held, which a view doesn't ask for.
@@ -1094,7 +1214,7 @@ void FolderTab::updateMatches() {
 
 void FolderTab::setHighlights(const std::shared_ptr<const FindMatcher> &matcher) {
     m_highlighting = bool(matcher);
-    for (RenameDelegate *delegate : {m_plainDelegate, m_detailsDelegate, static_cast<RenameDelegate *>(m_tileDelegate)})
+    for (RenameDelegate *delegate : delegates())
         delegate->setFindMatcher(m_findOptions.highlight ? matcher : nullptr);
     QList<double> marks;
     const int rows = m_proxy->rowCount();

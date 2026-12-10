@@ -2,8 +2,10 @@
 
 #include "filemodel.h"
 #include "imageview.h"
+#include "listlook.h"
 #include "icons.h"
 #include "taboptions.h"
+#include "waveform.h"
 
 #include <QAudioOutput>
 #include <QBuffer>
@@ -429,6 +431,7 @@ void ViewerPane::showMedia() {
         m_audioLabel = new QLabel(m_mediaPage);
         m_audioLabel->setAlignment(Qt::AlignCenter);
         m_audioLabel->setWordWrap(true);
+        m_audioLabel->setTextFormat(Qt::PlainText);
         m_position = new QSlider(Qt::Horizontal, m_mediaPage);
         m_position->setFocusPolicy(Qt::NoFocus);
         m_time = new QLabel(m_mediaPage);
@@ -440,6 +443,9 @@ void ViewerPane::showMedia() {
         layout->setContentsMargins(0, 0, 0, 0);
         layout->addWidget(m_video, 1);
         layout->addWidget(m_audioLabel, 1);
+        m_waveform = new WaveformView(m_mediaPage);
+        m_waveform->hide();
+        layout->addWidget(m_waveform, 1);
         layout->addLayout(controls);
         m_pages->addWidget(m_mediaPage);
 
@@ -458,9 +464,16 @@ void ViewerPane::showMedia() {
         connect(m_player, &QMediaPlayer::positionChanged, this, [this, showTime](qint64 ms) {
             if (!m_position->isSliderDown())
                 m_position->setValue(int(ms));
+            if (m_player->duration() > 0)
+                m_waveform->setPlayed(double(ms) / m_player->duration());
             showTime();
         });
         connect(m_position, &QSlider::sliderMoved, m_player, [this](int ms) { m_player->setPosition(ms); });
+        connect(m_waveform, &WaveformView::seekRequested, m_player, [this](double place) {
+            m_player->setPosition(qint64(place * m_player->duration()));
+            // At once, even while it's paused.
+            m_waveform->setPlayed(place);
+        });
         connect(m_player, &QMediaPlayer::playbackStateChanged, this, &ViewerPane::updateButtons);
         connect(m_video->videoSink(), &QVideoSink::videoFrameChanged, this, [this](const QVideoFrame &frame) {
             if (!m_priming || !frame.isValid())
@@ -479,6 +492,9 @@ void ViewerPane::showMedia() {
     m_video->setVisible(m_preview.video);
     m_audioLabel->setVisible(!m_preview.video);
     m_audioLabel->setText(m_preview.name);
+    m_facts = {};
+    m_waveform->setPeaks({});
+    readMediaFacts();
     m_position->setValue(0);
     m_time->clear();
     m_pages->setCurrentWidget(m_mediaPage);
@@ -494,6 +510,38 @@ void ViewerPane::showMedia() {
         m_audio->setMuted(true);
         m_player->play();
     }
+}
+
+void ViewerPane::readMediaFacts() {
+    const int request = ++m_factsRequest;
+    const QString path = m_preview.path;
+    const auto wanted = [this, request] { return request == m_factsRequest && m_preview.kind == Preview::Kind::Media; };
+    auto *facts = new QFutureWatcher<FileFacts>(this);
+    connect(facts, &QFutureWatcherBase::finished, this, [this, facts, wanted] {
+        facts->deleteLater();
+        if (!wanted())
+            return;
+        m_facts = facts->result();
+        // "Title" by whom, as a player shows it, then the file's own name.
+        QStringList lines;
+        for (const QString &line : {m_facts.title, m_facts.artist, m_preview.name})
+            if (!line.isEmpty())
+                lines << line;
+        m_audioLabel->setText(lines.join('\n'));
+        updateDetails();
+    });
+    facts->setFuture(QtConcurrent::run(MediaWork::pool(), [path, mimeName = m_preview.mimeName] {
+        return FileFacts::read(path, mimeName);
+    }));
+    if (m_preview.video || !ListLook::current().waveforms)
+        return;
+    auto *peaks = new QFutureWatcher<QList<uchar>>(this);
+    connect(peaks, &QFutureWatcherBase::finished, this, [this, peaks, wanted] {
+        peaks->deleteLater();
+        if (wanted())
+            m_waveform->setPeaks(peaks->result());
+    });
+    peaks->setFuture(QtConcurrent::run(MediaWork::pool(), [path] { return Waveform::peaks(path); }));
 }
 
 bool ViewerPane::isPlaying() const {
@@ -608,6 +656,10 @@ void ViewerPane::updateDetails() {
         parts << tr("%1%").arg(qRound(m_image->scale() * 100.0 * p.image.width() / p.imageSize.width()));
     if (p.kind == Preview::Kind::Media && m_player && m_player->duration() > 0)
         parts << duration(m_player->duration());
+    if (p.kind == Preview::Kind::Media)
+        for (const QString &field : {QStringLiteral("album"), QStringLiteral("genre")})
+            if (const QString text = m_facts.text(field); !text.isEmpty())
+                parts << text;
     const QLocale locale;
     if (p.size >= 0)
         parts << FileModel::sizeText(p.size);

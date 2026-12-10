@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QAbstractTableModel>
+#include <QCache>
 #include <QCollator>
 #include <QDateTime>
 #include <QFile>
@@ -15,6 +16,7 @@
 #include <memory>
 #include <optional>
 
+#include "filefacts.h"
 #include "viewformat.h"
 
 // One item in a folder, read once and kept, so sorting and painting never
@@ -75,6 +77,10 @@ public:
     static constexpr int CutRole = Qt::UserRole + 1;
     // Whether the item is a folder.
     static constexpr int FolderRole = Qt::UserRole + 2;
+    // With thumbnails: how much of its square the picture covers, as a
+    // QSizeF of parts of its width and height, for what's drawn over it;
+    // nothing when the item only has an icon (VIEW-08).
+    static constexpr int PictureRole = Qt::UserRole + 3;
 
     explicit FileModel(QObject *parent = nullptr);
     // Describes the files' types again in the current language.
@@ -105,14 +111,38 @@ public:
         bool wordSort = false;
         // Names are compared without their extensions first.
         bool extensionsSeparately = false;
+        // SORT-04: words that don't count at the start of a name, such as
+        // "The".
+        QStringList skipWords;
     };
     void setSortOptions(const SortOptions &options);
     const SortOptions &sortOptions() const { return m_sortOptions; }
     // Negative, zero or positive, as for strcmp.
     int compareNames(int a, int b) const;
 
-    // Image files show a preview this many pixels across; 0 for none.
-    void setThumbnailSize(int size);
+    // Files show a preview of what's in them, this many pixels across; 0
+    // for none. On a screen with bigger pixels it's `ratio` times finer.
+    void setThumbnailSize(int size, double ratio = 1);
+    int thumbnailSize() const { return m_thumbnailSize; }
+    // While a list measures its items it asks for every one's icon; this
+    // keeps that from making every thumbnail in the folder.
+    void setMeasuring(bool on) { m_measuring = on; }
+    // After the ListLook options change, or the theme: draws thumbnails
+    // afresh and reads names, dates and details again.
+    void lookChanged();
+    // After midnight, when Today turns into Yesterday (VIEW-05).
+    void datesChanged();
+    // The name as the list shows it, perhaps without its extension
+    // (VIEW-18).
+    QString shownName(int row) const;
+    // The icon for the item's type, whatever its thumbnail is.
+    QIcon typeIcon(int row) const { return iconFor(m_entries.at(row)); }
+    // What's inside the file (VIEW-12, VIEW-20): null until it has been
+    // read, which asking starts; factsRead() follows.
+    const FileFacts *facts(int row) const;
+    // A DetailFields field of the item, as text; empty if it has none, or
+    // it's still being read.
+    QString fieldText(int row, const QString &field) const;
 
     // FCMD-10: adds up the folders named, or every folder here if none are,
     // on worker threads; each size shows in the Size column as it comes,
@@ -192,6 +222,7 @@ signals:
     void settled();
     // Every folder asked for has been added up (FCMD-10).
     void foldersAddedUp();
+    void factsRead(int row);
     // The folder couldn't be read: an archive that's damaged, say.
     void readFailed(const QString &message);
 
@@ -203,7 +234,19 @@ private:
     QString userName(uint id) const;
     QString groupName(uint id) const;
     const QCollatorSortKey &key(const FileEntry &entry, int which) const;
+    // How a thumbnail could be made for a type of file.
+    struct Makers {
+        bool picture = false; // Qt, a converter or a thumbnailer
+        bool text = false;
+        bool sound = false;
+    };
+    Makers makersFor(const FileEntry &entry) const;
+    bool canHaveThumbnail(const FileEntry &entry) const;
     void requestThumbnail(int row) const;
+    void keepFacts(const QString &name, const FileFacts &facts);
+    void forget(const QString &name);
+    // Whether the folder is on a network drive, looked up once.
+    bool isOnNetwork() const;
 
     QString m_folder;
     QList<FileEntry> m_entries;
@@ -226,6 +269,7 @@ private:
     // Inside a compressed tar, each picture would mean reading the archive
     // from the start, so there are no thumbnails.
     bool m_noThumbnails = false;
+    bool m_inArchive = false;
     // FCMD-10: added-up folder sizes by name, and the ones on their way.
     QHash<QString, qint64> m_folderSizes;
     QHash<QString, int> m_arrivals;
@@ -236,9 +280,29 @@ private:
     SortOptions m_sortOptions;
     QCollator m_collator;
     int m_thumbnailSize = 0;
+    double m_thumbnailRatio = 1;
+    bool m_measuring = false;
     int m_thumbnailGeneration = 0;
-    mutable QHash<QString, QIcon> m_thumbnails;
-    mutable QSet<QString> m_thumbnailsPending;
+    // The same number, where the threads making thumbnails see that theirs
+    // isn't wanted any more.
+    std::shared_ptr<std::atomic<int>> m_thumbnailWanted = std::make_shared<std::atomic<int>>(0);
+    struct Thumb {
+        QIcon icon; // null when none could be made
+        QSizeF covers;
+        int generation = 0;
+    };
+    // The last ones used, up to kThumbnailKilobytes of them: big ones
+    // would soon fill the memory otherwise.
+    static constexpr int kThumbnailKilobytes = 256 * 1024;
+    mutable QCache<QString, Thumb> m_thumbnails{kThumbnailKilobytes};
+    mutable QHash<QString, Makers> m_makers;
+    mutable QHash<QString, FileFacts> m_facts;
+    mutable QHash<QString, int> m_factsPending;
+    mutable std::optional<bool> m_network;
+    // Each on its way, with a number of its own: one started before its file
+    // changed isn't taken for the one started after.
+    mutable QHash<QString, int> m_thumbnailsPending;
+    mutable int m_requests = 0;
     mutable QHash<QString, QIcon> m_icons;
     mutable QHash<QString, QString> m_typeNames;
     mutable QHash<uint, QString> m_users;

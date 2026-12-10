@@ -63,7 +63,7 @@ HEADERS += \
     src/tiledelegate.h \
     src/viewformat.h \
     src/foldertab.h \
-    src/listmouse.h \
+    src/listmouse.h src/listlook.h src/thumbmakers.h src/filefacts.h src/waveform.h src/thumbdelegate.h src/lookdialogs.h \
     src/history.h \
     src/icons.h \
     src/listermanager.h \
@@ -133,7 +133,7 @@ SOURCES += \
     src/tiledelegate.cpp \
     src/viewformat.cpp \
     src/foldertab.cpp \
-    src/listmouse.cpp \
+    src/listmouse.cpp src/listlook.cpp src/thumbmakers.cpp src/filefacts.cpp src/waveform.cpp src/thumbdelegate.cpp src/lookdialogs.cpp \
     src/foldertab_view.cpp \
     src/history.cpp \
     src/icons.cpp \

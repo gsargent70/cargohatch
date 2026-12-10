@@ -10,6 +10,15 @@ const char *const kRenameSelections[] = {"stem", "whole", "extension", "start", 
 
 } // namespace
 
+QStringList TabOptions::skippedWords() const {
+    QStringList words;
+    if (sortSkipsWords)
+        for (const QString &part : QString(sortSkippedWords).replace(',', ';').split(';'))
+            if (!part.trimmed().isEmpty())
+                words << part.trimmed();
+    return words;
+}
+
 TabOptions TabOptions::load(QSettings &settings) {
     TabOptions o;
     const QString position = settings.value("tabs/position", "top").toString();
@@ -53,6 +62,10 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.wordSort = settings.value("sorting/wordSort", o.wordSort).toBool();
     o.extensionsSeparately = settings.value("sorting/extensionsSeparately", o.extensionsSeparately).toBool();
     o.foldersAlphabetical = settings.value("sorting/foldersAlphabetical", o.foldersAlphabetical).toBool();
+    o.sortSkipsWords = settings.value("sorting/skipWords", o.sortSkipsWords).toBool();
+    o.sortSkippedWords = settings.value("sorting/skippedWords", o.sortSkippedWords).toString();
+    o.copyHeadings = settings.value("names/copyHeadings", o.copyHeadings).toBool();
+    o.look = ListLook::load(settings);
     o.whenExists = settings.value("files/whenExists", o.whenExists).toString();
     o.dropAction = settings.value("files/dropAction", o.dropAction).toString();
     o.useTrash = settings.value("files/useTrash", o.useTrash).toBool();
@@ -236,6 +249,10 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("sorting/wordSort", wordSort);
     settings.setValue("sorting/extensionsSeparately", extensionsSeparately);
     settings.setValue("sorting/foldersAlphabetical", foldersAlphabetical);
+    settings.setValue("sorting/skipWords", sortSkipsWords);
+    settings.setValue("sorting/skippedWords", sortSkippedWords);
+    settings.setValue("names/copyHeadings", copyHeadings);
+    look.save(settings);
     settings.setValue("files/whenExists", whenExists);
     settings.setValue("files/dropAction", dropAction);
     settings.setValue("files/useTrash", useTrash);

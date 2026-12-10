@@ -66,6 +66,8 @@ struct ViewFormat {
     bool wideName = false;
     Column sortColumn = Column::Name;
     bool reverse = false;
+    // VIEW-08: how many pixels across the pictures are in Thumbnails.
+    int thumbnailSize = 128;
     FolderOrder folderOrder = FolderOrder::FoldersFirst;
 
     bool hasColumn(Column column) const;

@@ -53,6 +53,10 @@ public:
     bool isHidden(int row) const;
     bool isFilteredOut(int row) const;
 
+    // VIEW-04: how big or how new the item is among those shown, from 0 to
+    // 1, for the bar behind its size or date; -1 where there's none.
+    double share(const QModelIndex &index) const;
+
     // Re-sorts after the name comparison rules change.
     void resort();
 
@@ -71,4 +75,6 @@ private:
     bool m_everything = false;
     QSet<QString> m_hiddenNames;
     QStringList m_types;
+    // The least and the most in each column, until the list changes.
+    mutable QHash<int, QPair<double, double>> m_spans;
 };

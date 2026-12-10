@@ -274,5 +274,9 @@
   "Delete all %n items in the trash for good?": {
     "one": "Delete the %n item in the trash for good?",
     "other": "Delete all %n items in the trash for good?"
+  },
+  "Copied %n rows.": {
+    "one": "Copied %n row.",
+    "other": "Copied %n rows."
   }
 }
