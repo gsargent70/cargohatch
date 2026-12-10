@@ -328,6 +328,7 @@ QMenu *MainWindow::treeMenu(int t, const QString &path) {
     if (!Drives::ejectableMount(path).isEmpty() || (phone.mounted && phone.path == path))
         connect(menu->addAction(tr("Eject Drive")), &QAction::triggered, this, [this, path] { ejectDrive(path); });
     connect(menu->addAction(tr("Collapse All")), &QAction::triggered, tree, &FolderTree::collapseAll);
+    menu->addAction(m_lockTree);
     menu->addAction(m_treeOptions);
     return menu;
 }

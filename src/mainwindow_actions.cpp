@@ -335,6 +335,8 @@ void MainWindow::createActions() {
     m_viewMenu->addSeparator();
     m_showTree = action(m_viewMenu, {QKeySequence(Qt::Key_F9)}, [this] { setTreeShown(!m_treeShown); });
     m_showTree->setCheckable(true);
+    m_lockTree = action(m_viewMenu, {}, [this] { setTreeLocked(!m_treeLocked); });
+    m_lockTree->setCheckable(true);
     m_tabBarMenu = m_viewMenu->addMenu(QString());
     m_tabPositionGroup = new QActionGroup(this);
     const std::pair<QAction **, TabOptions::Position> positions[] = {
@@ -762,6 +764,7 @@ void MainWindow::retranslate() {
     m_smallerText->setText(tr("Smaller Text"));
     m_normalText->setText(tr("Normal Text Size"));
     m_showTree->setText(tr("Folder Tree"));
+    m_lockTree->setText(tr("Lock Folder Tree"));
     m_tabBarMenu->setTitle(tr("Tab Position"));
     m_showViewer->setText(tr("Viewer Pane"));
     m_showUtility->setText(tr("Utility Panel"));

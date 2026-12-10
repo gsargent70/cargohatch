@@ -782,6 +782,12 @@ open a terminal in them, and files can be dropped on them. A drive's or
 share's own menu leaves out Cut, Rename, Move to Trash and Delete
 Permanently, and their keys say why: a whole drive is ejected, not deleted.
 
+**View → Lock Folder Tree**, also on the tree's right-click menu, keeps the
+tree as it is while you go from folder to folder or tab to tab; its heading
+says **Folders (locked)**. Folders still open from it. Unlocked, it goes to
+the folder you're in. Each window has its own lock, kept with the window and
+in layouts.
+
 Drag the edge between the tree and the files to make it wider or
 narrower; the window remembers that width. A narrow window squeezes the
 tree for a while, and it grows back when the window is wide again.

@@ -74,6 +74,11 @@ public:
     void follow(const QString &path);
     // The folder it has got to.
     QString currentPath() const;
+    // TREE-07: locked, it stays as it is instead of following, once it has
+    // somewhere to be. Folders can still be opened from it.
+    void setLocked(bool locked);
+    bool isLocked() const { return m_locked; }
+    bool isHolding() const { return m_locked && !m_target.isEmpty(); }
 
     // The expanded branches, to bring back later with setExpanded().
     QStringList expanded() const;
@@ -129,6 +134,7 @@ private:
     // The folder to get to, and whether it has been reached.
     QString m_target;
     bool m_arrived = false;
+    bool m_locked = false;
     // Where in the tree to start looking for it.
     QPersistentModelIndex m_from;
     QPersistentModelIndex m_current;

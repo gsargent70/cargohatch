@@ -60,6 +60,8 @@ struct ListerState {
         QStringList expanded;
     };
     bool treeShown = false;
+    // TREE-07.
+    bool treeLocked = false;
     Tree trees[3];
 
     // The viewer pane (LST-09): whether it shows, below the files or beside

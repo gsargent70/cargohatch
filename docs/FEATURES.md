@@ -486,7 +486,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | TREE-04 | Auto-expand to the current folder; collapse non-selected branches (unless open in other tabs); remember expansion in layouts/tabs | L | M | Done v0.2.0 |  |
 | TREE-05 | **Expansion pins** (permanently expanded branches) | L | S | Idea |  |
 | TREE-06 | Spring-loaded expansion while dragging | L | S | Idea |  |
-| TREE-07 | Tree lock (don't follow navigation) | L | S | Idea |  |
+| TREE-07 | Tree lock (don't follow navigation) | L | S | Done (unreleased) | View → Lock Folder Tree, per window and kept with it and in layouts. Other branches aren't collapsed, nor each tab's own branches swapped in, while it is locked |
 | TREE-08 | Breadcrumb-style root items (This PC, Network, Cloud) | A | M | Idea |  |
 | TREE-09 | Archives in the folder tree | L | S | Done v0.7.0 | The tree shows the way into an archive being browsed, as it does for an open hidden folder. Settings → Folder Tree Options → Archives (off by default) lists archive files among the folders, picked by name so reading stays quick, with an archive icon; they expand into their folders from the archive's index. Off while Open Archives as Folders is off. Archives aren't watched for changes |
 | TREE-10 | Rename, delete and create folders from the folder tree | L | M | Done v0.8.0 | In the folder tree, F2 renames the highlighted folder (asking for the name; Undo Rename takes it back), F7 makes a folder inside it, Delete trashes and Shift+Delete deletes it (asking as the list does); also on its right-click menu. Drives, home and / are refused. Tabs inside a renamed folder follow it, from the tree or the list. Ctrl+D and Ctrl+A still do nothing there |

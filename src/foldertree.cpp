@@ -359,8 +359,13 @@ QString FolderTree::currentPath() const {
     return m_arrived ? m_target : QString();
 }
 
+void FolderTree::setLocked(bool locked) {
+    m_locked = locked;
+    retranslate();
+}
+
 void FolderTree::follow(const QString &path) {
-    if (path == m_target)
+    if (path == m_target || isHolding())
         return;
     // Opening a sub-folder, or going up, stays in the same part of the
     // tree: someone browsing the file system into their home folder isn't
@@ -417,7 +422,7 @@ void FolderTree::arrived(const QModelIndex &index) {
         if (m_options.expandSelected)
             m_view->expand(target);
     }
-    if (m_options.collapseOthers) {
+    if (m_options.collapseOthers && !m_locked) {
         const QStringList open =
             m_options.collapseUnlessOpen && m_openFolders ? m_openFolders() : QStringList();
         QSet<QModelIndex> keep;
@@ -544,7 +549,7 @@ void FolderTree::updateIcons() {
 }
 
 void FolderTree::retranslate() {
-    m_title->setText(tr("Folders"));
+    m_title->setText(m_locked ? tr("Folders (locked)") : tr("Folders"));
     m_close->setToolTip(tr("Hide the folder tree (F9)"));
     m_model->retranslate();
 }

@@ -40,6 +40,7 @@ void ListerState::save(QSettings &settings, const QString &group, bool tabsOnly)
         if (!splitter.isEmpty())
             settings.setValue("splitter", splitter);
         settings.setValue("tree", treeShown);
+        settings.setValue("treeLocked", treeLocked);
         for (int t = 0; t < 3; ++t) {
             const QString key = QString("tree%1").arg(t);
             settings.remove(key);
@@ -101,6 +102,7 @@ ListerState ListerState::load(QSettings &settings, const QString &group) {
     state.stacked = settings.value("layout").toString() == "stacked";
     state.splitter = settings.value("splitter").toByteArray();
     state.treeShown = settings.value("tree", false).toBool();
+    state.treeLocked = settings.value("treeLocked", false).toBool();
     for (int t = 0; t < 3; ++t) {
         const QString key = QString("tree%1").arg(t);
         state.trees[t].width = settings.value(key + "/width", 0).toInt();

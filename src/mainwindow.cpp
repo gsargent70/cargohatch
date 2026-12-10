@@ -350,6 +350,7 @@ void MainWindow::applyState(const ListerState &state) {
         if (m_options.tree.remember && !state.trees[t].expanded.isEmpty())
             m_trees[t]->setExpanded(state.trees[t].expanded);
     }
+    setTreeLocked(state.treeLocked);
     setTreeShown(state.treeShown);
     m_viewerSize = state.viewer.size;
     m_viewerBelow = state.viewer.below;
@@ -373,6 +374,7 @@ ListerState MainWindow::state() const {
     s.splitter = m_dual ? m_splitter->saveState() : m_splitterState;
     s.active = m_active;
     s.treeShown = m_treeShown;
+    s.treeLocked = m_treeLocked;
     s.viewer.shown = m_viewerShown;
     s.viewer.below = m_viewerBelow;
     s.viewer.size = m_viewerShown ? (m_viewerBelow ? m_viewer->height() : m_viewer->width()) : m_viewerSize;
@@ -1029,6 +1031,8 @@ void MainWindow::updateChrome() {
     updateStatusBars();
     syncTrees();
     m_showTree->setChecked(m_treeShown);
+    m_lockTree->setChecked(m_treeLocked);
+    m_lockTree->setEnabled(m_treeShown);
     m_showViewer->setChecked(m_viewerShown);
     m_showUtility->setChecked(m_utilityShown);
     updatePreview();

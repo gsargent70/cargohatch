@@ -554,7 +554,8 @@ void MainWindow::syncTrees() {
         return;
     for (int t = 0; t < 3; ++t) {
         FolderTab *tab = treeTab(t);
-        if (m_trees[t]->isHidden() || !tab)
+        // A locked tree keeps its branches too, whichever tab shows.
+        if (m_trees[t]->isHidden() || !tab || m_trees[t]->isHolding())
             continue;
         if (m_options.tree.rememberTabs && m_treeTabs[t] != tab) {
             if (m_treeTabs[t]) {
@@ -568,6 +569,13 @@ void MainWindow::syncTrees() {
         m_treeTabs[t] = tab;
         m_trees[t]->follow(tab->currentPath());
     }
+}
+
+void MainWindow::setTreeLocked(bool locked) {
+    m_treeLocked = locked;
+    for (FolderTree *tree : m_trees)
+        tree->setLocked(locked);
+    updateChrome(); // unlocked, they catch up with the tabs
 }
 
 void MainWindow::setTreeShown(bool shown) {

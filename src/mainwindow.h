@@ -295,6 +295,9 @@ public slots:
     void openTerminal(const QString &folder = {});
     // LST-08: the folder tree, one for the window or one for each side.
     bool isTreeShown() const { return m_treeShown; }
+    // TREE-07: the window's trees stop following the file list.
+    void setTreeLocked(bool locked);
+    bool isTreeLocked() const { return m_treeLocked; }
     void setTreeShown(bool shown);
     // The window's tree, or a side's (0 or 1).
     FolderTree *windowTree() const { return m_trees[2]; }
@@ -605,6 +608,7 @@ private:
     // The text size the lists and trees were last given (VIEW-16).
     int m_textSize = 100;
     bool m_treeShown = false;
+    bool m_treeLocked = false;
     // Whose branches the trees show, when each tab has its own.
     QPointer<FolderTab> m_treeTabs[3];
     void createTrees();
@@ -619,7 +623,7 @@ private:
     QMenu *treeMenu(int t, const QString &path);
     // TREE-11: says why a whole drive or share is left alone, and whether it was.
     bool refuseWholeDrive(const QString &path);
-    QAction *m_showTree, *m_treeOptions, *m_focusTree;
+    QAction *m_showTree, *m_lockTree, *m_treeOptions, *m_focusTree;
     QAction *m_preferences = nullptr;
     // FAV-03, FAV-02.
     QMenu *m_recentMenu = nullptr, *m_frequentMenu = nullptr;

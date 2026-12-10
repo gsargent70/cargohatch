@@ -7343,6 +7343,64 @@ private slots:
         QVERIFY(dialog.options() == options.tree);
     }
 
+    void lockedTreeStaysPut()
+    {
+        const FakeHome home;
+        const QString h = home.path();
+        for (const char *name : {"/a/b/c", "/m/n/o"})
+            QDir().mkpath(h + name);
+        MainWindow w(h + "/a/b");
+        w.show();
+        w.setTreeShown(true);
+        FolderTree *tree = w.windowTree();
+        auto at = [&] { return tree->model()->path(tree->view()->currentIndex()); };
+        QTRY_COMPARE(tree->currentPath(), h + "/a/b");
+        TabOptions options = w.tabOptions();
+        options.tree.rememberTabs = true;
+        options.tree.collapseOthers = true;
+        w.setTabOptions(options);
+
+        w.setTreeLocked(true);
+        const QStringList branches = tree->expanded();
+        QVERIFY(w.activeTab()->openPath(h + "/m/n"));
+        w.display(0)->addTab(h + "/m"); // nor for another tab
+        QTest::qWait(50);
+        QCOMPARE(at(), h + "/a/b");
+        QCOMPARE(tree->expanded(), branches);
+        // Closing the tab it was showing doesn't set it off either.
+        w.display(0)->closeTab(0);
+        QTest::qWait(50);
+        QCOMPARE(at(), h + "/a/b");
+        // A click in it opens the folder, and closes no branches.
+        const QModelIndex m = tree->model()->childTowards(tree->model()->rootFor(h), h + "/m");
+        QVERIFY(m.isValid());
+        QTest::mouseClick(tree->view()->viewport(), Qt::LeftButton, {}, tree->view()->visualRect(m).center());
+        QTRY_COMPARE(w.activeTab()->currentPath(), h + "/m");
+        QCOMPARE(at(), h + "/m");
+        for (const QString &branch : branches)
+            QVERIFY(tree->expanded().contains(branch));
+
+        // It's kept with the window; a tree that has been nowhere goes to
+        // the tab's folder first.
+        QVERIFY(w.activeTab()->openPath(h + "/a"));
+        QTemporaryDir config;
+        QSettings settings(config.path() + "/c.conf", QSettings::IniFormat);
+        w.state().save(settings, "lister");
+        {
+            MainWindow again(ListerState::load(settings, "lister"));
+            again.show();
+            QVERIFY(again.isTreeLocked());
+            QTRY_COMPARE(again.windowTree()->currentPath(), h + "/a");
+            QVERIFY(again.activeTab()->openPath(h + "/m/n"));
+            QTest::qWait(50);
+            QCOMPARE(again.windowTree()->currentPath(), h + "/a");
+        }
+        // Unlocked, it catches up.
+        QCOMPARE(at(), h + "/m");
+        w.setTreeLocked(false);
+        QTRY_COMPARE(at(), h + "/a");
+    }
+
     void treeForEachSide()
     {
         const FakeHome home;
