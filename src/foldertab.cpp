@@ -133,8 +133,12 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     connect(header, &QHeaderView::sectionResized, this, [this](int section, int, int size) {
         if (m_fittingName)
             return; // only the shown width changed, not the one set
-        if (section == int(Column::Name))
+        if (section == int(Column::Name)) {
             m_nameWidth = size;
+            // Only a drag can say it should go past the edge; sizing it to
+            // its contents still leaves the others in view.
+            m_wideName = static_cast<FrozenHeader *>(m_details->header())->isDragging() && size > roomForName();
+        }
         fitNameColumn();
         emit formatChanged();
     });

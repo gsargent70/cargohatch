@@ -4330,6 +4330,96 @@ private slots:
         QTRY_COMPARE(header->sectionSize(int(Column::Name)), 320);
     }
 
+    void theNameColumnCanBeDraggedWiderThanFits()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/notes.txt", "x");
+        FolderTab tab(dir.path());
+        ViewFormat f;
+        f.columns = {{Column::Name, 320}, {Column::Size, 90}, {Column::Type, 160}, {Column::Modified, 150}};
+        tab.setFormat(f);
+        tab.resize(800, 400);
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        QHeaderView *header = tab.detailsView()->header();
+        const int name = int(Column::Name);
+        auto width = [&] { return header->sectionSize(name); };
+        QTRY_COMPARE(width(), 320);
+        auto drag = [&](int by) {
+            const QPoint from(header->sectionViewportPosition(name) + width() - 2, header->height() / 2);
+            auto mouse = [&](QEvent::Type type, QPoint at, Qt::MouseButton button, Qt::MouseButtons buttons) {
+                QMouseEvent e(type, at, header->viewport()->mapToGlobal(at), button, buttons, Qt::NoModifier);
+                QApplication::sendEvent(header->viewport(), &e);
+            };
+            mouse(QEvent::MouseButtonPress, from, Qt::LeftButton, Qt::LeftButton);
+            mouse(QEvent::MouseMove, from + QPoint(by / 2, 0), Qt::NoButton, Qt::LeftButton);
+            mouse(QEvent::MouseMove, from + QPoint(by, 0), Qt::NoButton, Qt::LeftButton);
+            mouse(QEvent::MouseButtonRelease, from + QPoint(by, 0), Qt::LeftButton, Qt::NoButton);
+        };
+
+        // Past the room there is: as wide as dragged, and the others can be
+        // scrolled to.
+        drag(300);
+        QCOMPARE(width(), 620);
+        QVERIFY(header->length() > tab.detailsView()->viewport()->width());
+        QTRY_VERIFY(tab.detailsView()->horizontalScrollBar()->maximum() > 0);
+        // Scrolled, its heading keeps to the part that stays put, so the
+        // other headings beside it show, and move.
+        {
+            tab.resize(700, 400);
+            QCoreApplication::processEvents();
+            QScrollBar *bar = tab.detailsView()->horizontalScrollBar();
+            const int frozen = static_cast<FrozenTreeView *>(tab.detailsView())->frozenWidth();
+            QCOMPARE(frozen, 0);
+            auto beside = [&](int value) {
+                bar->setValue(value);
+                const int edge = static_cast<FrozenTreeView *>(tab.detailsView())->frozenWidth();
+                const QImage image = header->viewport()->grab().toImage();
+                const double scale = image.devicePixelRatio();
+                return edge > 0 && edge < 600
+                           ? image.copy(qRound((edge + 2) * scale), 0, qRound((600 - edge) * scale), image.height())
+                           : QImage();
+            };
+            const QImage half = beside(bar->maximum() / 2), end = beside(bar->maximum());
+            QVERIFY(!half.isNull() && !end.isNull());
+            QVERIFY(half != end);
+            bar->setValue(0);
+        }
+        // It stays so when the list or another column changes size.
+        tab.resize(700, 400);
+        QCoreApplication::processEvents();
+        QCOMPARE(width(), 620);
+        header->resizeSection(int(Column::Size), 100);
+        QCOMPARE(width(), 620);
+
+        // And is kept with the tab's format.
+        const ViewFormat saved = ViewFormat::fromString(tab.format().toString());
+        QVERIFY(saved.wideName);
+        QCOMPARE(saved.columns.at(0).width, 620);
+        FolderTab other(dir.path());
+        other.setFormat(saved);
+        other.resize(700, 400);
+        other.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&other));
+        QCOMPARE(other.detailsView()->header()->sectionSize(name), 620);
+        // One saved without it gives way as before.
+        QVERIFY(!ViewFormat::fromString(f.toString()).wideName);
+        QVERIFY(!f.toString().contains("wideName"));
+
+        // Dragged back to where everything fits, it gives way again.
+        tab.resize(800, 400);
+        QCoreApplication::processEvents();
+        drag(-300);
+        QCOMPARE(width(), 320);
+        QVERIFY(!tab.format().wideName);
+        tab.resize(560, 400);
+        QTRY_VERIFY(width() < 320);
+        QVERIFY(header->length() <= tab.detailsView()->viewport()->width());
+        // Sizes that weren't dragged don't push the others out of view.
+        header->resizeSection(name, 900);
+        QVERIFY(header->length() <= tab.detailsView()->viewport()->width());
+    }
+
     void theNameColumnStaysPutScrollingSideways()
     {
         // VIEW-25: scrolled sideways, the Name column is where it was. The

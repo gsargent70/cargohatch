@@ -70,6 +70,7 @@ ViewFormat FolderTab::format() const {
     }
     if (format.columns.isEmpty())
         format.columns = m_format.columns;
+    format.wideName = m_wideName;
     return format;
 }
 
@@ -87,6 +88,7 @@ void FolderTab::setFormat(const ViewFormat &format) {
     for (const ViewFormat::ColumnState &c : format.columns)
         if (c.column == Column::Name)
             m_nameWidth = c.width;
+    m_wideName = format.wideName;
     fitNameColumn();
     m_proxy->setFolderOrder(format.folderOrder);
     sortBy(format.sortColumn, format.reverse);
@@ -114,11 +116,13 @@ void FolderTab::applyTextSize() {
     m_details->setIconSize(QSize(TextSize::iconSize(), TextSize::iconSize()));
     QHeaderView *header = m_details->header();
     const int nameWidth = m_nameWidth >= 0 ? qRound(m_nameWidth * ratio) : -1;
+    const bool wideName = m_wideName;
     for (int c = 0; c < header->count(); ++c)
         if (!header->isSectionHidden(c))
             header->resizeSection(c, qRound(header->sectionSize(c) * ratio));
     if (nameWidth >= 0) {
         m_nameWidth = nameWidth;
+        m_wideName = wideName;
         fitNameColumn();
     }
     applyMode();
@@ -950,18 +954,22 @@ void FolderTab::applyQuickFilter(const QuickFilter &filter) {
         fileView()->scrollTo(fileView()->currentIndex());
 }
 
+int FolderTab::roomForName() const {
+    const QHeaderView *header = m_details->header();
+    int others = 0;
+    for (int c = 0; c < header->count(); ++c)
+        if (c != int(Column::Name) && !header->isSectionHidden(c))
+            others += header->sectionSize(c);
+    const int floor = m_details->fontMetrics().averageCharWidth() * 12 + m_details->iconSize().width() + 12;
+    return qMax(m_details->viewport()->width() - others, floor);
+}
+
 void FolderTab::fitNameColumn() {
     QHeaderView *header = m_details->header();
     const int name = int(Column::Name);
-    const int room = m_details->viewport()->width();
-    if (m_nameWidth < 0 || header->isSectionHidden(name) || room <= 0)
+    if (m_nameWidth < 0 || header->isSectionHidden(name) || m_details->viewport()->width() <= 0)
         return;
-    int others = 0;
-    for (int c = 0; c < header->count(); ++c)
-        if (c != name && !header->isSectionHidden(c))
-            others += header->sectionSize(c);
-    const int floor = m_details->fontMetrics().averageCharWidth() * 12 + m_details->iconSize().width() + 12;
-    const int width = qMin(m_nameWidth, qMax(room - others, floor));
+    const int width = m_wideName ? m_nameWidth : qMin(m_nameWidth, roomForName());
     if (header->sectionSize(name) == width)
         return;
     m_fittingName = true;

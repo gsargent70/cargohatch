@@ -124,10 +124,12 @@ QString ViewFormat::toString() const {
     QStringList cols;
     for (const ColumnState &c : columns)
         cols << QString("%1:%2").arg(Columns::id(c.column)).arg(c.width);
-    return QString("mode=%1;columns=%2;sort=%3;reverse=%4;folders=%5")
+    return
+        QString("mode=%1;columns=%2;sort=%3;reverse=%4;folders=%5")
         .arg(modeId(mode), cols.join(','), Columns::id(sortColumn))
         .arg(reverse ? 1 : 0)
-        .arg(kOrders[int(folderOrder)]);
+        .arg(kOrders[int(folderOrder)]) +
+        (wideName ? QStringLiteral(";wideName=1") : QString());
 }
 
 ViewFormat ViewFormat::fromString(const QString &text) {
@@ -162,6 +164,8 @@ ViewFormat ViewFormat::fromString(const QString &text) {
                 format.sortColumn = column;
         } else if (key == "reverse") {
             format.reverse = value == "1";
+        } else if (key == "wideName") {
+            format.wideName = value == "1";
         } else if (key == "folders") {
             for (int i = 0; i < 3; ++i)
                 if (value == kOrders[i])

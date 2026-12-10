@@ -159,6 +159,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | VIEW-22 | Highlight cells: Ctrl-drag over cells and copy them | L | M | Idea |  |
 | VIEW-23 | Copy column data to clipboard (CSV/tab, with headings) | L | S | Idea |  |
 | VIEW-24 | Inline editing of the Rating column by clicking | L | S | Idea |  |
+| VIEW-26 | Name can be dragged wider than the list has room for, and stays that wide, the other columns scrolling sideways | L | S | Done (unreleased) | Asked for 2026-12-10: since v0.9.12 Name always gave way to the other columns, even to a drag. It still does until it's dragged past the room there is; kept with the tab's format |
 | VIEW-25 | Frozen columns: Name stays put while scrolling sideways | L | M | Done v1.1.0 | Always on, in Details and Power; Split from VIEW-02; pairs well with VIEW-03 |
 
 ## 5. Sorting (SORT)

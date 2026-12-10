@@ -929,8 +929,10 @@ drag its edge to size it, or use **Size All Columns to Fit**. Right-click a
 heading for the same choices. When a list is too narrow for all its
 columns (two sides and the viewer pane in a small window, say), the Name
 column narrows, down to about 12 letters, so the others stay in view; it
-goes back to the width you gave it when there's room again. If the
-columns still don't fit, scroll sideways (with the scroll bar, or sideways
+goes back to the width you gave it when there's room again. Drag the Name
+column's edge past that and it stays as wide as you made it, with the other
+columns off to the right; drag it back until they all fit, and it makes room
+for them again. When the columns don't fit, scroll sideways (with the scroll bar, or sideways
 on a touchpad): the Name column stays at the left edge, with a line where the
 other columns slide under it, so you can always see which file a row is.
 

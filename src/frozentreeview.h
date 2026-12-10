@@ -39,6 +39,9 @@ class FrozenHeader : public QHeaderView {
 public:
     explicit FrozenHeader(QTreeView *view);
     int frozenWidth() const;
+    // While the mouse is sizing (or moving) a heading, as against a size
+    // set by the program or a double-click.
+    bool isDragging() const { return m_dragging; }
 
 protected:
     void paintEvent(QPaintEvent *event) override;
@@ -54,4 +57,5 @@ private:
     // a button pressed there is still down.
     int m_shift = 0;
     bool m_held = false;
+    bool m_dragging = false;
 };

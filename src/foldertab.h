@@ -420,6 +420,8 @@ private:
     // narrow list may show narrower for now (fitNameColumn); -1 until set.
     int m_nameWidth = -1;
     bool m_fittingName = false;
+    // VIEW-26: dragged wider than fits, it isn't shown narrower.
+    bool m_wideName = false;
     Breadcrumb *m_breadcrumb;
     QToolButton *m_back;
     QToolButton *m_forward;
@@ -464,6 +466,8 @@ private:
     // (down to about 12 characters) so the others stay in view; it takes
     // back its set width when there's room again.
     void fitNameColumn();
+    // The widest Name can be with the other columns in view.
+    int roomForName() const;
     bool m_renamePending = false;
     bool m_openPending = false;
     // FCMD-02: the new item whose name is being typed, to open once it's

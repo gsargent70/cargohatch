@@ -61,6 +61,9 @@ struct ViewFormat {
     Mode mode = Mode::Details;
     // Visible columns, left to right. Name is always among them.
     QList<ColumnState> columns = {{Column::Name, 320}, {Column::Size, 90}, {Column::Type, 160}, {Column::Modified, 150}};
+    // VIEW-26: Name was dragged wider than the list has room for, so it
+    // keeps its width instead of giving way to the other columns.
+    bool wideName = false;
     Column sortColumn = Column::Name;
     bool reverse = false;
     FolderOrder folderOrder = FolderOrder::FoldersFirst;
