@@ -8,10 +8,12 @@ made and edited on itch.io.
 
 - **Kind of project:** Tool. **Classification:** Tools.
 - **Title:** CargoHatch
-- **Short description:** Two-sided file manager for Linux
+- **Short description:** Stow it. Sort it. Ship it. The two-sided file manager for Linux.
 - **Pricing:** No payments, with donations open ("$0 or donate").
-- **Cover image:** `cargohatch-itchio-cover.png` (630 × 500).
-- **Screenshots:** `docs/screenshot.png`, plus any taken with `bin/screenshot`.
+- **Cover image:** `cargohatch-itchio-cover.png` (630 × 500), drawn by
+  `make-cover.sh`.
+- **Screenshots:** the pictures in `screenshots/`, in order, taken by
+  `bin/itch-screenshots` from made-up files.
 - **Release status:** Released. **Platforms:** Linux (set by the channels).
 - **Tags:** file-manager, linux, open-source, productivity, keyboard,
   omarchy, qt
@@ -27,6 +29,8 @@ made and edited on itch.io.
 
 ## Description
 
+**Stow it. Sort it. Ship it.**
+
 CargoHatch is a file manager for Linux, made for people who spend their day
 moving files around. It has two sides, tabs on each, a folder tree and a
 favourites bar, and you can drive almost everything from the keyboard. It
@@ -39,7 +43,8 @@ layouts.
 
 **Getting around.** A clickable location bar that completes paths, folder
 aliases like `~downloads`, a folder tree with drives and network shares,
-and favourites.
+and favourites. Press Ctrl+G and type a few letters to jump to any folder you
+use.
 
 **Seeing your files.** Seven view modes, columns you choose, a viewer pane
 for pictures, video, sound, PDFs and text, and a picture viewer.

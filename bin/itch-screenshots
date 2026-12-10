@@ -1,0 +1,89 @@
+#!/bin/sh
+# Takes the itch.io page's screenshots into packaging/itch/screenshots, from
+# made-up files. As bin/screenshot does, it runs offscreen in a private mount
+# namespace where /home holds only a demo /home/sam, so nothing of this
+# machine's files, mounts or settings can show. Needs an Omarchy install for
+# its themes' colours, rsvg-convert and magick.
+set -eu
+
+ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+THEMES=/usr/share/omarchy/themes
+mkdir -p "$ROOT/build/itch-screenshots"
+cd "$ROOT/build/itch-screenshots"
+CONFIG=""
+command -v ccache >/dev/null 2>&1 && CONFIG="CONFIG+=ccache"
+qmake6 "$ROOT/tools/screenshot/itch.pro" $CONFIG
+# One job per 2.5 GB of free memory, as in bin/build.
+jobs=$(( $(awk '/MemAvailable/ {print $2}' /proc/meminfo) / 2621440 ))
+[ "$jobs" -lt 1 ] && jobs=1
+[ "$jobs" -gt "$(nproc)" ] && jobs=$(nproc)
+make -j"$jobs" >/dev/null
+
+# Both live outside /home, which the namespace hides.
+DEMO="$(mktemp -d)"
+OUT="$(mktemp -d)"
+trap 'rm -rf "${DEMO:?}" "${OUT:?}"' EXIT
+"$ROOT/tools/screenshot/make-demo-home.sh" "$DEMO"
+python3 "$ROOT/tools/screenshot/make-demo-photos.py" "$DEMO/Photos/2026 Summer"
+# A site and an older copy of it, for the synchronising scene.
+mkdir -p "$DEMO/Projects/website/images" "$DEMO/Backup/website/images"
+for f in index.html:9200 about.html:5400 contact.html:3100 recipes.html:12800 style.css:7600 images/header.svg:15400 images/map.svg:22100; do
+    for side in Projects Backup; do
+        head -c "${f##*:}" /dev/zero > "$DEMO/$side/website/${f%%:*}"
+        touch -d "2026-09-14 10:20" "$DEMO/$side/website/${f%%:*}"
+    done
+done
+head -c 10400 /dev/zero > "$DEMO/Projects/website/index.html"
+head -c 8100 /dev/zero > "$DEMO/Projects/website/style.css"
+head -c 6700 /dev/zero > "$DEMO/Projects/website/gallery.html"
+touch -d "2026-10-02 16:45" "$DEMO/Projects/website/index.html" "$DEMO/Projects/website/style.css" "$DEMO/Projects/website/gallery.html"
+rm "$DEMO/Backup/website/images/map.svg"
+touch -d "2026-09-14 10:20" "$DEMO"/*/website/images/*.svg "$DEMO"/*/website/images "$DEMO/Backup/website" "$DEMO/Backup"
+touch -d "2026-10-02 16:45" "$DEMO/Projects/website"
+n=0
+for f in beach harbour lighthouse market picnic sunset tide-pools village; do
+    n=$((n + 3))
+    touch -d "2026-07-$((n + 2)) $((9 + n / 3)):$((10 + n))" "$DEMO/Photos/2026 Summer/$f.jpg"
+done
+cp ./itch "$OUT/"
+# The desktop's font choice is under /home too, so name one here.
+cat > "$OUT/fonts.conf" <<'CONF'
+<?xml version="1.0"?>
+<!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+<fontconfig>
+  <include>/etc/fonts/fonts.conf</include>
+  <match target="pattern">
+    <edit name="family" mode="prepend" binding="strong"><string>Adwaita Sans</string></edit>
+  </match>
+</fontconfig>
+CONF
+
+# shoot FILE SCENE THEME
+shoot() {
+    mkdir -p "$OUT/themes/$3/theme"
+    cp "$THEMES/$3/colors.toml" "$OUT/themes/$3/theme/"
+    unshare --user --map-root-user --mount sh -c '
+        mount -t tmpfs none /home
+        mkdir -p /home/sam
+        mount --bind "$1" /home/sam
+        rm -rf /home/sam/.config
+        HOME=/home/sam XDG_CONFIG_HOME=/home/sam/.config XDG_DATA_HOME=/home/sam/.local/share \
+            XDG_CACHE_HOME=/home/sam/.cache FONTCONFIG_FILE="$2/fonts.conf" QT_SCALE_FACTOR=1.33333333 QT_QPA_PLATFORM=offscreen \
+            "$2/itch" "$2/$3.png" "$4" "$2/themes/$5" 2>/dev/null
+    ' sh "$DEMO" "$OUT" "$1" "$2" "$3"
+}
+
+shoot 1-two-sides two-sides tokyo-night
+shoot 2-photos photos tokyo-night
+shoot 3-quick-go quick-go tokyo-night
+shoot 4-rename rename tokyo-night
+shoot 5-synchronise sync tokyo-night
+# One window in four themes.
+for t in catppuccin-latte gruvbox nord rose-pine; do shoot "theme-$t" two-sides "$t"; done
+magick montage "$OUT"/theme-*.png -resize 50% -tile 2x2 -geometry +0+0 "$OUT/6-themes.png"
+
+mkdir -p "$ROOT/packaging/itch/screenshots"
+for f in "$OUT"/[1-9]-*.png; do
+    magick "$f" -strip -depth 8 -define png:compression-level=9 "$ROOT/packaging/itch/screenshots/$(basename "$f")"
+done
+ls -l "$ROOT/packaging/itch/screenshots"

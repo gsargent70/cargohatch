@@ -9,7 +9,11 @@ ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 mkdir -p "$ROOT/build/screenshot"
 cd "$ROOT/build/screenshot"
 qmake6 "$ROOT/tools/screenshot/screenshot.pro"
-make -j"$(nproc)" >/dev/null
+# One job per 2.5 GB of free memory, as in bin/build.
+jobs=$(( $(awk '/MemAvailable/ {print $2}' /proc/meminfo) / 2621440 ))
+[ "$jobs" -lt 1 ] && jobs=1
+[ "$jobs" -gt "$(nproc)" ] && jobs=$(nproc)
+make -j"$jobs" >/dev/null
 
 # Both live outside /home, which the namespace hides.
 DEMO="$(mktemp -d)"
