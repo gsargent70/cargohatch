@@ -102,6 +102,7 @@
 #include "selectpattern.h"
 #include "filefilter.h"
 #include "filtereditor.h"
+#include "filterdialogs.h"
 #include "filesortproxy.h"
 #include "viewformat.h"
 #include "foldertab.h"
@@ -11711,6 +11712,221 @@ private slots:
         QVERIFY(!q.error().isEmpty());
     }
 
+    // --- What a tab shows for now (FILT-04, 05, 08, SEL-07) ---------------
+
+    void tabsHideAndShowForNow()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir(d).mkpath("folder/below");
+        for (const char *name : {"a.jpg", "b.PNG", "c.txt", "README", ".dot", "Thumbs.db", "spare.o"})
+            write(d + '/' + name, "x");
+        write(d + "/folder/z.txt", "x");
+        FolderTab tab(d);
+        GlobalFilter global;
+        global.hideNames = true;
+        global.files = "*.o";
+        global.never = "desktop.ini; thumbs.DB";
+        tab.setGlobalFilter(global);
+        const auto shown = [&] {
+            QStringList names;
+            for (int row = 0; row < tab.proxy()->rowCount(); ++row)
+                names << tab.proxy()->index(row, 0).data().toString();
+            names.sort();
+            return names;
+        };
+        const auto waitFor = [&](const QStringList &names) { return QTest::qWaitFor([&] { return shown() == names; }); };
+        QVERIFY(waitFor({"README", "a.jpg", "b.PNG", "c.txt", "folder"}));
+        // FILT-04: what's never shown isn't counted as hidden either.
+        QCOMPARE(tab.hiddenCount(), 2);
+        QVERIFY(tab.bannerText().isEmpty());
+
+        // FILT-05: everything but the names never shown.
+        tab.setShowEverything(true);
+        QCOMPARE(shown(), QStringList({".dot", "README", "a.jpg", "b.PNG", "c.txt", "folder", "spare.o"}));
+        QCOMPARE(tab.hiddenCount(), 0);
+        QVERIFY(!tab.bannerText().isEmpty());
+        // It stays from folder to folder, and the button turns it off.
+        QVERIFY(tab.openPath(d + "/folder"));
+        QVERIFY(waitFor({"below", "z.txt"}));
+        QVERIFY(tab.showsEverything());
+        QVERIFY(tab.goBack());
+        QVERIFY(waitFor({".dot", "README", "a.jpg", "b.PNG", "c.txt", "folder", "spare.o"}));
+        tab.findChild<QFrame *>("listBanner")->findChild<QPushButton *>()->click();
+        QCOMPARE(shown(), QStringList({"README", "a.jpg", "b.PNG", "c.txt", "folder"}));
+        QVERIFY(tab.bannerText().isEmpty());
+        global.showHidden = true;
+        tab.setGlobalFilter(global);
+        QVERIFY(shown().contains(".dot"));
+        QVERIFY(!shown().contains("Thumbs.db"));
+        global.showHidden = false;
+        tab.setGlobalFilter(global);
+
+        // FILT-08: by kind or extension, whatever the case; folders stay.
+        tab.setTypeFilter({"type:picture"});
+        QCOMPARE(shown(), QStringList({"a.jpg", "b.PNG", "folder"}));
+        QCOMPARE(tab.filteredOutCount(), 2);
+        QVERIFY(tab.bannerText().contains("Pictures"));
+        tab.setTypeFilter({"ext:png", "ext:"});
+        QCOMPARE(shown(), QStringList({"README", "b.PNG", "folder"}));
+        // The filter bar narrows that down further.
+        tab.openFilterBar();
+        QTest::keyClicks(tab.filterBar()->editor(), "e");
+        QTRY_COMPARE(shown(), QStringList({"README", "folder"}));
+        tab.filterBar()->close();
+        QCOMPARE(shown(), QStringList({"README", "b.PNG", "folder"}));
+        tab.unhide();
+        QCOMPARE(shown().size(), 5);
+
+        // SEL-07: by hand, both ways round, one after the other.
+        tab.selectNames({"a.jpg", "c.txt"});
+        tab.hideSelected(true);
+        QCOMPARE(shown(), QStringList({"README", "b.PNG", "folder"}));
+        QCOMPARE(tab.selectedCount(), 0);
+        QVERIFY(tab.bannerText().contains("2"));
+        tab.selectNames({"README"});
+        tab.hideSelected(false);
+        QCOMPARE(shown(), QStringList({"README"}));
+        // A new file isn't one of them.
+        write(d + "/new.txt", "x");
+        QVERIFY(waitFor({"README", "new.txt"}));
+        tab.unhide();
+        QCOMPARE(shown().size(), 6);
+        // With nothing selected, hiding the rest would hide everything.
+        tab.selectNone();
+        tab.hideSelected(false);
+        QCOMPARE(shown().size(), 6);
+        // Another folder starts afresh.
+        tab.selectNames({"folder"});
+        tab.hideSelected(false);
+        tab.setTypeFilter({"type:text"});
+        QVERIFY(tab.openPath(d + "/folder"));
+        QVERIFY(waitFor({"below", "z.txt"}));
+        QVERIFY(tab.bannerText().isEmpty());
+
+        // FILT-04 in the window and the settings.
+        GlobalFilterDialog dialog(global);
+        QVERIFY(dialog.filter() == global);
+        dialog.findChild<QLineEdit *>("neverShown")->setText("*.cache");
+        QCOMPARE(dialog.filter().never, QString("*.cache"));
+        QSettings settings(d + "/c.conf", QSettings::IniFormat);
+        TabOptions options;
+        options.filter = global;
+        options.save(settings);
+        QVERIFY(TabOptions::load(settings).filter == global);
+    }
+
+    void selectsByFilterAndLikeness()
+    {
+        using W = FileFilter::What;
+        using O = FileFilter::Op;
+        using Act = SelectFilterDialog::Action;
+        QTemporaryDir dir;
+        const QString d = dir.path() + "/files";
+        QDir(d).mkpath("sub.jpg");
+        const QDateTime now = QDateTime::currentDateTime();
+        const std::tuple<const char *, int, int> files[] = {
+            {"a.jpg", 10, 5}, {"b.JPG", 300, 1}, {"b.raw", 300, 1}, {"c.txt", 20, 40}, {"d.txt", 2, 41}};
+        for (const auto &[name, size, days] : files) {
+            write(d + '/' + name, QByteArray(size, 'x'));
+            QFile f(d + '/' + name);
+            QVERIFY(f.open(QIODevice::ReadWrite));
+            QVERIFY(f.setFileTime(now.addDays(-days), QFileDevice::FileModificationTime));
+        }
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        MainWindow w(d, &settings);
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 6);
+        const auto names = [&] {
+            QStringList list;
+            for (const auto &item : tab->selectedItems())
+                list << item.first;
+            list.sort();
+            return list;
+        };
+
+        // SEL-04.
+        QCOMPARE(tab->selectExtreme(FolderTab::Extreme::Newest), 2);
+        QCOMPARE(names(), QStringList({"b.JPG", "b.raw"}));
+        QCOMPARE(tab->selectExtreme(FolderTab::Extreme::Oldest), 1);
+        QCOMPARE(names(), QStringList({"d.txt"}));
+        QCOMPARE(tab->selectExtreme(FolderTab::Extreme::Largest), 2);
+        QCOMPARE(tab->selectExtreme(FolderTab::Extreme::Smallest), 1);
+        QCOMPARE(names(), QStringList({"d.txt"}));
+
+        // SEL-06.
+        tab->selectNames({"a.jpg"});
+        QCOMPARE(tab->selectSimilar(FolderTab::Similar::Extension), 2);
+        QCOMPARE(names(), QStringList({"a.jpg", "b.JPG"}));
+        tab->selectNames({"c.txt", "a.jpg"});
+        QCOMPARE(tab->selectSimilar(FolderTab::Similar::Type), 4);
+        tab->selectNames({"b.raw"});
+        tab->sortBy(Column::Name, false);
+        tab->selectSimilar(FolderTab::Similar::Sorted);
+        QCOMPARE(names(), QStringList({"b.JPG", "b.raw"}));
+        tab->selectNames({"b.raw"});
+        tab->sortBy(Column::Size, true);
+        tab->selectSimilar(FolderTab::Similar::Sorted);
+        QCOMPARE(names(), QStringList({"b.JPG", "b.raw"}));
+        tab->selectNames({"sub.jpg"});
+        tab->selectSimilar(FolderTab::Similar::Extension);
+        QCOMPARE(names(), QStringList({"sub.jpg"}));
+
+        // SEL-08, here and in another folder that has some of them.
+        tab->selectNames({"a.jpg", "c.txt"});
+        QVERIFY(w.saveSelection("Mine / now"));
+        tab->selectNone();
+        QVERIFY(!w.saveSelection("Nothing"));
+        QCOMPARE(w.savedSelections(), QStringList({"Mine / now"}));
+        QVERIFY(w.restoreSelection("Mine / now"));
+        QCOMPARE(names(), QStringList({"a.jpg", "c.txt"}));
+        QVERIFY(QFile::remove(d + "/c.txt"));
+        QTRY_COMPARE(tab->itemCount(), 5);
+        tab->selectNone();
+        QVERIFY(w.restoreSelection("Mine / now"));
+        QCOMPARE(names(), QStringList({"a.jpg"}));
+        w.removeSelection("Mine / now");
+        QVERIFY(!w.restoreSelection("Mine / now"));
+
+        // SEL-03, through the window, each way.
+        const auto choose = [&](const FileFilter &filter, Act action) {
+            QTimer::singleShot(0, &w, [&w, filter, action] {
+                auto *dialog = w.findChild<SelectFilterDialog *>();
+                QVERIFY(dialog);
+                dialog->editor()->setFilter(filter);
+                dialog->setAction(action);
+                dialog->accept();
+                // Anything it doesn't match leaves the window open.
+                QTimer::singleShot(3000, dialog, [dialog] { dialog->QDialog::reject(); });
+            });
+            w.selectByFilter();
+        };
+        const FileFilter big = group(O::All, {rule(W::Size, O::AtLeast, {}, 100)});
+        const FileFilter text = group(O::All, {rule(W::Content, O::Contains, "xxxxx")});
+        choose(big, Act::SelectOnly);
+        QCOMPARE(names(), QStringList({"b.JPG", "b.raw"}));
+        choose(text, Act::Select);
+        QCOMPARE(names(), QStringList({"a.jpg", "b.JPG", "b.raw"}));
+        choose(big, Act::Deselect);
+        QCOMPARE(names(), QStringList({"a.jpg"}));
+        choose(big, Act::Hide);
+        QCOMPARE(tab->itemCount(), 3);
+        tab->unhide();
+        choose(big, Act::ShowOnly);
+        QCOMPARE(tab->itemCount(), 2);
+        tab->unhide();
+        QCOMPARE(tab->itemCount(), 5);
+        // It opens with what was used last.
+        SelectFilterDialog again({}, &settings);
+        QCOMPARE(again.filter(), big);
+        QCOMPARE(again.action(), Act::ShowOnly);
+        // Nothing to find says so, and stays.
+        again.accept();
+        QTRY_VERIFY(again.findChild<QLabel *>("filterError")->text().contains("Nothing"));
+        QCOMPARE(again.result(), 0);
+    }
+
     // --- Filters (FILT-06, FIND-02) ----------------------------------------
 
     void filterRulesDecide()
@@ -11865,6 +12081,9 @@ private slots:
             QCOMPARE(back, big);
         }
 
+        // The global filters, kept beside them, aren't taken for any.
+        TabOptions().save(settings);
+        QVERIFY(SavedFilters::names(settings).isEmpty());
         SavedFilters::save(settings, "Big / old", big);
         SavedFilters::save(settings, "Uses it", group(O::All, {rule(W::Saved, O::Is, "Big / old", 0, true)}));
         QCOMPARE(SavedFilters::names(settings), QStringList({"Big / old", "Uses it"}));

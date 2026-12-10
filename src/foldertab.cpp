@@ -284,6 +284,28 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     layout->setContentsMargins(0, 0, 0, 0);
     layout->setSpacing(0);
     layout->addLayout(nav);
+    m_banner = new QFrame(this);
+    m_banner->setObjectName(QStringLiteral("listBanner"));
+    m_banner->setAutoFillBackground(true);
+    m_banner->setBackgroundRole(QPalette::AlternateBase);
+    m_bannerText = new QLabel(m_banner);
+    m_bannerText->setTextFormat(Qt::PlainText);
+    m_bannerText->setWordWrap(true);
+    m_bannerButton = new QPushButton(m_banner);
+    m_bannerButton->setFocusPolicy(Qt::TabFocus);
+    auto *bannerLayout = new QHBoxLayout(m_banner);
+    bannerLayout->setContentsMargins(8, 3, 6, 3);
+    bannerLayout->addWidget(m_bannerText, 1);
+    bannerLayout->addWidget(m_bannerButton);
+    m_banner->hide();
+    connect(m_bannerButton, &QPushButton::clicked, this, [this] {
+        if (showsEverything())
+            setShowEverything(false);
+        else
+            unhide();
+        fileView()->setFocus();
+    });
+    layout->addWidget(m_banner);
     layout->addWidget(m_views, 1);
     layout->addWidget(m_filterBar);
     layout->addWidget(m_findBar);
@@ -521,6 +543,10 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     m_hidden = 0;
     m_filteredOut = 0;
     m_pendingSelection.clear();
+    m_proxy->setHiddenNames({});
+    if (m_filterBehaviour.clearOnNavigate)
+        m_proxy->setTypeFilter({});
+    updateBanner();
     // Looking for something, or filtering, is about one folder.
     closeFind(m_findBar->editor()->hasFocus());
     clearHighlights();
@@ -788,12 +814,16 @@ void FolderTab::countItems() {
     int hidden = 0, filteredOut = 0;
     if (items + parentItem < m_model->rowCount()) {
         for (int row = 0; row < m_model->rowCount(); ++row) {
+            // FILT-04: what's never shown isn't mentioned either.
+            if (m_proxy->isNeverShown(row))
+                continue;
             if (m_proxy->isHidden(row))
                 ++hidden;
             else if (m_proxy->isFilteredOut(row))
                 ++filteredOut;
         }
     }
+    updateBanner();
     if (items == m_itemCount && hidden == m_hidden && filteredOut == m_filteredOut)
         return;
     m_itemCount = items;
@@ -809,6 +839,8 @@ bool FolderTab::isShowing(int row) const {
 
 QString FolderTab::whyNotShowing(int row) const {
     const QString name = m_model->entry(row).name;
+    if (m_proxy->isNeverShown(row))
+        return tr("%1 is hidden by the global filters.").arg(name);
     if (m_proxy->isHidden(row))
         return name.startsWith('.') || m_model->entry(row).isListedHidden
                    ? tr("%1 is hidden here. Ctrl+H shows hidden files.").arg(name)
@@ -1237,6 +1269,7 @@ void FolderTab::retranslate() {
     m_dualButton->setToolTip(tr("Dual Display (Ctrl+Shift+D)"));
     m_closeTab->setToolTip(tr("Close Tab (Ctrl+W)"));
     m_model->retranslate();
+    updateBanner();
     emit statusChanged();
 }
 

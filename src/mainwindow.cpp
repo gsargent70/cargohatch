@@ -27,6 +27,7 @@
 #include <QSplitter>
 #include <QStatusBar>
 #include <QTimer>
+#include <QUrl>
 #include <QFutureWatcher>
 #include <QtConcurrent>
 #include <QWindow>
@@ -62,6 +63,7 @@
 #include "openwithdialog.h"
 #include "trashdialog.h"
 #include "selectpattern.h"
+#include "filterdialogs.h"
 #include "foldertab.h"
 #include "foldertree.h"
 #include "appimage.h"
@@ -1079,8 +1081,17 @@ void MainWindow::updateChrome() {
     updateTransferActions();
     m_rename->setEnabled(items);
     m_renameSeveral->setEnabled(selected);
-    for (QAction *a : {m_selectAll, m_selectFiles, m_selectFolders, m_selectEmpty, m_invertSelection, m_selectMatching})
+    for (QAction *a : {m_selectAll, m_selectFiles, m_selectFolders, m_selectEmpty, m_invertSelection, m_selectMatching,
+                       m_selectByFilter})
         a->setEnabled(items);
+    for (QAction *a : std::as_const(m_selectExtremes))
+        a->setEnabled(items);
+    for (QAction *a : std::as_const(m_selectSimilar))
+        a->setEnabled(selected);
+    for (QAction *a : {m_hideSelected, m_hideUnselected})
+        a->setEnabled(selected);
+    m_unhide->setEnabled(!tab->bannerText().isEmpty() && !tab->showsEverything());
+    m_showEverything->setChecked(tab->showsEverything());
     for (QAction *a : {m_selectMissing, m_selectShared, m_selectNewer})
         a->setEnabled(items && partnerTab());
     for (QAction *a : {m_selectNone, m_firstSelected, m_nextSelected, m_previousSelected, m_lastSelected})
@@ -1997,6 +2008,191 @@ void MainWindow::editGlobalFilters(QWidget *over) {
     TabOptions options = m_options;
     options.filter = dialog.filter();
     setTabOptions(options);
+}
+
+void MainWindow::selectByFilter() {
+    FolderTab *tab = activeTab();
+    QList<FilterWorkDialog::Item> items;
+    for (int row = 0; row < tab->proxy()->rowCount(); ++row) {
+        const int at = tab->proxy()->mapToSource(tab->proxy()->index(row, 0)).row();
+        if (!tab->model()->entry(at).isParent)
+            items << FilterWorkDialog::Item{tab->model()->entry(at), tab->model()->filePath(at)};
+    }
+    SelectFilterDialog dialog(items, m_settings, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    using Action = SelectFilterDialog::Action;
+    const QStringList matched = dialog.matched();
+    QStringList now;
+    for (const auto &item : tab->selectedItems())
+        now << item.first;
+    tab->rememberSelection();
+    switch (dialog.action()) {
+    case Action::SelectOnly:
+        tab->selectNames(matched);
+        break;
+    case Action::Select:
+        tab->selectNames(now + matched);
+        break;
+    case Action::Deselect: {
+        const QSet<QString> out(matched.cbegin(), matched.cend());
+        now.removeIf([&out](const QString &name) { return out.contains(name); });
+        tab->selectNames(now);
+        break;
+    }
+    case Action::Hide:
+        tab->hideNames(matched);
+        break;
+    case Action::ShowOnly: {
+        const QSet<QString> keep(matched.cbegin(), matched.cend());
+        QStringList others;
+        for (const auto &item : std::as_const(items))
+            if (!keep.contains(item.entry.name))
+                others << item.entry.name;
+        tab->hideNames(others);
+        break;
+    }
+    case Action::Count:
+        break;
+    }
+}
+
+QStringList MainWindow::savedSelections() const {
+    QStringList names;
+    if (!m_settings)
+        return names;
+    m_settings->beginGroup("selections");
+    for (const QString &key : m_settings->childKeys())
+        names << QUrl::fromPercentEncoding(key.toLatin1());
+    m_settings->endGroup();
+    std::sort(names.begin(), names.end(),
+              [](const QString &a, const QString &b) { return QString::localeAwareCompare(a, b) < 0; });
+    return names;
+}
+
+bool MainWindow::saveSelection(const QString &name) {
+    QStringList names;
+    for (const auto &item : activeTab()->selectedItems())
+        names << item.first;
+    if (names.isEmpty()) {
+        activeTab()->showError(tr("Select the items to remember first."));
+        return false;
+    }
+    if (!m_settings || name.trimmed().isEmpty())
+        return false;
+    m_settings->setValue("selections/" + QString::fromLatin1(QUrl::toPercentEncoding(name.trimmed())), names);
+    m_settings->sync();
+    return true;
+}
+
+bool MainWindow::restoreSelection(const QString &name) {
+    if (!m_settings)
+        return false;
+    FolderTab *tab = activeTab();
+    const QStringList names =
+        m_settings->value("selections/" + QString::fromLatin1(QUrl::toPercentEncoding(name))).toStringList();
+    QStringList here;
+    for (const QString &item : names)
+        if (const int row = tab->model()->rowOf(item);
+            row >= 0 && tab->proxy()->mapFromSource(tab->model()->index(row, 0)).isValid())
+            here << item;
+    if (here.isEmpty()) {
+        tab->showError(tr("None of the items in “%1” are here.").arg(name));
+        return false;
+    }
+    tab->rememberSelection();
+    tab->selectNames(here);
+    if (here.size() < names.size())
+        showBriefly(tr("%1 of the %n items in “%2” are here.", "", int(names.size())).arg(here.size()).arg(name));
+    return true;
+}
+
+void MainWindow::removeSelection(const QString &name) {
+    if (m_settings)
+        m_settings->remove("selections/" + QString::fromLatin1(QUrl::toPercentEncoding(name)));
+}
+
+void MainWindow::fillSavedSelections() {
+    m_savedSelections->clear();
+    const QStringList names = savedSelections();
+    const auto title = [](QString name) { return name.replace('&', "&&"); };
+    for (const QString &name : names)
+        m_savedSelections->addAction(title(name), this, [this, name] { restoreSelection(name); });
+    if (!names.isEmpty())
+        m_savedSelections->addSeparator();
+    m_savedSelections
+        ->addAction(tr("Save Selection…"), this,
+                    [this] {
+                        const QString name = askName(tr("Save Selection"), tr("Name:"), savedSelections());
+                        if (!name.isEmpty())
+                            saveSelection(name);
+                    })
+        ->setEnabled(activeTab()->selectedCount() > 0);
+    if (!names.isEmpty()) {
+        QMenu *remove = m_savedSelections->addMenu(tr("Delete"));
+        for (const QString &name : names)
+            remove->addAction(title(name), this, [this, name] { removeSelection(name); });
+    }
+}
+
+void MainWindow::fillTypeFilterMenu() {
+    m_typeFilterMenu->clear();
+    FolderTab *tab = activeTab();
+    const QStringList now = tab->typeFilter();
+    QAction *all = m_typeFilterMenu->addAction(tr("All Files"), this, [tab = QPointer(tab)] {
+        if (tab)
+            tab->setTypeFilter({});
+    });
+    all->setCheckable(true);
+    all->setChecked(now.isEmpty());
+    // What's here to choose from, and how many of each.
+    QHash<QString, int> kinds;
+    QMap<QString, int> extensions;
+    for (int row = 0; row < tab->model()->rowCount(); ++row) {
+        const FileEntry &e = tab->model()->entry(row);
+        if (e.isDir || e.isParent || tab->proxy()->isHidden(row))
+            continue;
+        ++extensions[e.extension().toLower()];
+    }
+    for (int row = 0; row < tab->model()->rowCount(); ++row) {
+        const FileEntry &e = tab->model()->entry(row);
+        if (e.isDir || e.isParent || tab->proxy()->isHidden(row))
+            continue;
+        for (const QString &id : FileTypes::ids())
+            kinds[id] += FileTypes::matches(id, e.mimeName);
+    }
+    // Several can be ticked; unticking the last shows everything again.
+    const auto add = [&](const QString &type, const QString &title, int count) {
+        QAction *a = m_typeFilterMenu->addAction(tr("%1 (%2)").arg(QString(title).replace('&', "&&")).arg(count));
+        a->setCheckable(true);
+        a->setChecked(now.contains(type));
+        connect(a, &QAction::triggered, this, [tab = QPointer(tab), type](bool on) {
+            if (!tab)
+                return;
+            QStringList types = tab->typeFilter();
+            types.removeAll(type);
+            if (on)
+                types << type;
+            tab->setTypeFilter(types);
+        });
+    };
+    m_typeFilterMenu->addSeparator();
+    for (const QString &id : FileTypes::ids())
+        if (kinds.value(id) || now.contains("type:" + id))
+            add("type:" + id, FileTypes::title(id), kinds.value(id));
+    for (const QString &type : now)
+        if (type.startsWith(QLatin1String("ext:")) && !extensions.contains(type.mid(4)))
+            extensions[type.mid(4)] = 0;
+    m_typeFilterMenu->addSeparator();
+    // The commonest, so a folder of everything doesn't fill the screen.
+    QList<QPair<int, QString>> byCount;
+    for (auto it = extensions.cbegin(); it != extensions.cend(); ++it)
+        byCount << qMakePair(now.contains("ext:" + it.key()) ? INT_MAX : it.value(), it.key());
+    std::stable_sort(byCount.begin(), byCount.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    byCount = byCount.mid(0, 20);
+    std::sort(byCount.begin(), byCount.end(), [](const auto &a, const auto &b) { return a.second < b.second; });
+    for (const auto &[count, extension] : std::as_const(byCount))
+        add("ext:" + extension, extension.isEmpty() ? tr("No extension") : "." + extension, extensions.value(extension));
 }
 
 void MainWindow::selectMatching() {

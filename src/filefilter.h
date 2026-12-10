@@ -111,6 +111,10 @@ struct FileFilter {
     // delete, far more than was meant.
     static bool fromJson(const QJsonObject &json, FileFilter *filter);
 
+    // As one line, for the settings; an empty filter is empty text.
+    QString toText() const;
+    static bool fromText(const QString &text, FileFilter *filter);
+
     // A filter ready for use on many items and on any thread: expressions
     // compiled, saved filters looked up and "the last 3 days" counted from
     // when it was made. One with an error() matches nothing at all.

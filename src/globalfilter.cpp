@@ -32,7 +32,8 @@ QList<QRegularExpression> compile(const QString &text, bool regex) {
 
 bool GlobalFilter::operator==(const GlobalFilter &o) const {
     return showHidden == o.showHidden && hideListed == o.hideListed && hideNames == o.hideNames && files == o.files &&
-           filesRegex == o.filesRegex && folders == o.folders && foldersRegex == o.foldersRegex;
+           filesRegex == o.filesRegex && folders == o.folders && foldersRegex == o.foldersRegex &&
+           never == o.never;
 }
 
 QString GlobalFilter::patternError(const QString &pattern, bool regex) {
@@ -40,6 +41,7 @@ QString GlobalFilter::patternError(const QString &pattern, bool regex) {
 }
 
 GlobalFilter::Matcher::Matcher(const GlobalFilter &f) : m_showHidden(f.showHidden), m_hideListed(f.hideListed) {
+    m_never = compile(f.never, false);
     if (f.hideNames) {
         m_files = compile(f.files, f.filesRegex);
         m_folders = compile(f.folders, f.foldersRegex);
@@ -47,6 +49,8 @@ GlobalFilter::Matcher::Matcher(const GlobalFilter &f) : m_showHidden(f.showHidde
 }
 
 bool GlobalFilter::Matcher::hides(const QString &name, bool isDir, bool listed) const {
+    if (neverShows(name))
+        return true;
     if (!m_showHidden && name.startsWith('.'))
         return true;
     // Showing hidden files shows these too; they are hidden files that
@@ -59,6 +63,11 @@ bool GlobalFilter::Matcher::hides(const QString &name, bool isDir, bool listed) 
     return false;
 }
 
+bool GlobalFilter::Matcher::neverShows(const QString &name) const {
+    return std::any_of(m_never.cbegin(), m_never.cend(),
+                       [&name](const QRegularExpression &re) { return re.match(name).hasMatch(); });
+}
+
 GlobalFilterDialog::GlobalFilterDialog(const GlobalFilter &f, QWidget *parent)
     : QDialog(parent),
       m_hideHidden(new QCheckBox(tr("Hide hidden files (names starting with a dot)"), this)),
@@ -68,6 +77,7 @@ GlobalFilterDialog::GlobalFilterDialog(const GlobalFilter &f, QWidget *parent)
       m_filesRegex(new QCheckBox(tr("Regular expression"), this)),
       m_folders(new QLineEdit(f.folders, this)),
       m_foldersRegex(new QCheckBox(tr("Regular expression"), this)),
+      m_never(new QLineEdit(f.never, this)),
       m_note(new QLabel(this)) {
     setWindowTitle(tr("Global Filters"));
     m_hideHidden->setChecked(!f.showHidden);
@@ -77,6 +87,8 @@ GlobalFilterDialog::GlobalFilterDialog(const GlobalFilter &f, QWidget *parent)
     m_foldersRegex->setChecked(f.foldersRegex);
     m_files->setPlaceholderText(tr("*.bak;*~"));
     m_folders->setPlaceholderText(tr("__pycache__;node_modules"));
+    m_never->setObjectName("neverShown");
+    m_never->setPlaceholderText(tr("desktop.ini;Thumbs.db;.DS_Store"));
     m_files->setMinimumWidth(fontMetrics().averageCharWidth() * 36);
     m_note->setWordWrap(true);
     m_note->setForegroundRole(QPalette::PlaceholderText);
@@ -109,6 +121,11 @@ GlobalFilterDialog::GlobalFilterDialog(const GlobalFilter &f, QWidget *parent)
     layout->addWidget(m_hideListed);
     layout->addWidget(m_hideNames);
     layout->addLayout(grid);
+    auto *neverLabel = new QLabel(tr("&Never show these, even with hidden files shown:"), this);
+    neverLabel->setBuddy(m_never);
+    layout->addSpacing(6);
+    layout->addWidget(neverLabel);
+    layout->addWidget(m_never);
     layout->addWidget(m_note);
     layout->addWidget(buttons);
 
@@ -128,6 +145,7 @@ GlobalFilter GlobalFilterDialog::filter() const {
     f.filesRegex = m_filesRegex->isChecked();
     f.folders = m_folders->text().trimmed();
     f.foldersRegex = m_foldersRegex->isChecked();
+    f.never = m_never->text().trimmed();
     return f;
 }
 

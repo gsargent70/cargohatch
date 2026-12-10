@@ -346,6 +346,19 @@ bool FileFilter::fromJson(const QJsonObject &json, FileFilter *filter) {
     return read(json, filter, 0);
 }
 
+QString FileFilter::toText() const {
+    return isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(toJson()).toJson(QJsonDocument::Compact));
+}
+
+bool FileFilter::fromText(const QString &text, FileFilter *filter) {
+    if (text.isEmpty()) {
+        *filter = {};
+        return true;
+    }
+    const QJsonDocument json = QJsonDocument::fromJson(text.toUtf8());
+    return json.isObject() && fromJson(json.object(), filter);
+}
+
 // --- Matching --------------------------------------------------------------
 
 struct FileFilter::Matcher::Node {
@@ -513,7 +526,7 @@ namespace {
 QString key(const QString &name) {
     // A user's name may hold "/" or other characters settings keys treat
     // specially.
-    return "filters/" + QString::fromLatin1(QUrl::toPercentEncoding(name));
+    return "savedFilters/" + QString::fromLatin1(QUrl::toPercentEncoding(name));
 }
 
 // Every name in `filter` that `to` holds, changed to what it says.
@@ -528,7 +541,7 @@ void renameSaved(FileFilter *filter, const QHash<QString, QString> &to) {
 
 QStringList SavedFilters::names(QSettings &settings) {
     QStringList list;
-    settings.beginGroup("filters");
+    settings.beginGroup("savedFilters");
     for (const QString &name : settings.childKeys())
         list << QUrl::fromPercentEncoding(name.toLatin1());
     settings.endGroup();
@@ -540,12 +553,11 @@ QStringList SavedFilters::names(QSettings &settings) {
 }
 
 bool SavedFilters::load(QSettings &settings, const QString &name, FileFilter *filter) {
-    const QJsonDocument json = QJsonDocument::fromJson(settings.value(key(name)).toString().toUtf8());
-    return json.isObject() && FileFilter::fromJson(json.object(), filter);
+    return settings.contains(key(name)) && FileFilter::fromText(settings.value(key(name)).toString(), filter);
 }
 
 void SavedFilters::save(QSettings &settings, const QString &name, const FileFilter &filter) {
-    settings.setValue(key(name), QString::fromUtf8(QJsonDocument(filter.toJson()).toJson(QJsonDocument::Compact)));
+    settings.setValue(key(name), filter.toText());
     settings.sync();
 }
 

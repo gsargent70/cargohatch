@@ -46,6 +46,7 @@
 #include "passwordprompt.h"
 #include "filedrag.h"
 #include "folderaliases.h"
+#include "filefilter.h"
 #include "filesortproxy.h"
 #include "icons.h"
 #include "selectpattern.h"
@@ -460,6 +461,175 @@ int FolderTab::selectMatching(const SelectPattern &pattern) {
         return selected;
     });
     return matched;
+}
+
+int FolderTab::selectExtreme(Extreme which) {
+    const bool bySize = which == Extreme::Largest || which == Extreme::Smallest;
+    const bool most = which == Extreme::Newest || which == Extreme::Largest;
+    const auto entryAt = [this](int row) -> const FileEntry & {
+        return m_model->entry(m_proxy->mapToSource(m_proxy->index(row, 0)).row());
+    };
+    QSet<QString> best;
+    for (const bool folders : {false, true}) {
+        qint64 value = 0;
+        for (int row = 0; row < m_proxy->rowCount(); ++row) {
+            const FileEntry &e = entryAt(row);
+            if (e.isParent || e.isDir != folders)
+                continue;
+            // A folder's size is known once it has been added up.
+            const qint64 size = e.isDir ? m_model->folderSize(e.name) : e.size;
+            if (bySize ? size < 0 : !e.modified.isValid())
+                continue;
+            const qint64 mine = bySize ? size : e.modified.toMSecsSinceEpoch();
+            if (best.isEmpty() || (most ? mine > value : mine < value)) {
+                best = {e.name};
+                value = mine;
+            } else if (mine == value) {
+                best.insert(e.name);
+            }
+        }
+        if (!best.isEmpty())
+            break;
+    }
+    if (best.isEmpty())
+        return 0;
+    rememberSelection();
+    setSelection([&](int row, bool) { return best.contains(entryAt(row).name) && !entryAt(row).isParent; });
+    fileView()->scrollTo(fileView()->currentIndex());
+    return int(best.size());
+}
+
+int FolderTab::selectSimilar(Similar how) {
+    const Column column = m_format.sortColumn;
+    const auto valueOf = [this, how, column](int row) -> QString {
+        const int at = m_proxy->mapToSource(m_proxy->index(row, 0)).row();
+        const FileEntry &e = m_model->entry(at);
+        // Folders are only ever like folders.
+        const QString kind = e.isDir ? QStringLiteral("/") : QStringLiteral(".");
+        switch (how) {
+        case Similar::Extension: return kind + e.extension().toLower();
+        case Similar::Type: return kind + e.mimeName;
+        case Similar::Sorted: break;
+        }
+        switch (column) {
+        case Column::Name: return (e.isDir ? e.name : e.baseName()).toLower();
+        case Column::Modified: return e.modified.date().toString(Qt::ISODate);
+        case Column::Created: return e.created.date().toString(Qt::ISODate);
+        case Column::Accessed: return e.accessed.date().toString(Qt::ISODate);
+        case Column::Added: return e.added.date().toString(Qt::ISODate);
+        case Column::Size: return e.isDir ? "/" + m_model->text(at, column) : QString::number(e.size);
+        default: return m_model->text(at, column);
+        }
+    };
+    QSet<QString> wanted;
+    const QItemSelectionModel *model = m_details->selectionModel();
+    for (int row = 0; row < m_proxy->rowCount(); ++row)
+        if (model->isRowSelected(row, QModelIndex()))
+            wanted.insert(valueOf(row));
+    if (wanted.isEmpty())
+        return 0;
+    rememberSelection();
+    int matched = 0;
+    setSelection([&](int row, bool selected) {
+        const bool parent = m_model->entry(m_proxy->mapToSource(m_proxy->index(row, 0)).row()).isParent;
+        const bool match = !parent && (selected || wanted.contains(valueOf(row)));
+        matched += match;
+        return match;
+    });
+    return matched;
+}
+
+bool FolderTab::showsEverything() const {
+    return m_proxy->showsEverything();
+}
+
+void FolderTab::setShowEverything(bool on) {
+    if (on == showsEverything())
+        return;
+    // A filter being typed is one of the things set aside.
+    if (on && !m_filterBar->isHidden())
+        m_filterBar->close();
+    m_proxy->setShowEverything(on);
+    countItems();
+    updateBanner();
+    emit statusChanged();
+}
+
+void FolderTab::hideSelected(bool selected) {
+    QStringList names;
+    const QItemSelectionModel *model = m_details->selectionModel();
+    if (!model->hasSelection())
+        return;
+    for (int row = 0; row < m_proxy->rowCount(); ++row) {
+        const FileEntry &e = m_model->entry(m_proxy->mapToSource(m_proxy->index(row, 0)).row());
+        if (!e.isParent && model->isRowSelected(row, QModelIndex()) == selected)
+            names << e.name;
+    }
+    hideNames(names);
+}
+
+void FolderTab::hideNames(const QStringList &names) {
+    if (names.isEmpty())
+        return;
+    rememberSelection();
+    // Hiding something more while everything shows would do nothing.
+    m_proxy->setShowEverything(false);
+    m_proxy->setHiddenNames(m_proxy->hiddenNames() + QSet<QString>(names.cbegin(), names.cend()));
+    countItems();
+    updateBanner();
+    emit statusChanged();
+}
+
+QStringList FolderTab::typeFilter() const {
+    return m_proxy->typeFilter();
+}
+
+void FolderTab::setTypeFilter(const QStringList &types) {
+    if (!types.isEmpty())
+        m_proxy->setShowEverything(false);
+    m_proxy->setTypeFilter(types);
+    countItems();
+    updateBanner();
+    emit statusChanged();
+}
+
+void FolderTab::unhide() {
+    m_proxy->setHiddenNames({});
+    setTypeFilter({});
+}
+
+void FolderTab::updateBanner() {
+    QStringList says;
+    QString button;
+    if (m_proxy->showsEverything()) {
+        says << tr("Everything shows in this tab, hidden files too: its filters are off.");
+        button = tr("Turn Filters On");
+    } else {
+        const QStringList types = m_proxy->typeFilter();
+        if (!types.isEmpty()) {
+            QStringList titles;
+            for (const QString &type : types) {
+                if (!type.startsWith(QLatin1String("ext:")))
+                    titles << FileTypes::title(type.mid(5));
+                else
+                    titles << (type.size() > 4 ? "." + type.mid(4) : tr("No extension"));
+            }
+            says << tr("Showing only these files: %1.").arg(titles.join(", "));
+        }
+        int hidden = 0;
+        for (const QString &name : m_proxy->hiddenNames())
+            hidden += m_model->rowOf(name) >= 0;
+        if (hidden)
+            says << tr("You've hidden %n items here.", "", hidden);
+        button = tr("Show All");
+    }
+    m_bannerText->setText(says.join(' '));
+    m_bannerButton->setText(button);
+    m_banner->setVisible(!says.isEmpty());
+}
+
+QString FolderTab::bannerText() const {
+    return m_banner->isHidden() ? QString() : m_bannerText->text();
 }
 
 QString FolderTab::nameAfterSelection() const {

@@ -13,6 +13,7 @@ class QPushButton;
 class QScrollArea;
 class QSettings;
 class QToolButton;
+class QVBoxLayout;
 
 namespace FilterEditorParts {
 class GroupRow;
@@ -74,10 +75,19 @@ public:
     FileFilter filter() const;
     FilterEditor *editor() const { return m_editor; }
 
+protected:
+    // Under the rules, for what a window adds to them.
+    QVBoxLayout *optionsLayout() const { return m_options; }
+    // Under that, where mistakes in the rules are said; until the next change.
+    void setMessage(const QString &message);
+    // While it works, only Cancel does anything.
+    void setWorking(bool working);
+
 private:
     void validate();
 
     FilterEditor *m_editor;
+    QVBoxLayout *m_options;
     QLabel *m_error;
     QPushButton *m_ok;
 };

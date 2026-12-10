@@ -658,7 +658,7 @@ void FilterEditor::changeEvent(QEvent *event) {
 }
 
 FilterDialog::FilterDialog(const FileFilter &filter, QSettings *settings, QWidget *parent) :
-    QDialog(parent), m_editor(new FilterEditor(settings, this)), m_error(new QLabel(this)) {
+    QDialog(parent), m_editor(new FilterEditor(settings, this)), m_options(new QVBoxLayout), m_error(new QLabel(this)) {
     setWindowTitle(tr("Filter"));
     setObjectName("filterDialog");
     if (!filter.isEmpty())
@@ -672,6 +672,7 @@ FilterDialog::FilterDialog(const FileFilter &filter, QSettings *settings, QWidge
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     auto *layout = new QVBoxLayout(this);
     layout->addWidget(m_editor, 1);
+    layout->addLayout(m_options);
     layout->addWidget(m_error);
     layout->addWidget(buttons);
     connect(m_editor, &FilterEditor::changed, this, &FilterDialog::validate);
@@ -682,6 +683,21 @@ FilterDialog::FilterDialog(const FileFilter &filter, QSettings *settings, QWidge
 
 FileFilter FilterDialog::filter() const {
     return m_editor->filter();
+}
+
+void FilterDialog::setMessage(const QString &message) {
+    m_error->setText(message);
+}
+
+void FilterDialog::setWorking(bool working) {
+    m_editor->setEnabled(!working);
+    for (int i = 0; i < m_options->count(); ++i)
+        if (QWidget *w = m_options->itemAt(i)->widget())
+            w->setEnabled(!working);
+    if (working)
+        m_ok->setEnabled(false);
+    else
+        validate();
 }
 
 void FilterDialog::validate() {

@@ -194,11 +194,11 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | FILT-01 | **Quick filter / filter bar**: type to filter in real time; wildcard, regex, any-word, partial, ignore diacritics/extension, **evaluator** expressions; clear on folder change or Esc | L | M | Done v0.2.0 | Evaluator expressions split out as FILT-10 |
 | FILT-02 | Show/hide filters per format: file-name and folder-name wildcards/regex, attribute filters | L | M | Idea |  |
 | FILT-03 | **Global filters**: hide hidden files, hide system files, global wildcard hides | L (dotfiles) | M | Done v0.2.0 | System files on Linux: names in a folder's `.hidden` file. Hiding dotfiles is on by default |
-| FILT-04 | **Permanent filters** that can never be shown (e.g. `desktop.ini`) | L | S | Idea |  |
-| FILT-05 | Toggle "show everything" per tab (temporarily disable all filters), with an info banner | L | S | Idea |  |
+| FILT-04 | **Permanent filters** that can never be shown (e.g. `desktop.ini`) | L | S | Done (unreleased) | Preferences → File lists → Global Filters… → Never show these: wildcards for names hidden even with hidden files shown or Show Everything on, and left out of the hidden count |
+| FILT-05 | Toggle "show everything" per tab (temporarily disable all filters), with an info banner | L | S | Done (unreleased) | View → Show Everything in This Tab (Ctrl+Shift+H), with a strip over the list that turns it off. Stays as the tab changes folders; not kept when the window closes. Names never shown (FILT-04) stay hidden |
 | FILT-06 | **Filter definitions**: a reusable rule builder (name, size, date, attributes, content, type, labels, nested AND/OR, sub-filters), named and shareable | L | L | Done (unreleased) | A window of rules: name, item, type, size, dates, attribute, contents, or another saved filter, joined by all, any or none, with groups inside groups. Saved by name in the settings; exported and imported as a JSON file. A rule that can't be answered (an unreadable file, a folder's size) never matches, even turned round. Labels come with FILT-09 |
 | FILT-07 | Filtered copy and delete (apply a filter to operations; toggle filters on/off) | L | M | Idea |  |
-| FILT-08 | Type-filter drop-down menu (filter by file type quickly) | L | S | Idea |  |
+| FILT-08 | Type-filter drop-down menu (filter by file type quickly) | L | S | Done (unreleased) | View → Show Only, and in the list's right-click menu: the kinds and the 20 commonest extensions in the folder, with counts; several can be ticked, and folders always show. Cleared on changing folder when the filter bar is |
 | FILT-09 | Label filters (show only items with a label) | L | S | Idea |  |
 | FILT-10 | Evaluator expressions in the filter bar | L | S | Idea | Split from FILT-01; needs SCR-05 |
 
@@ -208,12 +208,12 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 |---|---|---|---|---|---|
 | SEL-01 | Select all / files / dirs / none / invert / reselect previous | L | S | Done v0.2.0 |  |
 | SEL-02 | Select by wildcard pattern or regex (Simple dialog), deselect non-matching | L | M | Done v0.2.0 |  |
-| SEL-03 | **Advanced select** using a filter definition; actions select, deselect, hide, hide non-matching | L | L | Idea |  |
-| SEL-04 | Select by date (newest/oldest), by size (largest/smallest) | L | S | Idea |  |
+| SEL-03 | **Advanced select** using a filter definition; actions select, deselect, hide, hide non-matching | L | L | Done (unreleased) | Edit → Select → Select by Filter… (Ctrl+Alt+S): a FILT-06 filter that selects only, adds, takes out, hides, or hides everything else. Matching runs on another thread, as contents rules read the files. Starts with the filter used last |
+| SEL-04 | Select by date (newest/oldest), by size (largest/smallest) | L | S | Done (unreleased) | Edit → Select → Newest, Oldest, Largest and Smallest File; all of them if several tie; folders where there are no files |
 | SEL-05 | **Compare-select across sides**: select items in source that are/aren't in destination (with or without extension) | L | M | Done v0.9.0 | Edit → Select → Not on the Other Side, Also on the Other Side, Newer Than on the Other Side (files, two seconds' slack), against the other side or the paired window. Matching without extensions isn't covered |
-| SEL-06 | Select similar (same type/extension/sort-field value) | L | S | Idea |  |
-| SEL-07 | Hide selected / hide unselected / unhide | L | S | Idea |  |
-| SEL-08 | Save and restore named selections | L | S | Idea |  |
+| SEL-06 | Select similar (same type/extension/sort-field value) | L | S | Done (unreleased) | Edit → Select → Same Extension, Same Type, and the same value in the column the list is sorted by (the day, for dates; the name without its extension, for names) |
+| SEL-07 | Hide selected / hide unselected / unhide | L | S | Done (unreleased) | View → Hide → Hide Selected, Hide Unselected and Show All Again, with a strip over the list saying how many are hidden. Until the folder changes |
+| SEL-08 | Save and restore named selections | L | S | Done (unreleased) | Edit → Select → Saved Selections: kept by name in the settings; selects the items with those names in whatever folder is showing |
 | SEL-09 | Navigate selection: first, last, next, prev (mark, row, sort field) | L | S | Done v1.2.0 | Edit → Select → Go to First, Next (Ctrl+F3), Previous (Ctrl+Shift+F3) and Last Selected move the cursor through the selection without changing it, and scroll to it; the viewer pane follows. Jumping by mark or sort field isn't covered |
 | SEL-10 | Select empty folders / zero-byte folders / duplicates | L | S | Done v0.9.0 | Edit → Select → Empty Folders selects the empty folders in the list (Reselect Previous brings back what was selected). Selecting duplicates is FIND-08 |
 | SEL-11 | **Find-as-you-type (FAYT)**: jump to name; highlight matches, scrollbar indicators, anywhere-in-name, first-char repeat mode, prefer shorter names | L | M | Done v0.2.0 | The field stays open until Esc, Enter or a click; a close timeout was left out, as a Backspace just after it would go up a folder |

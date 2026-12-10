@@ -56,6 +56,7 @@ HEADERS += \
     src/selectpattern.h \
     src/filefilter.h \
     src/filtereditor.h \
+    src/filterdialogs.h \
     src/textmatch.h \
     src/filesortproxy.h \
     src/tiledelegate.h \
@@ -123,6 +124,7 @@ SOURCES += \
     src/selectpattern.cpp \
     src/filefilter.cpp \
     src/filtereditor.cpp \
+    src/filterdialogs.cpp \
     src/textmatch.cpp \
     src/filesortproxy.cpp \
     src/tiledelegate.cpp \

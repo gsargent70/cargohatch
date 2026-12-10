@@ -463,6 +463,15 @@ public slots:
     bool selectEmptyFolders();
     // Asks for a pattern and selects by it (SEL-02).
     void selectMatching();
+    // SEL-03: asks for a filter and what to do with what it matches.
+    void selectByFilter();
+    // SEL-08: the selected names, kept under a name, and selected again
+    // where they're found, in this folder or any other. Both say so and
+    // are false when there's nothing to keep or to select.
+    QStringList savedSelections() const;
+    bool saveSelection(const QString &name);
+    bool restoreSelection(const QString &name);
+    void removeSelection(const QString &name);
     // Used by "Browse…" when asking for a folder; the desktop portal if unset.
     void setFolderPicker(FolderPicker *picker) { m_picker = picker; }
     // NAV-15: ejects the drive `path` is on, if it can be ejected.
@@ -673,7 +682,12 @@ private:
     void fillAliasMenu();
     QAction *m_copyToOther, *m_moveToOther, *m_copyTo, *m_moveTo, *m_duplicate, *m_trash, *m_deleteForever;
     QAction *m_selectAll, *m_selectFiles, *m_selectFolders, *m_selectNone, *m_invertSelection;
-    QAction *m_reselect, *m_selectMatching;
+    QAction *m_reselect, *m_selectMatching, *m_selectByFilter;
+    QList<QAction *> m_selectExtremes, m_selectSimilar;
+    QMenu *m_savedSelections, *m_typeFilterMenu, *m_hideMenu;
+    QAction *m_showEverything, *m_hideSelected, *m_hideUnselected, *m_unhide;
+    void fillSavedSelections();
+    void fillTypeFilterMenu();
     QAction *m_firstSelected, *m_nextSelected, *m_previousSelected, *m_lastSelected;
     QList<QAction *> m_whenExistsActions;
     QMenu *m_dropMenu;

@@ -263,6 +263,29 @@ void MainWindow::createActions() {
             activeTab()->showError(tr("There's no earlier selection in this folder."));
     });
     m_selectMatching = action(m_selectMenu, {QKeySequence(Qt::CTRL | Qt::Key_S)}, [this] { selectMatching(); });
+    m_selectByFilter =
+        action(m_selectMenu, {QKeySequence(Qt::CTRL | Qt::ALT | Qt::Key_S)}, [this] { selectByFilter(); });
+    // SEL-04, SEL-06.
+    m_selectMenu->addSeparator();
+    using Extreme = FolderTab::Extreme;
+    for (const auto which : {Extreme::Newest, Extreme::Oldest, Extreme::Largest, Extreme::Smallest})
+        m_selectExtremes << action(m_selectMenu, {}, [this, which] {
+            if (!activeTab()->selectExtreme(which))
+                activeTab()->showError(tr("There are no files here."));
+        });
+    m_selectMenu->addSeparator();
+    using Similar = FolderTab::Similar;
+    for (const auto how : {Similar::Extension, Similar::Type, Similar::Sorted})
+        m_selectSimilar << action(m_selectMenu, {}, [this, how] { activeTab()->selectSimilar(how); });
+    connect(m_selectMenu, &QMenu::aboutToShow, this, [this] {
+        const Column column = activeTab()->format().sortColumn;
+        m_selectSimilar.last()->setText(column == Column::Name
+                                            ? tr("Same Name, Any Extension")
+                                            : tr("Same %1").arg(Columns::title(column).replace('&', "&&")));
+    });
+    // SEL-08.
+    m_savedSelections = m_selectMenu->addMenu(QString());
+    connect(m_savedSelections, &QMenu::aboutToShow, this, &MainWindow::fillSavedSelections);
     // SEL-09, with keys beside Find Next's.
     m_selectMenu->addSeparator();
     using Item = FolderTab::SelectedItem;
@@ -318,6 +341,17 @@ void MainWindow::createActions() {
         setTabOptions(options);
     });
     m_showHidden->setCheckable(true);
+    // FILT-05, FILT-08, SEL-07: for this tab, for now.
+    m_showEverything = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_H)}, [this] {
+        activeTab()->setShowEverything(!activeTab()->showsEverything());
+    });
+    m_showEverything->setCheckable(true);
+    m_typeFilterMenu = m_viewMenu->addMenu(QString());
+    connect(m_typeFilterMenu, &QMenu::aboutToShow, this, &MainWindow::fillTypeFilterMenu);
+    m_hideMenu = m_viewMenu->addMenu(QString());
+    m_hideSelected = action(m_hideMenu, {}, [this] { activeTab()->hideSelected(true); });
+    m_hideUnselected = action(m_hideMenu, {}, [this] { activeTab()->hideSelected(false); });
+    m_unhide = action(m_hideMenu, {}, [this] { activeTab()->unhide(); });
     m_addUpFolders = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S)}, [this] { addUpFolders(); });
     m_filterBar = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_F)}, [this] { activeTab()->openFilterBar(); });
     m_viewMenu->addSeparator();
@@ -728,6 +762,15 @@ void MainWindow::retranslate() {
     m_invertSelection->setText(tr("Invert Selection"));
     m_reselect->setText(tr("Reselect Previous"));
     m_selectMatching->setText(tr("Select Matching…"));
+    m_selectByFilter->setText(tr("Select by Filter…"));
+    m_selectExtremes.at(0)->setText(tr("Newest File"));
+    m_selectExtremes.at(1)->setText(tr("Oldest File"));
+    m_selectExtremes.at(2)->setText(tr("Largest File"));
+    m_selectExtremes.at(3)->setText(tr("Smallest File"));
+    m_selectSimilar.at(0)->setText(tr("Same Extension"));
+    m_selectSimilar.at(1)->setText(tr("Same Type"));
+    m_selectSimilar.at(2)->setText(tr("Same Name, Any Extension"));
+    m_savedSelections->setTitle(tr("Saved Selections"));
     m_firstSelected->setText(tr("Go to First Selected"));
     m_nextSelected->setText(tr("Go to Next Selected"));
     m_previousSelected->setText(tr("Go to Previous Selected"));
@@ -758,6 +801,12 @@ void MainWindow::retranslate() {
     m_saveFormat->setText(tr("Make This Format the Default"));
     m_resetFormat->setText(tr("Go Back to the Default Format"));
     m_showHidden->setText(tr("Show Hidden Files"));
+    m_showEverything->setText(tr("Show Everything in This Tab"));
+    m_typeFilterMenu->setTitle(tr("Show Only"));
+    m_hideMenu->setTitle(tr("Hide"));
+    m_hideSelected->setText(tr("Hide Selected"));
+    m_hideUnselected->setText(tr("Hide Unselected"));
+    m_unhide->setText(tr("Show All Again"));
     m_addUpFolders->setText(tr("Add Up Folder Sizes"));
     m_filterBar->setText(tr("Filter Bar"));
     m_biggerText->setText(tr("Bigger Text"));

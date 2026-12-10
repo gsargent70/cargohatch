@@ -96,6 +96,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     f.filesRegex = settings.value("filters/filesRegex", f.filesRegex).toBool();
     f.folders = settings.value("filters/folders").toString();
     f.foldersRegex = settings.value("filters/foldersRegex", f.foldersRegex).toBool();
+    f.never = settings.value("filters/never").toString();
     QuickFilter::Mode &m = o.filterMode;
     m.ignoreAccents = settings.value("filterBar/ignoreAccents", m.ignoreAccents).toBool();
     m.ignoreExtensions = settings.value("filterBar/ignoreExtensions", m.ignoreExtensions).toBool();
@@ -266,6 +267,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("filters/filesRegex", filter.filesRegex);
     settings.setValue("filters/folders", filter.folders);
     settings.setValue("filters/foldersRegex", filter.foldersRegex);
+    settings.setValue("filters/never", filter.never);
     settings.setValue("filterBar/ignoreAccents", filterMode.ignoreAccents);
     settings.setValue("filterBar/ignoreExtensions", filterMode.ignoreExtensions);
     settings.setValue("filterBar/anyWord", filterMode.anyWord);

@@ -968,7 +968,9 @@ type the path of a hidden file, CargoHatch says why you can't see it.
 **Preferences → File lists → Global Filters…** hides more, in every folder of every window:
 patterns for files and for folders, such as `*.bak;*~` or
 `__pycache__;node_modules`, as wildcards or regular expressions. It also
-turns the hiding of dotfiles and `.hidden` names on and off.
+turns the hiding of dotfiles and `.hidden` names on and off. Names under
+**Never show these** (`desktop.ini;Thumbs.db`, say) stay out of sight even
+while hidden files show, and aren't counted as hidden.
 
 ### Checksums
 
@@ -1201,6 +1203,20 @@ removes without Ctrl.
   that matches the whole name, for files, folders or both. It can select
   only the matching items, add them to the selection, or take them out of
   it, and remembers the patterns you used.
+- **Edit → Select → Select by Filter…** (Ctrl+Alt+S) selects by a
+  [filter](#filters): size, dates, type, contents and so on. It can select
+  only the matching items, add them or take them out, hide them, or hide
+  everything else, and starts with the filter you used last.
+- **Edit → Select → Newest File**, **Oldest File**, **Largest File** and
+  **Smallest File**. If several tie, all of them are selected, and where
+  there are only folders, it goes by those.
+- **Edit → Select → Same Extension** and **Same Type** add everything like
+  the items already selected. The one below follows the column the list is
+  sorted by: the same size, the same day, or for names **Same Name, Any
+  Extension** (`photo.jpg` and `photo.raw`).
+- **Edit → Select → Saved Selections** keeps the names of the selected items
+  under a name with **Save Selection…**, and selects them again when you
+  pick it, in this folder or in another that has items with those names.
 - **Edit → Select → Go to Next Selected** (Ctrl+F3), **Go to Previous
   Selected** (Ctrl+Shift+F3), **Go to First Selected** and **Go to Last
   Selected** move through the selected items without changing the
@@ -1246,6 +1262,22 @@ Extensions** and **Regular Expression**, and **Make These the Defaults**.
 **Preferences → Finding → Filter bar** has **Filter while typing** (otherwise
 it filters when you press Enter), **Select the first match**, and **Clear
 when changing folders**.
+
+### Showing only some items for now
+
+These are about the tab you're in, and change nothing on the disk. A strip
+over the list says what's happening, with a button to undo it.
+
+- **View → Show Only** lists the kinds of file in the folder (pictures,
+  documents and so on) and their extensions, with how many there are of
+  each. Tick one or more; folders always show. **All Files** shows the rest
+  again.
+- **View → Hide → Hide Selected** takes the selected items out of the list,
+  and **Hide Unselected** leaves only those. **Show All Again** brings
+  everything back, and so does going to another folder.
+- **View → Show Everything in This Tab** (Ctrl+Shift+H) sets every filter
+  aside: hidden files, the names the global filters hide, and the two above.
+  It stays on as the tab goes from folder to folder, until you turn it off.
 
 ### Finding files
 

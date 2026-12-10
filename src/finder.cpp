@@ -8,7 +8,6 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
-#include <QJsonDocument>
 #include <QMimeDatabase>
 #include <QMutex>
 #include <QProcess>
@@ -217,9 +216,7 @@ void FindQuery::save(QSettings &s) const {
     s.setValue("oneDrive", oneDrive);
     s.setValue("useIndex", useIndex);
     s.setValue("exclude", exclude);
-    s.setValue("filter", filter.isEmpty()
-                             ? QString()
-                             : QString::fromUtf8(QJsonDocument(filter.toJson()).toJson(QJsonDocument::Compact)));
+    s.setValue("filter", filter.toText());
 }
 
 FindQuery FindQuery::load(QSettings &s) {
@@ -241,7 +238,7 @@ FindQuery FindQuery::load(QSettings &s) {
     q.oneDrive = s.value("oneDrive", true).toBool();
     q.useIndex = s.value("useIndex", false).toBool();
     q.exclude = s.value("exclude").toString();
-    FileFilter::fromJson(QJsonDocument::fromJson(s.value("filter").toString().toUtf8()).object(), &q.filter);
+    FileFilter::fromText(s.value("filter").toString(), &q.filter);
     return q;
 }
 

@@ -454,6 +454,7 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         menu->addMenu(m_columnsMenu);
         menu->addSeparator();
         menu->addAction(m_filterBar);
+        menu->addMenu(m_typeFilterMenu);
         menu->addAction(m_showHidden);
         menu->addAction(m_addUpFolders);
         menu->addSeparator();

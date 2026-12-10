@@ -72,6 +72,9 @@ public:
     // order included).
     // SEL-09.
     enum class SelectedItem { First, Last, Next, Previous };
+    // SEL-04, SEL-06.
+    enum class Extreme { Newest, Oldest, Largest, Smallest };
+    enum class Similar { Extension, Type, Sorted };
     ViewFormat format() const;
     void setFormat(const ViewFormat &format);
     void setViewMode(ViewFormat::Mode mode);
@@ -119,6 +122,22 @@ public:
     };
     void setFilterOptions(const QuickFilter::Mode &mode, const FilterBehaviour &behaviour);
     void openFilterBar();
+
+    // FILT-05, SEL-07, FILT-08: what this tab shows for now, said in a
+    // strip over the list with a button to undo it. Showing everything
+    // stays while the tab goes from folder to folder; the rest is for the
+    // folder it's in (the type filter as the filter bar's setting says).
+    bool showsEverything() const;
+    void setShowEverything(bool on);
+    // Hides the selected items, or all the others.
+    void hideSelected(bool selected = true);
+    void hideNames(const QStringList &names);
+    QStringList typeFilter() const;
+    void setTypeFilter(const QStringList &types);
+    // Shows what was hidden by hand or by type again.
+    void unhide();
+    // What the strip says; empty when there's none.
+    QString bannerText() const;
 
     // How files are opened in their applications; for tests, which mustn't
     // start any. True if it could be asked.
@@ -322,6 +341,13 @@ public slots:
     bool goToSelected(SelectedItem which);
     // SEL-02. Returns how many items matched.
     int selectMatching(const SelectPattern &pattern);
+    // SEL-04: the file (every one, if several tie) that is the most so; a
+    // folder only where there are no files. Returns how many.
+    int selectExtreme(Extreme which);
+    // SEL-06: adds everything that shares its extension, its type or, for
+    // Sorted, what the list is sorted by (the day, for a date; the name
+    // without its extension, for the name) with a selected item.
+    int selectSimilar(Similar how);
 
 signals:
     void pathChanged(const QString &path);
@@ -468,6 +494,10 @@ private:
     void fitNameColumn();
     // The widest Name can be with the other columns in view.
     int roomForName() const;
+    class QFrame *m_banner = nullptr;
+    class QLabel *m_bannerText = nullptr;
+    class QPushButton *m_bannerButton = nullptr;
+    void updateBanner();
     bool m_renamePending = false;
     bool m_openPending = false;
     // FCMD-02: the new item whose name is being typed, to open once it's

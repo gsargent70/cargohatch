@@ -1,5 +1,6 @@
 #include "filesortproxy.h"
 
+#include "filefilter.h"
 #include "filemodel.h"
 
 FileSortProxy::FileSortProxy(FileModel *model, QObject *parent) :
@@ -40,10 +41,41 @@ void FileSortProxy::setQuickFilter(const QuickFilter &filter) {
     endFilterChange();
 }
 
+void FileSortProxy::setShowEverything(bool on) {
+    if (on == m_everything)
+        return;
+    beginFilterChange();
+    m_everything = on;
+    endFilterChange();
+}
+
+void FileSortProxy::setHiddenNames(const QSet<QString> &names) {
+    if (names == m_hiddenNames)
+        return;
+    beginFilterChange();
+    m_hiddenNames = names;
+    endFilterChange();
+}
+
+void FileSortProxy::setTypeFilter(const QStringList &types) {
+    if (types == m_types)
+        return;
+    beginFilterChange();
+    m_types = types;
+    endFilterChange();
+}
+
+bool FileSortProxy::isNeverShown(int row) const {
+    const FileEntry &e = m_model->entry(row);
+    return !e.isParent && m_matcher.neverShows(e.name);
+}
+
 bool FileSortProxy::isHidden(int row) const {
     const FileEntry &e = m_model->entry(row);
     if (e.isParent)
         return false;
+    if (m_everything)
+        return m_matcher.neverShows(e.name);
     return m_matcher.hides(e.name, e.isDir, e.isListedHidden);
 }
 
@@ -51,7 +83,19 @@ bool FileSortProxy::isFilteredOut(int row) const {
     const FileEntry &e = m_model->entry(row);
     if (e.isParent)
         return false;
-    return !m_quickMatcher.matches(e.name, e.isDir);
+    if (!m_quickMatcher.matches(e.name, e.isDir))
+        return true;
+    if (m_everything)
+        return false;
+    if (m_hiddenNames.contains(e.name))
+        return true;
+    if (m_types.isEmpty() || e.isDir)
+        return false;
+    return std::none_of(m_types.cbegin(), m_types.cend(), [&e](const QString &type) {
+        return type.startsWith(QLatin1String("ext:"))
+                   ? e.extension().compare(QStringView(type).mid(4), Qt::CaseInsensitive) == 0
+                   : FileTypes::matches(type.mid(5), e.mimeName);
+    });
 }
 
 bool FileSortProxy::filterAcceptsRow(int row, const QModelIndex &) const {

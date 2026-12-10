@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QSet>
 #include <QSortFilterProxyModel>
+#include <QStringList>
 
 #include "globalfilter.h"
 #include "quickfilter.h"
@@ -31,7 +33,23 @@ public:
 
     const QuickFilter &quickFilter() const { return m_quick; }
     void setQuickFilter(const QuickFilter &filter);
-    // Why the item in the model's `row` isn't showing.
+
+    // FILT-05: the global filters, the type filter and items hidden by hand
+    // are all set aside; only names that are never shown stay hidden.
+    bool showsEverything() const { return m_everything; }
+    void setShowEverything(bool on);
+    // SEL-07: names hidden by hand, for now.
+    const QSet<QString> &hiddenNames() const { return m_hiddenNames; }
+    void setHiddenNames(const QSet<QString> &names);
+    // FILT-08: only files of these sorts, and every folder: "type:picture"
+    // for one of FileTypes::ids(), "ext:jpg" for an extension, "ext:" for
+    // none. Empty shows all.
+    const QStringList &typeFilter() const { return m_types; }
+    void setTypeFilter(const QStringList &types);
+
+    // Why the item in the model's `row` isn't showing. Never shown is also
+    // hidden (FILT-04).
+    bool isNeverShown(int row) const;
     bool isHidden(int row) const;
     bool isFilteredOut(int row) const;
 
@@ -50,4 +68,7 @@ private:
     GlobalFilter::Matcher m_matcher;
     QuickFilter m_quick;
     QuickFilter::Matcher m_quickMatcher;
+    bool m_everything = false;
+    QSet<QString> m_hiddenNames;
+    QStringList m_types;
 };
