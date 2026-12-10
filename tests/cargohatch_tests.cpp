@@ -875,12 +875,14 @@ private slots:
         system.favorites = system.drives = false;
         bar.setRootMenu(system, favorites);
         bar.fillFolderMenu(&menu, "/", "usr");
-        QVERIFY(!menu.actions().isEmpty());
-        QCOMPARE(menu.actions().first()->text(), QString("bin"));
-        bool proc = false;
+        // Not "bin comes first": CI's container has a /__e before it.
+        texts.clear();
         for (QAction *a : menu.actions())
-            proc |= a->text() == "proc";
-        QVERIFY(proc);
+            texts << a->text();
+        QVERIFY(texts.contains("bin"));
+        QVERIFY(texts.contains("proc"));
+        QVERIFY(!texts.contains("Photos"));
+        QVERIFY(!texts.contains("STICK"));
         // Other folders' menus are as they were.
         bar.setRootMenu(RootMenuOptions(), favorites);
         bar.fillFolderMenu(&menu, "/usr", {});
