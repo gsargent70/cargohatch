@@ -70,6 +70,8 @@ public:
 
     // The view mode, columns and sort, as they are now (column widths and
     // order included).
+    // SEL-09.
+    enum class SelectedItem { First, Last, Next, Previous };
     ViewFormat format() const;
     void setFormat(const ViewFormat &format);
     void setViewMode(ViewFormat::Mode mode);
@@ -314,6 +316,10 @@ public slots:
     // Brings back the selection from before the last select command or
     // file operation in this folder. False if there is none.
     bool reselectPrevious();
+    // SEL-09: puts the cursor on a selected item and scrolls to it, leaving
+    // the selection alone. Next and Previous count from the cursor and go
+    // round at the ends. False if nothing is selected.
+    bool goToSelected(SelectedItem which);
     // SEL-02. Returns how many items matched.
     int selectMatching(const SelectPattern &pattern);
 

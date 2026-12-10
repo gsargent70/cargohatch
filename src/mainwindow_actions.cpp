@@ -263,6 +263,15 @@ void MainWindow::createActions() {
             activeTab()->showError(tr("There's no earlier selection in this folder."));
     });
     m_selectMatching = action(m_selectMenu, {QKeySequence(Qt::CTRL | Qt::Key_S)}, [this] { selectMatching(); });
+    // SEL-09, with keys beside Find Next's.
+    m_selectMenu->addSeparator();
+    using Item = FolderTab::SelectedItem;
+    m_firstSelected = action(m_selectMenu, {}, [this] { activeTab()->goToSelected(Item::First); });
+    m_nextSelected = action(m_selectMenu, {QKeySequence(Qt::CTRL | Qt::Key_F3)},
+                            [this] { activeTab()->goToSelected(Item::Next); });
+    m_previousSelected = action(m_selectMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F3)},
+                                [this] { activeTab()->goToSelected(Item::Previous); });
+    m_lastSelected = action(m_selectMenu, {}, [this] { activeTab()->goToSelected(Item::Last); });
     m_editMenu->addSeparator();
     // SEL-11. Typing a name in the list starts it.
     m_findNext = action(m_editMenu, {QKeySequence(Qt::Key_F3)}, [this] { activeTab()->findStep(1); });
@@ -717,6 +726,10 @@ void MainWindow::retranslate() {
     m_invertSelection->setText(tr("Invert Selection"));
     m_reselect->setText(tr("Reselect Previous"));
     m_selectMatching->setText(tr("Select Matching…"));
+    m_firstSelected->setText(tr("Go to First Selected"));
+    m_nextSelected->setText(tr("Go to Next Selected"));
+    m_previousSelected->setText(tr("Go to Previous Selected"));
+    m_lastSelected->setText(tr("Go to Last Selected"));
     m_findNext->setText(tr("Find Next"));
     m_findFiles->setText(tr("Find Files…"));
     m_findDuplicates->setText(tr("Find Duplicates…"));

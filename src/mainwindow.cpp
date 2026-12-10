@@ -1078,7 +1078,8 @@ void MainWindow::updateChrome() {
         a->setEnabled(items);
     for (QAction *a : {m_selectMissing, m_selectShared, m_selectNewer})
         a->setEnabled(items && partnerTab());
-    m_selectNone->setEnabled(selected);
+    for (QAction *a : {m_selectNone, m_firstSelected, m_nextSelected, m_previousSelected, m_lastSelected})
+        a->setEnabled(selected);
     const ViewFormat::Mode mode = tab->format().mode;
     m_modeActions.at(int(mode))->setChecked(true);
     m_columnsMenu->setEnabled(mode == ViewFormat::Mode::Details || mode == ViewFormat::Mode::Power);

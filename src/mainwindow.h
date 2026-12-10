@@ -668,6 +668,7 @@ private:
     QAction *m_copyToOther, *m_moveToOther, *m_copyTo, *m_moveTo, *m_duplicate, *m_trash, *m_deleteForever;
     QAction *m_selectAll, *m_selectFiles, *m_selectFolders, *m_selectNone, *m_invertSelection;
     QAction *m_reselect, *m_selectMatching;
+    QAction *m_firstSelected, *m_nextSelected, *m_previousSelected, *m_lastSelected;
     QList<QAction *> m_whenExistsActions;
     QMenu *m_dropMenu;
     QList<QAction *> m_dropActions;

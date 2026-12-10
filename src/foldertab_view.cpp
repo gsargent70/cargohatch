@@ -10,6 +10,7 @@
 
 #include <QApplication>
 #include <QContextMenuEvent>
+#include <algorithm>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
@@ -400,6 +401,41 @@ bool FolderTab::reselectPrevious() {
     const QStringList names = m_previousSelection;
     rememberSelection();
     selectNames(names);
+    return true;
+}
+
+bool FolderTab::goToSelected(SelectedItem which) {
+    QAbstractItemView *view = fileView();
+    QItemSelectionModel *model = view->selectionModel();
+    QList<int> rows;
+    for (const QItemSelectionRange &range : model->selection())
+        for (int row = range.top(); row <= range.bottom(); ++row)
+            rows << row;
+    if (rows.isEmpty())
+        return false;
+    // In the order of the list; ranges come in the order they were made,
+    // one for each cell in some modes.
+    std::sort(rows.begin(), rows.end());
+    const int at = model->currentIndex().row(); // -1 without a cursor
+    int row = rows.first();
+    switch (which) {
+    case SelectedItem::First: break;
+    case SelectedItem::Last: row = rows.last(); break;
+    case SelectedItem::Next: {
+        const auto next = std::upper_bound(rows.cbegin(), rows.cend(), at);
+        if (next != rows.cend())
+            row = *next;
+        break;
+    }
+    case SelectedItem::Previous: {
+        const auto here = std::lower_bound(rows.cbegin(), rows.cend(), at);
+        row = here == rows.cbegin() ? rows.last() : *std::prev(here);
+        break;
+    }
+    }
+    const QModelIndex index = m_proxy->index(row, 0);
+    model->setCurrentIndex(index, QItemSelectionModel::NoUpdate);
+    view->scrollTo(index);
     return true;
 }
 

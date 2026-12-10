@@ -1182,6 +1182,11 @@ removes without Ctrl.
   that matches the whole name, for files, folders or both. It can select
   only the matching items, add them to the selection, or take them out of
   it, and remembers the patterns you used.
+- **Edit → Select → Go to Next Selected** (Ctrl+F3), **Go to Previous
+  Selected** (Ctrl+Shift+F3), **Go to First Selected** and **Go to Last
+  Selected** move through the selected items without changing the
+  selection, scrolling to each one. With the viewer pane open, it shows
+  each in turn. After the last comes the first again.
 
 ### Find as you type
 

@@ -4948,6 +4948,59 @@ private slots:
         QCOMPARE(tab.selectedCount(), 0);
     }
 
+    void goesThroughTheSelectedItems()
+    {
+        QTemporaryDir dir;
+        for (int i = 0; i < 200; ++i)
+            write(dir.path() + QStringLiteral("/f%1.txt").arg(i, 3, 10, QLatin1Char('0')), "x");
+        MainWindow w(dir.path());
+        w.resize(800, 400);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 200);
+        auto at = [&] { return tab->fileView()->currentIndex().siblingAtColumn(0).data().toString(); };
+        using Item = FolderTab::SelectedItem;
+        QVERIFY(!tab->goToSelected(Item::First)); // nothing selected
+
+        for (ViewFormat::Mode mode : {ViewFormat::Mode::Details, ViewFormat::Mode::List}) {
+            ViewFormat format = tab->format();
+            format.mode = mode;
+            tab->setFormat(format);
+            // Picked out of order: they're gone through in the list's order.
+            tab->selectMatching(pattern("f150.txt", SelectPattern::Action::SelectOnly));
+            tab->selectMatching(pattern("f020.txt;f021.txt"));
+            const QStringList before = tab->selectedPaths();
+            QCOMPARE(before.size(), 3);
+            QVERIFY(tab->goToSelected(Item::First));
+            QCOMPARE(at(), QString("f020.txt"));
+            QTest::keyClick(tab->fileView(), Qt::Key_F3, Qt::ControlModifier);
+            QCOMPARE(at(), QString("f021.txt"));
+            QTest::keyClick(tab->fileView(), Qt::Key_F3, Qt::ControlModifier);
+            QCOMPARE(at(), QString("f150.txt"));
+            // Scrolled to, and the viewer would show it.
+            QAbstractItemView *view = tab->fileView();
+            QVERIFY(view->viewport()->rect().intersects(view->visualRect(view->currentIndex())));
+            QVERIFY(tab->previewPath().endsWith("/f150.txt"));
+            QTest::keyClick(tab->fileView(), Qt::Key_F3, Qt::ControlModifier); // round to the first
+            QCOMPARE(at(), QString("f020.txt"));
+            QTest::keyClick(tab->fileView(), Qt::Key_F3, Qt::ControlModifier | Qt::ShiftModifier);
+            QCOMPARE(at(), QString("f150.txt"));
+            QTest::keyClick(tab->fileView(), Qt::Key_F3, Qt::ControlModifier | Qt::ShiftModifier);
+            QCOMPARE(at(), QString("f021.txt"));
+            QVERIFY(tab->goToSelected(Item::Last));
+            QCOMPARE(at(), QString("f150.txt"));
+            // From an item between them that isn't selected.
+            view->selectionModel()->setCurrentIndex(view->model()->index(100, 0), QItemSelectionModel::NoUpdate);
+            QVERIFY(tab->goToSelected(Item::Previous));
+            QCOMPARE(at(), QString("f021.txt"));
+            view->selectionModel()->setCurrentIndex(view->model()->index(100, 0), QItemSelectionModel::NoUpdate);
+            QVERIFY(tab->goToSelected(Item::Next));
+            QCOMPARE(at(), QString("f150.txt"));
+            QCOMPARE(tab->selectedPaths(), before);
+        }
+    }
+
     void editKeysLeaveThePathFieldAlone()
     {
         QTemporaryDir dir;
