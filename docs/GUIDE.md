@@ -394,6 +394,10 @@ the command line, which suits one started from a key binding or a launcher.
   It asks first if that's more than ten items. A double-click opens the item
   you click; with **A single click opens items** ticked in Preferences (Mouse
   and keyboard), one click does, and Ctrl or Shift selects without opening.
+  With that on, **Resting on an item selects it** selects what the pointer
+  stays on for a moment (with Ctrl as well as the rest, with Shift the run up
+  to it), and **Underline the name under the pointer** shows what a click
+  would open. A click in Power mode only selects, either way.
   Files of one kind open together in one window of their
   application when it takes several at once, so ten photos open in one
   image viewer rather than ten.
@@ -1183,8 +1187,17 @@ pictures in the image viewer**.
 ### Selecting
 
 Click to select one item, Ctrl+click to add or remove one, Shift+click for a
-run of them, or drag across empty space. In Power mode, a click adds or
-removes without Ctrl.
+run of them, or drag across empty space. **Preferences → Mouse and keyboard
+→ Dragging from an item that isn't selected selects more** lets you start the
+drag on an item too.
+
+In Power mode, a click adds or removes without Ctrl, and Shift+click takes
+the run from the last one you clicked. **Preferences → Mouse and keyboard →
+Mouse buttons in Power mode** sets what each button does there: add or
+remove the item, only add, only remove, or what it does in the other modes.
+Keep the button down and move to do the same to every item you pass over.
+Where the right button selects, Ctrl+right-click or the Menu key opens the
+menu.
 
 - **Edit → Select All** (Ctrl+A).
 - **Edit → Select → Files Only** and **Folders Only**.

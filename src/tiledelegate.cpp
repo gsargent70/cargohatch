@@ -49,6 +49,7 @@ void TileDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, 
     for (int i = 0; i < lines.size(); ++i) {
         QFont font = option.font;
         font.setBold(i == 0);
+        font.setUnderline(i == 0 && opt.font.underline());
         painter->setFont(font);
         painter->setPen(i == 0 ? main : dim);
         const QString shown = QFontMetrics(font).elidedText(lines.at(i), Qt::ElideMiddle, text.width());

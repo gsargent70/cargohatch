@@ -138,6 +138,15 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.selectArrivals = settings.value("select/arrivals", o.selectArrivals).toBool();
     o.newAtEnd = settings.value("sort/newAtEnd", o.newAtEnd).toBool();
     o.singleClickOpens = settings.value("mouse/singleClick", o.singleClickOpens).toBool();
+    const auto button = [&](const char *key, ListMouseOptions::Action fallback) {
+        return ListMouseOptions::action(settings.value(key).toString(), fallback);
+    };
+    o.mouse.left = button("mouse/powerLeft", o.mouse.left);
+    o.mouse.middle = button("mouse/powerMiddle", o.mouse.middle);
+    o.mouse.right = button("mouse/powerRight", o.mouse.right);
+    o.mouse.hoverSelect = qBound(0, settings.value("mouse/hoverSelect", o.mouse.hoverSelect).toInt(), 5000);
+    o.mouse.hoverUnderline = settings.value("mouse/hoverUnderline", o.mouse.hoverUnderline).toBool();
+    o.mouse.lassoNames = settings.value("mouse/lassoNames", o.mouse.lassoNames).toBool();
     o.detailTips = settings.value("list/detailTips", o.detailTips).toBool();
     o.startupOpens = settings.value("startup/opens", o.startupOpens).toString();
     if (o.startupOpens != "all" && o.startupOpens != "layout")
@@ -308,6 +317,12 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("select/arrivals", selectArrivals);
     settings.setValue("sort/newAtEnd", newAtEnd);
     settings.setValue("mouse/singleClick", singleClickOpens);
+    settings.setValue("mouse/powerLeft", ListMouseOptions::id(mouse.left));
+    settings.setValue("mouse/powerMiddle", ListMouseOptions::id(mouse.middle));
+    settings.setValue("mouse/powerRight", ListMouseOptions::id(mouse.right));
+    settings.setValue("mouse/hoverSelect", mouse.hoverSelect);
+    settings.setValue("mouse/hoverUnderline", mouse.hoverUnderline);
+    settings.setValue("mouse/lassoNames", mouse.lassoNames);
     settings.setValue("list/detailTips", detailTips);
     settings.setValue("startup/opens", startupOpens);
     settings.setValue("startup/layout", startupLayout);

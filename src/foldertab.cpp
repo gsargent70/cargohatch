@@ -1,4 +1,6 @@
 #include "foldertab.h"
+
+#include "listmouse.h"
 #include "taboptions.h"
 #include "devices.h"
 #include "frozentreeview.h"
@@ -174,7 +176,7 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
         view->setEditTriggers(QAbstractItemView::NoEditTriggers);
         view->setVerticalScrollBar(new MatchScrollBar(Qt::Vertical, view));
         view->setHorizontalScrollBar(new MatchScrollBar(Qt::Horizontal, view));
-        connect(view, &QAbstractItemView::activated, this, &FolderTab::activate);
+        connect(view, &QAbstractItemView::activated, this, [this](const QModelIndex &index) { activate(index); });
     }
     for (RenameDelegate *delegate : {m_plainDelegate, m_detailsDelegate, static_cast<RenameDelegate *>(m_tileDelegate)}) {
         delegate->setRenamer([this](const QModelIndex &index, const QString &name) {
@@ -236,6 +238,9 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     }
     setLocationButtons(TabOptions().locationButtons);
 
+    m_mouse = new ListMouse(this);
+    connect(m_mouse, &ListMouse::activated, this, [this](const QModelIndex &index) { activate(index, true); });
+    connect(m_mouse, &ListMouse::dragStarted, this, &FolderTab::startDrag);
     m_clickRename = new QTimer(this);
     m_clickRename->setSingleShot(true);
     connect(m_clickRename, &QTimer::timeout, this, [this] {
@@ -729,6 +734,10 @@ void FolderTab::setSingleClickOpens(bool on) {
     singleClick = on;
 }
 
+bool FolderTab::singleClickOpens() {
+    return singleClick;
+}
+
 void FolderTab::setBrowseArchives(bool browse) {
     browseArchives = browse;
 }
@@ -962,12 +971,12 @@ void FolderTab::openFiles(const QStringList &linksOrFiles, QStringList *failed) 
     }
 }
 
-void FolderTab::activate(const QModelIndex &index) {
+void FolderTab::activate(const QModelIndex &index, bool alone) {
     if (!index.isValid())
         return;
     // On one of several selected items, all of them. A double-click has
     // selected the one clicked by now.
-    if (selectedCount() > 1 && m_details->selectionModel()->isRowSelected(index.row(), QModelIndex())) {
+    if (!alone && selectedCount() > 1 && m_details->selectionModel()->isRowSelected(index.row(), QModelIndex())) {
         emit openSelectionRequested();
         return;
     }
@@ -1139,12 +1148,24 @@ bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
     // the view itself.
     if (event->type() == QEvent::ContextMenu) {
         auto *view = fileView();
+        // The right button selects in Power mode, if it's set to.
+        if (watched == view->viewport() && m_format.mode == ViewFormat::Mode::Power && m_mouse->menuHeld() &&
+            static_cast<QContextMenuEvent *>(event)->reason() == QContextMenuEvent::Mouse)
+            return true;
         if (watched == view || watched == view->viewport())
             return showContextMenu(view, static_cast<QContextMenuEvent *>(event));
     }
+    const bool power = m_format.mode == ViewFormat::Mode::Power;
+    if (power && watched == m_details->viewport() && m_mouse->power(m_details, event))
+        return true;
+    // A click selects in Power mode, whatever it does elsewhere.
+    const bool clickOpens = singleClick && !power;
+    if (clickOpens && ListMouse::options().hoverSelect > 0 &&
+        (watched == m_details->viewport() || watched == m_icons->viewport()))
+        m_mouse->hover(watched == m_icons->viewport() ? static_cast<QAbstractItemView *>(m_icons) : m_details, event);
     // CFG-13: a click opens what it's on, once the view has selected it; a
     // double-click would open it again, so it's dropped.
-    if ((watched == m_details->viewport() || watched == m_icons->viewport()) && singleClick) {
+    if ((watched == m_details->viewport() || watched == m_icons->viewport()) && clickOpens) {
         const auto type = event->type();
         auto *mouse = static_cast<QMouseEvent *>(event);
         if (type == QEvent::MouseButtonDblClick && mouse->button() == Qt::LeftButton)
@@ -1167,7 +1188,7 @@ bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
         }
     }
     // REN-12: a slow second click on the one selected item's name.
-    if ((watched == m_details->viewport() || watched == m_icons->viewport()) && clickToRename && !singleClick) {
+    if ((watched == m_details->viewport() || watched == m_icons->viewport()) && clickToRename && !clickOpens) {
         const auto type = event->type();
         if (type == QEvent::MouseButtonDblClick || type == QEvent::Wheel || type == QEvent::KeyPress) {
             m_clickRename->stop();

@@ -358,6 +358,29 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("A single click opens items"), &TabOptions::singleClickOpens,
          tr("Hold Ctrl or Shift to select without opening"));
     d->addKeywords(QT_TR_NOOP("double-click"));
+    d->addChoice(
+        tr("Resting on an item selects it:"),
+        [] {
+            return PreferencesDialog::Items{{tr("Never"), 0},
+                                            {tr("After a quarter of a second"), 250},
+                                            {tr("After half a second"), 500},
+                                            {tr("After a second"), 1000}};
+        },
+        [this] { return m_options.mouse.hoverSelect; },
+        [change](const QVariant &v) { change([&](TabOptions &o) { o.mouse.hoverSelect = v.toInt(); }); },
+        tr("With Ctrl held, as well as what's selected; with Shift, the run up to it"));
+    d->addKeywords(QT_TR_NOOP("hover"));
+    d->enableWhen([this] { return m_options.singleClickOpens; });
+    d->addCheck(
+        tr("Underline the name under the pointer"), [this] { return m_options.mouse.hoverUnderline; },
+        [change](bool on) { change([&](TabOptions &o) { o.mouse.hoverUnderline = on; }); });
+    d->addKeywords(QT_TR_NOOP("hover"));
+    d->enableWhen([this] { return m_options.singleClickOpens; });
+    d->addCheck(
+        tr("Dragging from an item that isn't selected selects more"), [this] { return m_options.mouse.lassoNames; },
+        [change](bool on) { change([&](TabOptions &o) { o.mouse.lassoNames = on; }); },
+        tr("Off, it drags that item. Selected items are always dragged"));
+    d->addKeywords(QT_TR_NOOP("lasso rubber band"));
     flag(tr("Rename by clicking a selected name"), &TabOptions::clickToRename,
          tr("A slow second click, not a double-click"));
     d->enableWhen([this] { return !m_options.singleClickOpens; });
@@ -366,6 +389,28 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->addKeywords(QT_TR_NOOP("tooltips"));
     flag(tr("Shift+mouse wheel goes back and forward"), &TabOptions::shiftWheelHistory);
     flag(tr("Double-clicking a tab closes it"), &TabOptions::doubleClickCloses);
+    d->addGroup(tr("Mouse buttons in Power mode"));
+    using Action = ListMouseOptions::Action;
+    const auto button = [&](const QString &text, const QString &usual, Action ListMouseOptions::*member) {
+        d->addChoice(
+            text,
+            [usual] {
+                return PreferencesDialog::Items{{usual, ListMouseOptions::id(Action::Usual)},
+                                                {tr("Adds or removes the item"), ListMouseOptions::id(Action::Toggle)},
+                                                {tr("Adds the item"), ListMouseOptions::id(Action::Add)},
+                                                {tr("Removes the item"), ListMouseOptions::id(Action::Remove)}};
+            },
+            [this, member] { return ListMouseOptions::id(m_options.mouse.*member); },
+            [change, member](const QVariant &v) {
+                change([&](TabOptions &o) {
+                    o.mouse.*member = ListMouseOptions::action(v.toString(), o.mouse.*member);
+                });
+            },
+            tr("From or to the selection, and the items it's dragged over too. Shift takes the run from the last one"));
+    };
+    button(tr("Left button:"), tr("Selects only the item"), &ListMouseOptions::left);
+    button(tr("Middle button:"), tr("Opens a folder in a new tab"), &ListMouseOptions::middle);
+    button(tr("Right button:"), tr("Opens the menu"), &ListMouseOptions::right);
     d->addGroup(tr("Keyboard"));
     d->addChoice(
         tr("The Tab key:"),

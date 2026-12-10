@@ -207,6 +207,9 @@ public:
     static void setClickToRename(bool on);
     // CFG-13: a single click opens an item (off at first).
     static void setSingleClickOpens(bool on);
+    static bool singleClickOpens();
+    // SEL-13, SEL-14: after ListMouse's options change.
+    void updateMouse();
     // SEL-15: a folder opens with its first item selected (off at first).
     static void setSelectFirst(bool on);
     static bool browsesArchives();
@@ -398,7 +401,9 @@ private:
     // `sent`, if given, is what the other tab is to open instead of `path`.
     bool redirectIfLocked(const QString &path, const QString &sent = {});
     bool goSteps(int steps);
-    void activate(const QModelIndex &index);
+    // Opens the item; or all that's selected, if it's one of those and
+    // `alone` is false.
+    void activate(const QModelIndex &index, bool alone = false);
     void setError(const QString &message);
     void countItems();
     QString whyNotShowing(int modelRow) const;
@@ -415,6 +420,8 @@ private:
     // IDEA-18: whether pressing the mouse at `pos` in `view` can begin to drag the
     // selection, rather than select by dragging.
     bool dragsFrom(QAbstractItemView *view, const QPoint &pos) const;
+    // Power mode, with clicks that add to the selection.
+    bool buildsSelection() const;
     void startDrag();
     // Where a name starts and ends in Details: pressing beside it selects.
     QRect nameRect(const QModelIndex &index) const;
@@ -509,6 +516,7 @@ private:
     QPersistentModelIndex m_clickedSelected;
     QPersistentModelIndex m_singleClicked;
     QPoint m_singleClickAt;
+    class ListMouse *m_mouse = nullptr;
     class QTimer *m_clickRename = nullptr;
     int m_hidden = 0;
     int m_filteredOut = 0;

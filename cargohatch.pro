@@ -63,6 +63,7 @@ HEADERS += \
     src/tiledelegate.h \
     src/viewformat.h \
     src/foldertab.h \
+    src/listmouse.h \
     src/history.h \
     src/icons.h \
     src/listermanager.h \
@@ -132,6 +133,7 @@ SOURCES += \
     src/tiledelegate.cpp \
     src/viewformat.cpp \
     src/foldertab.cpp \
+    src/listmouse.cpp \
     src/foldertab_view.cpp \
     src/history.cpp \
     src/icons.cpp \

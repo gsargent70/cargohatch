@@ -9,6 +9,7 @@
 #include "folderaliases.h"
 #include "folderpairs.h"
 #include "globalfilter.h"
+#include "listmouse.h"
 #include "pathcompleter.h"
 #include "quickfilter.h"
 #include "treeoptions.h"
@@ -225,6 +226,8 @@ struct TabOptions {
     // details.
     bool singleClickOpens = false;
     bool detailTips = false;
+    // SEL-13, SEL-14: Power mode's buttons, hovering, and dragging on names.
+    ListMouseOptions mouse;
     // CFG-03: what opens when the program starts without being told:
     // the last window closed ("last"), every window open when it last
     // ended ("all"), or the layout `startupLayout` ("layout").

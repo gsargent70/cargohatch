@@ -7,6 +7,7 @@
 #include "applications.h"
 #include "archives.h"
 #include "imageviewer.h"
+#include "listmouse.h"
 
 #include <QApplication>
 #include <QContextMenuEvent>
@@ -143,8 +144,7 @@ void FolderTab::applyMode() {
     case ViewFormat::Mode::Details:
     case ViewFormat::Mode::Power:
         // Power mode selects by clicking, without holding Ctrl.
-        m_details->setSelectionMode(m_format.mode == ViewFormat::Mode::Power ? QAbstractItemView::MultiSelection
-                                                                             : QAbstractItemView::ExtendedSelection);
+        m_details->setSelectionMode(buildsSelection() ? QAbstractItemView::MultiSelection : QAbstractItemView::ExtendedSelection);
         m_views->setCurrentWidget(m_details);
         break;
     case ViewFormat::Mode::LargeIcons:
@@ -192,6 +192,7 @@ void FolderTab::applyMode() {
         // Qt keeps its own grid until the layout is redone.
         m_icons->doItemsLayout();
     }
+    updateMouse();
     setFocusProxy(fileView());
     updateMatches();
     if (current.isValid()) {
@@ -830,10 +831,34 @@ void FolderTab::openName(const QString &name) {
         activate(m_proxy->mapFromSource(m_model->index(row, 0)));
 }
 
+bool FolderTab::buildsSelection() const {
+    return m_format.mode == ViewFormat::Mode::Power &&
+           ListMouse::options().left != ListMouseOptions::Action::Usual;
+}
+
+void FolderTab::updateMouse() {
+    if (m_views->currentWidget() == m_details)
+        m_details->setSelectionMode(buildsSelection() ? QAbstractItemView::MultiSelection
+                                                      : QAbstractItemView::ExtendedSelection);
+    const bool opens = singleClickOpens() && m_format.mode != ViewFormat::Mode::Power;
+    const bool underline = opens && ListMouse::options().hoverUnderline;
+    for (RenameDelegate *delegate : {m_plainDelegate, m_detailsDelegate, static_cast<RenameDelegate *>(m_tileDelegate)})
+        delegate->setHoverUnderline(underline);
+    for (QAbstractItemView *view : {static_cast<QAbstractItemView *>(m_details), static_cast<QAbstractItemView *>(m_icons)}) {
+        // Moves without a button held, which a view doesn't ask for.
+        view->viewport()->setMouseTracking(opens && ListMouse::options().hoverSelect > 0);
+        if (underline)
+            view->viewport()->setAttribute(Qt::WA_Hover);
+        view->viewport()->update();
+    }
+}
+
 bool FolderTab::dragsFrom(QAbstractItemView *view, const QPoint &pos) const {
     const QModelIndex index = view->indexAt(pos);
     if (!index.isValid())
         return false;
+    if (ListMouse::options().lassoNames)
+        return m_details->selectionModel()->isRowSelected(index.row(), QModelIndex());
     // Dragging across unselected rows of Details, beside the names, goes on
     // selecting them.
     return view != m_details || m_details->selectionModel()->isRowSelected(index.row(), QModelIndex()) ||
@@ -1018,7 +1043,7 @@ void FolderTab::goToMatch(int row) {
     const QModelIndex index = m_proxy->index(row, 0);
     // In Power mode the selection is built up by clicking, so only the
     // cursor moves.
-    view->selectionModel()->setCurrentIndex(index, m_format.mode == ViewFormat::Mode::Power
+    view->selectionModel()->setCurrentIndex(index, buildsSelection()
                                                        ? QItemSelectionModel::NoUpdate
                                                        : QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
     // The bar may have only just taken its room from the list.

@@ -584,6 +584,10 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     FolderTab::setSelectFirst(options.selectFirst);
     FileModel::setNewAtEnd(options.newAtEnd);
     FolderTab::setSingleClickOpens(options.singleClickOpens);
+    ListMouse::setOptions(options.mouse);
+    for (FileDisplay *display : m_displays)
+        for (int i = 0; i < display->tabCount(); ++i)
+            display->tab(i)->updateMouse();
     FileModel::setDetailTips(options.detailTips);
     FolderHistory::instance()->setOptions({options.historyRecord, options.historyArchives, options.historySkipTransit});
     OperationLog::instance()->setEnabled(options.logOperations);

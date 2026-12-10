@@ -11928,6 +11928,262 @@ private slots:
         QCOMPARE(again.result(), 0);
     }
 
+    // --- The mouse in the list (SEL-13, SEL-14) ---
+
+    void powerModeButtonsSelect()
+    {
+        using Action = ListMouseOptions::Action;
+        QTemporaryDir dir;
+        for (const char *name : {"a", "b", "c", "d", "e", "f"})
+            write(dir.path() + '/' + name, "x");
+        QDir(dir.path()).mkdir("folder");
+        QSettings settings(dir.path() + "/.c.conf", QSettings::IniFormat);
+        MainWindow w(dir.path(), &settings);
+        w.resize(900, 600);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 7);
+        tab->setViewMode(ViewFormat::Mode::Power);
+        QAbstractItemView *view = tab->fileView();
+        QWidget *port = view->viewport();
+        const auto at = [&](const QString &name) {
+            for (int row = 0; row < tab->proxy()->rowCount(); ++row)
+                if (tab->proxy()->index(row, 0).data(Qt::EditRole).toString() == name)
+                    return view->visualRect(tab->proxy()->index(row, 0)).center();
+            return QPoint(-1, -1);
+        };
+        const auto selected = [&] {
+            QString names;
+            for (const QString &path : tab->selectedPaths())
+                names += QFileInfo(path).fileName();
+            std::sort(names.begin(), names.end());
+            return names;
+        };
+        const auto drag = [&](Qt::MouseButton button, const QString &from, const QString &to) {
+            QTest::mousePress(port, button, {}, at(from));
+            QMouseEvent move(QEvent::MouseMove, QPointF(at(to)), QPointF(port->mapToGlobal(at(to))), Qt::NoButton, button, {});
+            QApplication::sendEvent(port, &move);
+            QTest::mouseRelease(port, button, {}, at(to));
+        };
+        int menus = 0, tabs = 0;
+        disconnect(tab, &FolderTab::newTabRequested, nullptr, nullptr);
+        connect(tab, &FolderTab::newTabRequested, tab, [&] { ++tabs; });
+        // Not the window's own menu, which would wait for an answer.
+        disconnect(tab, &FolderTab::contextMenuRequested, nullptr, nullptr);
+        connect(tab, &FolderTab::contextMenuRequested, tab, [&] { ++menus; });
+        const auto rightClick = [&](const QString &name, Qt::KeyboardModifiers keys) {
+            QTest::mousePress(port, Qt::RightButton, keys, at(name));
+            QContextMenuEvent menu(QContextMenuEvent::Mouse, at(name), port->mapToGlobal(at(name)), keys);
+            QApplication::sendEvent(port, &menu);
+            QTest::mouseRelease(port, Qt::RightButton, keys, at(name));
+        };
+
+        // As it was: a click adds or removes. Shift takes the run.
+        QTest::mouseClick(port, Qt::LeftButton, {}, at("b"));
+        QTest::mouseClick(port, Qt::LeftButton, {}, at("a"));
+        QCOMPARE(selected(), QString("ab"));
+        QTest::mouseClick(port, Qt::LeftButton, {}, at("b"));
+        QCOMPARE(selected(), QString("a"));
+        QTest::mouseClick(port, Qt::LeftButton, Qt::ShiftModifier, at("d"));
+        QCOMPARE(selected(), QString("abcd"));
+        QTest::mouseClick(port, Qt::LeftButton, Qt::ShiftModifier, at("e"));
+        QCOMPARE(selected(), QString("abcde"));
+        rightClick("a", {});
+        QCOMPARE(menus, 1);
+        QTest::mouseClick(port, Qt::MiddleButton, {}, at("folder"));
+        QCOMPARE(tabs, 1);
+
+        TabOptions options = w.tabOptions();
+        options.mouse.left = Action::Add;
+        options.mouse.middle = Action::Toggle;
+        options.mouse.right = Action::Remove;
+        w.setTabOptions(options);
+        QVERIFY(TabOptions::load(settings).mouse == options.mouse);
+        tab->selectNone();
+        QTest::mouseClick(port, Qt::LeftButton, {}, at("b"));
+        QTest::mouseClick(port, Qt::LeftButton, {}, at("b"));
+        QCOMPARE(selected(), QString("b"));
+        // Held and dragged, every item passed over.
+        drag(Qt::LeftButton, "c", "f");
+        QCOMPARE(selected(), QString("bcdef"));
+        drag(Qt::RightButton, "d", "e");
+        QCOMPARE(selected(), QString("bcf"));
+        // Toggling goes the way it went for the first.
+        drag(Qt::MiddleButton, "a", "d");
+        QCOMPARE(selected(), QString("abcdf"));
+        drag(Qt::MiddleButton, "a", "d");
+        QCOMPARE(selected(), QString("f"));
+        rightClick("f", {});
+        QCOMPARE(selected(), QString());
+        QCOMPARE(menus, 1);
+        rightClick("f", Qt::ControlModifier);
+        QCOMPARE(menus, 2);
+        QTest::mouseClick(port, Qt::MiddleButton, {}, at("folder"));
+        QCOMPARE(tabs, 1);
+        // A double-click still opens the one clicked, once, and not the
+        // others selected; the same with the buttons as they come.
+        QStringList opened;
+        FolderTab::setOpener([&](const QString &path) { opened << path; return true; });
+        QTest::mouseClick(port, Qt::LeftButton, {}, at("a"));
+        QTest::mouseDClick(port, Qt::LeftButton, {}, at("a"));
+        QCOMPARE(opened, QStringList{canonical(dir.path()) + "/a"});
+        options.mouse.left = Action::Toggle;
+        w.setTabOptions(options);
+        tab->selectNames({"c", "d"});
+        QTest::mouseClick(port, Qt::LeftButton, {}, at("b"));
+        QTest::mouseDClick(port, Qt::LeftButton, {}, at("b"));
+        QCOMPARE(opened.size(), 2);
+        QVERIFY(opened.last().endsWith("/b"));
+        opened.removeLast();
+        options.mouse.left = Action::Add;
+        // A single click only selects in this mode, whatever it does in others.
+        options.singleClickOpens = true;
+        w.setTabOptions(options);
+        QTest::qWait(QApplication::doubleClickInterval() + 100);
+        QTest::mouseClick(port, Qt::LeftButton, {}, at("b"));
+        QTest::qWait(50);
+        QCOMPARE(opened.size(), 1);
+        FolderTab::setOpener({});
+
+        // Selecting one at a time, like the other modes.
+        options.mouse = {};
+        options.singleClickOpens = false;
+        options.mouse.left = Action::Usual;
+        w.setTabOptions(options);
+        QTest::mouseClick(port, Qt::LeftButton, {}, at("c"));
+        QCOMPARE(selected(), QString("c"));
+        // In the other modes the buttons do what they always did.
+        options.mouse.middle = options.mouse.right = Action::Add;
+        w.setTabOptions(options);
+        tab->setViewMode(ViewFormat::Mode::Details);
+        rightClick("a", {});
+        QCOMPARE(menus, 3);
+        w.setTabOptions({});
+    }
+
+    void hoveringSelectsAndUnderlines()
+    {
+        QTemporaryDir dir;
+        for (const char *name : {"a.txt", "b.txt", "c.txt", "d.txt"})
+            write(dir.path() + '/' + name, "x");
+        QSettings settings(dir.path() + "/.c.conf", QSettings::IniFormat);
+        MainWindow w(dir.path(), &settings);
+        w.resize(900, 600);
+        w.show();
+        w.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 4);
+        TabOptions options = w.tabOptions();
+        options.mouse.hoverSelect = 50;
+        options.mouse.hoverUnderline = true;
+        w.setTabOptions(options);
+        for (auto mode : {ViewFormat::Mode::Details, ViewFormat::Mode::List}) {
+            tab->setViewMode(mode);
+            QAbstractItemView *view = tab->fileView();
+            view->setFocus();
+            const auto over = [&](int row) {
+                const QPoint at = view->visualRect(tab->proxy()->index(row, 0)).center();
+                QTest::mouseMove(view->viewport(), at);
+                QMouseEvent move(QEvent::MouseMove, QPointF(at), QPointF(view->viewport()->mapToGlobal(at)), Qt::NoButton,
+                                 Qt::NoButton, {});
+                QApplication::sendEvent(view->viewport(), &move);
+            };
+            options.singleClickOpens = false;
+            w.setTabOptions(options);
+            tab->selectNone();
+            over(0);
+            QTest::qWait(150);
+            QCOMPARE(tab->selectedCount(), 0); // only with single clicks
+            options.singleClickOpens = true;
+            w.setTabOptions(options);
+            over(1);
+            QTRY_COMPARE(tab->selectedPaths(), QStringList{canonical(dir.path()) + "/b.txt"});
+            // Passing over doesn't.
+            over(0);
+            over(2);
+            QTRY_COMPARE(tab->selectedPaths(), QStringList{canonical(dir.path()) + "/c.txt"});
+            // What's selected isn't lost by resting on part of it.
+            tab->selectNames({"a.txt", "b.txt"});
+            over(0);
+            QTest::qWait(150);
+            QCOMPARE(tab->selectedCount(), 2);
+        }
+        // The name is underlined under the pointer, and only with a click
+        // that opens. The cells are painted by themselves, so it doesn't
+        // depend on where the pointer is.
+        const auto painted = [&](QStyle::State state) {
+            QAbstractItemView *view = tab->fileView();
+            const QModelIndex index = tab->proxy()->index(0, 0);
+            QStyleOptionViewItem option;
+            option.initFrom(view->viewport());
+            option.widget = view;
+            option.rect = QRect(0, 0, 200, 40);
+            option.state = QStyle::State_Enabled | state;
+            QImage image(200, 40, QImage::Format_RGB32);
+            image.fill(Qt::white);
+            QPainter painter(&image);
+            view->itemDelegate()->paint(&painter, option, index);
+            return image;
+        };
+        for (auto mode : {ViewFormat::Mode::Details, ViewFormat::Mode::List, ViewFormat::Mode::Tiles}) {
+            tab->setViewMode(mode);
+            const QImage with = painted(QStyle::State_MouseOver), apart = painted({});
+            options.mouse.hoverUnderline = false;
+            w.setTabOptions(options);
+            QVERIFY(painted(QStyle::State_MouseOver) != with);
+            QCOMPARE(painted({}), apart);
+            options.mouse.hoverUnderline = true;
+            w.setTabOptions(options);
+        }
+        w.setTabOptions({});
+    }
+
+    void draggingAcrossNamesSelects()
+    {
+        QTemporaryDir dir;
+        for (const char *name : {"a.txt", "b.txt", "c.txt", "d.txt"})
+            write(dir.path() + '/' + name, "x");
+        FolderTab tab(dir.path());
+        tab.resize(700, 500);
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        QTRY_COMPARE(tab.itemCount(), 4);
+        for (auto mode : {ViewFormat::Mode::Details, ViewFormat::Mode::Tiles}) {
+            tab.setViewMode(mode);
+            QAbstractItemView *view = tab.fileView();
+            // On the name itself, where a press would start a drag.
+            const auto name = [&](int row) {
+                const QRect r = view->visualRect(tab.proxy()->index(row, 0));
+                return QPoint(r.left() + 30, r.center().y());
+            };
+            tab.selectNone();
+            QTest::mousePress(view->viewport(), Qt::LeftButton, {}, name(0));
+            QVERIFY(view->dragEnabled());
+            QTest::mouseRelease(view->viewport(), Qt::LeftButton, {}, name(0));
+            tab.selectNone();
+            ListMouseOptions options;
+            options.lassoNames = true;
+            ListMouse::setOptions(options);
+            QTest::mousePress(view->viewport(), Qt::LeftButton, {}, name(0));
+            QVERIFY(!view->dragEnabled());
+            for (int row : {0, 1, 1}) {
+                const QPoint at = name(row) + QPoint(20, 3);
+                QMouseEvent move(QEvent::MouseMove, QPointF(at), QPointF(view->viewport()->mapToGlobal(at)), Qt::NoButton,
+                                 Qt::LeftButton, {});
+                QApplication::sendEvent(view->viewport(), &move);
+            }
+            QTest::mouseRelease(view->viewport(), Qt::LeftButton, {}, name(1));
+            QCOMPARE(tab.selectedCount(), 2);
+            // What's selected is dragged.
+            QTest::mousePress(view->viewport(), Qt::LeftButton, {}, name(1));
+            QVERIFY(view->dragEnabled());
+            QTest::mouseRelease(view->viewport(), Qt::LeftButton, {}, name(1));
+            ListMouse::setOptions({});
+        }
+    }
+
     // --- Filtered copies, moves and deletes (FILT-07, COPY-12, DEL-07) ----
 
     void filteredFilesArePickedFirst()

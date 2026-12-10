@@ -55,6 +55,8 @@ void RenameDelegate::select(QLineEdit *editor, const QString &name, Selection pa
 
 void RenameDelegate::initStyleOption(QStyleOptionViewItem *option, const QModelIndex &index) const {
     QStyledItemDelegate::initStyleOption(option, index);
+    if (m_hoverUnderline && option->state & QStyle::State_MouseOver && index.column() == int(Column::Name))
+        option->font.setUnderline(true);
     if (index.data(FileModel::CutRole).toBool())
         option->state &= ~QStyle::State_Enabled;
 }

@@ -33,6 +33,9 @@ public:
     // Marks the part of each name this finds (SEL-11); null for none.
     void setFindMatcher(std::shared_ptr<const FindMatcher> matcher) { m_matcher = std::move(matcher); }
 
+    // SEL-14: underlines the name under the pointer.
+    void setHoverUnderline(bool on) { m_hoverUnderline = on; }
+
     // Items are no wider than this, so a long name is cut short rather than
     // running into the next one; 0 for no limit.
     void setMaximumWidth(int width) { m_maximumWidth = width; }
@@ -71,6 +74,7 @@ protected:
 private:
     Selection m_selection = Selection::Stem;
     std::shared_ptr<const FindMatcher> m_matcher;
+    bool m_hoverUnderline = false;
     int m_maximumWidth = 0;
     std::function<bool(const QModelIndex &, const QString &)> m_renamer;
     mutable int m_nextStart = -1;
