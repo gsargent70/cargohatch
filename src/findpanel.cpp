@@ -2,6 +2,7 @@
 
 #include "archives.h"
 #include "collections.h"
+#include "filtereditor.h"
 #include "folderpicker.h"
 #include "pathcompleter.h"
 
@@ -199,10 +200,10 @@ QMimeData *FindResultsModel::mimeData(const QModelIndexList &indexes) const {
 FindPanel::FindPanel(QSettings *settings, QWidget *parent)
     : QWidget(parent), m_settings(settings), m_finder(new Finder(this)), m_model(new FindResultsModel(this)),
       m_sorted(new QSortFilterProxyModel(this)), m_nameLabel(new QLabel(this)), m_textLabel(new QLabel(this)),
-      m_folderLabel(new QLabel(this)), m_excludeLabel(new QLabel(this)), m_name(new QComboBox(this)),
+      m_folderLabel(new QLabel(this)), m_excludeLabel(new QLabel(this)), m_rulesLabel(new QLabel(this)), m_rules(new QLabel(this)), m_name(new QComboBox(this)),
       m_nameMode(new QComboBox(this)), m_kind(new QComboBox(this)), m_nameCase(new QCheckBox(this)),
       m_ignoreAccents(new QCheckBox(this)), m_text(new QLineEdit(this)), m_folder(new QLineEdit(this)),
-      m_exclude(new QLineEdit(this)), m_textOptions(new QToolButton(this)), m_browse(new QPushButton(this)),
+      m_exclude(new QLineEdit(this)), m_textOptions(new QToolButton(this)), m_editRules(new QPushButton(this)), m_clearRules(new QPushButton(this)), m_browse(new QPushButton(this)),
       m_findButton(new QPushButton(this)), m_presets(new QToolButton(this)), m_send(new QToolButton(this)),
       m_presetsMenu(new QMenu(this)),
       m_subfolders(new QCheckBox(this)), m_archives(new QCheckBox(this)), m_hidden(new QCheckBox(this)),
@@ -238,6 +239,12 @@ FindPanel::FindPanel(QSettings *settings, QWidget *parent)
     m_presets->setMenu(m_presetsMenu);
     m_presets->setPopupMode(QToolButton::InstantPopup);
     connect(m_presetsMenu, &QMenu::aboutToShow, this, &FindPanel::fillPresetsMenu);
+    m_editRules->setObjectName("findRules");
+    m_rules->setObjectName("findRulesText");
+    for (QPushButton *button : {m_editRules, m_clearRules})
+        button->setAutoDefault(false);
+    connect(m_editRules, &QPushButton::clicked, this, &FindPanel::editFilter);
+    connect(m_clearRules, &QPushButton::clicked, this, [this] { setFilter({}); });
     m_browse->setAutoDefault(false);
     m_findButton->setAutoDefault(false);
 
@@ -263,6 +270,12 @@ FindPanel::FindPanel(QSettings *settings, QWidget *parent)
     textRow->addWidget(m_text, 1);
     textRow->addWidget(m_textOptions);
     grid->addLayout(textRow, row++, 1);
+    grid->addWidget(m_rulesLabel, row, 0);
+    auto *rulesRow = new QHBoxLayout;
+    rulesRow->addWidget(m_rules, 1);
+    rulesRow->addWidget(m_clearRules);
+    rulesRow->addWidget(m_editRules);
+    grid->addLayout(rulesRow, row++, 1);
     grid->addWidget(m_folderLabel, row, 0);
     auto *folderRow = new QHBoxLayout;
     folderRow->addWidget(m_folder, 1);
@@ -409,6 +422,12 @@ void FindPanel::retranslate() {
     m_textCase->setText(tr("Match Case"));
     m_textWholeWords->setText(tr("Whole Words Only"));
     m_textAnyWord->setText(tr("Any of the Words"));
+    m_rulesLabel->setText(tr("Rules:"));
+    m_editRules->setText(tr("Rules…"));
+    m_editRules->setToolTip(tr("More to look for: size, dates, type and so on, in any combination"));
+    m_editRules->setAccessibleName(tr("Rules…"));
+    m_clearRules->setText(tr("Clear"));
+    setFilter(m_filter);
     m_browse->setText(tr("Browse…"));
     m_subfolders->setText(tr("Subfolders"));
     m_archives->setText(tr("Inside archives"));
@@ -456,6 +475,7 @@ FindQuery FindPanel::query() const {
     q.oneDrive = m_oneDrive->isChecked();
     q.useIndex = m_useIndex->isChecked() && m_useIndex->isEnabled();
     q.exclude = m_exclude->text().trimmed();
+    q.filter = m_filter;
     return q;
 }
 
@@ -478,6 +498,20 @@ void FindPanel::setQuery(const FindQuery &q) {
     m_oneDrive->setChecked(q.oneDrive);
     m_useIndex->setChecked(q.useIndex);
     m_exclude->setText(q.exclude);
+    setFilter(q.filter);
+}
+
+void FindPanel::setFilter(const FileFilter &filter) {
+    m_filter = filter;
+    const int count = filter.ruleCount();
+    m_rules->setText(count == 0 ? tr("None") : tr("%n rules", nullptr, count));
+    m_clearRules->setVisible(!filter.isEmpty());
+}
+
+void FindPanel::editFilter() {
+    FilterDialog dialog(m_filter, m_settings, this);
+    if (dialog.exec() == QDialog::Accepted)
+        setFilter(dialog.filter());
 }
 
 void FindPanel::setFolder(const QString &folder) {
@@ -490,8 +524,16 @@ void FindPanel::focusName() {
 }
 
 bool FindPanel::find() {
-    const FindQuery q = query();
-    m_error = q.error();
+    FindQuery q = query();
+    const FileFilter::Lookup saved = m_settings ? SavedFilters::lookup(*m_settings) : FileFilter::Lookup();
+    m_error = q.filter.error(saved);
+    // What's searched for has the saved filters written out; what's
+    // remembered still names them, so it follows any change to them.
+    FindQuery search = q;
+    if (m_error.isEmpty()) {
+        search.filter = q.filter.expanded(saved);
+        m_error = search.error();
+    }
     if (m_error.isEmpty() && !QFileInfo(q.folders.first()).exists())
         m_error = tr("There's no folder %1.").arg(shortPath(q.folders.first()));
     if (!m_error.isEmpty()) {
@@ -507,7 +549,7 @@ bool FindPanel::find() {
     m_model->clear(q.folders.first());
     m_stopped = m_full = false;
     m_started = QDateTime::currentMSecsSinceEpoch();
-    m_finder->start(q);
+    m_finder->start(search);
     m_findButton->setText(tr("Stop"));
     m_statusTimer->start();
     updateStatus();

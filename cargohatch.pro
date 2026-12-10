@@ -54,6 +54,9 @@ HEADERS += \
     src/renamedelegate.h \
     src/replacedialog.h \
     src/selectpattern.h \
+    src/filefilter.h \
+    src/filtereditor.h \
+    src/textmatch.h \
     src/filesortproxy.h \
     src/tiledelegate.h \
     src/viewformat.h \
@@ -118,6 +121,9 @@ SOURCES += \
     src/renamedelegate.cpp \
     src/replacedialog.cpp \
     src/selectpattern.cpp \
+    src/filefilter.cpp \
+    src/filtereditor.cpp \
+    src/textmatch.cpp \
     src/filesortproxy.cpp \
     src/tiledelegate.cpp \
     src/viewformat.cpp \

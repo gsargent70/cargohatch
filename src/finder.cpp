@@ -2,11 +2,13 @@
 
 #include "archives.h"
 #include "namematch.h"
+#include "textmatch.h"
 
 #include <QCoreApplication>
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
 #include <QMimeDatabase>
 #include <QMutex>
 #include <QProcess>
@@ -92,6 +94,7 @@ struct Compiled {
     QList<QRegularExpression> namePatterns;
     QRegularExpression textPattern;
     QList<QRegularExpression> excluded;
+    FileFilter::Matcher filter;
 
     explicit Compiled(const FindQuery &q) : query(q) {
         const QString name = NameMatch::strip(q.name.trimmed(), q.ignoreAccents).text;
@@ -110,24 +113,15 @@ struct Compiled {
                 namePatterns << QRegularExpression(name, nameOptions);
             break;
         }
-        if (!q.text.isEmpty()) {
-            QStringList parts;
-            if (q.textRegex)
-                parts << q.text;
-            else if (q.textAnyWord)
-                for (const QString &word : words(q.text))
-                    parts << QRegularExpression::escape(word);
-            else
-                parts << QRegularExpression::escape(q.text);
-            QString pattern = parts.size() == 1 ? parts.first() : "(?:" + parts.join('|') + ')';
-            if (q.textWholeWords)
-                pattern = "\\b(?:" + pattern + ")\\b";
-            textPattern.setPattern(pattern);
-            textPattern.setPatternOptions(
-                (q.textCase ? QRegularExpression::NoPatternOption : QRegularExpression::CaseInsensitiveOption) |
-                QRegularExpression::UseUnicodePropertiesOption);
-        }
+        textPattern = TextMatch{q.text, q.textRegex, q.textCase, q.textWholeWords, q.textAnyWord}.pattern();
         excluded = wildcards(q.exclude, QRegularExpression::CaseInsensitiveOption);
+        if (!q.filter.isEmpty())
+            filter = FileFilter::Matcher(q.filter);
+    }
+
+    // FIND-02: the rules, if there are any.
+    bool passes(const FileEntry &entry, const QString &path, const std::atomic<bool> &stop) const {
+        return query.filter.isEmpty() || filter.matches(entry, path, &stop);
     }
 
     bool isExcluded(const QString &name) const {
@@ -177,29 +171,6 @@ struct Compiled {
         }
         return false;
     }
-
-    // Whether the text is in `data`, read as UTF-8.
-    bool textIn(const QByteArray &data) const { return textPattern.match(QString::fromUtf8(data)).hasMatch(); }
-
-    // Reads the file a piece at a time, each piece overlapping the last so
-    // that text across the join is still found.
-    bool fileContains(const QString &path, const std::atomic<bool> &stop) const {
-        QFile file(path);
-        if (!file.open(QIODevice::ReadOnly))
-            return false;
-        constexpr qint64 piece = 1 << 20;
-        constexpr qint64 overlap = 4096;
-        QByteArray carried;
-        while (!stop) {
-            const QByteArray data = file.read(piece);
-            if (data.isEmpty())
-                return false;
-            if (textIn(carried + data))
-                return true;
-            carried = data.right(overlap);
-        }
-        return false;
-    }
 };
 
 } // namespace
@@ -207,6 +178,8 @@ struct Compiled {
 QString FindQuery::error() const {
     if (folders.isEmpty())
         return tr("Choose a folder to look in.");
+    if (const QString wrong = filter.error(); !wrong.isEmpty())
+        return wrong;
     if (name.trimmed().isEmpty() && text.isEmpty() && kind == Kind::Any && nameMode != NameMode::Wildcards)
         return {};
     const Compiled compiled(*this);
@@ -223,7 +196,7 @@ bool FindQuery::operator==(const FindQuery &o) const {
            kind == o.kind && text == o.text && textRegex == o.textRegex && textCase == o.textCase &&
            textWholeWords == o.textWholeWords && textAnyWord == o.textAnyWord && folders == o.folders &&
            subfolders == o.subfolders && archives == o.archives && hidden == o.hidden && oneDrive == o.oneDrive &&
-           useIndex == o.useIndex && exclude == o.exclude;
+           useIndex == o.useIndex && exclude == o.exclude && filter == o.filter;
 }
 
 void FindQuery::save(QSettings &s) const {
@@ -244,6 +217,9 @@ void FindQuery::save(QSettings &s) const {
     s.setValue("oneDrive", oneDrive);
     s.setValue("useIndex", useIndex);
     s.setValue("exclude", exclude);
+    s.setValue("filter", filter.isEmpty()
+                             ? QString()
+                             : QString::fromUtf8(QJsonDocument(filter.toJson()).toJson(QJsonDocument::Compact)));
 }
 
 FindQuery FindQuery::load(QSettings &s) {
@@ -265,6 +241,7 @@ FindQuery FindQuery::load(QSettings &s) {
     q.oneDrive = s.value("oneDrive", true).toBool();
     q.useIndex = s.value("useIndex", false).toBool();
     q.exclude = s.value("exclude").toString();
+    FileFilter::fromJson(QJsonDocument::fromJson(s.value("filter").toString().toUtf8()).object(), &q.filter);
     return q;
 }
 
@@ -387,9 +364,10 @@ void Finder::search(const FindQuery &query, const std::function<void(const FindR
             bool matches = compiled.nameMatches(entry.name, entry.isDir);
             if (matches && emptyOnly)
                 matches = Finder::isEmptyFolder(archive + '/' + innerPath, noData);
+            matches = matches && compiled.passes(entry, archive + '/' + innerPath, stop);
             if (matches && !query.text.isEmpty()) {
                 QString error;
-                matches = compiled.textIn(Archives::read(archive, innerPath, 64 << 20, &error));
+                matches = TextMatch::in(compiled.textPattern, Archives::read(archive, innerPath, 64 << 20, &error));
             }
             if (matches)
                 found({folder, entry});
@@ -420,10 +398,15 @@ void Finder::search(const FindQuery &query, const std::function<void(const FindR
             // for ever.
             if (matches && emptyOnly)
                 matches = !info.isSymLink() && Finder::isEmptyFolder(info.filePath(), noData);
+            FileEntry entry;
+            if (matches) {
+                entry = FileModel::readEntry(info, mimes);
+                matches = compiled.passes(entry, info.filePath(), stop);
+            }
             if (matches && !query.text.isEmpty())
-                matches = info.isFile() && compiled.fileContains(info.filePath(), stop);
+                matches = info.isFile() && TextMatch::inFile(compiled.textPattern, info.filePath(), &stop).value_or(false);
             if (matches)
-                found({folder, FileModel::readEntry(info, mimes)});
+                found({folder, entry});
             if (!query.subfolders)
                 continue;
             if (isDir && !info.isSymLink())
@@ -501,9 +484,12 @@ void Finder::search(const FindQuery &query, const std::function<void(const FindR
             }
             if (emptyOnly && (info.isSymLink() || !Finder::isEmptyFolder(path, noData)))
                 return;
-            if (!query.text.isEmpty() && !(info.isFile() && compiled.fileContains(path, stop)))
+            const FileEntry entry = FileModel::readEntry(info, mimes);
+            if (!compiled.passes(entry, path, stop))
                 return;
-            found({info.path(), FileModel::readEntry(info, mimes)});
+            if (!query.text.isEmpty() && !(info.isFile() && TextMatch::inFile(compiled.textPattern, path, &stop).value_or(false)))
+                return;
+            found({info.path(), entry});
         };
         while (!stop) {
             const bool more = locate.waitForReadyRead(100) || locate.state() == QProcess::Running;

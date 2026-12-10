@@ -1266,6 +1266,9 @@ with the window.
 - **Containing**: text the file must have in it, read as UTF-8. Its
   **Options** are **Regular Expression**, **Match Case**, **Whole Words
   Only** and **Any of the Words**. Only files are searched for text.
+- **Rules**: anything more the item must be: its size, dates, type,
+  attributes and so on, in any combination. **Rules…** opens the
+  [filter](#filters) window to set them, and **Clear** takes them away.
 - **Look in**: a folder, typed (with completion) or chosen with
   **Browse…**. It can be a folder inside an archive.
 - **Subfolders**, **Inside archives** (searching inside the zip, 7z and tar
@@ -1298,6 +1301,39 @@ folder in **Look in**, to narrow the results down further.
 **Saved Searches** keeps a search under a name: **Save This Search…**, then
 pick it from the menu to fill in the page again, or **Delete** it. The
 last search is filled in each time the panel opens.
+
+### Filters
+
+A filter is a list of rules about files, used by Find's **Rules…**. Each
+line is one rule: choose what it looks at, how to compare, and with what.
+
+- **Name**: wildcards that match the whole name (`*.jpg;*.png`), text
+  anywhere in it, or a regular expression.
+- **Item**: a file, a folder or a link. **Type**: pictures, music, videos,
+  documents, text, archives or programs.
+- **Size**: at least, at most or exactly so many bytes, KB, MB or GB.
+- **Date modified**, **Date created** and **Date opened**: in the last so
+  many minutes, hours, days, weeks, months or years, or on, before or after
+  a day.
+- **Attribute**: hidden, read-only, executable, empty, or a broken link.
+- **Contents**: text in the file, read as UTF-8, or a regular expression.
+- **Saved filter**: whatever another filter you've saved lets through.
+
+**Options** beside a name or text has **Match Case**, and for contents
+**Whole Words Only**. At the top, choose whether **all**, **any** or
+**none** of the rules must be true. **Add Group** puts a set of rules with
+its own all, any or none inside the list: "pictures, and either over 5 MB
+or older than a year" is a rule and a group of two.
+
+A rule that can't be answered never lets an item through, even one like
+"doesn't contain": a file that can't be opened, the size of a folder, or a
+creation date the drive doesn't keep.
+
+**Saved Filters** keeps a filter under a name (**Save As…**) and opens it
+again. A filter that uses a saved one follows any change you make to it.
+**Export All…** writes your saved filters to a file to share or move to
+another computer, and **Import…** reads one; a name you already use for a
+different filter comes in with a number after it.
 
 ### Finding duplicates
 

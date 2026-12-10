@@ -72,6 +72,9 @@ public:
 
     // FIND-06: searches saved by name.
     QStringList presets() const;
+    // FIND-02: the rules of the search, with a window to change them in.
+    void setFilter(const FileFilter &filter);
+    void editFilter();
     void savePreset(const QString &name);
     bool loadPreset(const QString &name);
     void deletePreset(const QString &name);
@@ -121,12 +124,14 @@ private:
     FolderPicker *m_picker = nullptr;
     FindResultsModel *m_model;
     QSortFilterProxyModel *m_sorted;
-    QLabel *m_nameLabel, *m_textLabel, *m_folderLabel, *m_excludeLabel;
+    QLabel *m_nameLabel, *m_textLabel, *m_folderLabel, *m_excludeLabel, *m_rulesLabel, *m_rules;
     QComboBox *m_name, *m_nameMode, *m_kind;
     QCheckBox *m_nameCase, *m_ignoreAccents;
     QLineEdit *m_text, *m_folder, *m_exclude;
     QToolButton *m_textOptions;
     QAction *m_textRegex, *m_textCase, *m_textWholeWords, *m_textAnyWord;
+    FileFilter m_filter;
+    QPushButton *m_editRules, *m_clearRules;
     QPushButton *m_browse, *m_findButton;
     QToolButton *m_presets;
     QToolButton *m_send;

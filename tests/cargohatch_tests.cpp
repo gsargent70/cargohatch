@@ -100,6 +100,8 @@
 #include "replacedialog.h"
 #include <QtConcurrent>
 #include "selectpattern.h"
+#include "filefilter.h"
+#include "filtereditor.h"
 #include "filesortproxy.h"
 #include "viewformat.h"
 #include "foldertab.h"
@@ -163,6 +165,28 @@ static QStringList foundNames(FindQuery query, const QString &folder)
         names << r.path().mid(folder.size() + 1);
     names.sort();
     return names;
+}
+
+// One rule of a filter (FILT-06).
+static FileFilter rule(FileFilter::What what, FileFilter::Op op, const QString &text = {}, qint64 number = 0,
+                       bool negate = false)
+{
+    FileFilter r;
+    r.what = what;
+    r.op = op;
+    r.text = text;
+    r.number = number;
+    r.negate = negate;
+    return r;
+}
+
+static FileFilter group(FileFilter::Op op, const QList<FileFilter> &rules, bool negate = false)
+{
+    FileFilter g;
+    g.op = op;
+    g.rules = rules;
+    g.negate = negate;
+    return g;
 }
 
 // The groups of duplicates found, by their paths inside `base`.
@@ -11685,6 +11709,335 @@ private slots:
         QCOMPARE(foundNames(q, d).size(), 5);
         q.folders = {};
         QVERIFY(!q.error().isEmpty());
+    }
+
+    // --- Filters (FILT-06, FIND-02) ----------------------------------------
+
+    void filterRulesDecide()
+    {
+        using W = FileFilter::What;
+        using O = FileFilter::Op;
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir(d).mkpath("folder/void");
+        write(d + "/big.JPG", QByteArray(3000, 'x'));
+        write(d + "/small.png", "x");
+        write(d + "/notes.txt", "The Ünique word");
+        write(d + "/blank.txt", "");
+        write(d + "/run.sh", "#!/bin/sh\n");
+        write(d + "/box.zip", "x");
+        write(d + "/.dot", "x");
+        QVERIFY(QFile::link(d + "/nowhere", d + "/broken"));
+        QVERIFY(QFile::setPermissions(d + "/run.sh", QFile::ReadOwner | QFile::ExeOwner));
+        const QDateTime now = QDateTime::currentDateTime();
+        {
+            QFile old(d + "/small.png");
+            QVERIFY(old.open(QIODevice::ReadWrite));
+            QVERIFY(old.setFileTime(now.addDays(-10), QFileDevice::FileModificationTime));
+        }
+        const QMimeDatabase mimes;
+        const auto found = [&](const FileFilter &filter) {
+            if (const QString wrong = filter.error(); !wrong.isEmpty())
+                return QStringList{"error: " + wrong};
+            const FileFilter::Matcher matcher(filter, {}, now);
+            QStringList names;
+            for (const QFileInfo &info :
+                 QDir(d).entryInfoList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot))
+                if (matcher.matches(FileModel::readEntry(info, mimes), info.filePath()))
+                    names << info.fileName();
+            names.sort();
+            return names;
+        };
+        QCOMPARE(found({}).size(), 9);
+        QCOMPARE(found(rule(W::Name, O::Wildcards, "*.jpg; *.png")), QStringList({"big.JPG", "small.png"}));
+        FileFilter exact = rule(W::Name, O::Wildcards, "*.jpg");
+        exact.matchCase = true;
+        QCOMPARE(found(exact), QStringList());
+        QCOMPARE(found(rule(W::Name, O::Contains, "o")), QStringList({".dot", "box.zip", "broken", "folder", "notes.txt"}));
+        QCOMPARE(found(rule(W::Name, O::Regex, "^[bn].*t$")), QStringList({"blank.txt", "notes.txt"}));
+        QCOMPARE(found(rule(W::Kind, O::Is, "folder")), QStringList({"folder"}));
+        QCOMPARE(found(rule(W::Kind, O::Is, "link")), QStringList({"broken"}));
+        QCOMPARE(found(rule(W::Type, O::Is, "picture")), QStringList({"big.JPG", "small.png"}));
+        QCOMPARE(found(rule(W::Type, O::Is, "archive")), QStringList({"box.zip"}));
+        QCOMPARE(found(rule(W::Type, O::Is, "program")), QStringList({"run.sh"}));
+        QCOMPARE(found(rule(W::Size, O::AtLeast, {}, 3000)), QStringList({"big.JPG"}));
+        QCOMPARE(found(rule(W::Size, O::AtLeast, {}, 3001)), QStringList());
+        QCOMPARE(found(rule(W::Size, O::Exactly, {}, 0)), QStringList({"blank.txt", "broken"}));
+        // A folder has no size to compare, whichever way it's asked.
+        QVERIFY(!found(rule(W::Size, O::Exactly, {}, 5, true)).contains("folder"));
+        QVERIFY(!found(rule(W::Size, O::AtMost, {}, 5)).contains("folder"));
+
+        QCOMPARE(found(rule(W::Attribute, O::Is, "hidden")), QStringList({".dot"}));
+        QCOMPARE(found(rule(W::Attribute, O::Is, "executable")), QStringList({"run.sh"}));
+        QCOMPARE(found(rule(W::Attribute, O::Is, "broken")), QStringList({"broken"}));
+        // "folder" holds a folder, so it isn't empty.
+        QVERIFY(found(rule(W::Attribute, O::Is, "empty")).contains("blank.txt"));
+        QVERIFY(!found(rule(W::Attribute, O::Is, "empty")).contains("folder"));
+        // Root can write to anything, so there this one says nothing.
+        if (::geteuid() != 0)
+            QCOMPARE(found(rule(W::Attribute, O::Is, "readonly")), QStringList({"run.sh"}));
+
+        FileFilter lately = rule(W::Modified, O::InTheLast, {}, 9);
+        QVERIFY(!found(lately).contains("small.png"));
+        QVERIFY(found(lately).contains("big.JPG"));
+        lately.number = 11;
+        QVERIFY(found(lately).contains("small.png"));
+        FileFilter day = rule(W::Modified, O::On);
+        QVERIFY(found(day).first().startsWith("error: "));
+        day.date = now.addDays(-10).date();
+        QCOMPARE(found(day), QStringList({"small.png"}));
+        day.op = O::Before;
+        QCOMPARE(found(day), QStringList());
+        day.op = O::After;
+        QVERIFY(!found(day).contains("small.png"));
+        QVERIFY(found(day).contains("big.JPG"));
+
+        FileFilter text = rule(W::Content, O::Contains, "ünique WORD");
+        QCOMPARE(found(text), QStringList({"notes.txt"}));
+        text.matchCase = true;
+        QCOMPARE(found(text), QStringList());
+        text = rule(W::Content, O::Regex, "wor.$");
+        QCOMPARE(found(text), QStringList({"notes.txt"}));
+        text = rule(W::Content, O::Contains, "wor");
+        text.wholeWords = true;
+        QCOMPARE(found(text), QStringList());
+
+        // Groups, inside each other and turned round.
+        const FileFilter pictures = rule(W::Name, O::Wildcards, "*.jpg;*.png");
+        const FileFilter small = rule(W::Size, O::AtMost, {}, 100);
+        QCOMPARE(found(group(O::All, {pictures, small})), QStringList({"small.png"}));
+        QCOMPARE(found(group(O::Any, {pictures, rule(W::Kind, O::Is, "folder")})),
+                 QStringList({"big.JPG", "folder", "small.png"}));
+        QCOMPARE(found(group(O::All, {pictures, group(O::Any, {small}, true)})), QStringList({"big.JPG"}));
+        QCOMPARE(found(group(O::All, {rule(W::Kind, O::Is, "file"), rule(W::Type, O::Is, "picture", 0, true),
+                                      rule(W::Name, O::Contains, "t", 0, true)})),
+                 QStringList({"box.zip", "broken", "run.sh"}));
+
+        // What can't be answered lets nothing through, even turned round:
+        // a filtered delete mustn't take a file because it can't be read.
+        if (::geteuid() != 0) {
+            QVERIFY(QFile::setPermissions(d + "/notes.txt", QFile::WriteOwner));
+            const QStringList without = found(rule(W::Content, O::Contains, "zebra", 0, true));
+            QVERIFY(!without.contains("notes.txt"));
+            QVERIFY(without.contains("big.JPG"));
+            QVERIFY(!found(group(O::Any, {rule(W::Content, O::Contains, "zebra")}, true)).contains("notes.txt"));
+            // Another rule can still settle it.
+            QVERIFY(found(group(O::Any, {rule(W::Content, O::Contains, "zebra"), rule(W::Name, O::Contains, "notes")}))
+                        .contains("notes.txt"));
+        }
+
+        // Mistakes are said, and match nothing.
+        for (const FileFilter &wrong : {rule(W::Name, O::Regex, "(["), rule(W::Name, O::Wildcards, " "),
+                                        rule(W::Content, O::Regex, "(["), rule(W::Saved, O::Is, "gone"),
+                                        rule(W::Type, O::Is, "spaceship"), rule(W::Size, O::Contains)}) {
+            QVERIFY(!wrong.error().isEmpty());
+            QVERIFY(!FileFilter::Matcher(wrong).matches(FileModel::readEntry(QFileInfo(d + "/big.JPG"), mimes),
+                                                        d + "/big.JPG"));
+            QVERIFY(!group(O::Any, {pictures, wrong}).error().isEmpty());
+        }
+    }
+
+    void filtersAreSavedAndShared()
+    {
+        using W = FileFilter::What;
+        using O = FileFilter::Op;
+        QTemporaryDir dir;
+        QSettings settings(dir.path() + "/a.conf", QSettings::IniFormat);
+        FileFilter dated = rule(W::Created, O::Before);
+        dated.date = QDate(2026, 2, 28);
+        FileFilter recent = rule(W::Accessed, O::InTheLast, {}, 3, true);
+        recent.unit = FileFilter::Unit::Weeks;
+        FileFilter text = rule(W::Content, O::Regex, "a \"b\" ü");
+        text.matchCase = text.wholeWords = true;
+        const FileFilter big = group(O::All, {rule(W::Size, O::AtLeast, {}, qint64(5) << 30), dated, recent,
+                                              group(O::Any, {text, rule(W::Type, O::Is, "video")}, true)});
+        FileFilter back;
+        QVERIFY(FileFilter::fromJson(big.toJson(), &back));
+        QCOMPARE(back, big);
+        QCOMPARE(big.ruleCount(), 5);
+        // Anything not understood refuses the whole filter.
+        for (const char *odd : {"{}", "{\"rule\":\"aura\",\"is\":\"is\"}", "{\"rule\":\"name\",\"is\":\"atleast\"}",
+                                "{\"rule\":\"name\",\"is\":\"contains\",\"text\":\"a\",\"moon\":1}",
+                                "{\"rule\":\"group\",\"is\":\"all\",\"rules\":[{\"rule\":\"aura\"}]}",
+                                "{\"rule\":\"group\",\"is\":\"all\",\"rules\":[7]}"}) {
+            back = big;
+            QVERIFY2(!FileFilter::fromJson(QJsonDocument::fromJson(odd).object(), &back), odd);
+            QCOMPARE(back, big);
+        }
+
+        SavedFilters::save(settings, "Big / old", big);
+        SavedFilters::save(settings, "Uses it", group(O::All, {rule(W::Saved, O::Is, "Big / old", 0, true)}));
+        QCOMPARE(SavedFilters::names(settings), QStringList({"Big / old", "Uses it"}));
+        const FileFilter::Lookup lookup = SavedFilters::lookup(settings);
+        FileFilter uses;
+        QVERIFY(SavedFilters::load(settings, "Uses it", &uses));
+        QVERIFY(uses.error(lookup).isEmpty());
+        QVERIFY(!uses.error().isEmpty());
+        QVERIFY(uses.expanded(lookup).error().isEmpty());
+        QCOMPARE(uses.expanded(lookup).ruleCount(), 5);
+        FileEntry e;
+        e.name = "a";
+        QVERIFY(FileFilter::Matcher(group(O::All, {rule(W::Saved, O::Is, "Plain")}), [](const QString &, FileFilter *f) {
+                    *f = rule(W::Name, O::Contains, "a");
+                    return true;
+                }).matches(e, "/a"));
+
+        // Shared with what it uses, into settings where a name is taken.
+        const QByteArray data = SavedFilters::exported(settings, {"Uses it"});
+        QSettings other(dir.path() + "/b.conf", QSettings::IniFormat);
+        SavedFilters::save(other, "Big / old", rule(W::Name, O::Contains, "mine"));
+        QString error;
+        QCOMPARE(SavedFilters::import(other, data, &error), QStringList({"Big / old (2)", "Uses it"}));
+        QVERIFY(SavedFilters::load(other, "Big / old", &back));
+        QCOMPARE(back.text, QString("mine"));
+        QVERIFY(SavedFilters::load(other, "Uses it", &back));
+        QCOMPARE(back.savedNames(), QStringList({"Big / old (2)"}));
+        QVERIFY(SavedFilters::import(other, "nonsense", &error).isEmpty());
+        QVERIFY(!error.isEmpty());
+
+        // The editor gives back just what it was given, and won't save a
+        // filter that uses itself or delete one that's used.
+        FilterEditor editor(&settings);
+        QSignalSpy changed(&editor, &FilterEditor::changed);
+        editor.setFilter(big);
+        QCOMPARE(editor.filter(), big);
+        QVERIFY(!changed.isEmpty());
+        editor.setFilter(group(O::All, {rule(W::Saved, O::Is, "Uses it")}));
+        QVERIFY(editor.error().isEmpty());
+        QVERIFY(!editor.saveAs("Big / old", &error));
+        QVERIFY(error.contains("itself"));
+        QVERIFY(!editor.removeSaved("Big / old", &error));
+        QVERIFY(error.contains("Uses it"));
+        QVERIFY(editor.removeSaved("Uses it"));
+        QVERIFY(!editor.error().isEmpty());
+        QVERIFY(editor.loadSaved("Big / old"));
+        QCOMPARE(editor.filter(), big);
+        QVERIFY(editor.saveAs("Copy"));
+        QVERIFY(editor.exportTo(dir.path() + "/f.json"));
+        {
+            FilterEditor there(&other);
+            QVERIFY(there.importFrom(dir.path() + "/f.json", &error));
+            QVERIFY(there.savedNames().contains("Copy"));
+            QVERIFY(!there.importFrom(dir.path() + "/none.json", &error));
+        }
+    }
+
+    void filterEditorBuildsRules()
+    {
+        using W = FileFilter::What;
+        using O = FileFilter::Op;
+        FilterDialog dialog({}, nullptr);
+        dialog.show();
+        FilterEditor *editor = dialog.editor();
+        auto *ok = dialog.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+        // It starts with one rule, waiting to be filled in.
+        QVERIFY(!ok->isEnabled());
+        const auto rows = [&] { return editor->findChildren<QWidget *>("filterRule"); };
+        QCOMPARE(rows().size(), 1);
+        QWidget *row = rows().first();
+        auto *text = row->findChild<QLineEdit *>("filterText");
+        QTRY_VERIFY(text->hasFocus());
+        QTest::keyClicks(text, "*.log");
+        QVERIFY(ok->isEnabled());
+        QCOMPARE(dialog.filter(), group(O::All, {rule(W::Name, O::Wildcards, "*.log")}));
+
+        // A second one, by size, in megabytes.
+        editor->findChild<QPushButton *>("filterAddRule")->click();
+        QCOMPARE(rows().size(), 2);
+        row = rows().last();
+        QTRY_VERIFY(row->findChild<QLineEdit *>("filterText")->hasFocus());
+        auto *what = row->findChild<QComboBox *>("filterWhat");
+        what->setCurrentIndex(what->findData(int(W::Size)));
+        QVERIFY(row->findChild<QLineEdit *>("filterText")->isHidden());
+        QVERIFY(row->findChild<QDoubleSpinBox *>("filterNumber")->isVisible());
+        row->findChild<QDoubleSpinBox *>("filterNumber")->setValue(2.5);
+        QCOMPARE(dialog.filter().rules.last(), rule(W::Size, O::AtLeast, {}, 5 << 19));
+        // By date: a number of days, or a day.
+        what->setCurrentIndex(what->findData(int(W::Modified)));
+        QCOMPARE(dialog.filter().rules.last(), rule(W::Modified, O::InTheLast, {}, 7));
+        auto *op = row->findChild<QComboBox *>("filterOp");
+        op->setCurrentIndex(op->count() - 1);
+        QVERIFY(row->findChild<QDateEdit *>("filterDate")->isVisible());
+        QCOMPARE(dialog.filter().rules.last().op, O::After);
+        QVERIFY(ok->isEnabled());
+
+        // A group, which starts with a rule of its own.
+        editor->findChild<QPushButton *>("filterAddGroup")->click();
+        QCOMPARE(dialog.filter().rules.size(), 3);
+        QCOMPARE(dialog.filter().rules.last().op, O::Any);
+        QVERIFY(!ok->isEnabled());
+        const auto groups = editor->findChildren<QWidget *>("filterGroup");
+        QCOMPARE(groups.size(), 2);
+        // Taking it out again, then everything else.
+        groups.last()->findChild<QToolButton *>("filterRemove", Qt::FindDirectChildrenOnly)->click();
+        QTRY_COMPARE(dialog.filter().rules.size(), 2);
+        QVERIFY(ok->isEnabled());
+        while (!rows().isEmpty()) {
+            const qsizetype before = rows().size();
+            rows().first()->findChild<QToolButton *>("filterRemove")->click();
+            QTRY_COMPARE(rows().size(), before - 1);
+        }
+        QVERIFY(dialog.filter().isEmpty());
+        QVERIFY(ok->isEnabled());
+    }
+
+    void findUsesRules()
+    {
+        using W = FileFilter::What;
+        using O = FileFilter::Op;
+        QTemporaryDir dir;
+        const QString d = dir.path() + "/files";
+        QDir(d).mkpath("sub");
+        write(d + "/a.jpg", QByteArray(5000, 'x'));
+        write(d + "/sub/b.jpg", QByteArray(50, 'x'));
+        write(d + "/sub/c.txt", QByteArray(5000, 'y'));
+        QVERIFY(makeArchive(d + "/box.zip", "zip", {{"in.txt", QByteArray(6000, 'y')}, {"tiny.txt", "y"}}));
+        FindQuery q;
+        q.filter = group(O::All, {rule(W::Size, O::AtLeast, {}, 4000), rule(W::Kind, O::Is, "file")});
+        q.archives = true;
+        QCOMPARE(foundNames(q, d), QStringList({"a.jpg", "box.zip/in.txt", "sub/c.txt"}));
+        // With the name and the text as well.
+        q.text = "yy";
+        QCOMPARE(foundNames(q, d), QStringList({"box.zip/in.txt", "sub/c.txt"}));
+        q.text.clear();
+        q.name = "jpg";
+        QCOMPARE(foundNames(q, d), QStringList({"a.jpg"}));
+        // Contents, inside the archive too.
+        q = {};
+        q.archives = true;
+        q.filter = group(O::All, {rule(W::Content, O::Contains, "y"), rule(W::Size, O::AtMost, {}, 5500)});
+        // (The zip holds its own files' names, so "y" is in it as well.)
+        QCOMPARE(foundNames(q, d), QStringList({"box.zip", "box.zip/tiny.txt", "sub/c.txt"}));
+        // A saved filter not written out can't be searched with.
+        q.filter = rule(W::Saved, O::Is, "Large");
+        q.folders = {d};
+        QVERIFY(!q.error().isEmpty());
+
+        // In the panel: kept with the search, and following the saved one.
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        SavedFilters::save(settings, "Large", rule(W::Size, O::AtLeast, {}, 4000));
+        FindPanel panel(&settings);
+        panel.setFolder(d);
+        auto *says = panel.findChild<QLabel *>("findRulesText");
+        QCOMPARE(says->text(), QString("None"));
+        panel.setFilter(group(O::All, {rule(W::Saved, O::Is, "Large"), rule(W::Type, O::Is, "picture")}));
+        QCOMPARE(says->text(), QString("2 rules"));
+        QSignalSpy done(&panel, &FindPanel::searchFinished);
+        QVERIFY(panel.find());
+        QTRY_COMPARE(done.size(), 1);
+        QCOMPARE(panel.resultPaths(), QStringList({d + "/a.jpg"}));
+        {
+            FindPanel again(&settings);
+            QCOMPARE(again.query(), panel.query());
+            QCOMPARE(again.query().filter.ruleCount(), 2);
+        }
+        SavedFilters::save(settings, "Large", rule(W::Size, O::AtMost, {}, 100));
+        QVERIFY(panel.find());
+        QTRY_COMPARE(done.size(), 2);
+        QCOMPARE(panel.resultPaths(), QStringList({d + "/sub/b.jpg"}));
+        SavedFilters::remove(settings, "Large");
+        QVERIFY(!panel.find());
+        QVERIFY(panel.statusText().contains("Large"));
     }
 
     void findLooksInsideFiles()

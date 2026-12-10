@@ -1,5 +1,6 @@
 #pragma once
 
+#include "filefilter.h"
 #include "filemodel.h"
 
 #include <QObject>
@@ -45,6 +46,11 @@ struct FindQuery {
     bool textWholeWords = false;
     // The text's words, any of which will do, rather than the phrase.
     bool textAnyWord = false;
+
+    // FIND-02: rules the item must pass as well. A search runs away from
+    // the settings, so saved filters must be written out in it first
+    // (FileFilter::expanded).
+    FileFilter filter;
 
     // Where to look. Folders inside archives can be searched too.
     QStringList folders;

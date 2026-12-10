@@ -108,7 +108,8 @@ on a real desktop, and settings carry forward from one version to the next.
   from before the last command.
 - Find files (Ctrl+Shift+F) by name and by the text inside them, through
   folders below and inside archives, in a panel along the bottom of the
-  window. Save searches you repeat.
+  window, with rules for size, date, type and more in any combination. Save
+  the searches and filters you repeat.
 - Find duplicate files by their contents, and clear out the extra copies,
   always keeping one.
 - Synchronise two folders one way or both, seeing every change before it
