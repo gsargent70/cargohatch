@@ -98,5 +98,181 @@
   "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room.": {
     "one": "A drive went away while a file was being written to it, and the unfinished copy is still there. It's of no use, and takes up room.",
     "other": "A drive went away while %n files were being written to it, and the unfinished copies are still there. They're of no use, and take up room."
+  },
+  "Looking through %n files…": {
+    "one": "Looking through %n file…",
+    "other": "Looking through %n files…"
+  },
+  "Group %1: %n copies of %2": {
+    "one": "Group %1: %n copy of %2",
+    "other": "Group %1: %n copies of %2"
+  },
+  "%n groups, taking %1 more than one copy each would.": {
+    "one": "%n group, taking %1 more than one copy would.",
+    "other": "%n groups, taking %1 more than one copy each would."
+  },
+  "%n folders couldn't be read.": {
+    "one": "%n folder couldn't be read.",
+    "other": "%n folders couldn't be read."
+  },
+  "%n files pass the filter (%1).": {
+    "one": "%n file passes the filter (%1).",
+    "other": "%n files pass the filter (%1)."
+  },
+  "Copy %n Files": {
+    "one": "Copy %n File",
+    "other": "Copy %n Files"
+  },
+  "Move %n Files": {
+    "one": "Move %n File",
+    "other": "Move %n Files"
+  },
+  "Move %n Files to the Trash": {
+    "one": "Move %n File to the Trash",
+    "other": "Move %n Files to the Trash"
+  },
+  "Delete %n Files Permanently": {
+    "one": "Delete %n File Permanently",
+    "other": "Delete %n Files Permanently"
+  },
+  "%n rules": {
+    "one": "%n rule",
+    "other": "%n rules"
+  },
+  "Stopped at %n items: narrow the search to see the rest.": {
+    "one": "Stopped at %n item: narrow the search to see the rest.",
+    "other": "Stopped at %n items: narrow the search to see the rest."
+  },
+  "%n items are filtered out.": {
+    "one": "%n item is filtered out.",
+    "other": "%n items are filtered out."
+  },
+  "You've hidden %n items here.": {
+    "one": "You've hidden %n item here.",
+    "other": "You've hidden %n items here."
+  },
+  "%1 (and %n more problems)": {
+    "one": "%1 (and %n more problem)",
+    "other": "%1 (and %n more problems)"
+  },
+  "%n problems": {
+    "one": "%n problem",
+    "other": "%n problems"
+  },
+  "Rename of %n Items": {
+    "one": "Rename of %n Item",
+    "other": "Rename of %n Items"
+  },
+  "Rename %n items in %1": {
+    "one": "Rename %n item in %1",
+    "other": "Rename %n items in %1"
+  },
+  "%n new folders in %1": {
+    "one": "%n new folder in %1",
+    "other": "%n new folders in %1"
+  },
+  "%1, visited %n times": {
+    "one": "%1, visited %n time",
+    "other": "%1, visited %n times"
+  },
+  "Cut %n items: paste them in a folder to move them.": {
+    "one": "Cut %n item: paste it in a folder to move it.",
+    "other": "Cut %n items: paste them in a folder to move them."
+  },
+  "Copied %n items.": {
+    "one": "Copied %n item.",
+    "other": "Copied %n items."
+  },
+  "Copied the paths of %n items.": {
+    "one": "Copied the path of %n item.",
+    "other": "Copied the paths of %n items."
+  },
+  "Took %n items out of the collection. The files are where they were.": {
+    "one": "Took %n item out of the collection. The file is where it was.",
+    "other": "Took %n items out of the collection. The files are where they were."
+  },
+  "Added %n items to %1.": {
+    "one": "Added %n item to %1.",
+    "other": "Added %n items to %1."
+  },
+  "Open %n files with:": {
+    "one": "Open %n file with:",
+    "other": "Open %n files with:"
+  },
+  "Copy of %n Items": {
+    "one": "Copy of %n Item",
+    "other": "Copy of %n Items"
+  },
+  "Move of %n Items": {
+    "one": "Move of %n Item",
+    "other": "Move of %n Items"
+  },
+  "Move of %n Items to the Trash": {
+    "one": "Move of %n Item to the Trash",
+    "other": "Move of %n Items to the Trash"
+  },
+  "Deletion of %n Items": {
+    "one": "Deletion of %n Item",
+    "other": "Deletion of %n Items"
+  },
+  "%n Links": {
+    "one": "%n Link",
+    "other": "%n Links"
+  },
+  "Copy %n items to %1": {
+    "one": "Copy %n item to %1",
+    "other": "Copy %n items to %1"
+  },
+  "Move %n items to %1": {
+    "one": "Move %n item to %1",
+    "other": "Move %n items to %1"
+  },
+  "Move %n items to the trash": {
+    "one": "Move %n item to the trash",
+    "other": "Move %n items to the trash"
+  },
+  "Delete %n items": {
+    "one": "Delete %n item",
+    "other": "Delete %n items"
+  },
+  "%n links in %1": {
+    "one": "%n link in %1",
+    "other": "%n links in %1"
+  },
+  "Extract %n items to %1": {
+    "one": "Extract %n item to %1",
+    "other": "Extract %n items to %1"
+  },
+  "%1 of %n items will be renamed.": {
+    "one": "%1 of %n item will be renamed.",
+    "other": "%1 of %n items will be renamed."
+  },
+  "Comparing… %n items so far": {
+    "one": "Comparing… %n item so far",
+    "other": "Comparing… %n items so far"
+  },
+  "The folders are in line: %n files the same.": {
+    "one": "The folders are in line: %n file the same.",
+    "other": "The folders are in line: %n files the same."
+  },
+  "%n conflicts, left alone unless you choose": {
+    "one": "%n conflict, left alone unless you choose",
+    "other": "%n conflicts, left alone unless you choose"
+  },
+  "%n files the same": {
+    "one": "%n file the same",
+    "other": "%n files the same"
+  },
+  "%n items put back.": {
+    "one": "%n item put back.",
+    "other": "%n items put back."
+  },
+  "Delete %n items for good?": {
+    "one": "Delete %n item for good?",
+    "other": "Delete %n items for good?"
+  },
+  "Delete all %n items in the trash for good?": {
+    "one": "Delete the %n item in the trash for good?",
+    "other": "Delete all %n items in the trash for good?"
   }
 }

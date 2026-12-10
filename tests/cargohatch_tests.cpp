@@ -12190,7 +12190,9 @@ private slots:
     {
         using W = FileFilter::What;
         using O = FileFilter::Op;
-        QTemporaryDir dir;
+        // Undo puts copies in the trash: one of its own.
+        const FakeHome dir;
+        QDir().mkpath(dir.path() + "/.local/share");
         const QString d = dir.path() + "/from", to = dir.path() + "/to";
         for (const char *f : {"one/deep", "two", "node_modules/x", "photos.jpg", "bare"})
             QDir(d).mkpath(f);
@@ -12224,6 +12226,11 @@ private slots:
         options.subfolders = options.flatten = true;
         const FilterScan flat = FilterScan::of({d + "/one", d + "/two"}, matcher, options);
         QCOMPARE(flat.files.size(), 5);
+        // In name order, so the numbers come out the same each time.
+        QStringList order;
+        for (const FilterScan::File &f : flat.files)
+            order << f.path.mid(d.size() + 1);
+        QCOMPARE(order, QStringList({"one/a.jpg", "one/deep/a.jpg", "one/link.jpg", "two/a (2).jpg", "two/A.JPG"}));
         QCOMPARE(flat.bytes, 10);
         QSet<QString> names;
         for (const FilterScan::File &f : flat.files)
@@ -12239,6 +12246,7 @@ private slots:
         QTRY_COMPARE(tab->itemCount(), 5);
         // Runs the window: looks, checks what it says, then goes ahead.
         QString said, button;
+        bool defaultOk = false;
         QStringList listed;
         const auto act = [&](const std::function<OperationRunner *()> &start, const FileFilter &filter,
                              const FilterScan::Options &with) {
@@ -12257,6 +12265,7 @@ private slots:
                 QVERIFY(QTest::qWaitFor([&] { return !dialog->isWorking() && dialog->hasLooked(); }));
                 said = dialog->findChild<QLabel *>("filterError")->text();
                 button = ok->text();
+                defaultOk = ok->isDefault() && dialog->focusWidget() == ok;
                 listed.clear();
                 auto *list = dialog->findChild<QListWidget *>("filterFound");
                 for (int i = 0; i < list->count(); ++i)
@@ -12276,6 +12285,7 @@ private slots:
         options.flatten = false;
         QVERIFY(act([&] { return w.copyFiltered(false, to); }, jpg, options));
         QCOMPARE(button.remove('&'), QString("Copy 5 Files"));
+        QVERIFY(defaultOk);
         QVERIFY(said.contains("5 files"));
         QVERIFY(listed.contains("one/deep/a.jpg"));
         QCOMPARE(read(to + "/one/deep/a.jpg"), QByteArray("22"));
@@ -12285,7 +12295,7 @@ private slots:
         QVERIFY(!QFileInfo::exists(to + "/two/notes.txt"));
         QVERIFY(QFileInfo::exists(d + "/one/a.jpg"));
         // It can be undone, folders and all.
-        w.undo();
+        QVERIFY(w.undo());
         QTRY_VERIFY(QDir(to).isEmpty());
         QVERIFY(QFileInfo::exists(d + "/one/a.jpg"));
 
@@ -12305,7 +12315,7 @@ private slots:
         QCOMPARE(texts, QSet<QByteArray>({"1", "22", "333", "4444"}));
         QVERIFY(!QFileInfo::exists(d + "/one/a.jpg"));
         QVERIFY(QFileInfo::exists(d + "/two/notes.txt"));
-        w.undo();
+        QVERIFY(w.undo());
         QTRY_VERIFY(QFileInfo::exists(d + "/one/a.jpg") && QDir(to).entryList(QDir::Files).isEmpty());
         QCOMPARE(read(d + "/two/A.JPG"), QByteArray("333"));
 
@@ -12316,6 +12326,7 @@ private slots:
         options.exclude = "node_modules";
         QVERIFY(act([&] { return w.deleteFiltered(true); }, group(O::All, {rule(W::Name, O::Wildcards, "*.txt")}), options));
         QCOMPARE(button.remove('&'), QString("Delete 2 Files Permanently"));
+        QVERIFY(!defaultOk);
         QVERIFY(!QFileInfo::exists(d + "/two/notes.txt"));
         QVERIFY(!QFileInfo::exists(d + "/photos.jpg/inside.txt"));
         QVERIFY(QFileInfo(d + "/photos.jpg").isDir());

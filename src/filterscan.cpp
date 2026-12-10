@@ -3,6 +3,7 @@
 #include "filemodel.h"
 #include "selectpattern.h"
 
+#include <QCollator>
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QMimeDatabase>
@@ -16,6 +17,8 @@ FilterScan FilterScan::of(const QStringList &items, const FileFilter::Matcher &m
     pattern.text = options.exclude;
     const QList<QRegularExpression> excluded = pattern.expressions();
     QSet<QString> seen;
+    QCollator collator;
+    collator.setNumericMode(true);
 
     const std::function<void(const QFileInfo &, const QString &)> look = [&](const QFileInfo &info,
                                                                             const QString &folder) {
@@ -38,8 +41,16 @@ FilterScan FilterScan::of(const QStringList &items, const FileFilter::Matcher &m
             }
             const QString below = options.flatten ? QString() : folder.isEmpty() ? name : folder + '/' + name;
             QDirIterator it(path, QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
+            // In name order, which is the order they're listed and
+            // numbered in.
+            QList<QFileInfo> inside;
             while (it.hasNext())
-                look(it.nextFileInfo(), below);
+                inside << it.nextFileInfo();
+            std::sort(inside.begin(), inside.end(), [&collator](const QFileInfo &a, const QFileInfo &b) {
+                return collator.compare(a.fileName(), b.fileName()) < 0;
+            });
+            for (const QFileInfo &one : std::as_const(inside))
+                look(one, below);
             return;
         }
         if (!info.exists() && !info.isSymLink())

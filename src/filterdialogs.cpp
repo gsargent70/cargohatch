@@ -124,22 +124,22 @@ FilteredFilesDialog::FilteredFilesDialog(For what, const QStringList &items, con
     switch (what) {
     case For::Copy:
         setWindowTitle(tr("Copy Filtered"));
-        says = tr("Copy the files in %1 that pass the filter to %2.").arg(name, where);
+        says = tr("Files in %1 that pass the filter are copied to %2.").arg(name, where);
         break;
     case For::Move:
         setWindowTitle(tr("Move Filtered"));
-        says = tr("Move the files in %1 that pass the filter to %2.").arg(name, where);
+        says = tr("Files in %1 that pass the filter are moved to %2.").arg(name, where);
         break;
     case For::Trash:
         setWindowTitle(tr("Delete Filtered"));
-        says = tr("Move the files in %1 that pass the filter to the trash.").arg(name);
+        says = tr("Files in %1 that pass the filter go to the trash.").arg(name);
         break;
     case For::Delete:
         setWindowTitle(tr("Delete Filtered"));
-        says = tr("Delete the files in %1 that pass the filter, permanently.").arg(name);
+        says = tr("Files in %1 that pass the filter are deleted permanently.").arg(name);
         break;
     }
-    auto *about = new QLabel(says + ' ' + tr("Folders themselves stay where they are."), this);
+    auto *about = new QLabel(what == For::Copy ? says : says + ' ' + tr("The folders themselves stay where they are."), this);
     about->setTextFormat(Qt::PlainText);
     about->setWordWrap(true);
     static_cast<QVBoxLayout *>(layout())->insertWidget(0, about);
@@ -271,9 +271,13 @@ bool FilteredFilesDialog::finish() {
         break;
     case For::Delete:
         okButton()->setText(tr("Delete %n Files Permanently", "", count));
-        // Enter pressed twice mustn't be enough for what can't be undone.
-        findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Cancel)->setDefault(true);
         break;
     }
+    // Enter carries on, except with what can't be undone. (The fields were
+    // greyed out while it looked, so the keyboard has to go somewhere.)
+    QPushButton *next = m_for == For::Delete ? findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Cancel)
+                                             : okButton();
+    next->setDefault(true);
+    next->setFocus();
     return false;
 }
