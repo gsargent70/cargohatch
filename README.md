@@ -222,6 +222,10 @@ separate copy with a control channel, and `tools/testrun` and
 `tools/testctl` start and drive it in folders of its own; see
 [docs/TEST-CONTROL.md](docs/TEST-CONTROL.md).
 
+If [ccache](https://ccache.dev) is installed, `bin/build` and `bin/test` use it,
+so files that haven't changed don't compile again after a clean build or a
+branch change.
+
 CargoHatch is written in C++17 with Qt 6 Widgets and built with qmake.
 
 ## Keys

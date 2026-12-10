@@ -5,7 +5,12 @@ ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 mkdir -p "$ROOT/build/tests"
 cd "$ROOT/build/tests"
 
-qmake6 "$ROOT/tests/cargohatch_tests.pro"
+# With ccache installed, unchanged files come from its cache (see bin/build).
+CONFIG=""
+if command -v ccache >/dev/null 2>&1; then
+    CONFIG="CONFIG+=ccache"
+fi
+qmake6 "$ROOT/tests/cargohatch_tests.pro" $CONFIG
 # One job per 2.5 GB of free memory (at least 1, at most the CPU count), so
 # a big build can't run the machine out of memory.
 jobs=$(( $(awk '/MemAvailable/ {print $2}' /proc/meminfo) / 2621440 ))
