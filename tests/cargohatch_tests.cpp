@@ -5118,15 +5118,19 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(&tab));
         QTRY_COMPARE(tab.itemCount(), 5);
         tab.selectNone();
+        tab.detailsView()->header()->resizeSection(int(Column::Size), 300);
         auto length = [&](const char *name) {
             const QModelIndex index =
                 tab.proxy()->mapFromSource(tab.model()->index(tab.model()->rowOf(name), int(Column::Size)));
             const QImage shot = tab.detailsView()->viewport()->grab(tab.detailsView()->visualRect(index)).toImage();
+            // From where the bar starts to where it ends; the text is at the
+            // far right, whatever the font.
             const QColor background = shot.pixelColor(0, 3);
-            int covered = 0;
-            for (int x = 0; x < shot.width(); ++x)
-                covered += shot.pixelColor(x, 3) != background;
-            return double(covered) / shot.width();
+            const int start = int(3 * tab.devicePixelRatioF());
+            int x = start;
+            while (x < shot.width() && shot.pixelColor(x, 3) != background)
+                ++x;
+            return double(x - start) / shot.width();
         };
         QCOMPARE(length("bigger.bin"), 0.0);
         ListLook look;
