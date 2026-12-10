@@ -23,6 +23,8 @@ public:
     explicit FolderTreeView(QWidget *parent = nullptr);
     void setTreeOptions(const TreeOptions &options);
     void relayout() { scheduleDelayedItemsLayout(); }
+    // TREE-05: it, or the same folder elsewhere in the tree, is pinned.
+    bool isPinned(const QModelIndex &index) const;
     // VIEW-16: takes up the text size (TextSize) after it changes.
     void applyTextSize();
 
@@ -80,6 +82,9 @@ public:
     bool isLocked() const { return m_locked; }
     bool isHolding() const { return m_locked && !m_target.isEmpty(); }
 
+    // TREE-05: how `path` is kept in TreeOptions::pinned.
+    QString pinFor(const QString &path) const;
+
     // The expanded branches, to bring back later with setExpanded().
     QStringList expanded() const;
     void setExpanded(const QStringList &branches);
@@ -120,6 +125,9 @@ private:
     void advance();
     void arrived(const QModelIndex &index);
     void restoreBranches(const QModelIndex &parent);
+    // TREE-05: expands the pinned branches that have been read, and the way
+    // to those under the top-level item `root`, or under all of them.
+    void openPinned(const QString &root = {});
     QString key(const QModelIndex &index) const;
     void retranslate();
     void updateIcons();

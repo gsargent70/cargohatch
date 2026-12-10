@@ -7343,6 +7343,135 @@ private slots:
         QVERIFY(dialog.options() == options.tree);
     }
 
+    void pinnedBranchesStayOpen()
+    {
+        const FakeHome home;
+        const QString h = home.path();
+        for (const char *name : {"/a/b/c/d", "/m/n/o", "/x/y"})
+            QDir().mkpath(h + name);
+        FolderTree tree;
+        tree.resize(300, 600);
+        tree.show();
+        TreeOptions o;
+        o.collapseOthers = true;
+        o.pinned = {tree.pinFor(h + "/a/b")}; // before it knows its places
+        tree.setOptions(o, {});
+        o.pinned = {tree.pinFor(h + "/a/b")};
+        QCOMPARE(o.pinned, QStringList{h + '\t' + h + "/a/b"});
+        QVERIFY(o.isPinned(h + "/a/b") && !o.isPinned(h + "/a"));
+        tree.setOptions(o, {});
+        auto branches = [&] {
+            QStringList list;
+            for (const QString &key : tree.expanded())
+                list << key.section('\t', 1).mid(h.size());
+            list.sort();
+            return list;
+        };
+        // Open from the start, with the way to it.
+        const QStringList pinned{"", "/a", "/a/b"};
+        auto index = [&](const QString &path) {
+            QModelIndex at = tree.model()->rootFor(path);
+            while (at.isValid() && tree.model()->path(at) != path)
+                at = tree.model()->childTowards(at, path);
+            return at;
+        };
+        QTRY_VERIFY(tree.view()->isExpanded(index(h + "/a/b")));
+        QCOMPARE(branches(), pinned);
+
+        // Going elsewhere collapses other branches, but not that one.
+        tree.follow(h + "/m/n/o");
+        QTRY_COMPARE(tree.currentPath(), h + "/m/n/o");
+        QCOMPARE(branches(), (QStringList{"", "/a", "/a/b", "/m", "/m/n"}));
+        tree.collapseAll();
+        QCOMPARE(branches(), pinned);
+        // Nor does closing it by hand; its parent can be closed, and it's
+        // still open when the parent is opened again.
+        tree.view()->collapse(index(h + "/a/b"));
+        QVERIFY(tree.view()->isExpanded(index(h + "/a/b")));
+        QVERIFY(index(h + "/a/b/c").isValid());
+        tree.view()->collapse(index(h + "/a"));
+        QVERIFY(!tree.view()->isExpanded(index(h + "/a")));
+        tree.view()->expand(index(h + "/a"));
+        QVERIFY(tree.view()->isExpanded(index(h + "/a/b")));
+        // Left goes up from it, rather than getting stuck.
+        tree.view()->setCurrentIndex(index(h + "/a/b"));
+        QTest::keyClick(tree.view(), Qt::Key_Left);
+        QCOMPARE(tree.model()->path(tree.view()->currentIndex()), h + "/a");
+        // Other remembered branches don't replace it.
+        o.collapseOthers = false;
+        tree.setOptions(o, {});
+        tree.setExpanded({h + '\t' + h, h + '\t' + h + "/x"});
+        QTRY_COMPARE(branches(), (QStringList{"", "/a", "/a/b", "/m", "/m/n", "/x"}));
+
+        // Unpinned, it closes like any other.
+        o.unpin(h + "/a/b");
+        QVERIFY(o.pinned.isEmpty());
+        tree.setOptions(o, {});
+        tree.collapseAll();
+        QCOMPARE(branches(), QStringList());
+
+        // Kept in the settings, and through the options window.
+        QTemporaryDir config;
+        QSettings settings(config.path() + "/c.conf", QSettings::IniFormat);
+        o.pinned = {h + '\t' + h + "/a, b", h + '\t' + h + "/m"};
+        o.save(settings);
+        settings.sync();
+        QSettings again(config.path() + "/c.conf", QSettings::IniFormat);
+        QCOMPARE(TreeOptions::load(again).pinned, o.pinned);
+        QCOMPARE(TreeOptionsDialog(o).options().pinned, o.pinned);
+        o.pinned.clear();
+        o.save(settings);
+        QVERIFY(TreeOptions::load(settings).pinned.isEmpty());
+    }
+
+    void pinningFromTheTreeMenu()
+    {
+        const FakeHome home;
+        const QString h = home.path();
+        for (const char *name : {"/a/b/c", "/m/n"})
+            QDir().mkpath(h + name);
+        MainWindow w(h + "/m");
+        w.show();
+        w.setTreeShown(true);
+        FolderTree *tree = w.windowTree();
+        QTRY_COMPARE(tree->currentPath(), h + "/m");
+        // Chooses Keep Expanded on the folder's menu, returning whether it
+        // was ticked.
+        auto pin = [&](const QString &path, bool choose) {
+            const auto before = w.findChildren<QMenu *>();
+            emit tree->menuRequested(path, w.mapToGlobal(QPoint(50, 50)));
+            bool found = false, ticked = false;
+            for (QMenu *menu : w.findChildren<QMenu *>()) {
+                if (before.contains(menu))
+                    continue;
+                for (QAction *a : menu->actions())
+                    if (a->text() == "Keep Expanded") {
+                        found = true;
+                        ticked = a->isChecked();
+                        if (choose)
+                            a->trigger();
+                    }
+                menu->close();
+            }
+            return found && ticked;
+        };
+        QVERIFY(!pin(h + "/a", true));
+        QCOMPARE(w.tabOptions().tree.pinned, QStringList{h + '\t' + h + "/a"});
+        QVERIFY(pin(h + "/a", false));
+        auto isOpen = [&](const QString &path) {
+            return tree->view()->isExpanded(tree->model()->childTowards(tree->model()->rootFor(h), path));
+        };
+        QTRY_VERIFY(isOpen(h + "/a"));
+        // Renamed, it's still pinned.
+        QVERIFY(QDir().rename(h + "/a", h + "/z"));
+        w.followRename(h + "/a", h + "/z");
+        QCOMPARE(w.tabOptions().tree.pinned, QStringList{h + '\t' + h + "/z"});
+        QTRY_VERIFY(tree->model()->childTowards(tree->model()->rootFor(h), h + "/z").isValid());
+        QTRY_VERIFY(isOpen(h + "/z"));
+        QVERIFY(pin(h + "/z", true));
+        QVERIFY(w.tabOptions().tree.pinned.isEmpty());
+    }
+
     void lockedTreeStaysPut()
     {
         const FakeHome home;

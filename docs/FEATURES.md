@@ -484,7 +484,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | TREE-02 | Highlight the path to the selection and to all open tabs (with tab colour) | L | M | Idea |  |
 | TREE-03 | Content: hidden folders, system folders, archives, virtual folders; remove dynamically added | L | M | Done v0.2.0 | Archives split out as TREE-09; virtual folders beyond the trash are COLL-03 |
 | TREE-04 | Auto-expand to the current folder; collapse non-selected branches (unless open in other tabs); remember expansion in layouts/tabs | L | M | Done v0.2.0 |  |
-| TREE-05 | **Expansion pins** (permanently expanded branches) | L | S | Idea |  |
+| TREE-05 | **Expansion pins** (permanently expanded branches) | L | S | Done (unreleased) | Keep Expanded on a folder's menu in the tree, for every window; a pinned branch has a solid arrow (or box). Folders above it can still be closed by hand, but Collapse All and Collapse other branches leave them open |
 | TREE-06 | Spring-loaded expansion while dragging | L | S | Idea |  |
 | TREE-07 | Tree lock (don't follow navigation) | L | S | Done (unreleased) | View → Lock Folder Tree, per window and kept with it and in layouts. Other branches aren't collapsed, nor each tab's own branches swapped in, while it is locked |
 | TREE-08 | Breadcrumb-style root items (This PC, Network, Cloud) | A | M | Idea |  |

@@ -11,6 +11,8 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace {
 
 const char *const kStyles[] = {"arrows", "boxes", "lines"};
@@ -45,7 +47,15 @@ bool TreeOptions::operator==(const TreeOptions &o) const {
     for (const auto &[name, flag] : kFlags)
         if (this->*flag != o.*flag)
             return false;
-    return style == o.style && indent == o.indent && extraHeight == o.extraHeight;
+    return pinned == o.pinned && style == o.style && indent == o.indent && extraHeight == o.extraHeight;
+}
+
+bool TreeOptions::isPinned(const QString &path) const {
+    return std::any_of(pinned.begin(), pinned.end(), [&](const QString &pin) { return pinPath(pin) == path; });
+}
+
+void TreeOptions::unpin(const QString &path) {
+    pinned.removeIf([&](const QString &pin) { return pinPath(pin) == path; });
 }
 
 TreeOptions TreeOptions::load(QSettings &settings) {
@@ -59,6 +69,7 @@ TreeOptions TreeOptions::load(QSettings &settings) {
             o.style = Style(i);
     o.indent = qBound(8, settings.value("indent", o.indent).toInt(), 60);
     o.extraHeight = qBound(0, settings.value("extraHeight", o.extraHeight).toInt(), 40);
+    o.pinned = settings.value("pinned").toStringList();
     settings.endGroup();
     return o;
 }
@@ -70,11 +81,16 @@ void TreeOptions::save(QSettings &settings) const {
     settings.setValue("style", kStyles[int(style)]);
     settings.setValue("indent", indent);
     settings.setValue("extraHeight", extraHeight);
+    if (pinned.isEmpty())
+        settings.remove("pinned");
+    else
+        settings.setValue("pinned", pinned);
     settings.endGroup();
 }
 
 TreeOptionsDialog::TreeOptionsDialog(const TreeOptions &o, QWidget *parent)
     : QDialog(parent),
+      m_original(o),
       m_count(new QComboBox(this)),
       m_side(new QComboBox(this)),
       m_style(new QComboBox(this)),
@@ -184,7 +200,7 @@ void TreeOptionsDialog::validate() {
 }
 
 TreeOptions TreeOptionsDialog::options() const {
-    TreeOptions o;
+    TreeOptions o = m_original;
     o.shared = m_count->currentIndex() == 0;
     o.right = m_side->currentIndex() == 1;
     o.secondOnRight = m_secondOnRight->isChecked();

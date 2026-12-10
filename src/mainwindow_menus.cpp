@@ -327,6 +327,17 @@ QMenu *MainWindow::treeMenu(int t, const QString &path) {
     const Devices::Device phone = Devices::Watcher::instance()->deviceFor(path);
     if (!Drives::ejectableMount(path).isEmpty() || (phone.mounted && phone.path == path))
         connect(menu->addAction(tr("Eject Drive")), &QAction::triggered, this, [this, path] { ejectDrive(path); });
+    // TREE-05, in every window's tree.
+    QAction *pin = menu->addAction(tr("Keep Expanded"));
+    pin->setCheckable(true);
+    pin->setChecked(m_options.tree.isPinned(path));
+    connect(pin, &QAction::triggered, this, [this, tree, path](bool on) {
+        TabOptions options = m_options;
+        options.tree.unpin(path);
+        if (on)
+            options.tree.pinned << tree->pinFor(path);
+        setTabOptions(options);
+    });
     connect(menu->addAction(tr("Collapse All")), &QAction::triggered, tree, &FolderTree::collapseAll);
     menu->addAction(m_lockTree);
     menu->addAction(m_treeOptions);

@@ -81,6 +81,11 @@ void FolderTreeView::setTreeOptions(const TreeOptions &options) {
     viewport()->update();
 }
 
+bool FolderTreeView::isPinned(const QModelIndex &index) const {
+    const QString path = index.data(FolderTreeModel::PathRole).toString();
+    return !path.isEmpty() && m_options.isPinned(path);
+}
+
 bool FolderTreeView::event(QEvent *event) {
     if (event->type() == QEvent::ShortcutOverride) {
         // These keys belong to whatever has the keyboard. Left to the
@@ -110,6 +115,15 @@ void FolderTreeView::keyPressEvent(QKeyEvent *event) {
     }
     if (event->matches(QKeySequence::Paste)) {
         emit pasteRequested(index);
+        return;
+    }
+    // The key that would close a branch goes up from one that stays open.
+    if (event->key() == (isRightToLeft() ? Qt::Key_Right : Qt::Key_Left) && event->modifiers() == Qt::NoModifier &&
+        isPinned(currentIndex())) {
+        if (currentIndex().parent().isValid()) {
+            setCurrentIndex(currentIndex().parent());
+            m_keyTimer.start();
+        }
         return;
     }
     switch (event->key()) {
@@ -230,13 +244,21 @@ void FolderTreeView::drawBranches(QPainter *painter, const QRect &rect, const QM
                 painter->rotate(90);
             else if (isRightToLeft())
                 painter->rotate(180);
-            painter->drawPolyline(QPolygonF{{-2, -4}, {2, 0}, {-2, 4}});
+            const QPolygonF arrow{{-2, -4}, {2, 0}, {-2, 4}};
+            // A solid one stays open (TREE-05).
+            if (isPinned(index)) {
+                painter->setBrush(color);
+                painter->drawPolygon(arrow);
+            } else {
+                painter->drawPolyline(arrow);
+            }
         } else {
             const QRect box(at.x() - 4, at.y() - 4, 8, 8);
             painter->setPen(faint);
-            painter->setBrush(palette().color(QPalette::Base));
+            const bool pinned = isPinned(index);
+            painter->setBrush(palette().color(pinned ? QPalette::Text : QPalette::Base));
             painter->drawRect(box);
-            painter->setPen(palette().color(QPalette::Text));
+            painter->setPen(palette().color(pinned ? QPalette::Base : QPalette::Text));
             painter->drawLine(box.left() + 2, at.y(), box.right() - 1, at.y());
             if (!isExpanded(index))
                 painter->drawLine(at.x(), box.top() + 2, at.x(), box.bottom() - 1);
@@ -302,10 +324,31 @@ FolderTree::FolderTree(QWidget *parent)
         m_model->fetchMore(index);
         restoreBranches(index);
     });
-    connect(m_view, &QTreeView::collapsed, this, [this](const QModelIndex &index) { m_model->setWatched(index, false); });
+    connect(m_view, &QTreeView::collapsed, this, [this](const QModelIndex &index) {
+        if (m_view->isPinned(index))
+            m_view->expand(index);
+        else
+            m_model->setWatched(index, false);
+    });
+    // A drive that comes back gets its pinned branches again.
+    connect(m_model, &QAbstractItemModel::rowsInserted, this, [this](const QModelIndex &parent, int first, int last) {
+        if (parent.isValid() || m_options.pinned.isEmpty())
+            return;
+        QStringList roots;
+        for (int row = first; row <= last; ++row)
+            roots << m_model->path(m_model->index(row, 0));
+        // Once the model is done with them.
+        QTimer::singleShot(0, this, [this, roots] {
+            for (const QString &root : roots)
+                if (!root.isEmpty())
+                    openPinned(root);
+        });
+    });
     connect(m_model, &FolderTreeModel::childrenRead, this, [this](const QModelIndex &index) {
         // Whether branches can be opened may have changed.
         m_view->relayout();
+        if (m_view->isPinned(index))
+            m_view->expand(index);
         restoreBranches(index);
         advance();
     });
@@ -316,6 +359,7 @@ FolderTree::FolderTree(QWidget *parent)
 void FolderTree::setOptions(const TreeOptions &options, const GlobalFilter &filter,
                             const QList<Favorite> &favorites) {
     const bool expandNow = options.autoExpand && !m_options.autoExpand;
+    const bool pins = options.pinned != m_options.pinned;
     m_options = options;
     m_header->setVisible(options.header);
     m_view->setTreeOptions(options);
@@ -337,6 +381,8 @@ void FolderTree::setOptions(const TreeOptions &options, const GlobalFilter &filt
         if (branch.startsWith(kGroupKey) && !now.contains(branch))
             m_toExpand.insert(branch);
     restoreBranches({});
+    if (pins)
+        openPinned();
     // The folder shown may just have been taken away, or may now be expanded
     // to.
     if (!m_target.isEmpty() && (expandNow || !m_current.isValid())) {
@@ -438,7 +484,10 @@ void FolderTree::arrived(const QModelIndex &index) {
                     continue;
                 branches << child;
                 // Favourites aren't a place that was left behind.
-                bool wanted = keep.contains(child) || m_model->path(child).isEmpty();
+                bool wanted = keep.contains(child) || m_model->path(child).isEmpty() || m_view->isPinned(child);
+                for (const QString &pin : m_options.pinned)
+                    wanted |= pin.section('\t', 0, 0) == m_model->path(m_model->rootOf(child)) &&
+                              isUnder(TreeOptions::pinPath(pin), m_model->path(child));
                 for (const QString &folder : open)
                     // Open in a tab, in the part of the tree it would show.
                     wanted |= folder != m_model->path(child) && isUnder(folder, m_model->path(child)) &&
@@ -508,6 +557,7 @@ void FolderTree::setExpanded(const QStringList &branches) {
     m_view->collapseAll();
     m_toExpand = QSet<QString>(branches.begin(), branches.end());
     restoreBranches({});
+    openPinned();
     // Back to where it was, which may be in a branch just collapsed.
     if (!m_target.isEmpty()) {
         m_arrived = false;
@@ -517,12 +567,42 @@ void FolderTree::setExpanded(const QStringList &branches) {
 }
 
 void FolderTree::restoreBranches(const QModelIndex &parent) {
-    if (m_toExpand.isEmpty())
+    if (m_toExpand.isEmpty() && m_options.pinned.isEmpty())
         return;
     for (int row = 0; row < m_model->rowCount(parent); ++row) {
         const QModelIndex child = m_model->index(row, 0, parent);
-        if (m_toExpand.remove(key(child)))
+        if ((!m_toExpand.isEmpty() && m_toExpand.remove(key(child))) || m_view->isPinned(child))
             m_view->expand(child); // reads it, and this comes round again
+    }
+}
+
+QString FolderTree::pinFor(const QString &path) const {
+    return m_model->path(m_model->rootFor(path)) + '\t' + path;
+}
+
+void FolderTree::openPinned(const QString &root) {
+    for (const QString &pin : m_options.pinned) {
+        const QString top = pin.section('\t', 0, 0);
+        if (top.isEmpty() || (!root.isEmpty() && top != root))
+            continue;
+        // The folders from the top-level item down, by their keys. Those of
+        // a drive that isn't there wait for it.
+        const QString path = TreeOptions::pinPath(pin);
+        for (QString at = path; isUnder(at, top); at = at.left(qMax(1, at.lastIndexOf('/')))) {
+            m_toExpand.insert(top + '\t' + at);
+            if (at == top)
+                break;
+        }
+    }
+    QList<QModelIndex> branches{QModelIndex()};
+    while (!branches.isEmpty()) {
+        const QModelIndex parent = branches.takeFirst();
+        restoreBranches(parent);
+        for (int row = 0; row < m_model->rowCount(parent); ++row) {
+            const QModelIndex child = m_model->index(row, 0, parent);
+            if (m_model->rowCount(child) > 0)
+                branches << child;
+        }
     }
 }
 
@@ -534,6 +614,7 @@ void FolderTree::showCurrent() {
 void FolderTree::collapseAll() {
     m_toExpand.clear();
     m_view->collapseAll();
+    openPinned();
 }
 
 void FolderTree::changeEvent(QEvent *event) {

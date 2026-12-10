@@ -2,6 +2,7 @@
 
 #include <QDialog>
 #include <QString>
+#include <QStringList>
 
 class QCheckBox;
 class QComboBox;
@@ -48,6 +49,13 @@ struct TreeOptions {
     // Each tab has its own expanded branches.
     bool rememberTabs = false;
 
+    // TREE-05: branches kept expanded, as the path of the top-level item
+    // they were pinned under, a tab, and their own.
+    QStringList pinned;
+    static QString pinPath(const QString &pin) { return pin.section('\t', 1); }
+    bool isPinned(const QString &path) const;
+    void unpin(const QString &path);
+
     bool operator==(const TreeOptions &o) const;
     static TreeOptions load(QSettings &settings);
     void save(QSettings &settings) const;
@@ -64,6 +72,8 @@ public:
 private:
     void validate();
 
+    // What it was opened with, for what it has no control for.
+    TreeOptions m_original;
     QComboBox *m_count, *m_side, *m_style;
     QCheckBox *m_secondOnRight;
     QSpinBox *m_indent, *m_extraHeight;

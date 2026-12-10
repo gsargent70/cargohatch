@@ -1333,4 +1333,13 @@ void MainWindow::followRename(const QString &oldPath, const QString &newPath) {
             if (path == oldPath || path.startsWith(oldPath + '/'))
                 tab->openPath(newPath + path.mid(oldPath.size()));
         }
+    // So do the tree's pinned branches (TREE-05).
+    TabOptions options = m_options;
+    for (QString &pin : options.tree.pinned) {
+        const QString path = TreeOptions::pinPath(pin);
+        if (path == oldPath || path.startsWith(oldPath + '/'))
+            pin = pin.section('\t', 0, 0) + '\t' + newPath + path.mid(oldPath.size());
+    }
+    if (options.tree.pinned != m_options.tree.pinned)
+        setTabOptions(options);
 }

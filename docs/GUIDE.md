@@ -788,6 +788,13 @@ says **Folders (locked)**. Folders still open from it. Unlocked, it goes to
 the folder you're in. Each window has its own lock, kept with the window and
 in layouts.
 
+**Keep Expanded**, on a folder's right-click menu in the tree, pins its
+branch open: nothing closes it, not **Collapse All**, not **Collapse other
+branches**, nor a click on its arrow, which turns solid. New windows open
+with it expanded, and the way to it. It holds in every window, follows the
+folder when CargoHatch renames it, and waits for a drive that's away.
+Choose it again to unpin the branch.
+
 Drag the edge between the tree and the files to make it wider or
 narrower; the window remembers that width. A narrow window squeezes the
 tree for a while, and it grows back when the window is wide again.
