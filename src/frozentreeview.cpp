@@ -101,9 +101,11 @@ void FrozenHeader::paintEvent(QPaintEvent *event) {
         return;
     const int column = logicalIndex(0);
     QPainter painter(viewport());
-    painter.setClipRect(QRect(0, 0, frozen, viewport()->height()));
-    painter.fillRect(QRect(0, 0, frozen, viewport()->height()), palette().brush(QPalette::Button));
-    paintSection(&painter, QRect(0, 0, sectionSize(column), viewport()->height()), column);
+    // Only as wide as the part that stays put: the style sets a clip of its
+    // own, so clipping a wider heading wouldn't hold.
+    const QRect strip(0, 0, frozen, viewport()->height());
+    painter.fillRect(strip, palette().brush(QPalette::Button));
+    paintSection(&painter, strip, column);
 }
 
 bool FrozenHeader::forward(QMouseEvent *event, const std::function<void(QMouseEvent *)> &handler) {
@@ -137,8 +139,10 @@ void FrozenHeader::mousePressEvent(QMouseEvent *event) {
 }
 
 void FrozenHeader::mouseMoveEvent(QMouseEvent *event) {
+    m_dragging = event->buttons() & Qt::LeftButton;
     if (!forward(event, [this](QMouseEvent *e) { QHeaderView::mouseMoveEvent(e); }))
         QHeaderView::mouseMoveEvent(event);
+    m_dragging = false;
 }
 
 void FrozenHeader::mouseReleaseEvent(QMouseEvent *event) {
