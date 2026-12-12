@@ -35,6 +35,7 @@ The next new one is IDEA-45.
 | IDEA-42 | Ask about sub-folders for Flat View items pasted or dragged too, and a setting to always keep or always drop them | Raised 2026-12-11 building VIEW-14: only Copy/Move to Other Side and Copy/Move To ask (COPY-12); pasting and dragging put everything in one folder |
 | IDEA-44 | Grouping: put groups with a single item together under one heading | Raised 2026-12-11 building VIEW-15, one of the source's grouping options, left out of wave 5 |
 | IDEA-43 | Grouping (VIEW-15) and folders that open in place (VIEW-13) in the icon, List, Thumbnails and Tiles modes too | Raised 2026-12-11: wave 5 does them in Details and Power only, the user's choice |
+| IDEA-46 | My Own Order reversed: keep items that aren't in the order (new files) at the bottom, instead of mirroring the whole list | Raised 2026-12-11 by the pre-release code review; Reverse mirrors on purpose for now (ownOrderIsDraggedIntoPlaceAndKept), the user may prefer this |
 
 ---
 
