@@ -168,12 +168,25 @@ void FileModel::changedOnDisk() {
 
 namespace {
 
-// A folder's modification time in nanoseconds, -1 if it can't be read.
-qint64 folderStamp(const QString &folder) {
-    struct stat st {};
-    if (::stat(QFile::encodeName(folder).constData(), &st) != 0)
+// A summary of a folder's names, -1 if it can't be read: shares give
+// folder dates in whole seconds and by the server's clock, so a date can
+// miss a change; the names don't. Without looking at each file, so cheap
+// over a network.
+qint64 folderSignature(const QString &folder) {
+    DIR *dir = opendir(QFile::encodeName(folder).constData());
+    if (!dir)
         return -1;
-    return qint64(st.st_mtim.tv_sec) * 1000000000 + st.st_mtim.tv_nsec;
+    quint64 sum = 0, mix = 0, count = 0;
+    while (const dirent *d = readdir(dir)) {
+        const QByteArrayView name(d->d_name);
+        // In any order: the server may list them differently each time.
+        const quint64 h = qHash(name, 0x9e3779b97f4a7c15ULL);
+        sum += h;
+        mix ^= h * 0xff51afd7ed558ccdULL;
+        ++count;
+    }
+    closedir(dir);
+    return qint64((sum ^ (mix << 1) ^ (count << 48)) & 0x7fffffffffffffffULL);
 }
 
 } // namespace
@@ -217,12 +230,14 @@ void FileModel::checkNetworkFolder() {
         return;
     m_checking = true;
     const int generation = m_generation;
-    QPointer<FileModel> self = this;
-    auto *watcher = new QFutureWatcher<qint64>(this);
+    auto *watcher = new QFutureWatcher<QPair<qint64, qint64>>(this);
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation] {
         watcher->deleteLater();
         m_checking = false;
-        const qint64 stamp = watcher->result();
+        const auto [stamp, took] = watcher->result();
+        // A huge folder on a slow share is looked at less often, so the
+        // checks never keep the share busy.
+        m_networkTimer.setInterval(int(qMax<qint64>(s_networkCheckMs, took * 20)));
         if (generation != m_generation || m_loading || stamp < 0 || stamp == m_folderStamp)
             return;
         // A read already waiting isn't put off again.
@@ -230,7 +245,11 @@ void FileModel::checkNetworkFolder() {
             changedOnDisk();
     });
     // A slow share mustn't hold up the window.
-    watcher->setFuture(QtConcurrent::run([folder = m_folder] { return folderStamp(folder); }));
+    watcher->setFuture(QtConcurrent::run([folder = m_folder] {
+        QElapsedTimer clock;
+        clock.start();
+        return qMakePair(folderSignature(folder), clock.elapsed());
+    }));
 }
 
 void FileModel::noteTouched(const QStringList &paths) {
@@ -638,8 +657,8 @@ void FileModel::startRead(bool merge) {
     }
     using Result = QPair<QList<FileEntry>, QString>;
     auto *watcher = new QFutureWatcher<Result>(this);
-    // The folder's date before reading it, for the network checks: a change
-    // during the read gives a newer date and so another read.
+    // The folder's names before reading it, for the network checks: a change
+    // during the read is seen by the next check and read again.
     auto stamp = std::make_shared<qint64>(-1);
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation, merge, stamp] {
         watcher->deleteLater();
@@ -665,7 +684,7 @@ void FileModel::startRead(bool merge) {
     const bool stamped = !m_inArchive && isOnNetwork();
     watcher->setFuture(QtConcurrent::run([folder = m_folder, open, stamp, stamped] {
         if (stamped)
-            *stamp = folderStamp(folder);
+            *stamp = folderSignature(folder);
         QString error;
         QList<FileEntry> entries = readFolder(folder, &error);
         if (!error.isEmpty())

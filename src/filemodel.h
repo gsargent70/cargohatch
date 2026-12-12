@@ -380,10 +380,11 @@ private:
     QSet<QString> m_sizing;
     std::shared_ptr<std::atomic<bool>> m_sizeCancel = std::make_shared<std::atomic<bool>>(false);
     QTimer m_refreshTimer;
-    // NAV: a network share sends no change events, so its folder's date is
-    // looked at every few seconds while it's shown; a new date reads it again.
+    // NET-16: a network share sends no change events, so its folder's names
+    // are looked at every few seconds while it's shown; a change reads it again.
     QTimer m_networkTimer;
-    // The folder's date (ns) when last read, -1 before; and a look under way.
+    // A summary of the folder's names when last read, -1 before; and a look
+    // under way.
     qint64 m_folderStamp = -1;
     bool m_checking = false;
     static int s_networkCheckMs;

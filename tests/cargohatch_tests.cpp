@@ -11237,7 +11237,7 @@ private slots:
 
     void networkFolderIsCheckedForChanges()
     {
-        // Another program's copy onto a share: the folder's date moves on,
+        // Another program's copy onto a share: the folder's names change,
         // and the list notices within a check.
         QTemporaryDir dir;
         write(dir.path() + "/a.txt", "a");
@@ -11246,13 +11246,20 @@ private slots:
         FileModel model;
         model.setFolder(dir.path());
         model.pretendNetwork(true);
-        model.refresh(); // takes the folder's date as a network read does
+        model.refresh(); // takes the folder's names as a network read does
         QTRY_VERIFY(!model.isLoading());
         QSignalSpy settled(&model, &FileModel::settled);
         QTest::qWait(400);
         QCOMPARE(settled.count(), 0); // nothing changed, nothing read
         write(dir.path() + "/b.txt", "b");
         QTRY_VERIFY(model.rowOf("b.txt") >= 0);
+        // Deleted and renamed too, even within the same second (shares give
+        // folder dates in whole seconds).
+        QFile::remove(dir.path() + "/b.txt");
+        QFile::rename(dir.path() + "/a.txt", dir.path() + "/a2.txt");
+        QTRY_VERIFY(model.rowOf("b.txt") < 0);
+        QTRY_VERIFY(model.rowOf("a2.txt") >= 0);
+        QCOMPARE(model.rowOf("a.txt"), -1);
         // Out of sight it waits, then catches up when shown.
         model.setPaused(true);
         QTest::qWait(150);
@@ -11268,6 +11275,32 @@ private slots:
         QCOMPARE(model.rowOf("d.txt"), -1);
         FileModel::setDeafForTests(false);
         FileModel::setNetworkCheckInterval(3000);
+    }
+
+    void realShareKeepsUp()
+    {
+        // NET-16 on a real share, when one is given: CARGOHATCH_TEST_SHARE is
+        // the share as mounted (gvfs path) and CARGOHATCH_TEST_SHARE_BACK is
+        // the folder behind it on the server, where "another computer" writes.
+        const QString share = qEnvironmentVariable("CARGOHATCH_TEST_SHARE");
+        const QString back = qEnvironmentVariable("CARGOHATCH_TEST_SHARE_BACK");
+        if (share.isEmpty() || back.isEmpty())
+            QSKIP("No share given");
+        for (const QString &name : QDir(back).entryList(QDir::Files))
+            QFile::remove(back + '/' + name);
+        FileModel model;
+        model.setFolder(share);
+        QTRY_VERIFY(!model.isLoading());
+        QVERIFY(FolderSize::isNetwork(share));
+        // Written on the server: no change events come through the share.
+        write(back + "/server.txt", "s");
+        QTRY_VERIFY_WITH_TIMEOUT(model.rowOf("server.txt") >= 0, 10000);
+        // Written through the share, as a copy here does.
+        write(share + "/copied.txt", "c");
+        FileModel::noteChanged({share + "/copied.txt"});
+        QTRY_VERIFY_WITH_TIMEOUT(model.rowOf("copied.txt") >= 0, 3000);
+        QFile::remove(back + "/server.txt");
+        QTRY_VERIFY_WITH_TIMEOUT(model.rowOf("server.txt") < 0, 10000);
     }
 
     void listAddsUpFoldersAutomatically()

@@ -275,6 +275,14 @@ CargoHatch 1.0.0, newest first.
       folder window said "Folder the new side opens in:" with OK; its
       button now says Choose.
 
+### NET-16: lists on network shares keep up (1.5.0)
+
+- [ ] On your NAS share: copy a file onto it with CargoHatch (F5 from the
+      other side); it shows at once. Then add or delete a file there from
+      another computer or program; within a few seconds the list changes.
+      Why by hand: tested on a Samba share on this PC (realShareKeepsUp),
+      not on a NAS, whose server and clock may behave differently.
+
 ### NET-14: network shares (v0.9.0)
 
 - [x] File → Connect to Server… with a real Windows or Samba share (a NAS):
