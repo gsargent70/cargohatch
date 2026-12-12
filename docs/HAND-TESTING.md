@@ -51,6 +51,14 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       and the itch app installs and starts the AppImage. Why by hand:
       your itch account and the itch app.
 
+### Wave 5, new ways to list
+
+- [ ] SORT-05: in a folder of your own, choose View → Sort By → My Own
+      Order and drag a file with the mouse onto the top edge of another:
+      a line shows where it goes, and it lands there. Drag one onto the
+      middle of a folder's name: it moves into the folder. Why by hand:
+      a real drag with the mouse, which the tests can only make up.
+
 ### Every release
 
 - [x] Install the release package (`sudo pacman -U` the file attached to the
