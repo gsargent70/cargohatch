@@ -118,6 +118,18 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     m_breadcrumb->setObjectName(QStringLiteral("location"));
     m_details->setModel(m_proxy);
     m_detailsDelegate->setDetailed([this](const QModelIndex &index) { return m_proxy->share(index); });
+    m_detailsDelegate->setTree([this](const QModelIndex &index) {
+        RenameDelegate::Tree tree;
+        if (!foldersOpenInPlace() || index.model() != m_proxy)
+            return tree;
+        const FileEntry &e = m_model->entry(m_proxy->mapToSource(index).row());
+        if (e.isGroup)
+            return tree;
+        tree.depth = int(e.name.count('/'));
+        tree.folder = e.isDir && !e.isParent;
+        tree.open = tree.folder && m_model->isExpanded(e.name);
+        return tree;
+    });
     m_detailsDelegate->setGroups([this](const QModelIndex &index) {
         const QString id = index.data(FileModel::GroupRole).toString();
         return std::pair<bool, int>(m_proxy->isCollapsed(id), m_proxy->groupCount(id));
@@ -1146,6 +1158,34 @@ bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
     // cancels typing in the path field.
     if ((watched == m_details || watched == m_icons) && event->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent *>(event);
+        // VIEW-13: Right opens a folder in place, Left closes it or goes to
+        // the folder an item is in; Alt+Right opens every level.
+        if (foldersOpenInPlace() && fileView() == m_details &&
+            (key->modifiers() & ~(Qt::KeypadModifier | Qt::AltModifier)) == Qt::NoModifier) {
+            const QModelIndex current = m_details->currentIndex();
+            const bool left = key->key() == (isRightToLeft() ? Qt::Key_Right : Qt::Key_Left);
+            const bool right = key->key() == (isRightToLeft() ? Qt::Key_Left : Qt::Key_Right);
+            if (current.isValid() && (left || right) && groupIdAt(current).isEmpty()) {
+                const FileEntry &e = m_model->entry(m_proxy->mapToSource(current).row());
+                const bool folder = e.isDir && !e.isParent;
+                if (right && folder && (!m_model->isExpanded(e.name) || key->modifiers() & Qt::AltModifier)) {
+                    openInPlace(e.name, key->modifiers() & Qt::AltModifier);
+                    return true;
+                }
+                if (left && folder && m_model->isExpanded(e.name)) {
+                    closeInPlace(e.name);
+                    return true;
+                }
+                if (left && e.name.contains('/')) {
+                    const int parent = m_model->rowOf(e.name.section('/', 0, -2));
+                    const QModelIndex up = m_proxy->mapFromSource(m_model->index(parent, current.column()));
+                    if (up.isValid()) {
+                        m_details->setCurrentIndex(up);
+                        return true;
+                    }
+                }
+            }
+        }
         // VIEW-15: on a group's heading, Left folds it, Right opens it, and
         // Space does either.
         const QString group = groupIdAt(fileView()->currentIndex());
@@ -1200,7 +1240,12 @@ bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
     // selects nothing.
     if ((event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick) &&
         watched == m_details->viewport() && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
-        const QModelIndex index = m_details->indexAt(static_cast<QMouseEvent *>(event)->position().toPoint());
+        const auto *mouse = static_cast<QMouseEvent *>(event);
+        // VIEW-13: a folder's arrow.
+        if (toggleArrowAt(mouse->position().toPoint(), event->type() == QEvent::MouseButtonPress ? mouse->modifiers()
+                                                                                                  : Qt::KeyboardModifiers(-1)))
+            return true;
+        const QModelIndex index = m_details->indexAt(mouse->position().toPoint());
         if (!groupIdAt(index).isEmpty()) {
             if (event->type() == QEvent::MouseButtonPress)
                 toggleGroupAt(index);

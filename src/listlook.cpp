@@ -171,7 +171,7 @@ bool ListLook::operator==(const ListLook &o) const {
            textThumbs == o.textThumbs && waveforms == o.waveforms && columns == o.columns && graphs == o.graphs &&
            friendlyDates == o.friendlyDates && seconds == o.seconds && rowLines == o.rowLines &&
            columnLines == o.columnLines && shadeRows == o.shadeRows && lineStrength == o.lineStrength &&
-           fullRow == o.fullRow && tickBoxes == o.tickBoxes && hideExtensions == o.hideExtensions &&
+           fullRow == o.fullRow && tickBoxes == o.tickBoxes && folderArrows == o.folderArrows && hideExtensions == o.hideExtensions &&
            hiddenExtensions == o.hiddenExtensions && tameCapitals == o.tameCapitals && stripMarks == o.stripMarks &&
            tileFields == o.tileFields && tipFields == o.tipFields;
 }
@@ -220,6 +220,7 @@ ListLook ListLook::load(QSettings &settings) {
     l.lineStrength = qBound(5, settings.value("list/lineStrength", l.lineStrength).toInt(), 100);
     l.fullRow = settings.value("list/fullRow", l.fullRow).toBool();
     l.tickBoxes = settings.value("list/tickBoxes", l.tickBoxes).toBool();
+    l.folderArrows = settings.value("list/folderArrows", l.folderArrows).toBool();
     l.hideExtensions = choice(settings, "names/hideExtensions", kHide, l.hideExtensions);
     l.hiddenExtensions = settings.value("names/hiddenExtensions").toString();
     l.tameCapitals = settings.value("names/tameCapitals", l.tameCapitals).toBool();
@@ -274,6 +275,7 @@ void ListLook::save(QSettings &settings) const {
     settings.setValue("list/lineStrength", lineStrength);
     settings.setValue("list/fullRow", fullRow);
     settings.setValue("list/tickBoxes", tickBoxes);
+    settings.setValue("list/folderArrows", folderArrows);
     settings.setValue("names/hideExtensions", QString::fromLatin1(kHide[int(hideExtensions)]));
     settings.setValue("names/hiddenExtensions", hiddenExtensions);
     settings.setValue("names/tameCapitals", tameCapitals);

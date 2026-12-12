@@ -103,9 +103,39 @@ bool RenameDelegate::hasTick(const QModelIndex &index) {
     return ListLook::current().tickBoxes && index.column() == int(Column::Name) && index.flags() & Qt::ItemIsSelectable;
 }
 
-QRect RenameDelegate::tickRect(const QStyleOptionViewItem &option, const QModelIndex &index) const {
+int RenameDelegate::indent(const QStyleOptionViewItem &option, const QModelIndex &index, Tree *tree) const {
+    if (!m_tree || index.column() != int(Column::Name))
+        return 0;
+    const Tree t = m_tree(index);
+    if (tree)
+        *tree = t;
+    if (t.depth < 0)
+        return 0;
+    const int step = qMax(12, option.fontMetrics.height());
+    return (t.depth + 1) * step;
+}
+
+QRect RenameDelegate::indented(const QRect &rect, int by, Qt::LayoutDirection direction) {
+    return direction == Qt::RightToLeft ? rect.adjusted(0, 0, -by, 0) : rect.adjusted(by, 0, 0, 0);
+}
+
+QRect RenameDelegate::arrowRect(const QStyleOptionViewItem &option, const QModelIndex &index) const {
+    Tree tree;
+    const int by = indent(option, index, &tree);
+    if (by == 0 || !tree.folder)
+        return {};
+    const int step = qMax(12, option.fontMetrics.height());
+    const QRect r = option.rect;
+    const int start = by - step;
+    return option.direction == Qt::RightToLeft ? QRect(r.right() - start - step + 1, r.top(), step, r.height())
+                                               : QRect(r.left() + start, r.top(), step, r.height());
+}
+
+QRect RenameDelegate::tickRect(const QStyleOptionViewItem &given, const QModelIndex &index) const {
     if (!hasTick(index))
         return {};
+    QStyleOptionViewItem option = given;
+    option.rect = indented(option.rect, indent(option, index), option.direction);
     QStyleOptionViewItem opt = option;
     initStyleOption(&opt, index);
     const QStyle *style = opt.widget ? opt.widget->style() : QApplication::style();
@@ -114,6 +144,7 @@ QRect RenameDelegate::tickRect(const QStyleOptionViewItem &option, const QModelI
 
 QSize RenameDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const {
     QSize size = QStyledItemDelegate::sizeHint(option, index);
+    size.rwidth() += indent(option, index);
     if (m_maximumWidth > 0)
         size.setWidth(qMin(size.width(), m_maximumWidth));
     return size;
@@ -193,9 +224,40 @@ void RenameDelegate::paint(QPainter *painter, const QStyleOptionViewItem &given,
             painter->fillRect(bar, color);
         }
     }
+    // VIEW-13: the arrow on a folder, and the name moved over by its depth.
+    Tree tree;
+    if (const int by = indent(option, index, &tree); by > 0) {
+        // A whole row's highlight reaches under the indent too.
+        if (look.fullRow && option.state & (QStyle::State_Selected | QStyle::State_MouseOver)) {
+            QStyleOptionViewItem gap = option;
+            initStyleOption(&gap, index);
+            gap.text.clear();
+            gap.icon = QIcon();
+            gap.features &= ~(QStyleOptionViewItem::HasCheckIndicator | QStyleOptionViewItem::HasDecoration);
+            gap.rect = option.direction == Qt::RightToLeft ? QRect(option.rect.right() - by + 1, option.rect.top(), by + 4, option.rect.height())
+                                                           : QRect(option.rect.left(), option.rect.top(), by + 4, option.rect.height());
+            QStyle *style = option.widget ? option.widget->style() : QApplication::style();
+            style->drawPrimitive(QStyle::PE_PanelItemViewItem, &gap, painter, option.widget);
+        }
+        if (tree.folder) {
+            QStyleOption arrow;
+            arrow.initFrom(option.widget);
+            arrow.palette = option.palette;
+            const QRect place = arrowRect(option, index);
+            const int size = qBound(6, place.height() - 10, 10);
+            arrow.rect = QRect(place.center().x() - size / 2, place.center().y() - size / 2, size, size);
+            const bool rtl = option.direction == Qt::RightToLeft;
+            QStyle *style = option.widget ? option.widget->style() : QApplication::style();
+            style->drawPrimitive(tree.open ? QStyle::PE_IndicatorArrowDown
+                                 : rtl     ? QStyle::PE_IndicatorArrowLeft
+                                           : QStyle::PE_IndicatorArrowRight,
+                                 &arrow, painter, option.widget);
+        }
+        option.rect = indented(option.rect, by, option.direction);
+    }
     // VIEW-07: without full rows only the name itself is marked.
     if (m_detailed && !look.fullRow && index.column() == int(Column::Name)) {
-        const int width = qMin(option.rect.width(), sizeHint(option, index).width());
+        const int width = qMin(option.rect.width(), sizeHint(option, index).width() - indent(option, index));
         if (option.direction == Qt::RightToLeft)
             option.rect.setLeft(option.rect.right() - width + 1);
         else
@@ -342,7 +404,9 @@ void RenameDelegate::setModelData(QWidget *widget, QAbstractItemModel *, const Q
 
 void RenameDelegate::updateEditorGeometry(QWidget *editor, const QStyleOptionViewItem &option,
                                           const QModelIndex &index) const {
-    QStyledItemDelegate::updateEditorGeometry(editor, option, index);
+    QStyleOptionViewItem moved = option;
+    moved.rect = indented(option.rect, indent(option, index), option.direction);
+    QStyledItemDelegate::updateEditorGeometry(editor, moved, index);
     // Long names need more room than a narrow column or icon label gives.
     QRect r = editor->geometry();
     const int wanted = editor->fontMetrics().horizontalAdvance(index.data(Qt::EditRole).toString()) + 24;

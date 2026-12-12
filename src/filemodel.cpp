@@ -422,7 +422,7 @@ void FileModel::watchFolders(const QStringList &folders) {
         m_watcher.removePaths(m_watchedFolders);
     m_watchedFolders.clear();
     // Each takes one of the system's watches, which are shared with every
-    // other program: enough for a project, not for a whole disk, which F5
+    // other program: enough for a project, not for a whole disk, which Ctrl+R
     // reads again.
     const QString base = m_folder.endsWith('/') ? m_folder : m_folder + '/';
     for (const QString &folder : folders.mid(0, 500))
@@ -438,6 +438,7 @@ void FileModel::setFolder(const QString &path) {
     if (!m_watchedFolders.isEmpty())
         m_watcher.removePaths(m_watchedFolders);
     m_watchedFolders.clear();
+    m_expanded.clear();
     m_flatStopped = false;
     m_unreadFolders = 0;
     ++*m_readWanted;
@@ -565,11 +566,149 @@ void FileModel::startRead(bool merge) {
         else
             emit settled();
     });
-    watcher->setFuture(QtConcurrent::run([folder = m_folder] {
+    // VIEW-13: and every folder open in place, parents first.
+    QStringList open(m_expanded.cbegin(), m_expanded.cend());
+    std::sort(open.begin(), open.end());
+    watcher->setFuture(QtConcurrent::run([folder = m_folder, open] {
         QString error;
         QList<FileEntry> entries = readFolder(folder, &error);
+        if (!error.isEmpty())
+            return Result(entries, error);
+        QSet<QString> folders;
+        for (const FileEntry &e : std::as_const(entries))
+            if (e.isDir && !e.isLink)
+                folders.insert(e.name);
+        const QString base = folder.endsWith('/') ? folder : folder + '/';
+        for (const QString &name : open) {
+            // Not under a folder that has gone.
+            if (!folders.contains(name))
+                continue;
+            for (FileEntry e : readFolder(base + name)) {
+                e.name = name + '/' + e.name;
+                if (e.isDir && !e.isLink)
+                    folders.insert(e.name);
+                entries << e;
+            }
+        }
         return Result(entries, error);
     }));
+}
+
+void FileModel::expand(const QString &name, bool allLevels) {
+    const int row = rowOf(name);
+    if (row < 0 || !m_entries.at(row).isDir || m_entries.at(row).isParent || isFlat() || m_inArchive)
+        return;
+    if (m_expanded.contains(name) && !allLevels)
+        return;
+    m_expanded.insert(name);
+    emit dataChanged(index(row, 0), index(row, 0));
+    struct Result {
+        QList<FileEntry> entries;
+        QStringList folders;
+    };
+    const int generation = m_generation;
+    auto *watcher = new QFutureWatcher<Result>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation, name] {
+        watcher->deleteLater();
+        // Another folder, or closed again in the meantime.
+        if (generation != m_generation || !m_expanded.contains(name))
+            return;
+        const Result result = watcher->result();
+        for (const QString &folder : result.folders)
+            m_expanded.insert(folder);
+        addUnder(result.entries);
+        watchExpanded();
+        // Each folder that opened shows it.
+        for (const QString &folder : result.folders) {
+            const int at = rowOf(folder);
+            if (at >= 0)
+                emit dataChanged(index(at, 0), index(at, 0));
+        }
+        emit settled();
+    });
+    const QString path = (m_folder.endsWith('/') ? m_folder : m_folder + '/') + name;
+    watcher->setFuture(QtConcurrent::run([path, name, allLevels, hidden = m_flatHidden] {
+        Result result;
+        if (allLevels) {
+            TreeRead how;
+            how.hidden = hidden;
+            how.limit = s_flatLimit;
+            for (FileEntry e : readTree(path, how)) {
+                e.name = name + '/' + e.name;
+                result.entries << e;
+            }
+            for (const QString &folder : std::as_const(how.folders))
+                result.folders << name + '/' + folder;
+        } else {
+            for (FileEntry e : readFolder(path)) {
+                e.name = name + '/' + e.name;
+                result.entries << e;
+            }
+        }
+        return result;
+    }));
+}
+
+void FileModel::addUnder(const QList<FileEntry> &entries) {
+    QList<FileEntry> added;
+    for (const FileEntry &e : entries)
+        if (!m_rows.contains(e.name))
+            added << e;
+    if (added.isEmpty())
+        return;
+    const int first = int(m_entries.size());
+    beginInsertRows({}, first, first + int(added.size()) - 1);
+    m_entries << added;
+    for (int i = first; i < m_entries.size(); ++i)
+        m_rows.insert(m_entries.at(i).name, i);
+    endInsertRows();
+}
+
+void FileModel::collapse(const QString &name) {
+    if (!m_expanded.contains(name))
+        return;
+    const QString below = name + '/';
+    m_expanded.removeIf([&below, &name](const QString &open) { return open == name || open.startsWith(below); });
+    // What's inside goes, a run of neighbours at a time.
+    for (int row = int(m_entries.size()) - 1; row >= 0;) {
+        if (!m_entries.at(row).name.startsWith(below)) {
+            --row;
+            continue;
+        }
+        int first = row;
+        while (first > 0 && m_entries.at(first - 1).name.startsWith(below))
+            --first;
+        beginRemoveRows({}, first, row);
+        for (int r = first; r <= row; ++r)
+            forget(m_entries.at(r).name);
+        m_entries.remove(first, row - first + 1);
+        m_rows.clear();
+        for (int i = 0; i < m_entries.size(); ++i)
+            m_rows.insert(m_entries.at(i).name, i);
+        endRemoveRows();
+        row = first - 1;
+    }
+    watchExpanded();
+    const int at = rowOf(name);
+    if (at >= 0)
+        emit dataChanged(index(at, 0), index(at, 0));
+}
+
+void FileModel::collapseAll() {
+    QStringList top;
+    for (const QString &name : std::as_const(m_expanded))
+        if (!name.contains('/'))
+            top << name;
+    for (const QString &name : std::as_const(top))
+        collapse(name);
+}
+
+void FileModel::watchExpanded() {
+    if (isFlat())
+        return;
+    QStringList open(m_expanded.cbegin(), m_expanded.cend());
+    std::sort(open.begin(), open.end());
+    watchFolders(open);
 }
 
 void FileModel::append(const QList<FileEntry> &entries) {
@@ -676,6 +815,17 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
     m_rows.clear();
     for (int i = 0; i < m_entries.size(); ++i)
         m_rows.insert(m_entries.at(i).name, i);
+
+    // VIEW-13: folders open in place that have gone are closed.
+    if (!m_expanded.isEmpty()) {
+        const qsizetype before = m_expanded.size();
+        m_expanded.removeIf([this](const QString &name) {
+            const int row = m_rows.value(name, -1);
+            return row < 0 || !m_entries.at(row).isDir;
+        });
+        if (m_expanded.size() != before)
+            watchExpanded();
+    }
 
     // Folders whose contents changed are added up again.
     if (!changed.isEmpty())

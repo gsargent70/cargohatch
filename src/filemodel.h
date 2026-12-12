@@ -247,6 +247,17 @@ public:
                                      const std::function<void(const QList<FileEntry> &)> &batch = {},
                                      const std::atomic<int> *wanted = nullptr, int generation = 0);
 
+    // VIEW-13: a folder's items listed under it, named by their path from
+    // the folder shown, as in Flat View; with `allLevels`, the folders inside
+    // too, as far down as they go (up to flatLimit() items). Read in the
+    // background; folders open stay open as the list is read again.
+    void expand(const QString &name, bool allLevels = false);
+    void collapse(const QString &name);
+    void collapseAll();
+    bool isExpanded(const QString &name) const { return m_expanded.contains(name); }
+    bool hasExpanded() const { return !m_expanded.isEmpty(); }
+    bool isInArchive() const { return m_inArchive; }
+
     // Reads `path` without touching the model; it runs on a worker thread.
     // A path inside an archive lists that folder of it (ARC-01); `error`, if
     // given, says why an archive couldn't be read.
@@ -334,8 +345,14 @@ private:
     bool m_flatHidden = false;
     bool m_flatStopped = false;
     int m_unreadFolders = 0;
-    // Sub-folders watched in Flat View, as well as the folder.
+    // Sub-folders watched in Flat View, or open in place (VIEW-13), as well
+    // as the folder.
     QStringList m_watchedFolders;
+    QSet<QString> m_expanded;
+    // Folders open in place, watched for changes too.
+    void watchExpanded();
+    // Adds items read under folders opened in place.
+    void addUnder(const QList<FileEntry> &entries);
     // The read under way, so a new folder stops it.
     std::shared_ptr<std::atomic<int>> m_readWanted = std::make_shared<std::atomic<int>>(0);
     // Inside a compressed tar, each picture would mean reading the archive

@@ -17355,6 +17355,111 @@ private slots:
         QTRY_COMPARE(shownRows(tab), (QStringList{"sub", "a.txt"}));
     }
 
+    // --- Folders that open in place (VIEW-13) -------------------------------
+
+    void foldersOpenInPlace()
+    {
+        ListLook look = ListLook::current();
+        const ListLook keep = look;
+        const auto restore = qScopeGuard([keep] { ListLook::setCurrent(keep); });
+        look.folderArrows = true;
+        ListLook::setCurrent(look);
+
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/a");
+        QDir().mkpath(dir.path() + "/b/deep");
+        write(dir.path() + "/a/a1.txt", "1");
+        write(dir.path() + "/b/deep/x.txt", "x");
+        write(dir.path() + "/z.txt", "z");
+        FolderTab tab(dir.path());
+        tab.resize(700, 400);
+        QTRY_COMPARE(tab.itemCount(), 3);
+        QVERIFY(tab.foldersOpenInPlace());
+
+        // What's inside comes right under the folder.
+        tab.openInPlace("a");
+        QTRY_COMPARE(shownRows(tab), (QStringList{"a", "a/a1.txt", "b", "z.txt"}));
+        tab.sortBy(Column::Name, true);
+        QCOMPARE(shownRows(tab), (QStringList{"b", "a", "a/a1.txt", "z.txt"}));
+        tab.sortBy(Column::Name, false);
+        // Every level at once.
+        tab.openInPlace("b", true);
+        QTRY_COMPARE(shownRows(tab), (QStringList{"a", "a/a1.txt", "b", "b/deep", "b/deep/x.txt", "z.txt"}));
+        tab.closeInPlace("b");
+        QCOMPARE(shownRows(tab), (QStringList{"a", "a/a1.txt", "b", "z.txt"}));
+
+        // Open folders stay open, and show what changes in them.
+        write(dir.path() + "/a/a2.txt", "2");
+        QTRY_COMPARE(shownRows(tab), (QStringList{"a", "a/a1.txt", "a/a2.txt", "b", "z.txt"}));
+        tab.model()->refresh();
+        QTRY_VERIFY(!tab.model()->isLoading());
+        QCOMPARE(shownRows(tab), (QStringList{"a", "a/a1.txt", "a/a2.txt", "b", "z.txt"}));
+        // Selecting and copying name the item inside.
+        const QString inner = QDir(dir.path()).filePath("a/a2.txt");
+        tab.selectNames({"a/a2.txt"});
+        QCOMPARE(tab.selectedPaths(), QStringList{inner});
+
+        // The arrow opens it with a click, and the keys close it.
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        const auto row = [&](const QString &name) { return tab.proxy()->index(int(shownRows(tab).indexOf(name)), 0); };
+        const QRect rect = tab.detailsView()->visualRect(row("b"));
+        const int step = qMax(12, tab.detailsView()->fontMetrics().height());
+        QTest::mouseClick(tab.detailsView()->viewport(), Qt::LeftButton, {}, QPoint(rect.left() + step / 2, rect.center().y()));
+        QTRY_VERIFY(shownRows(tab).contains("b/deep"));
+        tab.detailsView()->setFocus();
+        tab.detailsView()->setCurrentIndex(row("b/deep"));
+        QTest::keyClick(tab.detailsView(), Qt::Key_Left);
+        QCOMPARE(tab.detailsView()->currentIndex().row(), row("b").row());
+        QTest::keyClick(tab.detailsView(), Qt::Key_Left);
+        QVERIFY(!shownRows(tab).contains("b/deep"));
+        QTest::keyClick(tab.detailsView(), Qt::Key_Right);
+        QTRY_VERIFY(shownRows(tab).contains("b/deep"));
+        tab.closeInPlace("b");
+
+        // A clicked name, not its arrow, selects as usual.
+        QTest::mouseClick(tab.detailsView()->viewport(), Qt::LeftButton, {}, QPoint(rect.left() + step * 3, rect.center().y()));
+        QCOMPARE(tab.selectedPaths(), QStringList{QDir(dir.path()).filePath("b")});
+
+        // Grouped, what's inside stays with its folder.
+        tab.setGrouping(true, Column::Extension);
+        QTRY_VERIFY(shownRows(tab).contains("[txt]"));
+        const QStringList grouped = shownRows(tab);
+        QCOMPARE(grouped.at(grouped.indexOf("a") + 1), QString("a/a1.txt"));
+        tab.setGrouping(false);
+
+        // Other modes and Flat View close them all.
+        tab.setViewMode(ViewFormat::Mode::List);
+        QTRY_COMPARE(tab.model()->itemCount(), 3);
+        QVERIFY(!tab.foldersOpenInPlace());
+        tab.setViewMode(ViewFormat::Mode::Details);
+        tab.openInPlace("a");
+        QTRY_COMPARE(tab.model()->itemCount(), 5);
+        tab.setFlat(ViewFormat::Flat::FilesOnly);
+        QTRY_COMPARE(shownRows(tab), (QStringList{"a/a1.txt", "a/a2.txt", "b/deep/x.txt", "z.txt"}));
+        tab.openInPlace("a");
+        QCOMPARE(tab.model()->hasExpanded(), false);
+        tab.setFlat(ViewFormat::Flat::Off);
+        QTRY_COMPARE(shownRows(tab), (QStringList{"a", "b", "z.txt"}));
+
+        // Off, there are no arrows.
+        look.folderArrows = false;
+        ListLook::setCurrent(look);
+        tab.applyLook();
+        QVERIFY(!tab.foldersOpenInPlace());
+    }
+
+    void foldersOpenInPlaceSaveTheSetting()
+    {
+        QTemporaryDir dir;
+        QSettings settings(dir.path() + "/s.ini", QSettings::IniFormat);
+        ListLook look;
+        QVERIFY(!look.folderArrows);
+        look.folderArrows = true;
+        look.save(settings);
+        QVERIFY(ListLook::load(settings).folderArrows);
+    }
+
     // --- Drag and drop (IDEA-18) ----------------------------------------
 
     void dropsChooseWhatToDo()

@@ -212,6 +212,9 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     lookFlag(tr("Boxes to tick beside names"), &ListLook::tickBoxes,
              tr("Ticking one adds the item to the selection, without holding Ctrl"));
     d->addKeywords(QT_TR_NOOP("checkbox tick select"));
+    lookFlag(tr("Arrows to open folders in place"), &ListLook::folderArrows,
+             tr("In Details and Power, a folder's arrow lists what's in it under it; Alt+click opens every level"));
+    d->addKeywords(QT_TR_NOOP("expand expandable tree inline"));
     d->addGroup(tr("Names"));
     lookPick(tr("Hide extensions:"), &ListLook::hideExtensions,
              {{tr("Never"), int(ListLook::HideExtensions::Never)},

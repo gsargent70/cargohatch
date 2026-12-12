@@ -94,6 +94,9 @@ struct ListLook {
     // VIEW-07.
     bool fullRow = true;
     bool tickBoxes = false;
+    // VIEW-13: arrows on folders in Details and Power that open them in
+    // place, under them.
+    bool folderArrows = false;
 
     HideExtensions hideExtensions = HideExtensions::Never;
     // Without dots, separated by ; , or spaces.

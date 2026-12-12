@@ -108,6 +108,13 @@ public:
     void collapseAllGroups(bool collapse);
     // On a group's heading, folds the group or opens it; false elsewhere.
     bool toggleGroupAt(const QModelIndex &index);
+    // VIEW-13: whether folders have arrows that open them in place: the
+    // option is on, in Details or Power, not in Flat View or an archive.
+    bool foldersOpenInPlace() const;
+    // Opens the folder `name` (as itemName gives it) in place, with every
+    // level under it for `allLevels`; or closes it.
+    void openInPlace(const QString &name, bool allLevels = false);
+    void closeInPlace(const QString &name);
     // VIEW-14: what's in every sub-folder too, or not.
     void setFlat(ViewFormat::Flat flat);
     ViewFormat::Flat flat() const { return m_format.flat; }
@@ -506,6 +513,10 @@ private:
     bool m_autoLocation = false;
     void applyFlat();
     void applyGrouping();
+    // Closes every folder open in place when they can't be any more.
+    void applyTree();
+    // On a folder's arrow in Details: opens or closes it (Alt: every level).
+    bool toggleArrowAt(const QPoint &point, Qt::KeyboardModifiers modifiers);
     // The group a heading row stands for; empty for an item.
     QString groupIdAt(const QModelIndex &index) const;
     Breadcrumb *m_breadcrumb;

@@ -46,6 +46,17 @@ public:
     // VIEW-15: whether a group is folded away, and how many items it has,
     // for its heading.
     void setGroups(std::function<std::pair<bool, int>(const QModelIndex &)> groups) { m_groups = std::move(groups); }
+    // VIEW-13: how deep an item is in folders open in place, and whether it
+    // is a folder that can open and is open; depth -1 for no arrows.
+    struct Tree {
+        int depth = -1;
+        bool folder = false;
+        bool open = false;
+    };
+    void setTree(std::function<Tree(const QModelIndex &)> tree) { m_tree = std::move(tree); }
+    // Where a folder's arrow is, on its Name cell drawn with `option`; empty
+    // for anything else.
+    QRect arrowRect(const QStyleOptionViewItem &option, const QModelIndex &index) const;
     // VIEW-07: where the box to tick is, for an item drawn with `option`;
     // empty when there are none.
     virtual QRect tickRect(const QStyleOptionViewItem &option, const QModelIndex &index) const;
@@ -93,6 +104,11 @@ private:
     bool m_detailed = false;
     std::function<double(const QModelIndex &)> m_graph;
     std::function<std::pair<bool, int>(const QModelIndex &)> m_groups;
+    std::function<Tree(const QModelIndex &)> m_tree;
+    // How far the name moves over for arrows and depth (VIEW-13).
+    int indent(const QStyleOptionViewItem &option, const QModelIndex &index, Tree *tree = nullptr) const;
+    // `rect` with the indent taken off its start.
+    static QRect indented(const QRect &rect, int by, Qt::LayoutDirection direction);
     void paintHeading(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const;
     int m_maximumWidth = 0;
     std::function<bool(const QModelIndex &, const QString &)> m_renamer;

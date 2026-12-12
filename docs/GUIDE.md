@@ -1060,6 +1060,23 @@ A link to a folder sorts among the folders.
 view mode, columns and sort the ones new tabs start with, and **Go Back to
 the Default Format** puts a tab back to it.
 
+### Folders that open in place
+
+Turn on **Arrows to open folders in place** in **Preferences → List Look**,
+and in Details and Power each folder gets an arrow before its name. Click
+the arrow, or press Right on the folder, and what's in it is listed under it,
+moved over a step; click it again, or press Left, to close it. Alt+click
+(or Alt+Right) opens every level under it at once, up to 100,000 items.
+Left on an item inside a folder goes to that folder. Double-click or Enter
+still goes into a folder as usual.
+
+What's inside an open folder sorts among itself, by the column you chose,
+and stays under its folder when the list is grouped. You can select, copy,
+move, rename and delete items in open folders just as at the top. Open
+folders stay open when the list is read again, and show what changes in
+them. They all close when you go to another folder, change to another view
+mode, or turn on Flat View.
+
 ### Groups
 
 **View → Group By** puts the items in Details and Power under a heading for

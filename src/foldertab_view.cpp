@@ -115,6 +115,7 @@ void FolderTab::setFlat(ViewFormat::Flat flat) {
     m_format = format();
     m_format.flat = flat;
     rememberSelection();
+    applyTree();
     applyFlat();
     applyGrouping();
     fitNameColumn();
@@ -325,6 +326,60 @@ void FolderTab::collapseAllGroups(bool collapse) {
     countItems();
 }
 
+bool FolderTab::foldersOpenInPlace() const {
+    return ListLook::current().folderArrows && m_format.isDetailed() && m_format.flat == ViewFormat::Flat::Off &&
+           !m_model->isInArchive();
+}
+
+void FolderTab::applyTree() {
+    if (!foldersOpenInPlace() && m_model->hasExpanded())
+        m_model->collapseAll();
+}
+
+void FolderTab::openInPlace(const QString &name, bool allLevels) {
+    if (foldersOpenInPlace())
+        m_model->expand(name, allLevels);
+}
+
+void FolderTab::closeInPlace(const QString &name) {
+    // The cursor, if it was inside, goes to the folder.
+    const QModelIndex current = fileView()->currentIndex();
+    const bool inside = current.isValid() && current.model() == m_proxy &&
+                        m_model->entry(m_proxy->mapToSource(current).row()).name.startsWith(name + '/');
+    m_model->collapse(name);
+    if (inside) {
+        const QModelIndex folder = m_proxy->mapFromSource(m_model->index(m_model->rowOf(name), 0));
+        if (folder.isValid())
+            fileView()->setCurrentIndex(folder);
+    }
+    countItems();
+}
+
+bool FolderTab::toggleArrowAt(const QPoint &point, Qt::KeyboardModifiers modifiers) {
+    if (!foldersOpenInPlace())
+        return false;
+    const QModelIndex index = m_details->indexAt(point);
+    if (!index.isValid() || index.column() != int(Column::Name))
+        return false;
+    QStyleOptionViewItem option;
+    option.initFrom(m_details);
+    option.widget = m_details;
+    option.font = m_details->font();
+    option.fontMetrics = QFontMetrics(option.font);
+    option.rect = m_details->visualRect(index);
+    if (!m_detailsDelegate->arrowRect(option, index).contains(point))
+        return false;
+    // A double-click on the arrow does nothing more.
+    if (modifiers == Qt::KeyboardModifiers(-1))
+        return true;
+    const QString name = m_model->entry(m_proxy->mapToSource(index).row()).name;
+    if (m_model->isExpanded(name) && !(modifiers & Qt::AltModifier))
+        closeInPlace(name);
+    else
+        openInPlace(name, modifiers & Qt::AltModifier);
+    return true;
+}
+
 void FolderTab::applyMode() {
     const bool hadFocus = m_views->isAncestorOf(QApplication::focusWidget());
     const QModelIndex current = fileView()->currentIndex();
@@ -403,6 +458,7 @@ void FolderTab::applyMode() {
     }
     if (hadFocus)
         fileView()->setFocus();
+    applyTree();
 }
 
 void FolderTab::setColumnVisible(Column column, bool visible) {

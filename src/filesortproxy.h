@@ -101,6 +101,8 @@ private:
     // The least and the most in each column, until the list changes.
     mutable QHash<int, QPair<double, double>> m_spans;
 
+    // The usual comparison of two items side by side.
+    bool itemLess(int a, int b, int column, bool descending) const;
     void sourceChanged();
     void updateHeaders();
     int compareGroups(const GroupKey &a, const GroupKey &b) const;

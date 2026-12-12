@@ -61,6 +61,15 @@ GroupKey FileSortProxy::groupOf(int row) const {
     const FileEntry &e = m_model->entry(row);
     if (e.isGroup)
         return e.group;
+    // VIEW-13: inside a folder open in place, the folder's group.
+    if (!m_model->isFlat()) {
+        const qsizetype slash = e.name.indexOf('/');
+        if (slash > 0) {
+            const int top = m_model->rowOf(e.name.left(slash));
+            if (top >= 0 && top != row)
+                return groupOf(top);
+        }
+    }
     auto it = m_keys.constFind(row);
     if (it == m_keys.constEnd()) {
         if (m_keys.isEmpty())
@@ -307,6 +316,12 @@ bool FileSortProxy::isFilteredOut(int row) const {
         return false;
     if (!m_quickMatcher.matches(e.leaf(), e.isDir))
         return true;
+    // VIEW-13: inside a folder open in place that the filter hides.
+    if (!m_model->isFlat() && e.name.contains('/')) {
+        const int parent = m_model->rowOf(e.name.section('/', 0, -2));
+        if (parent >= 0 && parent != row && isFilteredOut(parent))
+            return true;
+    }
     if (m_everything)
         return false;
     if (m_hiddenNames.contains(e.name))
@@ -356,6 +371,30 @@ bool FileSortProxy::lessThan(const QModelIndex &left, const QModelIndex &right) 
         if (x.isGroup != y.isGroup)
             return descending ? y.isGroup : x.isGroup;
     }
+    // VIEW-13: what's in a folder open in place comes right after it, in
+    // the list's order among itself: two items are compared as the folders
+    // (or items) they're in that sit side by side.
+    if (!m_model->isFlat() && (x.name.contains('/') || y.name.contains('/')) && x.isItem() && y.isItem()) {
+        const QString below = x.name + '/';
+        if (y.name.startsWith(below))
+            return !descending;
+        if (x.name.startsWith(y.name + '/'))
+            return descending;
+        const QList<QStringView> px = QStringView(x.name).split(u'/'), py = QStringView(y.name).split(u'/');
+        int depth = 0;
+        while (depth < px.size() - 1 && depth < py.size() - 1 && px.at(depth) == py.at(depth))
+            ++depth;
+        const auto upTo = [](const QString &name, int parts) { return name.section('/', 0, parts); };
+        const int ra = m_model->rowOf(upTo(x.name, depth)), rb = m_model->rowOf(upTo(y.name, depth));
+        if (ra >= 0 && rb >= 0 && (ra != a || rb != b))
+            return itemLess(ra, rb, left.column(), descending);
+    }
+    return itemLess(a, b, left.column(), descending);
+}
+
+bool FileSortProxy::itemLess(int a, int b, int column, bool descending) const {
+    const FileEntry &x = m_model->entry(a);
+    const FileEntry &y = m_model->entry(b);
     // SORT-06: items that have just arrived go after the rest, in order.
     if (FileModel::newAtEnd()) {
         const int ax = m_model->arrival(a), ay = m_model->arrival(b);
@@ -375,7 +414,7 @@ bool FileSortProxy::lessThan(const QModelIndex &left, const QModelIndex &right) 
     }
 
     int result = 0;
-    switch (Column(left.column())) {
+    switch (Column(column)) {
     case Column::Name:
         return m_model->compareNames(a, b) < 0;
     case Column::Size:
@@ -407,8 +446,8 @@ bool FileSortProxy::lessThan(const QModelIndex &left, const QModelIndex &right) 
     }
     default:
         // Text columns compare the way names do.
-        result = QString::localeAwareCompare(m_model->text(a, Column(left.column())),
-                                             m_model->text(b, Column(left.column())));
+        result = QString::localeAwareCompare(m_model->text(a, Column(column)),
+                                             m_model->text(b, Column(column)));
         break;
     }
     // Equal values fall back to the name, A to Z either way.
