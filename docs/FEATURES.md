@@ -24,7 +24,7 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
-The next new one is IDEA-44.
+The next new one is IDEA-45.
 
 | ID | Idea | Notes |
 |---|---|---|
@@ -33,6 +33,7 @@ The next new one is IDEA-44.
 | IDEA-40 | Flat View inside archives | Raised 2026-12-11 building VIEW-14: archives are listed a folder at a time, so Flat View is off inside them for now |
 | IDEA-41 | Rename Several across sub-folders in Flat View | Raised 2026-12-11 building VIEW-14: the rules and their clash checks work on one folder, so Rename Several refuses items in sub-folders; F2 renames them one at a time |
 | IDEA-42 | Ask about sub-folders for Flat View items pasted or dragged too, and a setting to always keep or always drop them | Raised 2026-12-11 building VIEW-14: only Copy/Move to Other Side and Copy/Move To ask (COPY-12); pasting and dragging put everything in one folder |
+| IDEA-44 | Grouping: put groups with a single item together under one heading | Raised 2026-12-11 building VIEW-15, one of the source's grouping options, left out of wave 5 |
 | IDEA-43 | Grouping (VIEW-15) and folders that open in place (VIEW-13) in the icon, List, Thumbnails and Tiles modes too | Raised 2026-12-11: wave 5 does them in Details and Power only, the user's choice |
 
 ---
@@ -153,7 +154,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | VIEW-12 | Tiles mode with a configurable field definition (which metadata lines appear) | L | M | Done (unreleased) | Preferences → List appearance → Details in Tiles…: up to five lines for each kind of file, from the columns, dimensions, length and music tags |
 | VIEW-13 | **Expandable folders** in the file display: tree-style inline expansion, Alt-click for deeper levels, collapse behaviours | L | L | Idea |  |
 | VIEW-14 | **Flat View**: show all files in all sub-folders as one list (modes: mixed, no folders, grouped) | L | L | Done (unreleased) | View → Flat View: Files and Folders, Files Only, Grouped by Folder (with VIEW-15). A Location column comes with it; a banner says it's on. Read in the background and shown as it comes; stops at 100,000 items, doesn't follow links to folders or cross onto other drives, looks into hidden folders only while they show (the user's choices, 2026-12-11). Not inside archives (IDEA-40). Sub-folders are watched for changes, the first 500; View → Refresh (Ctrl+R, new) reads it again. F2 renames in the item's own sub-folder; Rename Several refuses items in sub-folders (IDEA-41) |
-| VIEW-15 | **Grouping** by any column, or by evaluator group schemes; collapse groups, order, folders on top, combine single groups | L | L | Idea |  |
+| VIEW-15 | **Grouping** by any column, or by evaluator group schemes; collapse groups, order, folders on top, combine single groups | L | L | Done (unreleased) | View → Group By, in Details and Power only (the user's choice; IDEA-43 for the other modes). Headings are rows that can't be selected, with the count; a click, Space, Left or Right folds a group; Fold All and Open All; Groups in Reverse Order; Folders in a Group of Their Own. Names by letter range, sizes Empty to Gigantic, dates Today to years, other columns by value; not by full path or CRC. Saved with the format. Left for later: group schemes from scripts (with SCR-05) and combining groups of one item (IDEA-44) |
 | VIEW-16 | Font scale per display mode (Ctrl+wheel) | L | S | Done v0.9.5 | One size for the file lists and the folder tree rather than one per mode: View → Bigger Text (Ctrl+=), Smaller Text (Ctrl+-) and Normal Text Size (Ctrl+0), or Ctrl+mouse wheel over the files, from 80% to 200% of the desktop's size; small icons grow with it and columns keep their proportions. Also in Preferences → Appearance, with Reset Appearance (theme and text size only) |
 | VIEW-17 | Icon overlays and status icons (cloud sync state, VCS/Tortoise icons) | A (git status) | M | Idea |  |
 | VIEW-18 | Name display: hide extensions (all, or by type), show localized names, change ALL-CAPS display, strip LTR/RTL marks | L | M | Done (unreleased) | Preferences → List appearance. Programs always show their extension. Localized names left out on purpose: a file could then pass for another |

@@ -101,6 +101,7 @@ void FolderTab::setFormat(const ViewFormat &format) {
     m_wideName = format.wideName;
     m_autoLocation = false;
     applyFlat();
+    applyGrouping();
     fitNameColumn();
     m_proxy->setFolderOrder(format.folderOrder);
     sortBy(format.sortColumn, format.reverse);
@@ -115,6 +116,7 @@ void FolderTab::setFlat(ViewFormat::Flat flat) {
     m_format.flat = flat;
     rememberSelection();
     applyFlat();
+    applyGrouping();
     fitNameColumn();
     updateBanner();
     emit formatChanged();
@@ -147,6 +149,7 @@ void FolderTab::setViewMode(ViewFormat::Mode mode) {
         return;
     m_format = format(); // keep any column changes made by hand
     m_format.mode = mode;
+    applyGrouping();
     applyMode();
     emit formatChanged();
 }
@@ -262,10 +265,64 @@ QString FolderTab::columnsText(bool csv, bool headings, int only) const {
     for (int row = 0; row < m_proxy->rowCount(); ++row) {
         const int at = m_proxy->mapToSource(m_proxy->index(row, 0)).row();
         // Names in full, whatever the list hides of them.
-        if (!m_model->entry(at).isParent && (all || model->isRowSelected(row, QModelIndex())))
+        if (m_model->entry(at).isItem() && (all || model->isRowSelected(row, QModelIndex())))
             add([&](Column c) { return m_model->text(at, c); });
     }
     return lines.join('\n');
+}
+
+void FolderTab::applyGrouping() {
+    // Only Details and Power have room for headings (the user's choice).
+    m_proxy->setGrouping(m_format.groupsNow(), m_format.groupColumn(), m_format.groupsReversed, m_format.foldersApart);
+    countItems();
+}
+
+void FolderTab::setGrouping(bool on, Column column) {
+    if (on && !Grouping::canGroupBy(column))
+        return;
+    m_format = format();
+    m_format.grouped = on;
+    if (on)
+        m_format.groupBy = column;
+    rememberSelection();
+    applyGrouping();
+    emit formatChanged();
+}
+
+void FolderTab::setGroupOptions(bool reversed, bool foldersApart) {
+    m_format = format();
+    m_format.groupsReversed = reversed;
+    m_format.foldersApart = foldersApart;
+    applyGrouping();
+    emit formatChanged();
+}
+
+QString FolderTab::groupIdAt(const QModelIndex &index) const {
+    if (!index.isValid() || index.model() != m_proxy)
+        return {};
+    const FileEntry &e = m_model->entry(m_proxy->mapToSource(index).row());
+    return e.isGroup ? e.group.id : QString();
+}
+
+bool FolderTab::toggleGroupAt(const QModelIndex &index) {
+    const QString id = groupIdAt(index);
+    if (id.isEmpty())
+        return false;
+    const QPersistentModelIndex heading(index.siblingAtColumn(0));
+    m_proxy->setCollapsed(id, !m_proxy->isCollapsed(id));
+    // The cursor stays on the heading.
+    if (heading.isValid()) {
+        fileView()->selectionModel()->setCurrentIndex(heading, QItemSelectionModel::NoUpdate);
+        fileView()->scrollTo(heading);
+    }
+    countItems();
+    return true;
+}
+
+void FolderTab::collapseAllGroups(bool collapse) {
+    const QStringList ids = collapse ? m_proxy->groupIds() : QStringList();
+    m_proxy->setCollapsedGroups(QSet<QString>(ids.cbegin(), ids.cend()));
+    countItems();
 }
 
 void FolderTab::applyMode() {
@@ -619,7 +676,7 @@ int FolderTab::selectMatching(const SelectPattern &pattern) {
     int matched = 0;
     setSelection([this, &pattern, &matched](int row, bool selected) {
         const FileEntry &entry = m_model->entry(m_proxy->mapToSource(m_proxy->index(row, 0)).row());
-        const bool match = pattern.applies(entry.isDir) && pattern.matches(entry.leaf());
+        const bool match = entry.isItem() && pattern.applies(entry.isDir) && pattern.matches(entry.leaf());
         matched += match;
         switch (pattern.action) {
         case SelectPattern::Action::Select: return selected || match;
@@ -642,7 +699,7 @@ int FolderTab::selectExtreme(Extreme which) {
         qint64 value = 0;
         for (int row = 0; row < m_proxy->rowCount(); ++row) {
             const FileEntry &e = entryAt(row);
-            if (e.isParent || e.isDir != folders)
+            if (!e.isItem() || e.isDir != folders)
                 continue;
             // A folder's size is known once it has been added up.
             const qint64 size = e.isDir ? m_model->folderSize(e.name) : e.size;
@@ -662,7 +719,7 @@ int FolderTab::selectExtreme(Extreme which) {
     if (best.isEmpty())
         return 0;
     rememberSelection();
-    setSelection([&](int row, bool) { return best.contains(entryAt(row).name) && !entryAt(row).isParent; });
+    setSelection([&](int row, bool) { return best.contains(entryAt(row).name) && entryAt(row).isItem(); });
     fileView()->scrollTo(fileView()->currentIndex());
     return int(best.size());
 }
@@ -699,7 +756,7 @@ int FolderTab::selectSimilar(Similar how) {
     rememberSelection();
     int matched = 0;
     setSelection([&](int row, bool selected) {
-        const bool parent = m_model->entry(m_proxy->mapToSource(m_proxy->index(row, 0)).row()).isParent;
+        const bool parent = !m_model->entry(m_proxy->mapToSource(m_proxy->index(row, 0)).row()).isItem();
         const bool match = !parent && (selected || wanted.contains(valueOf(row)));
         matched += match;
         return match;
@@ -980,7 +1037,7 @@ QList<QPair<QString, bool>> FolderTab::selectedItems() const {
 
 QSet<QString> FolderTab::itemNames() const {
     QSet<QString> names;
-    for (int row = 0; row < m_model->rowCount(); ++row)
+    for (int row = 0; row < m_model->itemCount(); ++row)
         names.insert(m_model->entry(row).name);
     return names;
 }
@@ -1152,7 +1209,7 @@ QList<int> FolderTab::matchingRows(const FindMatcher &matcher, bool *anyStarts) 
     *anyStarts = false;
     for (int row = 0; row < m_proxy->rowCount(); ++row) {
         const FileEntry &e = m_model->entry(m_proxy->mapToSource(m_proxy->index(row, 0)).row());
-        const int at = matcher.match(e.leaf(), e.isDir).first;
+        const int at = e.isGroup ? -1 : matcher.match(e.leaf(), e.isDir).first;
         if (at < 0)
             continue;
         rows << row;

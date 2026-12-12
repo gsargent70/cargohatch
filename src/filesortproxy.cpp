@@ -17,6 +17,138 @@ FileSortProxy::FileSortProxy(FileModel *model, QObject *parent) :
                 if (roles.isEmpty() || roles.contains(Qt::DisplayRole))
                     m_spans.clear();
             });
+    // VIEW-15: the groups follow the items.
+    m_collator.setNumericMode(true);
+    m_collator.setCaseSensitivity(Qt::CaseInsensitive);
+    m_headerTimer.setSingleShot(true);
+    m_headerTimer.setInterval(0);
+    connect(&m_headerTimer, &QTimer::timeout, this, &FileSortProxy::updateHeaders);
+    for (auto signal : {&QAbstractItemModel::rowsInserted, &QAbstractItemModel::rowsRemoved})
+        connect(model, signal, this, &FileSortProxy::sourceChanged);
+    connect(model, &QAbstractItemModel::modelReset, this, &FileSortProxy::sourceChanged);
+    connect(model, &QAbstractItemModel::dataChanged, this,
+            [this](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
+                // A thumbnail changes no group; midnight changes Today.
+                if (roles.isEmpty() || roles.contains(Qt::DisplayRole) || roles.contains(Qt::ToolTipRole))
+                    sourceChanged();
+            });
+}
+
+void FileSortProxy::sourceChanged() {
+    m_keys.clear();
+    m_countsDirty = true;
+    if (m_grouped || m_model->itemCount() < m_model->rowCount())
+        m_headerTimer.start();
+}
+
+void FileSortProxy::setGrouping(bool on, Column column, bool reversed, bool foldersApart) {
+    if (on == m_grouped && (!on || (column == m_groupBy && reversed == m_groupsReversed && foldersApart == m_foldersApart)))
+        return;
+    // Folded groups are about one way of grouping.
+    if (column != m_groupBy || !on)
+        m_collapsed.clear();
+    m_grouped = on;
+    m_groupBy = column;
+    m_groupsReversed = reversed;
+    m_foldersApart = foldersApart;
+    m_keys.clear();
+    m_countsDirty = true;
+    updateHeaders();
+    resort();
+}
+
+GroupKey FileSortProxy::groupOf(int row) const {
+    const FileEntry &e = m_model->entry(row);
+    if (e.isGroup)
+        return e.group;
+    auto it = m_keys.constFind(row);
+    if (it == m_keys.constEnd()) {
+        if (m_keys.isEmpty())
+            m_today = QDate::currentDate();
+        it = m_keys.insert(row, Grouping::keyOf(m_model, row, m_groupBy, m_foldersApart, m_today));
+    }
+    return *it;
+}
+
+void FileSortProxy::updateHeaders() {
+    QList<GroupKey> groups;
+    if (m_grouped) {
+        QSet<QString> seen;
+        for (int row = 0; row < m_model->itemCount(); ++row) {
+            if (m_model->entry(row).isParent)
+                continue;
+            const GroupKey key = groupOf(row);
+            if (!seen.contains(key.id)) {
+                seen.insert(key.id);
+                groups << key;
+            }
+        }
+    }
+    m_model->setGroupHeaders(groups);
+    // Headings show by what's in their groups, which may have changed.
+    if (m_grouped)
+        invalidateRowsFilter();
+}
+
+int FileSortProxy::groupCount(const QString &id) const {
+    if (m_countsDirty) {
+        m_counts.clear();
+        for (int row = 0; row < m_model->itemCount(); ++row)
+            if (!m_model->entry(row).isParent && !isHidden(row) && !isFilteredOut(row))
+                ++m_counts[groupOf(row).id];
+        m_countsDirty = false;
+    }
+    return m_counts.value(id);
+}
+
+void FileSortProxy::setCollapsed(const QString &id, bool collapsed) {
+    if (collapsed == m_collapsed.contains(id))
+        return;
+    beginFilterChange();
+    m_countsDirty = true;
+    if (collapsed)
+        m_collapsed.insert(id);
+    else
+        m_collapsed.remove(id);
+    endFilterChange(QSortFilterProxyModel::Direction::Rows);
+}
+
+void FileSortProxy::setCollapsedGroups(const QSet<QString> &ids) {
+    if (ids == m_collapsed)
+        return;
+    beginFilterChange();
+    m_countsDirty = true;
+    m_collapsed = ids;
+    endFilterChange(QSortFilterProxyModel::Direction::Rows);
+}
+
+QStringList FileSortProxy::groupIds() const {
+    QStringList ids;
+    for (int row = m_model->itemCount(); row < m_model->rowCount(); ++row)
+        ids << m_model->entry(row).group.id;
+    return ids;
+}
+
+int FileSortProxy::shownItems() const {
+    if (!m_grouped)
+        return rowCount() - (m_model->hasParentItem() ? 1 : 0);
+    int items = 0;
+    for (const QString &id : groupIds())
+        items += groupCount(id);
+    return items;
+}
+
+int FileSortProxy::compareGroups(const GroupKey &a, const GroupKey &b) const {
+    if (a.id == b.id)
+        return 0;
+    // Folders in a group of their own stay first.
+    const bool fa = a.order == -1000000, fb = b.order == -1000000;
+    if (fa != fb)
+        return fa ? -1 : 1;
+    int result = a.order < b.order ? -1 : a.order > b.order ? 1 : m_collator.compare(a.id, b.id);
+    if (result == 0)
+        result = a.id.compare(b.id);
+    return m_groupsReversed ? -result : result;
 }
 
 namespace {
@@ -84,6 +216,7 @@ void FileSortProxy::setGlobalFilter(const GlobalFilter &filter) {
     if (filter == m_filter)
         return;
     beginFilterChange();
+    m_countsDirty = true;
     m_filter = filter;
     m_matcher = GlobalFilter::Matcher(filter);
     endFilterChange();
@@ -93,6 +226,7 @@ void FileSortProxy::setQuickFilter(const QuickFilter &filter) {
     if (filter == m_quick)
         return;
     beginFilterChange();
+    m_countsDirty = true;
     m_quick = filter;
     m_quickMatcher = QuickFilter::Matcher(filter);
     endFilterChange();
@@ -102,6 +236,7 @@ void FileSortProxy::setShowEverything(bool on) {
     if (on == m_everything)
         return;
     beginFilterChange();
+    m_countsDirty = true;
     m_everything = on;
     endFilterChange();
 }
@@ -110,6 +245,7 @@ void FileSortProxy::setHiddenNames(const QSet<QString> &names) {
     if (names == m_hiddenNames)
         return;
     beginFilterChange();
+    m_countsDirty = true;
     m_hiddenNames = names;
     endFilterChange();
 }
@@ -118,6 +254,7 @@ void FileSortProxy::setTypeFilter(const QStringList &types) {
     if (types == m_types)
         return;
     beginFilterChange();
+    m_countsDirty = true;
     m_types = types;
     endFilterChange();
 }
@@ -139,7 +276,7 @@ QList<QStringView> ancestors(const QString &name) {
 
 bool FileSortProxy::isNeverShown(int row) const {
     const FileEntry &e = m_model->entry(row);
-    if (e.isParent)
+    if (e.isParent || e.isGroup)
         return false;
     if (m_matcher.neverShows(e.leaf()))
         return true;
@@ -151,7 +288,7 @@ bool FileSortProxy::isNeverShown(int row) const {
 
 bool FileSortProxy::isHidden(int row) const {
     const FileEntry &e = m_model->entry(row);
-    if (e.isParent)
+    if (e.isParent || e.isGroup)
         return false;
     if (m_everything)
         return isNeverShown(row);
@@ -166,7 +303,7 @@ bool FileSortProxy::isHidden(int row) const {
 
 bool FileSortProxy::isFilteredOut(int row) const {
     const FileEntry &e = m_model->entry(row);
-    if (e.isParent)
+    if (e.isParent || e.isGroup)
         return false;
     if (!m_quickMatcher.matches(e.leaf(), e.isDir))
         return true;
@@ -184,7 +321,13 @@ bool FileSortProxy::isFilteredOut(int row) const {
 }
 
 bool FileSortProxy::filterAcceptsRow(int row, const QModelIndex &) const {
-    return !isHidden(row) && !isFilteredOut(row);
+    const FileEntry &e = m_model->entry(row);
+    // A heading shows while something in its group does, folded or not.
+    if (e.isGroup)
+        return m_grouped && groupCount(e.group.id) > 0;
+    if (isHidden(row) || isFilteredOut(row))
+        return false;
+    return !m_grouped || e.isParent || !m_collapsed.contains(groupOf(row).id);
 }
 
 void FileSortProxy::resort() {
@@ -204,6 +347,15 @@ bool FileSortProxy::lessThan(const QModelIndex &left, const QModelIndex &right) 
     // NAV-09: ".." stays at the top whichever way the list is sorted.
     if (x.isParent != y.isParent)
         return descending ? y.isParent : x.isParent;
+    // VIEW-15: by group first, each heading before its items, whichever
+    // way the items are sorted.
+    if (m_grouped) {
+        const int byGroup = compareGroups(groupOf(a), groupOf(b));
+        if (byGroup != 0)
+            return descending ? byGroup > 0 : byGroup < 0;
+        if (x.isGroup != y.isGroup)
+            return descending ? y.isGroup : x.isGroup;
+    }
     // SORT-06: items that have just arrived go after the rest, in order.
     if (FileModel::newAtEnd()) {
         const int ax = m_model->arrival(a), ay = m_model->arrival(b);

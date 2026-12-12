@@ -133,7 +133,50 @@ void RenameDelegate::drawCursor(QPainter *painter, const QStyleOptionViewItem &o
     painter->restore();
 }
 
+void RenameDelegate::paintHeading(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const {
+    painter->save();
+    const QRect r = option.rect;
+    const QColor accent = option.palette.color(QPalette::Accent);
+    // A band across the row, with a line under it in the accent colour.
+    QColor band = option.palette.color(QPalette::Base);
+    band = QColor::fromRgbF(band.redF() * 0.88f + accent.redF() * 0.12f, band.greenF() * 0.88f + accent.greenF() * 0.12f,
+                            band.blueF() * 0.88f + accent.blueF() * 0.12f);
+    painter->fillRect(r, band);
+    painter->setPen(accent);
+    painter->drawLine(r.bottomLeft(), r.bottomRight());
+    if (index.column() == int(Column::Name)) {
+        const auto [collapsed, count] = m_groups(index);
+        const bool rtl = option.direction == Qt::RightToLeft;
+        const QWidget *widget = option.widget;
+        QStyle *style = widget ? widget->style() : QApplication::style();
+        const int size = qBound(6, r.height() - 8, 12);
+        QStyleOption arrow;
+        arrow.initFrom(widget);
+        arrow.palette = option.palette;
+        arrow.rect = QRect(rtl ? r.right() - 4 - size : r.left() + 4, r.center().y() - size / 2, size, size);
+        style->drawPrimitive(!collapsed ? QStyle::PE_IndicatorArrowDown
+                             : rtl      ? QStyle::PE_IndicatorArrowLeft
+                                        : QStyle::PE_IndicatorArrowRight,
+                             &arrow, painter, widget);
+        QFont bold = option.font;
+        bold.setBold(true);
+        painter->setFont(bold);
+        painter->setPen(option.palette.color(QPalette::Text));
+        const QRect text = r.adjusted(rtl ? 4 : size + 10, 0, rtl ? -(size + 10) : -4, 0);
+        const QString heading = tr("%1 (%L2)").arg(index.data(Qt::DisplayRole).toString()).arg(count);
+        painter->drawText(text, Qt::AlignVCenter | (rtl ? Qt::AlignRight : Qt::AlignLeft),
+                          QFontMetrics(bold).elidedText(heading, Qt::ElideRight, text.width()));
+    }
+    painter->restore();
+    drawCursor(painter, option, index);
+}
+
 void RenameDelegate::paint(QPainter *painter, const QStyleOptionViewItem &given, const QModelIndex &index) const {
+    // VIEW-15: a group's heading.
+    if (m_groups && !index.data(FileModel::GroupRole).toString().isEmpty()) {
+        paintHeading(painter, given, index);
+        return;
+    }
     QStyleOptionViewItem option = given;
     const ListLook &look = ListLook::current();
     if (m_detailed && look.graphs && m_graph && !(option.state & QStyle::State_Selected && look.fullRow)) {

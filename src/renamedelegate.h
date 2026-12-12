@@ -43,6 +43,9 @@ public:
         m_detailed = true;
         m_graph = std::move(graph);
     }
+    // VIEW-15: whether a group is folded away, and how many items it has,
+    // for its heading.
+    void setGroups(std::function<std::pair<bool, int>(const QModelIndex &)> groups) { m_groups = std::move(groups); }
     // VIEW-07: where the box to tick is, for an item drawn with `option`;
     // empty when there are none.
     virtual QRect tickRect(const QStyleOptionViewItem &option, const QModelIndex &index) const;
@@ -89,6 +92,8 @@ private:
     bool m_hoverUnderline = false;
     bool m_detailed = false;
     std::function<double(const QModelIndex &)> m_graph;
+    std::function<std::pair<bool, int>(const QModelIndex &)> m_groups;
+    void paintHeading(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const;
     int m_maximumWidth = 0;
     std::function<bool(const QModelIndex &, const QString &)> m_renamer;
     mutable int m_nextStart = -1;

@@ -2,6 +2,7 @@
 // layouts, closed windows and tabs, folder aliases, and the right-click menus.
 
 #include "mainwindow.h"
+#include "grouping.h"
 
 #include <QAbstractItemView>
 #include <QAction>
@@ -208,6 +209,48 @@ void MainWindow::fillSortMenu() {
             setTabOptions(options);
         });
     }
+}
+
+void MainWindow::fillGroupMenu() {
+    // VIEW-15: groups under headings, in Details and Power.
+    m_groupMenu->clear();
+    FolderTab *tab = activeTab();
+    const ViewFormat format = tab->format();
+    auto *group = new QActionGroup(m_groupMenu);
+    QAction *none = m_groupMenu->addAction(tr("No Groups"));
+    none->setCheckable(true);
+    none->setChecked(!format.grouped);
+    group->addAction(none);
+    connect(none, &QAction::triggered, tab, [tab] { tab->setGrouping(false); });
+    m_groupMenu->addSeparator();
+    for (int c = 0; c < Columns::count(); ++c) {
+        if (!Grouping::canGroupBy(Column(c)))
+            continue;
+        QAction *a = m_groupMenu->addAction(Columns::title(Column(c)));
+        a->setCheckable(true);
+        a->setChecked(format.grouped && format.groupBy == Column(c));
+        group->addAction(a);
+        connect(a, &QAction::triggered, tab, [tab, c] { tab->setGrouping(true, Column(c)); });
+    }
+    m_groupMenu->addSeparator();
+    QAction *reverse = m_groupMenu->addAction(tr("Groups in Reverse Order"));
+    reverse->setCheckable(true);
+    reverse->setChecked(format.groupsReversed);
+    connect(reverse, &QAction::triggered, tab,
+            [tab](bool on) { tab->setGroupOptions(on, tab->format().foldersApart); });
+    QAction *folders = m_groupMenu->addAction(tr("Folders in a Group of Their Own"));
+    folders->setCheckable(true);
+    folders->setChecked(format.foldersApart);
+    connect(folders, &QAction::triggered, tab,
+            [tab](bool on) { tab->setGroupOptions(tab->format().groupsReversed, on); });
+    m_groupMenu->addSeparator();
+    const bool grouped = format.groupsNow();
+    QAction *fold = m_groupMenu->addAction(tr("Fold All Groups"));
+    fold->setEnabled(grouped);
+    connect(fold, &QAction::triggered, tab, [tab] { tab->collapseAllGroups(true); });
+    QAction *open = m_groupMenu->addAction(tr("Open All Groups"));
+    open->setEnabled(grouped);
+    connect(open, &QAction::triggered, tab, [tab] { tab->collapseAllGroups(false); });
 }
 
 void MainWindow::fillFlatMenu() {

@@ -1,10 +1,14 @@
 #pragma once
 
+#include <QCollator>
+#include <QDate>
 #include <QSet>
+#include <QTimer>
 #include <QSortFilterProxyModel>
 #include <QStringList>
 
 #include "globalfilter.h"
+#include "grouping.h"
 #include "quickfilter.h"
 #include "viewformat.h"
 
@@ -60,6 +64,25 @@ public:
     // Re-sorts after the name comparison rules change.
     void resort();
 
+    // VIEW-15: items in groups by a column, each under a heading row that
+    // can be folded away. Folders get a group of their own, first, with
+    // `foldersApart`.
+    void setGrouping(bool on, Column column = Column::Name, bool reversed = false, bool foldersApart = false);
+    bool isGrouped() const { return m_grouped; }
+    Column groupColumn() const { return m_groupBy; }
+    // The group of the item in the model's `row`.
+    GroupKey groupOf(int row) const;
+    // How many of a group's items pass the filters, folded away or not.
+    int groupCount(const QString &id) const;
+    bool isCollapsed(const QString &id) const { return m_collapsed.contains(id); }
+    void setCollapsed(const QString &id, bool collapsed);
+    const QSet<QString> &collapsedGroups() const { return m_collapsed; }
+    void setCollapsedGroups(const QSet<QString> &ids);
+    // The ids of every group there is.
+    QStringList groupIds() const;
+    // How many items pass the filters, in folded groups too.
+    int shownItems() const;
+
 protected:
     bool lessThan(const QModelIndex &left, const QModelIndex &right) const override;
     bool filterAcceptsRow(int row, const QModelIndex &parent) const override;
@@ -77,4 +100,19 @@ private:
     QStringList m_types;
     // The least and the most in each column, until the list changes.
     mutable QHash<int, QPair<double, double>> m_spans;
+
+    void sourceChanged();
+    void updateHeaders();
+    int compareGroups(const GroupKey &a, const GroupKey &b) const;
+    bool m_grouped = false;
+    Column m_groupBy = Column::Name;
+    bool m_groupsReversed = false;
+    bool m_foldersApart = false;
+    QSet<QString> m_collapsed;
+    mutable QDate m_today;
+    mutable QHash<int, GroupKey> m_keys;
+    mutable QHash<QString, int> m_counts;
+    mutable bool m_countsDirty = true;
+    QTimer m_headerTimer;
+    QCollator m_collator;
 };

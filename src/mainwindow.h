@@ -523,6 +523,7 @@ private:
     static const QList<QPair<ListLook::Fit, QString>> &thumbnailFits();
     void fillSortMenu();
     void fillFlatMenu();
+    void fillGroupMenu();
     void fillLayoutMenus();
     void saveTabGroupAs();
     void saveLayoutAs();
@@ -765,7 +766,7 @@ private:
     QAction *m_saveGroup;
     QMenu *m_layoutsMenu, *m_openLayoutMenu, *m_hideLayoutMenu, *m_deleteLayoutMenu;
     QAction *m_saveLayout;
-    QMenu *m_modeMenu, *m_columnsMenu, *m_sortMenu, *m_thumbnailsMenu, *m_flatMenu;
+    QMenu *m_modeMenu, *m_columnsMenu, *m_sortMenu, *m_thumbnailsMenu, *m_flatMenu, *m_groupMenu;
     QAction *m_copyTable, *m_copyCsv;
     QList<QAction *> m_modeActions;
     QActionGroup *m_modeGroup;

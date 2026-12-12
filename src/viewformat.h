@@ -75,6 +75,16 @@ struct ViewFormat {
     int thumbnailSize = 128;
     FolderOrder folderOrder = FolderOrder::FoldersFirst;
     Flat flat = Flat::Off;
+    // VIEW-15: grouped by a column in Details and Power, the groups in
+    // reverse order, folders in a group of their own.
+    bool grouped = false;
+    Column groupBy = Column::Name;
+    bool groupsReversed = false;
+    bool foldersApart = false;
+    // The column the list is grouped by now, if any: Location in Flat View's
+    // grouped mode.
+    bool groupsNow() const { return isDetailed() && (grouped || flat == Flat::Grouped); }
+    Column groupColumn() const { return flat == Flat::Grouped ? Column::Location : groupBy; }
 
     bool hasColumn(Column column) const;
     void setColumnVisible(Column column, bool visible);

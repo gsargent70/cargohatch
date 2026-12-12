@@ -118,6 +118,10 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     m_breadcrumb->setObjectName(QStringLiteral("location"));
     m_details->setModel(m_proxy);
     m_detailsDelegate->setDetailed([this](const QModelIndex &index) { return m_proxy->share(index); });
+    m_detailsDelegate->setGroups([this](const QModelIndex &index) {
+        const QString id = index.data(FileModel::GroupRole).toString();
+        return std::pair<bool, int>(m_proxy->isCollapsed(id), m_proxy->groupCount(id));
+    });
     m_details->setItemDelegate(m_detailsDelegate);
     static_cast<FrozenTreeView *>(m_details)->setBeside([this](const QPoint &pos) {
         const QModelIndex index = m_details->indexAt(pos);
@@ -837,11 +841,11 @@ void FolderTab::countItems() {
     if (m_itemCount < 0)
         return;
     // The ".." item (NAV-09) isn't one of the folder's items.
-    const int parentItem = m_model->hasParentItem() ? 1 : 0;
-    const int items = m_proxy->rowCount() - parentItem;
+    // Nor are groups' headings (VIEW-15), and folded groups still count.
+    const int items = m_proxy->shownItems();
     int hidden = 0, filteredOut = 0;
-    if (items + parentItem < m_model->rowCount()) {
-        for (int row = 0; row < m_model->rowCount(); ++row) {
+    if (m_proxy->rowCount() < m_model->rowCount()) {
+        for (int row = 0; row < m_model->itemCount(); ++row) {
             // FILT-04: what's never shown isn't mentioned either.
             if (m_proxy->isNeverShown(row))
                 continue;
@@ -1004,6 +1008,9 @@ void FolderTab::activate(const QModelIndex &index, bool alone) {
         goUp();
         return;
     }
+    // VIEW-15: a group's heading folds it away, or opens it.
+    if (toggleGroupAt(index))
+        return;
     const QString path = pathAt(index);
     const QString mimeName = m_model->entry(m_proxy->mapToSource(index).row()).mimeName;
     // An archive opens as a folder (ARC-01).
@@ -1139,6 +1146,20 @@ bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
     // cancels typing in the path field.
     if ((watched == m_details || watched == m_icons) && event->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent *>(event);
+        // VIEW-15: on a group's heading, Left folds it, Right opens it, and
+        // Space does either.
+        const QString group = groupIdAt(fileView()->currentIndex());
+        if (!group.isEmpty() && (key->modifiers() & ~Qt::KeypadModifier) == Qt::NoModifier) {
+            const bool left = key->key() == (isRightToLeft() ? Qt::Key_Right : Qt::Key_Left);
+            const bool right = key->key() == (isRightToLeft() ? Qt::Key_Left : Qt::Key_Right);
+            if ((left && !m_proxy->isCollapsed(group)) || (right && m_proxy->isCollapsed(group)) ||
+                key->key() == Qt::Key_Space) {
+                toggleGroupAt(fileView()->currentIndex());
+                return true;
+            }
+            if (left || right)
+                return true;
+        }
         if (key->key() == Qt::Key_Escape && key->modifiers() == Qt::NoModifier) {
             // One thing at a time: kept highlights, the selection, the filter.
             if (m_highlighting)
@@ -1174,6 +1195,17 @@ bool FolderTab::eventFilter(QObject *watched, QEvent *event) {
             return true;
         if (watched == view || watched == view->viewport())
             return showContextMenu(view, static_cast<QContextMenuEvent *>(event));
+    }
+    // VIEW-15: a click on a group's heading folds it or opens it, and
+    // selects nothing.
+    if ((event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick) &&
+        watched == m_details->viewport() && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton) {
+        const QModelIndex index = m_details->indexAt(static_cast<QMouseEvent *>(event)->position().toPoint());
+        if (!groupIdAt(index).isEmpty()) {
+            if (event->type() == QEvent::MouseButtonPress)
+                toggleGroupAt(index);
+            return true;
+        }
     }
     // VIEW-07: a box to tick, before anything else the press could mean.
     if ((event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick) &&

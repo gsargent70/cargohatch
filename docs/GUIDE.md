@@ -1060,6 +1060,35 @@ A link to a folder sorts among the folders.
 view mode, columns and sort the ones new tabs start with, and **Go Back to
 the Default Format** puts a tab back to it.
 
+### Groups
+
+**View → Group By** puts the items in Details and Power under a heading for
+each group, with how many items are in it. Each column groups in its own
+way:
+
+- **Name**: by first letter, 0–9, A–H, I–P and Q–Z (accents set aside),
+  with a group for each letter of other alphabets.
+- **Size**: Empty, Tiny (under 16 KB), Small (16 KB to 1 MB), Medium (1 to
+  128 MB), Large (128 MB to 1 GB), Huge (1 to 4 GB) and Gigantic (over 4 GB).
+  Folders not added up yet are a group of their own.
+- **Modified**, **Created**, **Accessed** and **Date Added**: Today,
+  Yesterday, Earlier This Week, Last Week, Earlier This Month, Last Month,
+  Earlier This Year, Last Year, then a group for each year before.
+- **Type**, **Extension**, **Owner**, **Group**, **Permissions**, **Link
+  Target** and the others: a group for each value.
+
+Inside each group the items keep the sort you chose. Click a heading, or
+press Space, Left or Right on it, to fold the group away or open it again;
+**Fold All Groups** and **Open All Groups** do every group at once. A
+folded group's items still count in the status bar. **Groups in Reverse
+Order** turns the groups around, and **Folders in a Group of Their Own**
+puts the folders first, under one heading. **No Groups** turns grouping
+off.
+
+Grouping is saved with the tab's format. In the other view modes the list
+isn't grouped, and the groups come back when you go back to Details or
+Power.
+
 ### Flat View
 
 **View → Flat View** lists what's in every sub-folder too, in one list, so

@@ -111,6 +111,7 @@
 #include "filterdialogs.h"
 #include <QListWidget>
 #include "filesortproxy.h"
+#include "grouping.h"
 #include "viewformat.h"
 #include "foldertab.h"
 #include "frozentreeview.h"
@@ -17185,6 +17186,173 @@ private slots:
         tab.setFlat(ViewFormat::Flat::FilesOnly);
         QTRY_VERIFY(tab.model()->rowOf("node_modules/x/y.js") >= 0);
         QTRY_COMPARE(tab.itemCount(), 1);
+    }
+
+    // --- Grouping (VIEW-15) -------------------------------------------------
+
+    // The names down the list, headings as "[id]".
+    static QStringList shownRows(FolderTab &tab)
+    {
+        QStringList rows;
+        for (int row = 0; row < tab.proxy()->rowCount(); ++row) {
+            const QModelIndex index = tab.proxy()->index(row, 0);
+            const QString group = index.data(FileModel::GroupRole).toString();
+            rows << (group.isEmpty() ? index.data(FileModel::NameRole).toString() : "[" + group + "]");
+        }
+        return rows;
+    }
+
+    void groupingPutsItemsUnderHeadings()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/b.txt", "b");
+        write(dir.path() + "/a.txt", "a");
+        write(dir.path() + "/photo.jpg", "p");
+        write(dir.path() + "/big.bin", QByteArray(2 * 1024 * 1024, 'x'));
+        FolderTab tab(dir.path());
+        QTRY_COMPARE(tab.itemCount(), 4);
+        tab.setGrouping(true, Column::Extension);
+        QTRY_COMPARE(shownRows(tab), (QStringList{"[bin]", "big.bin", "[jpg]", "photo.jpg", "[txt]", "a.txt", "b.txt"}));
+        QCOMPARE(tab.itemCount(), 4);
+        QCOMPARE(tab.statusText(), QString("4 items"));
+        // Headings can't be selected, so nothing takes them for files.
+        tab.selectAll();
+        QCOMPARE(tab.selectedCount(), 4);
+        // Reversed, the items inside keep their order.
+        tab.sortBy(Column::Name, true);
+        QCOMPARE(shownRows(tab), (QStringList{"[bin]", "big.bin", "[jpg]", "photo.jpg", "[txt]", "b.txt", "a.txt"}));
+        tab.sortBy(Column::Name, false);
+        tab.setGroupOptions(true, false);
+        QCOMPARE(shownRows(tab), (QStringList{"[txt]", "a.txt", "b.txt", "[jpg]", "photo.jpg", "[bin]", "big.bin"}));
+        tab.setGroupOptions(false, false);
+
+        // Folded away: the heading stays, its items go, and still count.
+        const auto heading = [&](const QString &id) {
+            return tab.proxy()->index(int(shownRows(tab).indexOf("[" + id + "]")), 0);
+        };
+        QVERIFY(tab.toggleGroupAt(heading("txt")));
+        QCOMPARE(shownRows(tab), (QStringList{"[bin]", "big.bin", "[jpg]", "photo.jpg", "[txt]"}));
+        QCOMPARE(tab.itemCount(), 4);
+        tab.selectAll();
+        QCOMPARE(tab.selectedCount(), 2);
+        QVERIFY(!tab.toggleGroupAt(tab.proxy()->index(1, 0)));
+        // A click on the heading opens it again.
+        const QRect rect = tab.detailsView()->visualRect(heading("txt"));
+        QTest::mouseClick(tab.detailsView()->viewport(), Qt::LeftButton, {}, rect.center());
+        QCOMPARE(shownRows(tab).size(), 7);
+        // So do the keys, on the heading.
+        tab.detailsView()->setCurrentIndex(heading("jpg"));
+        QTest::keyClick(tab.detailsView(), Qt::Key_Left);
+        QVERIFY(!shownRows(tab).contains("photo.jpg"));
+        QTest::keyClick(tab.detailsView(), Qt::Key_Right);
+        QVERIFY(shownRows(tab).contains("photo.jpg"));
+        tab.collapseAllGroups(true);
+        QCOMPARE(shownRows(tab), (QStringList{"[bin]", "[jpg]", "[txt]"}));
+        tab.collapseAllGroups(false);
+
+        // The filter bar hides headings with nothing left under them.
+        QuickFilter filter;
+        filter.text = "photo";
+        tab.proxy()->setQuickFilter(filter);
+        QTRY_COMPARE(shownRows(tab), (QStringList{"[jpg]", "photo.jpg"}));
+        tab.proxy()->setQuickFilter(QuickFilter());
+
+        // A new kind of file gets a heading of its own.
+        write(dir.path() + "/notes.md", "n");
+        QTRY_VERIFY(shownRows(tab).contains("[md]"));
+        QTRY_COMPARE(tab.itemCount(), 5);
+
+        // Folders apart, first.
+        QDir(dir.path()).mkdir("folder");
+        tab.setGroupOptions(false, true);
+        QTRY_COMPARE(shownRows(tab).mid(0, 2), (QStringList{"[\x01" "folders]", "folder"}));
+        tab.setGroupOptions(false, false);
+
+        // Only Details and Power have headings.
+        tab.setViewMode(ViewFormat::Mode::LargeIcons);
+        QTRY_COMPARE(tab.model()->rowCount(), tab.model()->itemCount());
+        QVERIFY(!shownRows(tab).contains("[txt]"));
+        tab.setViewMode(ViewFormat::Mode::Power);
+        QTRY_VERIFY(shownRows(tab).contains("[txt]"));
+        tab.setGrouping(false);
+        QTRY_COMPARE(tab.model()->rowCount(), tab.model()->itemCount());
+    }
+
+    void groupingHasGroupsForEachKindOfColumn()
+    {
+        using Grouping::dateGroup;
+        using Grouping::sizeGroup;
+        QCOMPARE(sizeGroup(0).id, QString("empty"));
+        QCOMPARE(sizeGroup(16 * 1024 - 1).id, QString("tiny"));
+        QCOMPARE(sizeGroup(16 * 1024).id, QString("small"));
+        QCOMPARE(sizeGroup(1024 * 1024).id, QString("medium"));
+        QCOMPARE(sizeGroup(128LL * 1024 * 1024).id, QString("large"));
+        QCOMPARE(sizeGroup(1024LL * 1024 * 1024).id, QString("huge"));
+        QCOMPARE(sizeGroup(4LL * 1024 * 1024 * 1024).id, QString("gigantic"));
+        QVERIFY(sizeGroup(10).order < sizeGroup(1 << 20).order);
+
+        const QLocale keep;
+        const auto restore = qScopeGuard([keep] { QLocale::setDefault(keep); });
+        QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedKingdom)); // weeks start on Monday
+        const QDate today(2026, 12, 24); // a Thursday
+        const auto at = [](const QDate &day) { return QDateTime(day, QTime(12, 0)); };
+        QCOMPARE(dateGroup(at(today), today).id, QString("today"));
+        QCOMPARE(dateGroup(at(today.addDays(1)), today).id, QString("later"));
+        QCOMPARE(dateGroup(at(today.addDays(-1)), today).id, QString("yesterday"));
+        QCOMPARE(dateGroup(at(QDate(2026, 12, 21)), today).id, QString("this-week"));
+        QCOMPARE(dateGroup(at(QDate(2026, 12, 20)), today).id, QString("last-week"));
+        QCOMPARE(dateGroup(at(QDate(2026, 12, 14)), today).id, QString("last-week"));
+        QCOMPARE(dateGroup(at(QDate(2026, 12, 13)), today).id, QString("this-month"));
+        QCOMPARE(dateGroup(at(QDate(2026, 11, 1)), today).id, QString("last-month"));
+        QCOMPARE(dateGroup(at(QDate(2026, 3, 1)), today).id, QString("this-year"));
+        QCOMPARE(dateGroup(at(QDate(2025, 3, 1)), today).id, QString("last-year"));
+        QCOMPARE(dateGroup(at(QDate(2019, 3, 1)), today).title, QString("2019"));
+        QVERIFY(dateGroup(at(QDate(2019, 3, 1)), today).order > dateGroup(at(QDate(2023, 3, 1)), today).order);
+        QCOMPARE(dateGroup(QDateTime(), today).id, QString("none"));
+
+        // Names by their first letter, accents set aside.
+        QTemporaryDir dir;
+        for (const QString &name : {"Éclair", "zebra", "9 lives", "★★", "Яблоко"})
+            write(dir.path() + "/" + name, "x");
+        FolderTab tab(dir.path());
+        QTRY_COMPARE(tab.itemCount(), 5);
+        tab.setGrouping(true, Column::Name);
+        QTRY_COMPARE(shownRows(tab), (QStringList{"[0-9]", "9 lives", "[a-h]", "Éclair", "[q-z]", "zebra", "[Я]",
+                                                  "Яблоко", "[other]", "★★"}));
+        // Not by columns where every item differs.
+        QVERIFY(!Grouping::canGroupBy(Column::FullPath));
+        QVERIFY(!Grouping::canGroupBy(Column::Checksum));
+    }
+
+    void groupingIsSavedWithTheFormat()
+    {
+        ViewFormat format;
+        format.grouped = true;
+        format.groupBy = Column::Modified;
+        format.groupsReversed = true;
+        format.foldersApart = true;
+        const ViewFormat back = ViewFormat::fromString(format.toString());
+        QVERIFY(back.grouped);
+        QCOMPARE(back.groupBy, Column::Modified);
+        QVERIFY(back.groupsReversed);
+        QVERIFY(back.foldersApart);
+        QVERIFY(!ViewFormat::fromString("group=path").grouped);
+        QVERIFY(!ViewFormat().toString().contains("group"));
+    }
+
+    void flatViewGroupsByFolder()
+    {
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/sub");
+        write(dir.path() + "/a.txt", "a");
+        write(dir.path() + "/sub/b.txt", "b");
+        FolderTab tab(dir.path());
+        tab.setFlat(ViewFormat::Flat::Grouped);
+        QTRY_COMPARE(shownRows(tab), (QStringList{"[sub]", "sub/b.txt", "[\x01" "none]", "a.txt"}));
+        QTRY_COMPARE(tab.itemCount(), 2);
+        QCOMPARE(tab.proxy()->index(2, 0).data().toString(), QString("This Folder"));
+        tab.setFlat(ViewFormat::Flat::Off);
+        QTRY_COMPARE(shownRows(tab), (QStringList{"sub", "a.txt"}));
     }
 
     // --- Drag and drop (IDEA-18) ----------------------------------------

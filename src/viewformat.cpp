@@ -2,6 +2,8 @@
 
 #include <QCoreApplication>
 
+#include "grouping.h"
+
 namespace Columns {
 namespace {
 
@@ -146,7 +148,10 @@ QString ViewFormat::toString() const {
         .arg(kOrders[int(folderOrder)]) +
         (wideName ? QStringLiteral(";wideName=1") : QString()) +
         (thumbnailSize != 128 ? QStringLiteral(";thumbnails=%1").arg(thumbnailSize) : QString()) +
-        (flat != Flat::Off ? QStringLiteral(";flat=%1").arg(kFlats[int(flat)]) : QString());
+        (flat != Flat::Off ? QStringLiteral(";flat=%1").arg(kFlats[int(flat)]) : QString()) +
+        (grouped ? QStringLiteral(";group=%1").arg(Columns::id(groupBy)) : QString()) +
+        (groupsReversed ? QStringLiteral(";groupReverse=1") : QString()) +
+        (foldersApart ? QStringLiteral(";foldersApart=1") : QString());
 }
 
 ViewFormat ViewFormat::fromString(const QString &text) {
@@ -188,6 +193,17 @@ ViewFormat ViewFormat::fromString(const QString &text) {
             const int size = value.toInt(&ok);
             if (ok)
                 format.thumbnailSize = qBound(32, size, 512);
+        } else if (key == "group") {
+            bool ok = false;
+            const Column column = Columns::fromId(value, &ok);
+            if (ok && Grouping::canGroupBy(column)) {
+                format.grouped = true;
+                format.groupBy = column;
+            }
+        } else if (key == "groupReverse") {
+            format.groupsReversed = value == "1";
+        } else if (key == "foldersApart") {
+            format.foldersApart = value == "1";
         } else if (key == "flat") {
             for (int i = 0; i < int(Flat::Count); ++i)
                 if (value == kFlats[i])

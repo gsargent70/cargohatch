@@ -1183,12 +1183,12 @@ bool MainWindow::selectAgainstOtherSide(Against against) {
     }
     const FileModel *theirs = other->model();
     QHash<QString, int> names;
-    for (int row = 0; row < theirs->rowCount(); ++row)
+    for (int row = 0; row < theirs->itemCount(); ++row)
         if (!theirs->entry(row).isParent)
             names.insert(theirs->entry(row).name, row);
     const FileModel *ours = tab->model();
     QStringList chosen;
-    for (int row = 0; row < ours->rowCount(); ++row) {
+    for (int row = 0; row < ours->itemCount(); ++row) {
         const FileEntry &e = ours->entry(row);
         if (e.isParent)
             continue;
@@ -1304,7 +1304,7 @@ bool MainWindow::selectEmptyFolders() {
     const FileModel *model = tab->model();
     QStringList names;
     QApplication::setOverrideCursor(Qt::WaitCursor);
-    for (int row = 0; row < model->rowCount(); ++row) {
+    for (int row = 0; row < model->itemCount(); ++row) {
         const FileEntry &e = model->entry(row);
         if (e.isDir && !e.isParent && !e.isLink && Finder::isEmptyFolder(model->filePath(row)))
             names << e.name;

@@ -324,7 +324,7 @@ namespace {
 QStringList filteredItems(FolderTab *tab) {
     QStringList paths = tab->selectedPaths();
     if (paths.isEmpty())
-        for (int row = 0; row < tab->model()->rowCount(); ++row)
+        for (int row = 0; row < tab->model()->itemCount(); ++row)
             if (!tab->model()->entry(row).isParent)
                 paths << tab->model()->filePath(row);
     return paths;

@@ -64,6 +64,8 @@ on a real desktop, and settings carry forward from one version to the next.
   (file2 before file10).
 - Flat View: every file in every sub-folder in one list, with or without the
   folders, or grouped by folder.
+- Groups under headings by any column (Today, Yesterday… for dates; Tiny to
+  Gigantic for sizes), each one folded away with a click.
 - Each tab keeps its own view mode, columns and sort, and the list updates as
   files come and go.
 - Hidden files stay hidden until you press Ctrl+H, and you can hide your own

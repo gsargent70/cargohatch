@@ -341,6 +341,8 @@ void MainWindow::createActions() {
     connect(m_thumbnailsMenu, &QMenu::aboutToShow, this, &MainWindow::fillThumbnailsMenu);
     m_sortMenu = m_viewMenu->addMenu(QString());
     connect(m_sortMenu, &QMenu::aboutToShow, this, &MainWindow::fillSortMenu);
+    m_groupMenu = m_viewMenu->addMenu(QString());
+    connect(m_groupMenu, &QMenu::aboutToShow, this, &MainWindow::fillGroupMenu);
     m_flatMenu = m_viewMenu->addMenu(QString());
     connect(m_flatMenu, &QMenu::aboutToShow, this, &MainWindow::fillFlatMenu);
     m_defaultFormatMenu = m_viewMenu->addMenu(QString());
@@ -829,6 +831,7 @@ void MainWindow::retranslate() {
     m_thumbnailsMenu->setTitle(tr("Thumbnails"));
     m_sortMenu->setTitle(tr("Sort By"));
     m_flatMenu->setTitle(tr("Flat View"));
+    m_groupMenu->setTitle(tr("Group By"));
     m_defaultFormatMenu->setTitle(tr("Default Format"));
     m_saveFormat->setText(tr("Make This Format the Default"));
     m_resetFormat->setText(tr("Go Back to the Default Format"));

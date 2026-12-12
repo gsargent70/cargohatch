@@ -18,6 +18,7 @@
 #include <optional>
 
 #include "filefacts.h"
+#include "grouping.h"
 #include "viewformat.h"
 
 // One item in a folder, read once and kept, so sorting and painting never
@@ -49,6 +50,12 @@ struct FileEntry {
     // NAV-09: the ".." item at the top, which goes up; it can't be
     // selected, so nothing that acts on items ever gets it.
     bool isParent = false;
+    // VIEW-15: a group's heading, not an item. Its name is "\x01" and the
+    // group's id, which no file can have; it can't be selected either.
+    bool isGroup = false;
+    GroupKey group;
+    // Neither ".." nor a heading: something in the folder.
+    bool isItem() const { return !isParent && !isGroup; }
 
     // Sort keys, made the first time a sort needs them (SORT-03).
     mutable std::optional<QCollatorSortKey> nameKey;
@@ -92,6 +99,8 @@ public:
     // folder shown; Qt::EditRole is its own name, the part that's renamed
     // (VIEW-14).
     static constexpr int NameRole = Qt::UserRole + 4;
+    // VIEW-15: the group a heading row stands for; nothing for an item.
+    static constexpr int GroupRole = Qt::UserRole + 5;
 
     explicit FileModel(QObject *parent = nullptr);
     // Describes the files' types again in the current language.
@@ -110,7 +119,16 @@ public:
     bool isPaused() const { return m_paused; }
     bool isStale() const { return m_stale; }
 
-    const FileEntry &entry(int row) const { return m_entries.at(row); }
+    const FileEntry &entry(int row) const {
+        return row < m_entries.size() ? m_entries.at(row) : m_headers.at(row - m_entries.size());
+    }
+    // VIEW-15: the groups' headings are rows after the items, put there by
+    // the list that groups them; everything that goes through the items
+    // stops before them.
+    int itemCount() const { return int(m_entries.size()); }
+    bool isGroupRow(int row) const { return row >= m_entries.size(); }
+    // Makes the headings these, keeping the rows of those already there.
+    void setGroupHeaders(const QList<GroupKey> &groups);
     QString filePath(int row) const;
     // The row of the item called `name`, or -1.
     int rowOf(const QString &name) const;
@@ -295,6 +313,7 @@ private:
 
     QString m_folder;
     QList<FileEntry> m_entries;
+    QList<FileEntry> m_headers;
     QHash<QString, int> m_rows;
     int m_generation = 0;
     bool m_loading = false;

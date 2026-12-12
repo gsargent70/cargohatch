@@ -101,6 +101,13 @@ public:
     // An item's name in the list from its path: its path from this folder,
     // which in Flat View can go through sub-folders (VIEW-14).
     QString itemName(const QString &path) const;
+    // VIEW-15: grouped by `column` in Details and Power, or not.
+    void setGrouping(bool on, Column column = Column::Name);
+    void setGroupOptions(bool reversed, bool foldersApart);
+    // Folds every group away, or opens them all.
+    void collapseAllGroups(bool collapse);
+    // On a group's heading, folds the group or opens it; false elsewhere.
+    bool toggleGroupAt(const QModelIndex &index);
     // VIEW-14: what's in every sub-folder too, or not.
     void setFlat(ViewFormat::Flat flat);
     ViewFormat::Flat flat() const { return m_format.flat; }
@@ -498,6 +505,9 @@ private:
     // down again.
     bool m_autoLocation = false;
     void applyFlat();
+    void applyGrouping();
+    // The group a heading row stands for; empty for an item.
+    QString groupIdAt(const QModelIndex &index) const;
     Breadcrumb *m_breadcrumb;
     QToolButton *m_back;
     QToolButton *m_forward;

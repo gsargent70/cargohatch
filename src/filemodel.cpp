@@ -352,7 +352,50 @@ void FileModel::renameEntry(int row, const QString &newName) {
     emit dataChanged(index(row, 0), index(row, columnCount() - 1));
 }
 
+void FileModel::setGroupHeaders(const QList<GroupKey> &groups) {
+    QHash<QString, int> wanted;
+    for (int i = 0; i < groups.size(); ++i)
+        wanted.insert(groups.at(i).id, i);
+    const int first = int(m_entries.size());
+    // Gone, from the end.
+    for (int i = int(m_headers.size()) - 1; i >= 0; --i) {
+        if (wanted.contains(m_headers.at(i).group.id))
+            continue;
+        beginRemoveRows({}, first + i, first + i);
+        m_headers.removeAt(i);
+        endRemoveRows();
+    }
+    // Changed: a new title, as when the language changes.
+    QSet<QString> have;
+    for (int i = 0; i < m_headers.size(); ++i) {
+        const GroupKey &now = groups.at(wanted.value(m_headers.at(i).group.id));
+        have.insert(now.id);
+        if (m_headers.at(i).group.title != now.title || m_headers.at(i).group.order != now.order) {
+            m_headers[i].group = now;
+            emit dataChanged(index(first + i, 0), index(first + i, columnCount() - 1));
+        }
+    }
+    QList<FileEntry> added;
+    for (const GroupKey &group : groups) {
+        if (have.contains(group.id))
+            continue;
+        FileEntry e;
+        e.name = QStringLiteral("\x01") + group.id;
+        e.isGroup = true;
+        e.group = group;
+        added << e;
+    }
+    if (added.isEmpty())
+        return;
+    const int at = first + int(m_headers.size());
+    beginInsertRows({}, at, at + int(added.size()) - 1);
+    m_headers << added;
+    endInsertRows();
+}
+
 Qt::ItemFlags FileModel::flags(const QModelIndex &index) const {
+    if (index.isValid() && index.row() >= m_entries.size())
+        return Qt::ItemIsEnabled;
     if (index.isValid() && m_entries.at(index.row()).isParent)
         return Qt::ItemIsEnabled;
     Qt::ItemFlags f = QAbstractTableModel::flags(index);
@@ -402,6 +445,7 @@ void FileModel::setFolder(const QString &path) {
     beginResetModel();
     m_folder = path;
     m_entries.clear();
+    m_headers.clear();
     m_rows.clear();
     m_thumbnails.clear();
     m_thumbnailsPending.clear();
@@ -570,6 +614,7 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
     if (!merge) {
         beginResetModel();
         m_entries = fresh;
+        m_headers.clear();
         m_rows.clear();
         for (int i = 0; i < m_entries.size(); ++i)
             m_rows.insert(m_entries.at(i).name, i);
@@ -1071,7 +1116,7 @@ void FileModel::retranslate() {
 }
 
 int FileModel::rowCount(const QModelIndex &parent) const {
-    return parent.isValid() ? 0 : int(m_entries.size());
+    return parent.isValid() ? 0 : int(m_entries.size() + m_headers.size());
 }
 
 int FileModel::columnCount(const QModelIndex &parent) const {
@@ -1199,9 +1244,18 @@ QString FileModel::text(int row, Column column) const {
 }
 
 QVariant FileModel::data(const QModelIndex &index, int role) const {
-    if (!index.isValid() || index.row() >= m_entries.size())
+    if (!index.isValid() || index.row() >= rowCount())
         return {};
     const Column column = Column(index.column());
+    if (index.row() >= m_entries.size()) {
+        // A group's heading, drawn by the list.
+        const FileEntry &h = m_headers.at(index.row() - m_entries.size());
+        if ((role == Qt::DisplayRole || role == Qt::EditRole || role == NameRole) && column == Column::Name)
+            return role == NameRole ? h.name : h.group.title;
+        if (role == GroupRole)
+            return h.group.id;
+        return {};
+    }
     const FileEntry &e = m_entries.at(index.row());
     switch (role) {
     case Qt::DisplayRole:

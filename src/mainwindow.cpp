@@ -2191,13 +2191,13 @@ void MainWindow::fillTypeFilterMenu() {
     // What's here to choose from, and how many of each.
     QHash<QString, int> kinds;
     QMap<QString, int> extensions;
-    for (int row = 0; row < tab->model()->rowCount(); ++row) {
+    for (int row = 0; row < tab->model()->itemCount(); ++row) {
         const FileEntry &e = tab->model()->entry(row);
         if (e.isDir || e.isParent || tab->proxy()->isHidden(row))
             continue;
         ++extensions[e.extension().toLower()];
     }
-    for (int row = 0; row < tab->model()->rowCount(); ++row) {
+    for (int row = 0; row < tab->model()->itemCount(); ++row) {
         const FileEntry &e = tab->model()->entry(row);
         if (e.isDir || e.isParent || tab->proxy()->isHidden(row))
             continue;
