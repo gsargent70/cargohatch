@@ -13136,6 +13136,17 @@ private slots:
         QCOMPARE(names, QSet<QString>({"a.jpg", "a (2).jpg", "a (3).jpg", "a (4).jpg", "link.jpg"}));
         // The same file twice is one.
         QCOMPARE(FilterScan::of({d + "/one", d + "/one/a.jpg"}, matcher, options).files.size(), 3);
+        // Items from sub-folders, as Flat View lists them, keep their
+        // folders under the destination, whichever comes first.
+        options.flatten = false;
+        options.root = d;
+        QCOMPARE(found(FilterScan::of({d + "/one/deep/a.jpg", d + "/two/A.JPG", d + "/one"}, matcher, options)),
+                 QStringList({"one/a.jpg>one>", "one/deep/a.jpg>one/deep>", "one/link.jpg>one>", "two/A.JPG>two>"}));
+        // All in one folder, they don't.
+        options.flatten = true;
+        QCOMPARE(found(FilterScan::of({d + "/one/deep/a.jpg", d + "/two/A.JPG"}, matcher, options)),
+                 QStringList({"one/deep/a.jpg>>", "two/A.JPG>>A (2).JPG"}));
+        options.root.clear();
 
         QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
         MainWindow w(d, &settings);

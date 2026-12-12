@@ -192,6 +192,7 @@ FilterScan::Options FilteredFilesDialog::options() const {
     o.subfolders = m_subfolders->isChecked();
     o.flatten = m_flatten->isChecked() && isCopy();
     o.exclude = m_exclude->text().trimmed();
+    o.root = m_root;
     return o;
 }
 
@@ -245,7 +246,7 @@ bool FilteredFilesDialog::finish() {
     // Enough to see whether the rules are right; a list of a hundred
     // thousand would only be slow.
     constexpr int kShown = 1000;
-    const QString base = QFileInfo(m_items.first()).path();
+    const QString base = m_root.isEmpty() ? QFileInfo(m_items.first()).path() : m_root;
     for (int i = 0; i < qMin(count, kShown); ++i) {
         const FilterScan::File &file = m_scan->files.at(i);
         QString text = base != QLatin1String("/") && file.path.startsWith(base + '/') ? file.path.mid(base.size() + 1)

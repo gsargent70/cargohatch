@@ -374,6 +374,10 @@ OperationRunner *MainWindow::copyFiltered(bool move, const QString &folder, Fold
     }
     FilteredFilesDialog dialog(move ? FilteredFilesDialog::For::Move : FilteredFilesDialog::For::Copy, items,
                                QDir::cleanPath(target), m_settings, this);
+    // Items from sub-folders (Flat View, folders open in place) keep them;
+    // a collection's items are from anywhere, so they don't.
+    if (!fromCollection)
+        dialog.setRoot(source->currentPath());
     if (dialog.exec() != QDialog::Accepted)
         return nullptr;
     QStringList sources, targets, names;

@@ -4,6 +4,7 @@
 #include "selectpattern.h"
 
 #include <QCollator>
+#include <QDir>
 #include <QDirIterator>
 #include <QFileInfo>
 #include <QMimeDatabase>
@@ -61,8 +62,20 @@ FilterScan FilterScan::of(const QStringList &items, const FileFilter::Matcher &m
         scan.files << File{path, folder, {}, info.isSymLink() ? 0 : entry.size};
         scan.bytes += scan.files.last().size;
     };
-    for (const QString &item : items)
-        look(QFileInfo(item), {});
+    // Where an item starts: the sub-folders between the root and it, so
+    // it's the same whether it's met on its own or inside its folder.
+    const auto startOf = [&options](const QFileInfo &info) {
+        if (options.flatten || options.root.isEmpty())
+            return QString();
+        const QString between = QDir(options.root).relativeFilePath(info.path());
+        if (between == QLatin1String(".") || between.startsWith(QLatin1String("..")) || QDir::isAbsolutePath(between))
+            return QString();
+        return between;
+    };
+    for (const QString &item : items) {
+        const QFileInfo info(item);
+        look(info, startOf(info));
+    }
 
     // Names are compared without case, as the drive they're going to may.
     QSet<QString> taken;

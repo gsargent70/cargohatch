@@ -104,6 +104,8 @@ public:
 
     FilterScan::Options options() const;
     void setOptions(const FilterScan::Options &options);
+    // The folder the items are listed in (FilterScan::Options::root).
+    void setRoot(const QString &folder) { m_root = folder; }
     // Whether it has looked, and nothing has changed since.
     bool hasLooked() const { return m_looked; }
     const FilterScan &scan() const { return *m_scan; }
@@ -121,6 +123,7 @@ private:
 
     For m_for;
     QStringList m_items;
+    QString m_root;
     QSettings *m_settings;
     QCheckBox *m_subfolders, *m_flatten;
     QLineEdit *m_exclude;

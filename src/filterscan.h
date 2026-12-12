@@ -29,6 +29,10 @@ struct FilterScan {
         // Folders with these names (wildcards, separated by ";") aren't
         // gone into.
         QString exclude;
+        // The folder the items are listed in. One deeper down (Flat View, a
+        // folder open in place) keeps the sub-folders it's in under the
+        // destination, unless everything goes into one folder.
+        QString root;
     };
 
     QList<File> files;
