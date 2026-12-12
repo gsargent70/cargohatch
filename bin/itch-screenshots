@@ -17,6 +17,7 @@ qmake6 "$ROOT/tools/screenshot/itch.pro" $CONFIG
 jobs=$(( $(awk '/MemAvailable/ {print $2}' /proc/meminfo) / 2621440 ))
 [ "$jobs" -lt 1 ] && jobs=1
 [ "$jobs" -gt "$(nproc)" ] && jobs=$(nproc)
+[ "$jobs" -gt 8 ] && jobs=8
 make -j"$jobs" >/dev/null
 
 # Both live outside /home, which the namespace hides.

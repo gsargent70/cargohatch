@@ -12,7 +12,11 @@ name="CargoHatch-$version-$arch.AppImage"
 
 # The program, built here against Qt's own binaries.
 mkdir -p build/appimage
-(cd build/appimage && qmake "../../cargohatch.pro" && make -j"$(nproc)")
+# One job per 2.5 GB of free memory, 1 to 8, as bin/build does.
+jobs=$(( $(awk '/MemAvailable/ {print $2}' /proc/meminfo) / 2621440 ))
+[ "$jobs" -lt 1 ] && jobs=1
+[ "$jobs" -gt 8 ] && jobs=8
+(cd build/appimage && qmake "../../cargohatch.pro" && make -j"$jobs")
 
 appdir=/tmp/CargoHatch.AppDir
 rm -rf "$appdir"

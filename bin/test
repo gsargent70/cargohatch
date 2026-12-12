@@ -11,11 +11,12 @@ if command -v ccache >/dev/null 2>&1; then
     CONFIG="CONFIG+=ccache"
 fi
 qmake6 "$ROOT/tests/cargohatch_tests.pro" $CONFIG
-# One job per 2.5 GB of free memory (at least 1, at most the CPU count), so
+# One job per 2.5 GB of free memory (at least 1, at most 8 or the CPU count), so
 # a big build can't run the machine out of memory.
 jobs=$(( $(awk '/MemAvailable/ {print $2}' /proc/meminfo) / 2621440 ))
 [ "$jobs" -lt 1 ] && jobs=1
 [ "$jobs" -gt "$(nproc)" ] && jobs=$(nproc)
+[ "$jobs" -gt 8 ] && jobs=8
 make -j"$jobs"
 QT_QPA_PLATFORM=offscreen ./cargohatch_tests
 # IDEA-37: once more where files can't be made without a name, as on a FAT
