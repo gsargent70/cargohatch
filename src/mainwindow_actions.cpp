@@ -341,6 +341,8 @@ void MainWindow::createActions() {
     connect(m_thumbnailsMenu, &QMenu::aboutToShow, this, &MainWindow::fillThumbnailsMenu);
     m_sortMenu = m_viewMenu->addMenu(QString());
     connect(m_sortMenu, &QMenu::aboutToShow, this, &MainWindow::fillSortMenu);
+    m_flatMenu = m_viewMenu->addMenu(QString());
+    connect(m_flatMenu, &QMenu::aboutToShow, this, &MainWindow::fillFlatMenu);
     m_defaultFormatMenu = m_viewMenu->addMenu(QString());
     m_saveFormat = action(m_defaultFormatMenu, {}, [this] {
         TabOptions options = m_options;
@@ -351,6 +353,9 @@ void MainWindow::createActions() {
         activeTab()->setFormat(ViewFormat::fromString(m_options.defaultFormat));
     });
     m_viewMenu->addSeparator();
+    // Reads the folder again: for shares that don't say when they change,
+    // and big trees in Flat View (VIEW-14).
+    m_refresh = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_R)}, [this] { activeTab()->model()->refresh(); });
     m_showHidden = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_H)}, [this] {
         TabOptions options = m_options;
         options.filter.showHidden = !options.filter.showHidden;
@@ -819,9 +824,11 @@ void MainWindow::retranslate() {
     for (int m = 0; m < m_modeActions.size(); ++m)
         m_modeActions.at(m)->setText(ViewFormat::modeTitle(ViewFormat::Mode(m)));
     m_cycleMode->setText(tr("Next View Mode"));
+    m_refresh->setText(tr("Refresh"));
     m_columnsMenu->setTitle(tr("Columns"));
     m_thumbnailsMenu->setTitle(tr("Thumbnails"));
     m_sortMenu->setTitle(tr("Sort By"));
+    m_flatMenu->setTitle(tr("Flat View"));
     m_defaultFormatMenu->setTitle(tr("Default Format"));
     m_saveFormat->setText(tr("Make This Format the Default"));
     m_resetFormat->setText(tr("Go Back to the Default Format"));

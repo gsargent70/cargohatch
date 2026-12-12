@@ -1060,6 +1060,40 @@ A link to a folder sorts among the folders.
 view mode, columns and sort the ones new tabs start with, and **Go Back to
 the Default Format** puts a tab back to it.
 
+### Flat View
+
+**View → Flat View** lists what's in every sub-folder too, in one list, so
+you can sort a whole tree of photos by date or find the biggest files
+anywhere inside a folder:
+
+- **Files and Folders**: every file and folder, at every level.
+- **Files Only**: the files, without the folders they're in.
+- **Grouped by Folder**: the files, under a heading for each folder they're
+  in.
+- **Off** goes back to the folder's own items.
+
+A **Location** column shows which sub-folder each item is in, and a banner
+over the list says that Flat View is on, with a button to turn it off.
+Flat View stays on in the tab as you go to other folders, and is saved
+with the tab's format.
+
+The list fills in as the sub-folders are read. Flat View stops at 100,000
+items and says so, doesn't follow links to folders (which could go round
+in circles) and doesn't go onto other drives mounted inside the folder.
+Hidden folders are only looked into while hidden files show (Ctrl+H), and
+a folder the global filters hide keeps what's in it out of sight too. It
+isn't available inside archives.
+
+Files added or removed in the sub-folders show up by themselves, for the
+first 500 sub-folders; in a bigger tree, **View → Refresh** (Ctrl+R) reads
+it again.
+
+Renaming one item (F2) renames it in its own sub-folder. **Rename
+Several** works only on items directly in the folder. When you copy or
+move items from sub-folders to the other side, or with **Copy To**,
+CargoHatch asks whether to **Keep Their Folders**, making the same
+sub-folders where they go, or put them **All in One Folder**.
+
 ### Hidden files
 
 Names starting with a dot are hidden, as are the names listed in a folder's

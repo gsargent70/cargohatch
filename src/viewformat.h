@@ -27,6 +27,8 @@ enum class Column {
     // COLL-01: when a link was made, which for a collection's member is
     // when it was added.
     Added,
+    // VIEW-14: in Flat View, the sub-folder an item is in.
+    Location,
     Count
 };
 
@@ -52,6 +54,9 @@ bool sortsDescendingFirst(Column column);
 struct ViewFormat {
     enum class Mode { LargeIcons, SmallIcons, List, Details, Power, Thumbnails, Tiles, Count };
     enum class FolderOrder { FoldersFirst, FilesFirst, Mixed };
+    // VIEW-14: Flat View lists what's in every sub-folder too: with the
+    // folders among the files, without them, or grouped by folder.
+    enum class Flat { Off, Mixed, FilesOnly, Grouped, Count };
 
     struct ColumnState {
         Column column;
@@ -69,6 +74,7 @@ struct ViewFormat {
     // VIEW-08: how many pixels across the pictures are in Thumbnails.
     int thumbnailSize = 128;
     FolderOrder folderOrder = FolderOrder::FoldersFirst;
+    Flat flat = Flat::Off;
 
     bool hasColumn(Column column) const;
     void setColumnVisible(Column column, bool visible);
@@ -81,5 +87,6 @@ struct ViewFormat {
 
     static QString modeId(Mode mode);
     static QString modeTitle(Mode mode);
+    static QString flatTitle(Flat flat);
     bool isDetailed() const { return mode == Mode::Details || mode == Mode::Power; }
 };

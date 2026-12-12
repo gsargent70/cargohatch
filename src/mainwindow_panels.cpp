@@ -600,6 +600,12 @@ void MainWindow::renameSeveral() {
     const QList<QPair<QString, bool>> items = tab->selectedItems();
     if (items.isEmpty())
         return;
+    // VIEW-14: the rules and the clashes they check are for one folder.
+    if (std::any_of(items.cbegin(), items.cend(), [](const auto &item) { return item.first.contains('/'); })) {
+        tab->showError(tr("In Flat View, several items can only be renamed together when they're all directly in "
+                          "this folder. Rename items in sub-folders one at a time (F2)."));
+        return;
+    }
     QSet<QString> others = tab->itemNames();
     for (const auto &item : items)
         others.remove(item.first);

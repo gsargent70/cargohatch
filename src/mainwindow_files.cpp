@@ -186,7 +186,37 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
     const auto kind = move                    ? FileOperation::Kind::Move
                       : source->isInArchive() ? FileOperation::Kind::Extract
                                               : FileOperation::Kind::Copy;
-    OperationRunner *runner = startOperation(new FileOperation(kind, paths, target), source);
+    // COPY-12, VIEW-14: items from sub-folders in Flat View can keep their
+    // folders where they go, or all go into the one folder.
+    QStringList targets;
+    if (source->model()->isFlat() && !fromCollection) {
+        QStringList subs;
+        for (const QString &path : paths)
+            subs << QFileInfo(source->itemName(path)).path();
+        if (std::any_of(subs.cbegin(), subs.cend(), [](const QString &sub) { return sub != QLatin1String("."); })) {
+            QMessageBox box(QMessageBox::Question, move ? tr("Move") : tr("Copy"),
+                            tr("Some of these items are in sub-folders. Where should they go?"), QMessageBox::Cancel,
+                            this);
+            box.setInformativeText(tr("Keeping their folders makes the same sub-folders where they go. In one folder, "
+                                      "you're asked what to do when two have the same name."));
+            QPushButton *keep = box.addButton(tr("Keep Their Folders"), QMessageBox::AcceptRole);
+            QPushButton *one = box.addButton(tr("All in One Folder"), QMessageBox::AcceptRole);
+            keep->setObjectName("keepFolders");
+            one->setObjectName("oneFolder");
+            box.setDefaultButton(keep);
+            box.exec();
+            if (box.clickedButton() == keep) {
+                for (const QString &sub : std::as_const(subs))
+                    targets << (sub == QLatin1String(".") ? target : target + '/' + sub);
+            } else if (box.clickedButton() != one) {
+                return nullptr;
+            }
+        }
+    }
+    auto *operation = new FileOperation(kind, paths, target);
+    if (!targets.isEmpty())
+        operation->setTargets(targets);
+    OperationRunner *runner = startOperation(operation, source);
     // Files moved away from a collection leave it.
     if (move && fromCollection) {
         const QString collection = source->currentPath();

@@ -189,7 +189,10 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     }
     for (RenameDelegate *delegate : delegates()) {
         delegate->setRenamer([this](const QModelIndex &index, const QString &name) {
-            return renameItem(index.data(Qt::EditRole).toString(), name);
+            // In Flat View the new name stays in the item's sub-folder.
+            const QString old = index.data(FileModel::NameRole).toString();
+            const int slash = int(old.lastIndexOf('/'));
+            return renameItem(old, slash < 0 || name.trimmed().isEmpty() ? name : old.left(slash + 1) + name.trimmed());
         });
         // REN-02: on to the next name. In an archive each rename rewrites it,
         // so renaming stops after one there.
@@ -203,7 +206,7 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
             QTimer::singleShot(0, this, [this, delegate, index = QPersistentModelIndex(index), start, length] {
                 if (!index.isValid())
                     return;
-                selectNames({index.data(Qt::EditRole).toString()});
+                selectNames({index.data(FileModel::NameRole).toString()});
                 fileView()->setCurrentIndex(index);
                 delegate->setNextRange(start, length);
                 fileView()->scrollTo(index);
@@ -313,7 +316,9 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     bannerLayout->addWidget(m_bannerButton);
     m_banner->hide();
     connect(m_bannerButton, &QPushButton::clicked, this, [this] {
-        if (showsEverything())
+        if (m_bannerAction == BannerAction::FlatOff)
+            setFlat(ViewFormat::Flat::Off);
+        else if (showsEverything())
             setShowEverything(false);
         else
             unhide();
@@ -394,6 +399,7 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     connect(m_model, &FileModel::factsRead, this, &FolderTab::updateTip);
     // After every read, the panel shows whether the folder could be read.
     connect(m_model, &FileModel::settled, this, [this] {
+        updateBanner();
         if (m_model->error().isEmpty())
             m_readError->hide();
         else
@@ -576,6 +582,9 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     }
     if (record)
         m_history.visit(path);
+    // VIEW-14: Flat View goes along, but not into archives.
+    m_model->setFlat(m_inArchive ? ViewFormat::Flat::Off : m_format.flat,
+                     m_proxy->globalFilter().showHidden || m_proxy->showsEverything(), false);
     m_model->setFolder(path);
     m_breadcrumb->setPath(path, m_ghost);
     updateButtons();
@@ -875,6 +884,7 @@ void FolderTab::setGlobalFilter(const GlobalFilter &filter) {
     if (filter == m_proxy->globalFilter())
         return;
     m_proxy->setGlobalFilter(filter);
+    applyFlat();
     m_breadcrumb->setGlobalFilter(filter);
     countItems();
 }

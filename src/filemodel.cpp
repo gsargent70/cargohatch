@@ -8,6 +8,7 @@
 
 #include <QBuffer>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileIconProvider>
 #include <QFileInfo>
 #include <QFutureWatcher>
@@ -60,13 +61,15 @@ QString dateText(const QDateTime &date) {
 QString FileEntry::extension() const {
     if (isDir)
         return {};
-    const int dot = name.lastIndexOf('.');
-    return dot > 0 ? name.mid(dot + 1) : QString();
+    const QString own = leaf();
+    const int dot = own.lastIndexOf('.');
+    return dot > 0 ? own.mid(dot + 1) : QString();
 }
 
 QString FileEntry::baseName() const {
+    const QString own = leaf();
     const QString ext = extension();
-    return ext.isEmpty() ? name : name.left(name.size() - ext.size() - 1);
+    return ext.isEmpty() ? own : own.left(own.size() - ext.size() - 1);
 }
 
 bool FileEntry::sameAs(const FileEntry &o) const {
@@ -111,6 +114,7 @@ bool s_autoFolderSizes = false;
 bool s_showParent = false;
 bool s_newAtEnd = false;
 bool s_detailTips = false;
+int s_flatLimit = 100000;
 
 QSet<FileModel *> &liveModels() {
     static QSet<FileModel *> models;
@@ -171,6 +175,27 @@ void FileModel::setPaused(bool paused) {
     }
 }
 
+// NAV-10: why a folder can't be read, said in the list; empty if it can.
+QString FileModel::folderError(const QString &path) {
+    QString message;
+    const QByteArray name = QFile::encodeName(path);
+    DIR *dir = opendir(name.constData());
+    if (!dir) {
+        const int why = errno;
+        message = why == ENOENT || why == ENOTDIR ? tr("This folder isn't there any more.")
+                  : why == EACCES                ? tr("You don't have permission to see what's in this folder.")
+                 // A share or drive that's gone away answers like this.
+                 : why == EIO || why == ENOTCONN || why == EHOSTDOWN || why == EHOSTUNREACH || why == ETIMEDOUT
+                     ? tr("This folder can't be reached: the share or drive it's on may have gone away.")
+                     : tr("This folder couldn't be read: %1").arg(QString::fromLocal8Bit(strerror(why)));
+        return message;
+    }
+    closedir(dir);
+    if (access(name.constData(), X_OK) != 0)
+        message = tr("You don't have permission to open what's in this folder.");
+    return message;
+}
+
 QList<FileEntry> FileModel::readFolder(const QString &path, QString *error) {
     QString archive, inner;
     if (Archives::split(path, &archive, &inner)) {
@@ -179,26 +204,10 @@ QList<FileEntry> FileModel::readFolder(const QString &path, QString *error) {
             *error = listing.error;
         return listing.entries;
     }
-    // NAV-10: why a folder can't be read, said in the list.
     if (error) {
-        error->clear();
-        const QByteArray name = QFile::encodeName(path);
-        DIR *dir = opendir(name.constData());
-        if (!dir) {
-            const int why = errno;
-            *error = why == ENOENT || why == ENOTDIR ? tr("This folder isn't there any more.")
-                     : why == EACCES                ? tr("You don't have permission to see what's in this folder.")
-                     // A share or drive that's gone away answers like this.
-                     : why == EIO || why == ENOTCONN || why == EHOSTDOWN || why == EHOSTUNREACH || why == ETIMEDOUT
-                         ? tr("This folder can't be reached: the share or drive it's on may have gone away.")
-                         : tr("This folder couldn't be read: %1").arg(QString::fromLocal8Bit(strerror(why)));
+        *error = folderError(path);
+        if (!error->isEmpty())
             return {};
-        }
-        closedir(dir);
-        if (access(name.constData(), X_OK) != 0) {
-            *error = tr("You don't have permission to open what's in this folder.");
-            return {};
-        }
     }
     QList<FileEntry> entries;
     QMimeDatabase mimes;
@@ -211,6 +220,77 @@ QList<FileEntry> FileModel::readFolder(const QString &path, QString *error) {
         entries.last().isListedHidden = listed.contains(entries.last().name);
     }
     return entries;
+}
+
+int FileModel::flatLimit() {
+    return s_flatLimit;
+}
+
+void FileModel::setFlatLimit(int limit) {
+    s_flatLimit = limit;
+}
+
+QList<FileEntry> FileModel::readTree(const QString &root, TreeRead &how,
+                                     const std::function<void(const QList<FileEntry> &)> &batch,
+                                     const std::atomic<int> *wanted, int generation) {
+    QList<FileEntry> all, pending;
+    struct stat top;
+    const bool haveTop = ::stat(QFile::encodeName(root).constData(), &top) == 0;
+    QMimeDatabase mimes;
+    // Folder by folder, the ones nearest the top first, so what's close by
+    // shows first.
+    QStringList queue{QString()};
+    QElapsedTimer sent;
+    sent.start();
+    const QString base = root.endsWith('/') ? root : root + '/';
+    while (!queue.isEmpty()) {
+        if (wanted && *wanted != generation)
+            return {};
+        const QString rel = queue.takeFirst();
+        const QString path = rel.isEmpty() ? root : base + rel;
+        QDir dir(path);
+        if (!rel.isEmpty() && !dir.isReadable()) {
+            ++how.unread;
+            continue;
+        }
+        const QFileInfoList infos =
+            dir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDir::NoSort);
+        const QSet<QString> listed = hiddenNames(path);
+        for (const QFileInfo &info : infos) {
+            FileEntry e = readEntry(info, mimes);
+            e.isListedHidden = listed.contains(e.name);
+            const bool hidden = e.isHidden || e.isListedHidden;
+            const QString name = rel.isEmpty() ? e.name : rel + '/' + e.name;
+            if (e.isDir && !e.isLink && (how.hidden || !hidden)) {
+                // Not onto another drive: a share or a stick mounted inside.
+                struct stat st;
+                if (!haveTop || (::stat(QFile::encodeName(info.filePath()).constData(), &st) == 0 &&
+                                 st.st_dev == top.st_dev)) {
+                    queue << name;
+                    how.folders << name;
+                }
+            }
+            if (e.isDir && how.filesOnly)
+                continue;
+            e.name = name;
+            pending << e;
+            if (all.size() + pending.size() >= how.limit) {
+                how.stopped = true;
+                queue.clear();
+                break;
+            }
+        }
+        if (batch && !pending.isEmpty() && (sent.elapsed() > 150 || pending.size() >= 5000)) {
+            batch(pending);
+            all << pending;
+            pending.clear();
+            sent.restart();
+        }
+    }
+    if (batch && !pending.isEmpty())
+        batch(pending);
+    all << pending;
+    return all;
 }
 
 QSet<QString> FileModel::hiddenNames(const QString &folder) {
@@ -264,7 +344,10 @@ void FileModel::renameEntry(int row, const QString &newName) {
     forget(m_entries.at(row).name);
     m_rows.remove(m_entries.at(row).name);
     m_entries[row] = readEntry(QFileInfo(m_folder + '/' + newName), QMimeDatabase());
-    m_entries[row].isListedHidden = hiddenNames(m_folder).contains(newName);
+    // In Flat View the new name keeps its sub-folder.
+    m_entries[row].name = newName;
+    m_entries[row].isListedHidden =
+        hiddenNames(m_folder + '/' + m_entries.at(row).folderPart()).contains(m_entries.at(row).leaf());
     m_rows.insert(newName, row);
     emit dataChanged(index(row, 0), index(row, columnCount() - 1));
 }
@@ -280,10 +363,41 @@ Qt::ItemFlags FileModel::flags(const QModelIndex &index) const {
     return f;
 }
 
+void FileModel::setFlat(ViewFormat::Flat flat, bool hidden, bool reread) {
+    if (flat == m_flat && (flat == ViewFormat::Flat::Off || hidden == m_flatHidden)) {
+        m_flatHidden = hidden;
+        return;
+    }
+    m_flat = flat;
+    m_flatHidden = hidden;
+    if (reread && !m_folder.isEmpty())
+        setFolder(m_folder);
+}
+
+void FileModel::watchFolders(const QStringList &folders) {
+    if (!m_watchedFolders.isEmpty())
+        m_watcher.removePaths(m_watchedFolders);
+    m_watchedFolders.clear();
+    // Each takes one of the system's watches, which are shared with every
+    // other program: enough for a project, not for a whole disk, which F5
+    // reads again.
+    const QString base = m_folder.endsWith('/') ? m_folder : m_folder + '/';
+    for (const QString &folder : folders.mid(0, 500))
+        m_watchedFolders << base + folder;
+    if (!m_watchedFolders.isEmpty())
+        m_watcher.addPaths(m_watchedFolders);
+}
+
 void FileModel::setFolder(const QString &path) {
     if (!m_watched.isEmpty())
         m_watcher.removePath(m_watched);
     m_watched.clear();
+    if (!m_watchedFolders.isEmpty())
+        m_watcher.removePaths(m_watchedFolders);
+    m_watchedFolders.clear();
+    m_flatStopped = false;
+    m_unreadFolders = 0;
+    ++*m_readWanted;
     m_error.clear();
     beginResetModel();
     m_folder = path;
@@ -333,6 +447,61 @@ void FileModel::startRead(bool merge) {
     m_loading = true;
     m_rereadWanted = false;
     const int generation = m_generation;
+    QString archive;
+    if (isFlat() && !Archives::split(m_folder, &archive)) {
+        // VIEW-14: the first read shows its items as they come.
+        struct Result {
+            QList<FileEntry> entries;
+            TreeRead how;
+            QString error;
+        };
+        TreeRead how;
+        how.filesOnly = m_flat != ViewFormat::Flat::Mixed;
+        how.hidden = m_flatHidden;
+        how.limit = s_flatLimit;
+        const int wantedNow = *m_readWanted;
+        QPointer<FileModel> self = this;
+        auto *watcher = new QFutureWatcher<Result>(this);
+        connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation, merge] {
+            watcher->deleteLater();
+            if (generation != m_generation)
+                return;
+            m_loading = false;
+            const Result result = watcher->result();
+            const bool newError = result.error != m_error;
+            m_error = result.error;
+            if (newError && !m_error.isEmpty())
+                emit readFailed(m_error);
+            m_flatStopped = result.how.stopped;
+            m_unreadFolders = result.how.unread;
+            if (merge || m_entries.isEmpty())
+                apply(result.entries, merge || !m_entries.isEmpty());
+            watchFolders(result.how.folders);
+            if (m_rereadWanted)
+                refresh();
+            else
+                emit settled();
+        });
+        auto batch = [self, generation, merge](const QList<FileEntry> &entries) {
+            if (merge)
+                return;
+            QMetaObject::invokeMethod(qApp, [self, generation, entries] {
+                if (self && self->m_generation == generation)
+                    self->append(entries);
+            }, Qt::QueuedConnection);
+        };
+        watcher->setFuture(QtConcurrent::run([folder = m_folder, how, batch, wanted = m_readWanted, wantedNow]() mutable {
+            Result result;
+            // The folder itself can't be read: why, as for any folder.
+            result.error = folderError(folder);
+            if (!result.error.isEmpty())
+                return result;
+            result.entries = readTree(folder, how, batch, wanted.get(), wantedNow);
+            result.how = how;
+            return result;
+        }));
+        return;
+    }
     using Result = QPair<QList<FileEntry>, QString>;
     auto *watcher = new QFutureWatcher<Result>(this);
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation, merge] {
@@ -357,6 +526,21 @@ void FileModel::startRead(bool merge) {
         QList<FileEntry> entries = readFolder(folder, &error);
         return Result(entries, error);
     }));
+}
+
+void FileModel::append(const QList<FileEntry> &entries) {
+    if (entries.isEmpty())
+        return;
+    if (m_entries.isEmpty()) {
+        apply(entries, false);
+        return;
+    }
+    const int first = int(m_entries.size());
+    beginInsertRows({}, first, first + int(entries.size()) - 1);
+    m_entries << entries;
+    for (int i = first; i < m_entries.size(); ++i)
+        m_rows.insert(m_entries.at(i).name, i);
+    endInsertRows();
 }
 
 void FileModel::apply(const QList<FileEntry> &read, bool merge) {
@@ -505,7 +689,8 @@ bool FileModel::autoFolderSizes() {
 }
 
 void FileModel::addUpIfAutomatic() {
-    if (!s_autoFolderSizes || m_folder.isEmpty() || FolderSize::isNetwork(m_folder))
+    // Not every folder of a whole tree.
+    if (!s_autoFolderSizes || m_folder.isEmpty() || isFlat() || FolderSize::isNetwork(m_folder))
         return;
     QStringList names;
     for (const FileEntry &e : std::as_const(m_entries))
@@ -592,7 +777,7 @@ void FileModel::setSortOptions(const SortOptions &options) {
 const QCollatorSortKey &FileModel::key(const FileEntry &entry, int which) const {
     std::optional<QCollatorSortKey> &slot = which == 0 ? entry.nameKey : which == 1 ? entry.baseKey : entry.extensionKey;
     if (!slot) {
-        QString text = which == 0 ? entry.name : which == 1 ? entry.baseName() : entry.extension();
+        QString text = which == 0 ? entry.leaf() : which == 1 ? entry.baseName() : entry.extension();
         if (which != 2)
             for (const QString &word : m_sortOptions.skipWords)
                 // "The Wall" sorts under W; "Theory" and "The" stay put.
@@ -876,7 +1061,7 @@ QString FileModel::fieldText(int row, const QString &field) const {
 
 QString FileModel::shownName(int row) const {
     const FileEntry &e = m_entries.at(row);
-    return e.isParent ? e.name : ListLook::current().shownName(e.name, e.isDir, e.mimeName);
+    return e.isParent ? e.name : ListLook::current().shownName(e.leaf(), e.isDir, e.mimeName);
 }
 
 void FileModel::retranslate() {
@@ -981,7 +1166,7 @@ QString FileModel::groupName(uint id) const {
 QString FileModel::text(int row, Column column) const {
     const FileEntry &e = m_entries.at(row);
     switch (column) {
-    case Column::Name: return e.name;
+    case Column::Name: return e.leaf();
     case Column::Extension: return e.extension();
     case Column::Size:
         if (e.isDir)
@@ -1007,6 +1192,7 @@ QString FileModel::text(int row, Column column) const {
     case Column::Checksum: return e.checksum;
     case Column::Method: return e.method;
     case Column::Added: return dateText(e.added);
+    case Column::Location: return e.folderPart();
     case Column::Count: break;
     }
     return {};
@@ -1021,7 +1207,9 @@ QVariant FileModel::data(const QModelIndex &index, int role) const {
     case Qt::DisplayRole:
         return column == Column::Name ? shownName(index.row()) : text(index.row(), column);
     case Qt::EditRole:
-        return column == Column::Name ? e.name : text(index.row(), column);
+        return column == Column::Name ? e.leaf() : text(index.row(), column);
+    case NameRole:
+        return e.name;
     case Qt::DecorationRole:
         if (column != Column::Name)
             return {};

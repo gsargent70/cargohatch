@@ -210,6 +210,25 @@ void MainWindow::fillSortMenu() {
     }
 }
 
+void MainWindow::fillFlatMenu() {
+    // VIEW-14: what's in every sub-folder, in one list.
+    m_flatMenu->clear();
+    FolderTab *tab = activeTab();
+    auto *group = new QActionGroup(m_flatMenu);
+    for (int f = 0; f < int(ViewFormat::Flat::Count); ++f) {
+        const auto flat = ViewFormat::Flat(f);
+        QAction *a = m_flatMenu->addAction(ViewFormat::flatTitle(flat));
+        a->setCheckable(true);
+        a->setChecked(tab->flat() == flat);
+        // Archives are listed a folder at a time.
+        a->setEnabled(!tab->isInArchive() || flat == ViewFormat::Flat::Off);
+        group->addAction(a);
+        connect(a, &QAction::triggered, tab, [tab, flat] { tab->setFlat(flat); });
+        if (flat == ViewFormat::Flat::Off)
+            m_flatMenu->addSeparator();
+    }
+}
+
 void MainWindow::fillTabGroupMenus() {
     for (QMenu *menu : {m_openGroupMenu, m_addGroupMenu, m_deleteGroupMenu})
         menu->clear();

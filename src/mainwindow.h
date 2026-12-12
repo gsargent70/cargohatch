@@ -522,6 +522,7 @@ private:
     // preferences call it (VIEW-09).
     static const QList<QPair<ListLook::Fit, QString>> &thumbnailFits();
     void fillSortMenu();
+    void fillFlatMenu();
     void fillLayoutMenus();
     void saveTabGroupAs();
     void saveLayoutAs();
@@ -764,11 +765,11 @@ private:
     QAction *m_saveGroup;
     QMenu *m_layoutsMenu, *m_openLayoutMenu, *m_hideLayoutMenu, *m_deleteLayoutMenu;
     QAction *m_saveLayout;
-    QMenu *m_modeMenu, *m_columnsMenu, *m_sortMenu, *m_thumbnailsMenu;
+    QMenu *m_modeMenu, *m_columnsMenu, *m_sortMenu, *m_thumbnailsMenu, *m_flatMenu;
     QAction *m_copyTable, *m_copyCsv;
     QList<QAction *> m_modeActions;
     QActionGroup *m_modeGroup;
-    QAction *m_cycleMode, *m_saveFormat, *m_resetFormat;
+    QAction *m_cycleMode, *m_saveFormat, *m_resetFormat, *m_refresh;
     QAction *m_newTab, *m_duplicateTab, *m_moveTab, *m_closeTab, *m_reopenTab, *m_quit;
     QMenu *m_splitMenu;
     QAction *m_splitToSide, *m_splitToWindow;

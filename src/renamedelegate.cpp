@@ -340,7 +340,7 @@ bool RenameDelegate::eventFilter(QObject *watched, QEvent *event) {
             for (int row = index.row() + step; row >= 0 && row < index.model()->rowCount(); row += step) {
                 const QModelIndex there = index.sibling(row, 0);
                 if (there.flags() & Qt::ItemIsEditable) {
-                    next = there.data(Qt::EditRole).toString();
+                    next = there.data(FileModel::NameRole).toString();
                     break;
                 }
             }

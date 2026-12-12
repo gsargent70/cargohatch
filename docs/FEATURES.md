@@ -24,12 +24,16 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
-The next new one is IDEA-40.
+The next new one is IDEA-44.
 
 | ID | Idea | Notes |
 |---|---|---|
 | IDEA-38 | A Windows version: a zip to unpack and run, and an installer, built by the release workflow | Raised 2026-12-08, not decided. Qt carries the windows, lists, viewer, copying and archives across, but about a third of the source files use Linux-only parts that need a Windows version: drives and eject (UDisks), network shares and phones (GIO), the freedesktop thumbnails, Open With (.desktop files), owners and access rights, the single-instance and notification messages (D-Bus), quick search (plocate), terminals, and following Omarchy's language and theme. Windows already has the program CargoHatch is modelled on, so the gap it fills is smaller there |
 | IDEA-39 | Shift and the wheel scroll the file list sideways, as in browsers | Raised 2026-12-09 building VIEW-25: Qt scrolls sideways only with a sideways wheel or touchpad, so a mouse with a plain wheel can reach the other columns only by the scroll bar |
+| IDEA-40 | Flat View inside archives | Raised 2026-12-11 building VIEW-14: archives are listed a folder at a time, so Flat View is off inside them for now |
+| IDEA-41 | Rename Several across sub-folders in Flat View | Raised 2026-12-11 building VIEW-14: the rules and their clash checks work on one folder, so Rename Several refuses items in sub-folders; F2 renames them one at a time |
+| IDEA-42 | Ask about sub-folders for Flat View items pasted or dragged too, and a setting to always keep or always drop them | Raised 2026-12-11 building VIEW-14: only Copy/Move to Other Side and Copy/Move To ask (COPY-12); pasting and dragging put everything in one folder |
+| IDEA-43 | Grouping (VIEW-15) and folders that open in place (VIEW-13) in the icon, List, Thumbnails and Tiles modes too | Raised 2026-12-11: wave 5 does them in Details and Power only, the user's choice |
 
 ---
 
@@ -148,7 +152,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | VIEW-11 | **Folder thumbnails** from `folder.jpg` or from contents (most recent images, look into sub-folders, wildcard); render styles | L | M | Done (unreleased) | On at first, as up to four of the newest pictures, or a folder.*, cover.*, front.* or albumart* alone (the names can be changed). Not on network drives or inside archives |
 | VIEW-12 | Tiles mode with a configurable field definition (which metadata lines appear) | L | M | Done (unreleased) | Preferences → List appearance → Details in Tiles…: up to five lines for each kind of file, from the columns, dimensions, length and music tags |
 | VIEW-13 | **Expandable folders** in the file display: tree-style inline expansion, Alt-click for deeper levels, collapse behaviours | L | L | Idea |  |
-| VIEW-14 | **Flat View**: show all files in all sub-folders as one list (modes: mixed, no folders, grouped) | L | L | Idea |  |
+| VIEW-14 | **Flat View**: show all files in all sub-folders as one list (modes: mixed, no folders, grouped) | L | L | Done (unreleased) | View → Flat View: Files and Folders, Files Only, Grouped by Folder (with VIEW-15). A Location column comes with it; a banner says it's on. Read in the background and shown as it comes; stops at 100,000 items, doesn't follow links to folders or cross onto other drives, looks into hidden folders only while they show (the user's choices, 2026-12-11). Not inside archives (IDEA-40). Sub-folders are watched for changes, the first 500; View → Refresh (Ctrl+R, new) reads it again. F2 renames in the item's own sub-folder; Rename Several refuses items in sub-folders (IDEA-41) |
 | VIEW-15 | **Grouping** by any column, or by evaluator group schemes; collapse groups, order, folders on top, combine single groups | L | L | Idea |  |
 | VIEW-16 | Font scale per display mode (Ctrl+wheel) | L | S | Done v0.9.5 | One size for the file lists and the folder tree rather than one per mode: View → Bigger Text (Ctrl+=), Smaller Text (Ctrl+-) and Normal Text Size (Ctrl+0), or Ctrl+mouse wheel over the files, from 80% to 200% of the desktop's size; small icons grow with it and columns keep their proportions. Also in Preferences → Appearance, with Reset Appearance (theme and text size only) |
 | VIEW-17 | Icon overlays and status icons (cloud sync state, VCS/Tortoise icons) | A (git status) | M | Idea |  |
@@ -238,7 +242,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | COPY-09 | Pre-count files before copy/delete (optionally via an index) | L | S | Idea |  |
 | COPY-10 | Error dialog: retry/skip/abort; "skip identical"; merge folders without asking; export error list | L | M | Done v0.9.0 | When an item can't be copied, moved, created or deleted (or trashed), the work waits and asks: Try Again, Skip, Skip All or Stop; a retry forgets the failure and its progress. Settings → When Names Are Taken → Skip Files Already There (and in Preferences) leaves files of the same name, size and date alone. The summary at the end has Copy the List. Merging folders without asking was already there (Ask Before Merging Folders, off by default). Errors inside archives and while making archives aren't retried yet |
 | COPY-11 | **Make links**: shortcut, symlink (absolute/relative), hard link, junction, auto | L (symlink/hardlink) | M | Done v0.8.0 | Edit → Make Links: Symbolic, Relative Symbolic and Hard Links on the Other Side, and Symbolic Links To… (asks for the folder), from the source side through the copy engine (names taken, progress, errors as for copies). Paste as Link (CLIP-01) does the same from the clipboard. Junctions and Windows shortcuts don't apply here |
-| COPY-12 | Copy filtered (`FILTER`), skip folders, flatten Flat-View copies (single level / recreate / ask) | L | M | Done (unreleased) | Edit → Filtered → Copy Filtered… and Move Filtered…: looks inside folders or not, skips folders by name, and recreates the folders or puts every file in one, numbering names that clash. Undone in one step. Asking about folders for Flat View comes with VIEW-14 |
+| COPY-12 | Copy filtered (`FILTER`), skip folders, flatten Flat-View copies (single level / recreate / ask) | L | M | Done (unreleased) | Edit → Filtered → Copy Filtered… and Move Filtered…: looks inside folders or not, skips folders by name, and recreates the folders or puts every file in one, numbering names that clash. Undone in one step. From Flat View, Copy/Move to Other Side and Copy/Move To ask whether items from sub-folders keep their folders or all go in one (VIEW-14); pasting and dragging don't ask yet (IDEA-42) |
 | COPY-13 | Move-when-same-filesystem shortcut; copy-with-Shift-moves | L | S | Idea |  |
 | COPY-14 | Non-buffered I/O threshold; buffer size | L (O_DIRECT) | S | Idea |  |
 | COPY-15 | Copy into archives; extract from archives on copy | L | L | Done v0.7.0 | Extracting on copy came with ARC-04, copying in with ARC-03 |

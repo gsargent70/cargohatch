@@ -17017,6 +17017,176 @@ private slots:
         Terminal::setProgram("xdg-terminal-exec");
     }
 
+    // --- Flat View (VIEW-14) ----------------------------------------------
+
+    void flatViewListsWhatsInEverySubFolder()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/sub/deep");
+        QDir().mkpath(base + "/.secret");
+        write(base + "/a.txt", "a");
+        write(base + "/sub/b.txt", "b");
+        write(base + "/sub/deep/c.txt", "c");
+        write(base + "/.secret/d.txt", "d");
+        // A link to a folder is listed, but not looked into: it could loop.
+        QVERIFY(QFile::link(base + "/sub", base + "/back"));
+        FolderTab tab(base);
+        QTRY_COMPARE(tab.itemCount(), 3);
+        QVERIFY(!tab.format().hasColumn(Column::Location));
+
+        tab.setFlat(ViewFormat::Flat::Mixed);
+        QTRY_COMPARE(tab.itemCount(), 6);
+        FileModel *model = tab.model();
+        const int deep = model->rowOf("sub/deep/c.txt");
+        QVERIFY(deep >= 0);
+        QCOMPARE(model->filePath(deep), base + "/sub/deep/c.txt");
+        QCOMPARE(model->data(model->index(deep, int(Column::Name))).toString(), QString("c.txt"));
+        QCOMPARE(model->text(deep, Column::Location), QString("sub/deep"));
+        QCOMPARE(model->rowOf("back/b.txt"), -1);
+        QCOMPARE(model->rowOf(".secret/d.txt"), -1);
+        // Its column comes with it, and the banner says why the list is long.
+        QHeaderView *header = tab.detailsView()->header();
+        QVERIFY(!header->isSectionHidden(int(Column::Location)));
+        QVERIFY(tab.bannerText().contains("Flat View"));
+        // But isn't saved: it goes again with Flat View.
+        QVERIFY(!tab.format().hasColumn(Column::Location));
+        QCOMPARE(tab.format().flat, ViewFormat::Flat::Mixed);
+
+        // Typing finds by the item's own name.
+        tab.selectNames({"sub/deep/c.txt"});
+        QCOMPARE(tab.selectedPaths(), QStringList{base + "/sub/deep/c.txt"});
+        tab.selectMatching(pattern("c.txt"));
+        QCOMPARE(tab.selectedPaths(), QStringList{base + "/sub/deep/c.txt"});
+
+        // Without folders.
+        tab.setFlat(ViewFormat::Flat::FilesOnly);
+        QTRY_COMPARE(tab.itemCount(), 3);
+        QCOMPARE(model->rowOf("sub"), -1);
+        QVERIFY(model->rowOf("sub/b.txt") >= 0);
+
+        // Hidden folders are looked into when hidden files show.
+        GlobalFilter shown;
+        shown.showHidden = true;
+        tab.setGlobalFilter(shown);
+        QTRY_VERIFY(model->rowOf(".secret/d.txt") >= 0);
+        QTRY_COMPARE(tab.itemCount(), 4);
+        tab.setGlobalFilter(GlobalFilter());
+        QTRY_COMPARE(tab.itemCount(), 3);
+
+        // A new file in a sub-folder turns up.
+        write(base + "/sub/deep/new.txt", "n");
+        QTRY_VERIFY(model->rowOf("sub/deep/new.txt") >= 0);
+
+        // It goes along to the next folder, and comes off again.
+        QVERIFY(tab.openPath(base + "/sub"));
+        QTRY_VERIFY(model->rowOf("deep/c.txt") >= 0);
+        tab.setFlat(ViewFormat::Flat::Off);
+        QTRY_COMPARE(tab.itemCount(), 2);
+        QVERIFY(header->isSectionHidden(int(Column::Location)));
+        QVERIFY(tab.bannerText().isEmpty());
+    }
+
+    void flatViewStopsAtItsLimit()
+    {
+        QTemporaryDir dir;
+        for (int i = 0; i < 4; ++i) {
+            QDir().mkpath(dir.path() + QString("/f%1").arg(i));
+            write(dir.path() + QString("/f%1/x.txt").arg(i), "x");
+        }
+        const int was = FileModel::flatLimit();
+        const auto restore = qScopeGuard([was] { FileModel::setFlatLimit(was); });
+        FileModel::setFlatLimit(5);
+        FolderTab tab(dir.path());
+        tab.setFlat(ViewFormat::Flat::Mixed);
+        QTRY_VERIFY(tab.model()->flatStopped());
+        QTRY_COMPARE(tab.itemCount(), 5);
+        QVERIFY(tab.bannerText().contains("stopped at 5 items"));
+    }
+
+    void flatViewFormatIsSaved()
+    {
+        ViewFormat format;
+        QVERIFY(!format.toString().contains("flat"));
+        format.flat = ViewFormat::Flat::Grouped;
+        QCOMPARE(ViewFormat::fromString(format.toString()).flat, ViewFormat::Flat::Grouped);
+        QCOMPARE(ViewFormat::fromString("flat=nonsense").flat, ViewFormat::Flat::Off);
+    }
+
+    void flatViewRenamesInsideTheSubFolder()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/sub");
+        write(base + "/sub/b.txt", "b");
+        write(base + "/c.txt", "c");
+        FolderTab tab(base);
+        tab.setFlat(ViewFormat::Flat::FilesOnly);
+        QTRY_COMPARE(tab.itemCount(), 2);
+        // The editor has only the item's own name.
+        const QModelIndex index =
+            tab.proxy()->mapFromSource(tab.model()->index(tab.model()->rowOf("sub/b.txt"), int(Column::Name)));
+        QCOMPARE(index.data(Qt::EditRole).toString(), QString("b.txt"));
+        QCOMPARE(index.data(FileModel::NameRole).toString(), QString("sub/b.txt"));
+        QVERIFY(tab.renameItem("sub/b.txt", "sub/e.txt"));
+        QVERIFY(QFile::exists(base + "/sub/e.txt"));
+        QVERIFY(!QFile::exists(base + "/sub/b.txt"));
+        QTRY_VERIFY(tab.model()->rowOf("sub/e.txt") >= 0);
+        // Not out of its folder by a slash.
+        QVERIFY(!tab.renameItem("sub/e.txt", "sub/x/e.txt"));
+        QVERIFY(QFile::exists(base + "/sub/e.txt"));
+    }
+
+    void flatViewCopiesKeepTheirFoldersOrNot()
+    {
+        // COPY-12: asked where items from sub-folders go.
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/left/sub");
+        QDir().mkpath(dir.path() + "/right");
+        QDir().mkpath(dir.path() + "/flat");
+        write(dir.path() + "/left/a.txt", "a");
+        write(dir.path() + "/left/sub/b.txt", "b");
+        MainWindow w(dir.path() + "/left");
+        FolderTab *left = w.display(0)->currentTab();
+        left->setFlat(ViewFormat::Flat::FilesOnly);
+        QTRY_COMPARE(left->itemCount(), 2);
+        const auto copyAnswering = [&](const QString &button, const QString &to) {
+            left->selectAll();
+            QTimer::singleShot(0, [button] {
+                auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                QVERIFY(box);
+                box->findChild<QPushButton *>(button)->click();
+            });
+            OperationRunner *runner = w.copySelection(false, to);
+            QVERIFY(runner);
+            runner->setQuiet(true);
+            QSignalSpy finished(runner, &OperationRunner::finished);
+            QVERIFY(finished.wait(5000));
+        };
+        copyAnswering("keepFolders", dir.path() + "/right");
+        QCOMPARE(read(dir.path() + "/right/a.txt"), QByteArray("a"));
+        QCOMPARE(read(dir.path() + "/right/sub/b.txt"), QByteArray("b"));
+        copyAnswering("oneFolder", dir.path() + "/flat");
+        QCOMPARE(read(dir.path() + "/flat/a.txt"), QByteArray("a"));
+        QCOMPARE(read(dir.path() + "/flat/b.txt"), QByteArray("b"));
+    }
+
+    void flatViewFiltersLookAtFolderNames()
+    {
+        // A folder the global filters never show keeps what's in it out too.
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/node_modules/x");
+        write(dir.path() + "/node_modules/x/y.js", "y");
+        write(dir.path() + "/keep.js", "k");
+        FolderTab tab(dir.path());
+        GlobalFilter filter;
+        filter.never = "node_modules";
+        tab.setGlobalFilter(filter);
+        tab.setFlat(ViewFormat::Flat::FilesOnly);
+        QTRY_VERIFY(tab.model()->rowOf("node_modules/x/y.js") >= 0);
+        QTRY_COMPARE(tab.itemCount(), 1);
+    }
+
     // --- Drag and drop (IDEA-18) ----------------------------------------
 
     void dropsChooseWhatToDo()

@@ -395,7 +395,7 @@ struct FileFilter::Matcher::Node {
         }
         case What::Name:
             return std::any_of(patterns.cbegin(), patterns.cend(),
-                               [&e](const QRegularExpression &re) { return re.match(e.name).hasMatch(); });
+                               [&e](const QRegularExpression &re) { return re.match(e.leaf()).hasMatch(); });
         case What::Kind:
             if (rule.text == QLatin1String("link"))
                 return e.isLink;

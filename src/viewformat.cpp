@@ -7,7 +7,8 @@ namespace {
 
 const char *const kIds[] = {"name",     "ext",         "size",  "type",  "modified", "created",
                             "accessed", "permissions", "owner", "group", "target",   "path",
-                            "packed",   "ratio",       "crc",   "method",   "added"};
+                            "packed",   "ratio",       "crc",   "method",   "added",
+                            "location"};
 
 } // namespace
 
@@ -46,6 +47,7 @@ QString title(Column column) {
     case Column::Checksum: return QCoreApplication::translate("Columns", "CRC");
     case Column::Method: return QCoreApplication::translate("Columns", "Method");
     case Column::Added: return QCoreApplication::translate("Columns", "Date Added");
+    case Column::Location: return QCoreApplication::translate("Columns", "Location");
     case Column::Count: break;
     }
     return {};
@@ -62,6 +64,7 @@ int defaultWidth(Column column) {
     case Column::Group: return 90;
     case Column::LinkTarget:
     case Column::FullPath: return 300;
+    case Column::Location: return 200;
     case Column::PackedSize: return 90;
     case Column::Ratio: return 60;
     case Column::Checksum: return 90;
@@ -86,6 +89,7 @@ namespace {
 
 const char *const kModes[] = {"large-icons", "small-icons", "list", "details", "power", "thumbnails", "tiles"};
 const char *const kOrders[] = {"folders-first", "files-first", "mixed"};
+const char *const kFlats[] = {"off", "mixed", "files", "grouped"};
 
 } // namespace
 
@@ -120,6 +124,17 @@ QString ViewFormat::modeTitle(Mode mode) {
     return {};
 }
 
+QString ViewFormat::flatTitle(Flat flat) {
+    switch (flat) {
+    case Flat::Off: return QCoreApplication::translate("ViewFormat", "Off");
+    case Flat::Mixed: return QCoreApplication::translate("ViewFormat", "Files and Folders");
+    case Flat::FilesOnly: return QCoreApplication::translate("ViewFormat", "Files Only");
+    case Flat::Grouped: return QCoreApplication::translate("ViewFormat", "Grouped by Folder");
+    case Flat::Count: break;
+    }
+    return {};
+}
+
 QString ViewFormat::toString() const {
     QStringList cols;
     for (const ColumnState &c : columns)
@@ -130,7 +145,8 @@ QString ViewFormat::toString() const {
         .arg(reverse ? 1 : 0)
         .arg(kOrders[int(folderOrder)]) +
         (wideName ? QStringLiteral(";wideName=1") : QString()) +
-        (thumbnailSize != 128 ? QStringLiteral(";thumbnails=%1").arg(thumbnailSize) : QString());
+        (thumbnailSize != 128 ? QStringLiteral(";thumbnails=%1").arg(thumbnailSize) : QString()) +
+        (flat != Flat::Off ? QStringLiteral(";flat=%1").arg(kFlats[int(flat)]) : QString());
 }
 
 ViewFormat ViewFormat::fromString(const QString &text) {
@@ -172,6 +188,10 @@ ViewFormat ViewFormat::fromString(const QString &text) {
             const int size = value.toInt(&ok);
             if (ok)
                 format.thumbnailSize = qBound(32, size, 512);
+        } else if (key == "flat") {
+            for (int i = 0; i < int(Flat::Count); ++i)
+                if (value == kFlats[i])
+                    format.flat = Flat(i);
         } else if (key == "folders") {
             for (int i = 0; i < 3; ++i)
                 if (value == kOrders[i])

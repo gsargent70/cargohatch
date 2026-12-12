@@ -62,6 +62,8 @@ on a real desktop, and settings carry forward from one version to the next.
   own details in tiles and tips. Copy the columns as a table or CSV.
 - Sort by any column, with folders first, last or mixed, and numbers by value
   (file2 before file10).
+- Flat View: every file in every sub-folder in one list, with or without the
+  folders, or grouped by folder.
 - Each tab keeps its own view mode, columns and sort, and the list updates as
   files come and go.
 - Hidden files stay hidden until you press Ctrl+H, and you can hide your own
@@ -264,6 +266,7 @@ CargoHatch is written in C++17 with Qt 6 Widgets and built with qmake.
 | Ctrl+Shift+F | Find files |
 | Ctrl+H | Show hidden files |
 | Ctrl+Shift+H | Show everything in this tab, filters or not |
+| Ctrl+R | Read the folder again |
 | Ctrl+1 … Ctrl+7 | View modes |
 | Ctrl+T, Ctrl+W | New tab, close tab |
 | Ctrl+Shift+T | Reopen the last closed tab |

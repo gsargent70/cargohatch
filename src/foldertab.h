@@ -98,6 +98,12 @@ public:
     // starts in its natural direction (SORT-01).
     void sortByHeading(Column column);
     void setFolderOrder(ViewFormat::FolderOrder order);
+    // An item's name in the list from its path: its path from this folder,
+    // which in Flat View can go through sub-folders (VIEW-14).
+    QString itemName(const QString &path) const;
+    // VIEW-14: what's in every sub-folder too, or not.
+    void setFlat(ViewFormat::Flat flat);
+    ViewFormat::Flat flat() const { return m_format.flat; }
     void sizeColumnsToFit();
     // The choices for columns, for View → Columns and a heading's menu;
     // `clicked` is the heading right-clicked, or -1.
@@ -488,6 +494,10 @@ private:
     bool m_fittingName = false;
     // VIEW-26: dragged wider than fits, it isn't shown narrower.
     bool m_wideName = false;
+    // VIEW-14: the Location column was put up by Flat View, which takes it
+    // down again.
+    bool m_autoLocation = false;
+    void applyFlat();
     Breadcrumb *m_breadcrumb;
     QToolButton *m_back;
     QToolButton *m_forward;
@@ -537,6 +547,8 @@ private:
     class QFrame *m_banner = nullptr;
     class QLabel *m_bannerText = nullptr;
     class QPushButton *m_bannerButton = nullptr;
+    enum class BannerAction { ShowAll, FiltersOn, FlatOff };
+    BannerAction m_bannerAction = BannerAction::ShowAll;
     void updateBanner();
     bool m_renamePending = false;
     bool m_openPending = false;

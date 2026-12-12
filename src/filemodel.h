@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -54,6 +55,12 @@ struct FileEntry {
     mutable std::optional<QCollatorSortKey> baseKey;
     mutable std::optional<QCollatorSortKey> extensionKey;
 
+    // VIEW-14: in Flat View an item from a sub-folder is named by its path
+    // from the folder shown ("photos/2024/a.jpg"); this is the last part,
+    // its own name, and folderPart() what comes before it ("photos/2024",
+    // empty for an item directly in the folder).
+    QString leaf() const { return name.mid(name.lastIndexOf('/') + 1); }
+    QString folderPart() const { return name.left(qMax(0, int(name.lastIndexOf('/')))); }
     // The part after the last dot, unless the name starts with its only dot.
     QString extension() const;
     QString baseName() const;
@@ -81,6 +88,10 @@ public:
     // QSizeF of parts of its width and height, for what's drawn over it;
     // nothing when the item only has an icon (VIEW-08).
     static constexpr int PictureRole = Qt::UserRole + 3;
+    // The item's name in the list, which in Flat View is its path from the
+    // folder shown; Qt::EditRole is its own name, the part that's renamed
+    // (VIEW-14).
+    static constexpr int NameRole = Qt::UserRole + 4;
 
     explicit FileModel(QObject *parent = nullptr);
     // Describes the files' types again in the current language.
@@ -189,10 +200,41 @@ public:
         return std::any_of(m_entries.cbegin(), m_entries.cend(), [](const FileEntry &e) { return e.isParent; });
     }
 
+    // VIEW-14: Flat View lists every file in every sub-folder as well, read
+    // in the background and shown as it comes. It stops at flatLimit()
+    // items, doesn't follow links to folders and stays on the folder's own
+    // drive. Hidden folders are only looked into with `hidden` on.
+    // With `reread` off it waits for the next setFolder().
+    void setFlat(ViewFormat::Flat flat, bool hidden, bool reread = true);
+    ViewFormat::Flat flat() const { return m_flat; }
+    bool isFlat() const { return m_flat != ViewFormat::Flat::Off; }
+    // Whether Flat View stopped at the limit, and how many sub-folders it
+    // couldn't read.
+    bool flatStopped() const { return m_flatStopped; }
+    int unreadFolders() const { return m_unreadFolders; }
+    static int flatLimit();
+    // For tests.
+    static void setFlatLimit(int limit);
+    // Reads `root` and the folders inside it, as setFlat() says; each batch
+    // of items read goes to `batch` as it's ready. Runs on a worker thread.
+    struct TreeRead {
+        bool filesOnly = false;
+        bool hidden = false;
+        int limit = 100000;
+        bool stopped = false;
+        int unread = 0;
+        QStringList folders; // every sub-folder read
+    };
+    static QList<FileEntry> readTree(const QString &root, TreeRead &how,
+                                     const std::function<void(const QList<FileEntry> &)> &batch = {},
+                                     const std::atomic<int> *wanted = nullptr, int generation = 0);
+
     // Reads `path` without touching the model; it runs on a worker thread.
     // A path inside an archive lists that folder of it (ARC-01); `error`, if
     // given, says why an archive couldn't be read.
     static QList<FileEntry> readFolder(const QString &path, QString *error = nullptr);
+    // Why the folder at `path` can't be read, or nothing if it can.
+    static QString folderError(const QString &path);
     // What went wrong reading the folder last, if anything.
     QString error() const { return m_error; }
     // The names in `folder`'s .hidden file, one per line.
@@ -228,6 +270,9 @@ signals:
 
 private:
     void startRead(bool merge);
+    // Adds the items read so far in Flat View's first read.
+    void append(const QList<FileEntry> &entries);
+    void watchFolders(const QStringList &folders);
     void apply(const QList<FileEntry> &entries, bool merge);
     QIcon iconFor(const FileEntry &entry) const;
     QString typeName(const FileEntry &entry) const;
@@ -266,6 +311,14 @@ private:
     int m_writeWatch = -1;
     class QSocketNotifier *m_inotifyNotifier = nullptr;
     QString m_error;
+    ViewFormat::Flat m_flat = ViewFormat::Flat::Off;
+    bool m_flatHidden = false;
+    bool m_flatStopped = false;
+    int m_unreadFolders = 0;
+    // Sub-folders watched in Flat View, as well as the folder.
+    QStringList m_watchedFolders;
+    // The read under way, so a new folder stops it.
+    std::shared_ptr<std::atomic<int>> m_readWanted = std::make_shared<std::atomic<int>>(0);
     // Inside a compressed tar, each picture would mean reading the archive
     // from the start, so there are no thumbnails.
     bool m_noThumbnails = false;

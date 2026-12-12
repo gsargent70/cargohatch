@@ -77,6 +77,9 @@ ViewFormat FolderTab::format() const {
     }
     if (format.columns.isEmpty())
         format.columns = m_format.columns;
+    // Flat View's own column comes and goes with it.
+    if (m_autoLocation)
+        format.columns.removeIf([](const ViewFormat::ColumnState &c) { return c.column == Column::Location; });
     format.wideName = m_wideName;
     return format;
 }
@@ -96,11 +99,47 @@ void FolderTab::setFormat(const ViewFormat &format) {
         if (c.column == Column::Name)
             m_nameWidth = c.width;
     m_wideName = format.wideName;
+    m_autoLocation = false;
+    applyFlat();
     fitNameColumn();
     m_proxy->setFolderOrder(format.folderOrder);
     sortBy(format.sortColumn, format.reverse);
     applyMode();
     emit formatChanged();
+}
+
+void FolderTab::setFlat(ViewFormat::Flat flat) {
+    if (flat == m_format.flat)
+        return;
+    m_format = format();
+    m_format.flat = flat;
+    rememberSelection();
+    applyFlat();
+    fitNameColumn();
+    updateBanner();
+    emit formatChanged();
+    emit statusChanged();
+}
+
+void FolderTab::applyFlat() {
+    const bool flat = m_format.flat != ViewFormat::Flat::Off;
+    QHeaderView *header = m_details->header();
+    const int location = int(Column::Location);
+    if (flat && header->isSectionHidden(location)) {
+        // Where each item is, next to its name.
+        header->setSectionHidden(location, false);
+        header->resizeSection(location, Columns::defaultWidth(Column::Location));
+        header->moveSection(header->visualIndex(location), header->visualIndex(int(Column::Name)) + 1);
+        m_autoLocation = true;
+    } else if (!flat && m_autoLocation) {
+        header->setSectionHidden(location, true);
+        m_autoLocation = false;
+    }
+    // Not inside archives: they're listed a folder at a time.
+    const ViewFormat::Flat wanted = m_inArchive ? ViewFormat::Flat::Off : m_format.flat;
+    if (wanted != m_model->flat())
+        m_itemCount = -1;
+    m_model->setFlat(wanted, m_proxy->globalFilter().showHidden || m_proxy->showsEverything());
 }
 
 void FolderTab::setViewMode(ViewFormat::Mode mode) {
@@ -316,6 +355,9 @@ void FolderTab::setColumnVisible(Column column, bool visible) {
     if (visible && header->isSectionHidden(int(column)) && header->sectionSize(int(column)) < 20)
         header->resizeSection(int(column), ListLook::current().columnWidth(column));
     header->setSectionHidden(int(column), !visible);
+    // Chosen by hand, it stays when Flat View goes.
+    if (column == Column::Location)
+        m_autoLocation = false;
     fitNameColumn();
     m_format = format();
     emit formatChanged();
@@ -479,6 +521,11 @@ void FolderTab::setSelection(const std::function<bool(int, bool)> &wanted) {
         model->setCurrentIndex(selection.first().topLeft(), QItemSelectionModel::NoUpdate);
 }
 
+QString FolderTab::itemName(const QString &path) const {
+    const QString base = m_path.endsWith('/') ? m_path : m_path + '/';
+    return path.startsWith(base) ? path.mid(base.size()) : QFileInfo(path).fileName();
+}
+
 void FolderTab::rememberSelection() {
     const QStringList paths = selectedPaths();
     if (paths.isEmpty())
@@ -486,7 +533,7 @@ void FolderTab::rememberSelection() {
     m_previousFolder = m_path;
     m_previousSelection.clear();
     for (const QString &path : paths)
-        m_previousSelection << QFileInfo(path).fileName();
+        m_previousSelection << itemName(path);
 }
 
 void FolderTab::selectNames(const QStringList &names) {
@@ -572,7 +619,7 @@ int FolderTab::selectMatching(const SelectPattern &pattern) {
     int matched = 0;
     setSelection([this, &pattern, &matched](int row, bool selected) {
         const FileEntry &entry = m_model->entry(m_proxy->mapToSource(m_proxy->index(row, 0)).row());
-        const bool match = pattern.applies(entry.isDir) && pattern.matches(entry.name);
+        const bool match = pattern.applies(entry.isDir) && pattern.matches(entry.leaf());
         matched += match;
         switch (pattern.action) {
         case SelectPattern::Action::Select: return selected || match;
@@ -633,7 +680,7 @@ int FolderTab::selectSimilar(Similar how) {
         case Similar::Sorted: break;
         }
         switch (column) {
-        case Column::Name: return (e.isDir ? e.name : e.baseName()).toLower();
+        case Column::Name: return (e.isDir ? e.leaf() : e.baseName()).toLower();
         case Column::Modified: return e.modified.date().toString(Qt::ISODate);
         case Column::Created: return e.created.date().toString(Qt::ISODate);
         case Column::Accessed: return e.accessed.date().toString(Qt::ISODate);
@@ -671,6 +718,8 @@ void FolderTab::setShowEverything(bool on) {
     if (on && !m_filterBar->isHidden())
         m_filterBar->close();
     m_proxy->setShowEverything(on);
+    // Flat View looks into hidden folders now, or stops.
+    applyFlat();
     countItems();
     updateBanner();
     emit statusChanged();
@@ -725,6 +774,7 @@ void FolderTab::updateBanner() {
     if (m_proxy->showsEverything()) {
         says << tr("Everything shows in this tab, hidden files too: its filters are off.");
         button = tr("Turn Filters On");
+        m_bannerAction = BannerAction::FiltersOn;
     } else {
         const QStringList types = m_proxy->typeFilter();
         if (!types.isEmpty()) {
@@ -743,6 +793,20 @@ void FolderTab::updateBanner() {
         if (hidden)
             says << tr("You've hidden %n items here.", "", hidden);
         button = tr("Show All");
+        m_bannerAction = BannerAction::ShowAll;
+    }
+    // VIEW-14: so it's clear why the list is so long, and how to stop.
+    if (m_model->isFlat()) {
+        QStringList flat{tr("Flat View: what's in the sub-folders shows here too.")};
+        if (m_model->flatStopped())
+            flat << tr("It stopped at %L1 items, so not everything is listed.").arg(FileModel::flatLimit());
+        if (m_model->unreadFolders() > 0)
+            flat << tr("%n folders couldn't be read.", "", m_model->unreadFolders());
+        if (says.isEmpty()) {
+            button = tr("Turn Off Flat View");
+            m_bannerAction = BannerAction::FlatOff;
+        }
+        says = flat + says;
     }
     m_bannerText->setText(says.join(' '));
     m_bannerButton->setText(button);
@@ -876,7 +940,12 @@ bool FolderTab::renameItem(const QString &oldName, const QString &rawNewName) {
         }
         return true;
     }
-    const QString error = renameOnDisk(m_path, oldName, newName);
+    // VIEW-14: in Flat View, inside the item's own sub-folder.
+    const int slash = int(oldName.lastIndexOf('/'));
+    const QString sub = slash < 0 ? QString() : oldName.left(slash + 1);
+    const QString newOwn = sub.isEmpty() || !newName.startsWith(sub) ? newName : newName.mid(sub.size());
+    const QString error =
+        renameOnDisk(sub.isEmpty() ? m_path : m_path + '/' + sub.chopped(1), oldName.mid(sub.size()), newOwn);
     if (!error.isEmpty()) {
         setError(error);
         return false;
@@ -902,7 +971,7 @@ bool FolderTab::renameItem(const QString &oldName, const QString &rawNewName) {
 QList<QPair<QString, bool>> FolderTab::selectedItems() const {
     QList<QPair<QString, bool>> items;
     for (const QString &path : selectedPaths()) {
-        const QString name = QFileInfo(path).fileName();
+        const QString name = itemName(path);
         const int row = m_model->rowOf(name);
         items.append({name, row >= 0 && m_model->entry(row).isDir});
     }
@@ -1000,7 +1069,7 @@ void FolderTab::startDrag() {
     QStringList paths = selectedPaths();
     if (paths.isEmpty())
         return;
-    const QModelIndex first = m_proxy->mapFromSource(m_model->index(m_model->rowOf(QFileInfo(paths.first()).fileName()), 0));
+    const QModelIndex first = m_proxy->mapFromSource(m_model->index(m_model->rowOf(itemName(paths.first())), 0));
     const QIcon icon = first.data(Qt::DecorationRole).value<QIcon>();
     if (m_inArchive) {
         // Whatever takes them needs real files: they're taken out first,
@@ -1083,7 +1152,7 @@ QList<int> FolderTab::matchingRows(const FindMatcher &matcher, bool *anyStarts) 
     *anyStarts = false;
     for (int row = 0; row < m_proxy->rowCount(); ++row) {
         const FileEntry &e = m_model->entry(m_proxy->mapToSource(m_proxy->index(row, 0)).row());
-        const int at = matcher.match(e.name, e.isDir).first;
+        const int at = matcher.match(e.leaf(), e.isDir).first;
         if (at < 0)
             continue;
         rows << row;
@@ -1146,7 +1215,7 @@ void FolderTab::find(const QString &text) {
     for (const int row : std::as_const(matches)) {
         if (startsOnly) {
             const FileEntry &e = m_model->entry(m_proxy->mapToSource(m_proxy->index(row, 0)).row());
-            if (matcher->match(e.name, e.isDir).first != 0)
+            if (matcher->match(e.leaf(), e.isDir).first != 0)
                 continue;
         }
         if (best < 0 || better(row, best))

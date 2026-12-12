@@ -122,9 +122,31 @@ void FileSortProxy::setTypeFilter(const QStringList &types) {
     endFilterChange();
 }
 
+namespace {
+
+// VIEW-14: the folders an item from a sub-folder is inside, in Flat View.
+QList<QStringView> ancestors(const QString &name) {
+    QList<QStringView> parts;
+    const QStringView whole(name);
+    for (const QStringView part : whole.split(u'/'))
+        parts << part;
+    if (!parts.isEmpty())
+        parts.removeLast();
+    return parts;
+}
+
+} // namespace
+
 bool FileSortProxy::isNeverShown(int row) const {
     const FileEntry &e = m_model->entry(row);
-    return !e.isParent && m_matcher.neverShows(e.name);
+    if (e.isParent)
+        return false;
+    if (m_matcher.neverShows(e.leaf()))
+        return true;
+    for (const QStringView folder : ancestors(e.name))
+        if (m_matcher.neverShows(folder.toString()))
+            return true;
+    return false;
 }
 
 bool FileSortProxy::isHidden(int row) const {
@@ -132,15 +154,21 @@ bool FileSortProxy::isHidden(int row) const {
     if (e.isParent)
         return false;
     if (m_everything)
-        return m_matcher.neverShows(e.name);
-    return m_matcher.hides(e.name, e.isDir, e.isListedHidden);
+        return isNeverShown(row);
+    if (m_matcher.hides(e.leaf(), e.isDir, e.isListedHidden))
+        return true;
+    // Inside a folder that's hidden, or never shown.
+    for (const QStringView folder : ancestors(e.name))
+        if (m_matcher.hides(folder.toString(), true, false))
+            return true;
+    return false;
 }
 
 bool FileSortProxy::isFilteredOut(int row) const {
     const FileEntry &e = m_model->entry(row);
     if (e.isParent)
         return false;
-    if (!m_quickMatcher.matches(e.name, e.isDir))
+    if (!m_quickMatcher.matches(e.leaf(), e.isDir))
         return true;
     if (m_everything)
         return false;
