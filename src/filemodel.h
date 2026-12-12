@@ -298,6 +298,8 @@ signals:
     void readFailed(const QString &message);
 
 private:
+    // m_rows read again from m_entries.
+    void reindexRows();
     void startRead(bool merge);
     // Adds the items read so far in Flat View's first read.
     void append(const QList<FileEntry> &entries);

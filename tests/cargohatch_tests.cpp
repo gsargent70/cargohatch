@@ -17450,6 +17450,51 @@ private slots:
         QVERIFY(!tab.foldersOpenInPlace());
     }
 
+    // A refresh that removes items and changes one inside an open folder
+    // at once: the sort looks folders up by name while the model's signals
+    // are handled, so the rows it finds must already be the new ones.
+    void foldersOpenInPlaceSurviveARefreshThatRemovesItems()
+    {
+        ListLook look = ListLook::current();
+        const ListLook keep = look;
+        const auto restore = qScopeGuard([keep] { ListLook::setCurrent(keep); });
+        look.folderArrows = true;
+        ListLook::setCurrent(look);
+
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/m");
+        write(dir.path() + "/m/inside.txt", "1");
+        QStringList gone;
+        for (int i = 0; i < 40; ++i) {
+            const QString name = QString("f%1.txt").arg(i, 2, 10, QChar('0'));
+            write(dir.path() + "/" + name, "x");
+            gone << name;
+        }
+        write(dir.path() + "/zz.txt", "z");
+        FolderTab tab(dir.path());
+        tab.resize(700, 400);
+        QTRY_COMPARE(tab.itemCount(), 42);
+        tab.setGrouping(true, Column::Name);
+        tab.openInPlace("m");
+        QTRY_VERIFY(shownRows(tab).contains("m/inside.txt"));
+
+        for (const QString &name : std::as_const(gone))
+            QFile::remove(dir.path() + "/" + name);
+        write(dir.path() + "/m/inside.txt", "changed, and longer");
+        QFile file(dir.path() + "/m/inside.txt");
+        QVERIFY(file.open(QIODevice::ReadWrite));
+        file.setFileTime(QDateTime::currentDateTime().addSecs(3600), QFileDevice::FileModificationTime);
+        file.close();
+        tab.model()->refresh();
+        QTRY_VERIFY(!tab.model()->isLoading());
+
+        QStringList rows = shownRows(tab);
+        rows.removeIf([](const QString &row) { return row.startsWith('['); });
+        QCOMPARE(rows, (QStringList{"m", "m/inside.txt", "zz.txt"}));
+        tab.setGrouping(false);
+        QCOMPARE(shownRows(tab), (QStringList{"m", "m/inside.txt", "zz.txt"}));
+    }
+
     void foldersOpenInPlaceSaveTheSetting()
     {
         QTemporaryDir dir;

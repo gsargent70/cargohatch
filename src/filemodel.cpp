@@ -780,6 +780,10 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
         for (int r = first; r <= row; ++r)
             forget(m_entries.at(r).name);
         m_entries.remove(first, row - first + 1);
+        // Rows are looked up by name while the signals are handled (the
+        // sort of folders open in place, groups), so the table is kept
+        // true before each one.
+        reindexRows();
         endRemoveRows();
         row = first - 1;
     }
@@ -809,12 +813,9 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
                     m_arrivals.insert(e.name, ++m_arrived);
         beginInsertRows({}, int(m_entries.size()), int(m_entries.size() + added.size() - 1));
         m_entries << added;
+        reindexRows();
         endInsertRows();
     }
-
-    m_rows.clear();
-    for (int i = 0; i < m_entries.size(); ++i)
-        m_rows.insert(m_entries.at(i).name, i);
 
     // VIEW-13: folders open in place that have gone are closed.
     if (!m_expanded.isEmpty()) {
@@ -953,6 +954,12 @@ void FileModel::recount(const QStringList &paths) {
 QString FileModel::filePath(int row) const {
     const QString &name = m_entries.at(row).name;
     return m_folder.endsWith('/') ? m_folder + name : m_folder + '/' + name;
+}
+
+void FileModel::reindexRows() {
+    m_rows.clear();
+    for (int i = 0; i < m_entries.size(); ++i)
+        m_rows.insert(m_entries.at(i).name, i);
 }
 
 int FileModel::rowOf(const QString &name) const {
