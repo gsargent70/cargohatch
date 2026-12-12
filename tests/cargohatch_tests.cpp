@@ -11200,6 +11200,76 @@ private slots:
         QCOMPARE(model.folderSize("inner"), -1);
     }
 
+    void listReadsAgainAfterOwnOperations()
+    {
+        // A network share sends no change events: what CargoHatch itself
+        // copied, moved or renamed there still shows straight away.
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/sub");
+        write(dir.path() + "/a.txt", "a");
+        FileModel::setDeafForTests(true);
+        FileModel::setNetworkCheckInterval(0);
+        FileModel model;
+        model.setFolder(dir.path());
+        QTRY_VERIFY(!model.isLoading());
+        QCOMPARE(model.rowOf("b.txt"), -1);
+        write(dir.path() + "/b.txt", "b");
+        QTest::qWait(400);
+        QCOMPARE(model.rowOf("b.txt"), -1); // deaf, as on a share
+        FileModel::noteChanged({dir.path() + "/b.txt"});
+        QTRY_VERIFY(model.rowOf("b.txt") >= 0);
+        // Deeper down changes nothing in this list, and isn't read again.
+        write(dir.path() + "/c.txt", "c");
+        FileModel::noteChanged({dir.path() + "/sub/c.txt"});
+        QTest::qWait(400);
+        QCOMPARE(model.rowOf("c.txt"), -1);
+        // A tab out of sight catches up when shown.
+        model.setPaused(true);
+        FileModel::noteChanged({dir.path() + "/c.txt"});
+        QTest::qWait(400);
+        QCOMPARE(model.rowOf("c.txt"), -1);
+        QVERIFY(model.isStale());
+        model.setPaused(false);
+        QTRY_VERIFY(model.rowOf("c.txt") >= 0);
+        FileModel::setDeafForTests(false);
+        FileModel::setNetworkCheckInterval(3000);
+    }
+
+    void networkFolderIsCheckedForChanges()
+    {
+        // Another program's copy onto a share: the folder's date moves on,
+        // and the list notices within a check.
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "a");
+        FileModel::setDeafForTests(true);
+        FileModel::setNetworkCheckInterval(100);
+        FileModel model;
+        model.setFolder(dir.path());
+        model.pretendNetwork(true);
+        model.refresh(); // takes the folder's date as a network read does
+        QTRY_VERIFY(!model.isLoading());
+        QSignalSpy settled(&model, &FileModel::settled);
+        QTest::qWait(400);
+        QCOMPARE(settled.count(), 0); // nothing changed, nothing read
+        write(dir.path() + "/b.txt", "b");
+        QTRY_VERIFY(model.rowOf("b.txt") >= 0);
+        // Out of sight it waits, then catches up when shown.
+        model.setPaused(true);
+        QTest::qWait(150);
+        write(dir.path() + "/c.txt", "c");
+        QTest::qWait(400);
+        QCOMPARE(model.rowOf("c.txt"), -1);
+        model.setPaused(false);
+        QTRY_VERIFY(model.rowOf("c.txt") >= 0);
+        // A local folder isn't checked.
+        model.pretendNetwork(false);
+        write(dir.path() + "/d.txt", "d");
+        QTest::qWait(400);
+        QCOMPARE(model.rowOf("d.txt"), -1);
+        FileModel::setDeafForTests(false);
+        FileModel::setNetworkCheckInterval(3000);
+    }
+
     void listAddsUpFoldersAutomatically()
     {
         QTemporaryDir dir;

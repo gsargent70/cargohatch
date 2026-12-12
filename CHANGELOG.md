@@ -63,6 +63,10 @@ on, new versions come out on Sundays.
   and a single click no longer opens items in Power mode.
 - **With a single click opening items,** resting on one can select it, and
   the name under the pointer can be underlined.
+- **Network shares:** a file copied, moved or renamed there by CargoHatch
+  shows at once, and a share's folder is checked every few seconds for
+  changes made by other programs, since shares don't report them.
+  **View → Refresh** (Ctrl+R) reads any folder again.
 
 ## 1.2.0 (2026-12-10)
 

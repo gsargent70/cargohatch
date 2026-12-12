@@ -132,11 +132,10 @@ FileModel::FileModel(QObject *parent) : QAbstractTableModel(parent) {
     m_refreshTimer.setSingleShot(true);
     m_refreshTimer.setInterval(250);
     connect(&m_refreshTimer, &QTimer::timeout, this, &FileModel::refresh);
+    connect(&m_networkTimer, &QTimer::timeout, this, &FileModel::checkNetworkFolder);
     auto changed = [this] {
-        if (m_paused)
-            m_stale = true;
-        else
-            m_refreshTimer.start();
+        if (!s_deafForTests)
+            changedOnDisk();
     };
     connect(&m_watcher, &QFileSystemWatcher::directoryChanged, this, changed);
     m_inotify = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
@@ -158,6 +157,94 @@ FileModel::FileModel(QObject *parent) : QAbstractTableModel(parent) {
             m_watcher.addPath(path);
         changed();
     });
+}
+
+void FileModel::changedOnDisk() {
+    if (m_paused)
+        m_stale = true;
+    else
+        m_refreshTimer.start();
+}
+
+namespace {
+
+// A folder's modification time in nanoseconds, -1 if it can't be read.
+qint64 folderStamp(const QString &folder) {
+    struct stat st {};
+    if (::stat(QFile::encodeName(folder).constData(), &st) != 0)
+        return -1;
+    return qint64(st.st_mtim.tv_sec) * 1000000000 + st.st_mtim.tv_nsec;
+}
+
+} // namespace
+
+int FileModel::s_networkCheckMs = 3000;
+bool FileModel::s_deafForTests = false;
+
+void FileModel::setDeafForTests(bool on) {
+    s_deafForTests = on;
+}
+
+void FileModel::setNetworkCheckInterval(int ms) {
+    s_networkCheckMs = ms;
+    for (FileModel *model : std::as_const(liveModels()))
+        model->startNetworkChecks();
+}
+
+void FileModel::pretendNetwork(bool on) {
+    m_network = on;
+    startNetworkChecks();
+}
+
+void FileModel::startNetworkChecks() {
+    // Flat View and archives are left to Ctrl+R: a folder's date says
+    // nothing about its sub-folders, and an archive's file is watched.
+    const bool wanted =
+        s_networkCheckMs > 0 && !m_folder.isEmpty() && !m_inArchive && !isFlat() && isOnNetwork();
+    if (!wanted) {
+        m_networkTimer.stop();
+        return;
+    }
+    m_networkTimer.setInterval(s_networkCheckMs);
+    if (!m_networkTimer.isActive())
+        m_networkTimer.start();
+}
+
+void FileModel::checkNetworkFolder() {
+    // Out of sight, the tab catches up when shown (TAB-16), so nothing is
+    // asked of the share meanwhile.
+    if (m_paused || m_loading || m_checking || m_folderStamp < 0)
+        return;
+    m_checking = true;
+    const int generation = m_generation;
+    QPointer<FileModel> self = this;
+    auto *watcher = new QFutureWatcher<qint64>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation] {
+        watcher->deleteLater();
+        m_checking = false;
+        const qint64 stamp = watcher->result();
+        if (generation != m_generation || m_loading || stamp < 0 || stamp == m_folderStamp)
+            return;
+        // A read already waiting isn't put off again.
+        if (!m_refreshTimer.isActive())
+            changedOnDisk();
+    });
+    // A slow share mustn't hold up the window.
+    watcher->setFuture(QtConcurrent::run([folder = m_folder] { return folderStamp(folder); }));
+}
+
+void FileModel::noteTouched(const QStringList &paths) {
+    if (m_folder.isEmpty() || m_inArchive)
+        return;
+    const QString folder = m_folder.endsWith('/') ? m_folder.chopped(1) : m_folder;
+    const bool deeper = isFlat() || !m_expanded.isEmpty();
+    for (const QString &path : paths) {
+        const QString parent = path.section('/', 0, -2);
+        if (parent == folder || (deeper && parent.startsWith(folder + '/'))) {
+            changedOnDisk();
+            return;
+        }
+    }
 }
 
 void FileModel::setPaused(bool paused) {
@@ -477,7 +564,9 @@ void FileModel::setFolder(const QString &path) {
         if (archive.isEmpty() && !path.isEmpty())
             m_writeWatch = inotify_add_watch(m_inotify, QFile::encodeName(path).constData(), IN_CLOSE_WRITE);
     }
+    m_folderStamp = -1;
     startRead(false);
+    startNetworkChecks();
 }
 
 void FileModel::refresh() {
@@ -549,12 +638,16 @@ void FileModel::startRead(bool merge) {
     }
     using Result = QPair<QList<FileEntry>, QString>;
     auto *watcher = new QFutureWatcher<Result>(this);
-    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation, merge] {
+    // The folder's date before reading it, for the network checks: a change
+    // during the read gives a newer date and so another read.
+    auto stamp = std::make_shared<qint64>(-1);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, generation, merge, stamp] {
         watcher->deleteLater();
         // A newer folder has been asked for in the meantime.
         if (generation != m_generation)
             return;
         m_loading = false;
+        m_folderStamp = *stamp;
         const Result result = watcher->result();
         const bool newError = result.second != m_error;
         m_error = result.second;
@@ -569,7 +662,10 @@ void FileModel::startRead(bool merge) {
     // VIEW-13: and every folder open in place, parents first.
     QStringList open(m_expanded.cbegin(), m_expanded.cend());
     std::sort(open.begin(), open.end());
-    watcher->setFuture(QtConcurrent::run([folder = m_folder, open] {
+    const bool stamped = !m_inArchive && isOnNetwork();
+    watcher->setFuture(QtConcurrent::run([folder = m_folder, open, stamp, stamped] {
+        if (stamped)
+            *stamp = folderStamp(folder);
         QString error;
         QList<FileEntry> entries = readFolder(folder, &error);
         if (!error.isEmpty())
@@ -843,8 +939,10 @@ FileModel::~FileModel() {
 }
 
 void FileModel::noteChanged(const QStringList &paths) {
-    for (FileModel *model : std::as_const(liveModels()))
+    for (FileModel *model : std::as_const(liveModels())) {
+        model->noteTouched(paths);
         model->recount(paths);
+    }
 }
 
 void FileModel::setShowParent(bool on) {

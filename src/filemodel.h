@@ -186,8 +186,17 @@ public:
     // that hold any of them and had been added up.
     void recount(const QStringList &paths);
     // Tells every list that files changed at `paths`, as a copy, move or
-    // delete finishes, so the folder sizes holding them are added up again.
+    // delete finishes: a list showing where they were or went reads its
+    // folder again (network shares don't say when they change), and the
+    // folder sizes holding them are added up again.
     static void noteChanged(const QStringList &paths);
+    // How often a folder on a network share is looked at for changes, which
+    // the system can't report there; 0 stops it. Settable for the tests.
+    static void setNetworkCheckInterval(int ms);
+    // For the tests: treat this folder as on a network share, or not.
+    void pretendNetwork(bool on);
+    // For the tests: ignore the system's change events, as on a share.
+    static void setDeafForTests(bool on);
     // Whether every folder shown is added up without asking, except on
     // network drives (off at first).
     static void setAutoFolderSizes(bool on);
@@ -371,6 +380,21 @@ private:
     QSet<QString> m_sizing;
     std::shared_ptr<std::atomic<bool>> m_sizeCancel = std::make_shared<std::atomic<bool>>(false);
     QTimer m_refreshTimer;
+    // NAV: a network share sends no change events, so its folder's date is
+    // looked at every few seconds while it's shown; a new date reads it again.
+    QTimer m_networkTimer;
+    // The folder's date (ns) when last read, -1 before; and a look under way.
+    qint64 m_folderStamp = -1;
+    bool m_checking = false;
+    static int s_networkCheckMs;
+    static bool s_deafForTests;
+    void startNetworkChecks();
+    void checkNetworkFolder();
+    // After a change at `paths` made here: reads the folder again if it
+    // shows where any of them are.
+    void noteTouched(const QStringList &paths);
+    // Schedules a read for a change on disk, or notes it while paused.
+    void changedOnDisk();
     SortOptions m_sortOptions;
     QCollator m_collator;
     int m_thumbnailSize = 0;
