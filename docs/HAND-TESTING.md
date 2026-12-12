@@ -44,7 +44,7 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       Debian and Fedora.
 - [ ] CFG-09: in that AppImage, say **Look Once a Week** at the first
       start; then Help → Check for Updates → Check Now says it is the
-      newest. (An older one, such as 1.1.0, says 1.2.0 is out.) Why by hand: it asks the real GitHub, which the tests stand
+      newest. (An older one, such as 1.2.0, says 1.5.0 is out.) Why by hand: it asks the real GitHub, which the tests stand
       in for with a file.
 - [ ] itch.io: after the page is made and `packaging/itch/publish.sh`
       has uploaded the newest release, the page shows both downloads with the cover,

@@ -1,5 +1,69 @@
 # Changelog
 
+## 1.5.0 (2026-12-13)
+
+Three waves at once, so the version skips 1.3 and 1.4: filters you build
+and use everywhere, thumbnails and the look of the list, and new ways to
+list a folder. No new dependencies, and settings carry forward. From now
+on, new versions come out on Sundays.
+
+- **New ways to list a folder:**
+  - **Flat View** (View → Flat View) lists every file in every sub-folder
+    as one list: files and folders, files only, or grouped by folder. A
+    Location column shows where each one is. It stops at 100,000 items,
+    and never follows links to folders or crosses onto another drive.
+    **View → Refresh** (Ctrl+R) reads the folder again.
+  - **Groups** (View → Group By) put the list under headings, by any
+    column: names by letter, sizes from Tiny to Gigantic, dates from
+    Today to years ago. Headings fold with a click, and folders can have
+    a group of their own. In Details and Power.
+  - **Folders that open in place:** turn on Preferences → List appearance →
+    Arrows to open folders in place, and a folder's arrow lists what's in
+    it under it, in Details and Power. Alt+click opens every level.
+  - **My Own Order** (View → Sort By): drag items into the order you
+    want, or use Move Selected Items Up and Down. It's kept for each
+    folder, and new items go at the end.
+- **Filters:**
+  - **Filters you build** from rules (name, type, size, dates, attributes,
+    contents, or another filter, joined by all, any or none, in groups),
+    saved by name, and exported or imported as a file.
+  - Use them to **select** (Edit → Select → Select by Filter, Ctrl+Alt+S),
+    to **find** (Find → Rules), and to **copy, move or delete** only the
+    files that match (Edit → Filtered). Filtered operations list the files
+    first and act only on a second press.
+  - **View → Show Only** picks the kinds of file to show, with counts.
+  - **View → Show Everything in This Tab** (Ctrl+Shift+H) turns every
+    filter off for a while, and names you never want to see can be hidden
+    for good (Preferences → File lists → Global Filters).
+  - **Hide Selected**, **Hide Unselected** and **Show All Again**
+    (View → Hide), **Saved Selections**, and selecting the newest, oldest,
+    largest or smallest file, or everything with the same extension or
+    type.
+- **Thumbnails:**
+  - Sizes from 48 to 512 pixels, kept by each tab; Ctrl+wheel changes the
+    pictures' size in Thumbnails.
+  - Folders show the newest pictures in them, or their folder.jpg or cover.
+  - Text files show their first lines, and sounds a waveform when they have
+    no cover.
+  - View → Thumbnails has names, borders, type icons, dimensions and film
+    edges, and fit or fill. The thumbnail settings moved from File lists to
+    a Preferences page of their own.
+- **The look of the list:** lines between rows and columns, shading every
+  other row, the whole row highlighted or only the name, boxes to tick,
+  friendly dates (Today, Monday), hidden extensions, graphs behind sizes
+  and dates, and each column's colour, style, alignment and first sort
+  direction (View → Columns → Column Appearance).
+- **Tiles and tips** show the details you pick for each kind of file
+  (Preferences → List appearance).
+- **The viewer** shows music tags and a waveform you can click in.
+- **Copy Names** can copy the columns as a table or as CSV, with headings.
+- **Sorting** can ignore "The" and "A" at the start of names.
+- **Power mode:** you choose what each mouse button does, and a drag
+  selects every item it passes. A double-click opens only the item clicked,
+  and a single click no longer opens items in Power mode.
+- **With a single click opening items,** resting on one can select it, and
+  the name under the pointer can be underlined.
+
 ## 1.2.0 (2026-12-10)
 
 Getting around faster: jumping to a folder by typing, a folder tree that
