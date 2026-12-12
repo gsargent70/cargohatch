@@ -1,4 +1,5 @@
 #include "leftbehind.h"
+#include "backgroundsave.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -39,10 +40,10 @@ QString LeftBehind::file() {
 }
 
 void LeftBehind::load() {
-    QFile f(file());
-    if (!f.open(QIODevice::ReadOnly))
+    const std::optional<QByteArray> bytes = BackgroundSave::read(file());
+    if (!bytes)
         return;
-    for (const QJsonValue &v : QJsonDocument::fromJson(f.readAll()).array()) {
+    for (const QJsonValue &v : QJsonDocument::fromJson(*bytes).array()) {
         const QJsonObject o = v.toObject();
         Note note{o["target"].toString(), QDateTime::fromString(o["when"].toString(), Qt::ISODateWithMs)};
         if (!note.target.isEmpty() && note.when.isValid())
@@ -55,16 +56,10 @@ void LeftBehind::save() {
     QJsonArray list;
     for (const Note &note : std::as_const(m_notes))
         list.append(QJsonObject{{"target", note.target}, {"when", note.when.toString(Qt::ISODateWithMs)}});
-    if (list.isEmpty()) {
-        QFile::remove(file());
-        return;
-    }
-    QDir().mkpath(QFileInfo(file()).path());
-    QSaveFile f(file());
-    if (f.open(QIODevice::WriteOnly)) {
-        f.write(QJsonDocument(list).toJson(QJsonDocument::Compact));
-        f.commit();
-    }
+    if (list.isEmpty())
+        BackgroundSave::remove(file());
+    else
+        BackgroundSave::write(file(), QJsonDocument(list).toJson(QJsonDocument::Compact));
 }
 
 void LeftBehind::note(const QString &target, const QDateTime &when) {

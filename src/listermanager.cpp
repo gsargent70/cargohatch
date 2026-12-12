@@ -1,4 +1,5 @@
 #include "listermanager.h"
+#include "settingsfile.h"
 
 #include <QDir>
 #include <QMessageBox>
@@ -110,7 +111,7 @@ QByteArray fingerprint(const TabOptions &options) {
 } // namespace
 
 void ListerManager::watchSettingsFile() {
-    const QString path = m_settings->fileName();
+    const QString path = SettingsFile::path(*m_settings);
     if (path.isEmpty())
         return;
     m_watcher = new QFileSystemWatcher(this);
@@ -137,6 +138,8 @@ void ListerManager::watchSettingsFile() {
 void ListerManager::reloadSettings() {
     if (!m_settings)
         return;
+    // What another program wrote to the real file, into the copy (CFG-07).
+    SettingsFile::takeIn(*m_settings);
     m_settings->sync();
     const TabOptions options = TabOptions::load(*m_settings);
     // Most changes to the file are this program's own.

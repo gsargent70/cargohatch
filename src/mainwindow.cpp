@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "settingsfile.h"
 
 #include <QAbstractItemView>
 #include <QAction>
@@ -761,7 +762,7 @@ void MainWindow::makeDefaultFileManager() {
     // an AppImage writes its own launcher entry first, to be the default.
     if (AppImage::installDesktopEntry(&error) &&
         Applications::setDefault(QStringLiteral("cargohatch.desktop"), QStringLiteral("inode/directory"), &error) &&
-        Instance::installService(Instance::program(), Instance::argumentsFor(m_settings ? m_settings->fileName()
+        Instance::installService(Instance::program(), Instance::argumentsFor(m_settings ? SettingsFile::path(*m_settings)
                                                                                          : QString()),
                                  &error))
         showBriefly(tr("Folders now open in CargoHatch."));

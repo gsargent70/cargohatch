@@ -1,4 +1,5 @@
 #include "instance.h"
+#include "settingsfile.h"
 
 #include "appimage.h"
 #include "folderaliases.h"
@@ -114,7 +115,7 @@ QString Instance::pathOf(const QString &argument, const QString &base) {
 }
 
 QString Instance::defaultConfigFile() {
-    return QSettings(QSettings::IniFormat, QSettings::UserScope, "cargohatch", "cargohatch").fileName();
+    return SettingsFile::defaultPath();
 }
 
 bool Instance::forward(const QStringList &paths, const QString &configFile) {

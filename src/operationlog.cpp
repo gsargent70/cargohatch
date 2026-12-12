@@ -1,4 +1,5 @@
 #include "operationlog.h"
+#include "backgroundsave.h"
 
 #include "batchrename.h"
 #include "fileops.h"
@@ -303,10 +304,10 @@ void OperationLog::setLimit(int entries) {
 }
 
 void OperationLog::load() {
-    QFile f(file());
-    if (!f.open(QIODevice::ReadOnly))
+    const std::optional<QByteArray> bytes = BackgroundSave::read(file());
+    if (!bytes)
         return;
-    for (const QJsonValue &v : QJsonDocument::fromJson(f.readAll()).array()) {
+    for (const QJsonValue &v : QJsonDocument::fromJson(*bytes).array()) {
         const QJsonObject o = v.toObject();
         LoggedOperation op;
         op.id = m_nextId++;
@@ -342,12 +343,7 @@ void OperationLog::save() {
             o["undone"] = true;
         list.append(o);
     }
-    QDir().mkpath(QFileInfo(file()).path());
-    QSaveFile f(file());
-    if (f.open(QIODevice::WriteOnly)) {
-        f.write(QJsonDocument(list).toJson(QJsonDocument::Compact));
-        f.commit();
-    }
+    BackgroundSave::write(file(), QJsonDocument(list).toJson(QJsonDocument::Compact));
 }
 
 void OperationLog::record(const QString &title, const QList<LoggedStep> &steps, const QStringList &problems,

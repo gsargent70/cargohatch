@@ -67,6 +67,10 @@ on, new versions come out on Sundays.
   shows at once, and a share's folder is checked every few seconds for
   changes made by other programs, since shares don't report them.
   **View → Refresh** (Ctrl+R) reads any folder again.
+- **No more "not responding":** CargoHatch saved its settings and open
+  windows every two minutes and waited for the disk while doing it, which
+  took many seconds while other programs were writing a lot. Saving now
+  happens in the background.
 
 ## 1.2.0 (2026-12-10)
 

@@ -3,6 +3,7 @@
 // window and is saved at once, as the Settings menu's choices are.
 
 #include "mainwindow.h"
+#include "settingsfile.h"
 
 #include "applications.h"
 #include "autostart.h"
@@ -690,9 +691,9 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         [this](bool on) {
             // With settings of its own, it starts with them.
             QStringList arguments;
-            if (m_settings && QFileInfo(m_settings->fileName()).absoluteFilePath() !=
+            if (m_settings && QFileInfo(SettingsFile::path(*m_settings)).absoluteFilePath() !=
                                   QFileInfo(Instance::defaultConfigFile()).absoluteFilePath())
-                arguments << QStringLiteral("--config") << m_settings->fileName();
+                arguments << QStringLiteral("--config") << SettingsFile::path(*m_settings);
             QString error;
             if (!Autostart::setOn(on, arguments, &error))
                 activeTab()->showError(error);
@@ -740,16 +741,16 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
             [this] {
                 return tr("Settings are kept in %1. Start CargoHatch with --config and another file to share "
                           "one with other people or computers; a change made there shows here at once.")
-                    .arg(m_settings->fileName());
+                    .arg(SettingsFile::path(*m_settings));
             },
             tr("config shared sync"));
         d->addButton(
             tr("Show the Settings File"),
             [this] {
                 if (m_manager)
-                    m_manager->openDefault(m_settings->fileName());
+                    m_manager->openDefault(SettingsFile::path(*m_settings));
             },
             tr("The file is made the first time a setting is saved."));
-        d->enableWhen([this] { return m_manager && QFileInfo::exists(m_settings->fileName()); });
+        d->enableWhen([this] { return m_manager && QFileInfo::exists(SettingsFile::path(*m_settings)); });
     }
 }

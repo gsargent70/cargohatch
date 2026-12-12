@@ -1,4 +1,5 @@
 #include "folderhistory.h"
+#include "backgroundsave.h"
 
 #include "archives.h"
 #include "taboptions.h"
@@ -69,10 +70,10 @@ void FolderHistory::load() {
     m_file = !s_file.isEmpty() ? s_file
                                : QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation) +
                                      QStringLiteral("/cargohatch/folders.json");
-    QFile file(m_file);
-    if (!file.open(QIODevice::ReadOnly))
+    const std::optional<QByteArray> bytes = BackgroundSave::read(m_file);
+    if (!bytes)
         return;
-    for (const QJsonValue &value : QJsonDocument::fromJson(file.readAll()).array()) {
+    for (const QJsonValue &value : QJsonDocument::fromJson(*bytes).array()) {
         const QJsonObject o = value.toObject();
         Visit v{o.value("path").toString(), QDateTime::fromString(o.value("last").toString(), Qt::ISODateWithMs),
                 o.value("count").toInt()};
@@ -88,12 +89,7 @@ void FolderHistory::save() {
     QJsonArray list;
     for (const Visit &v : std::as_const(m_visits))
         list << QJsonObject{{"path", v.path}, {"last", v.last.toString(Qt::ISODateWithMs)}, {"count", v.count}};
-    QDir().mkpath(QFileInfo(m_file).absolutePath());
-    QSaveFile file(m_file);
-    if (file.open(QIODevice::WriteOnly)) {
-        file.write(QJsonDocument(list).toJson(QJsonDocument::Compact));
-        file.commit();
-    }
+    BackgroundSave::write(m_file, QJsonDocument(list).toJson(QJsonDocument::Compact));
 }
 
 void FolderHistory::setOptions(const Options &options) {

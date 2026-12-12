@@ -25,6 +25,7 @@
 #include "mainwindow.h"
 #include "taboptions.h"
 #include "theme.h"
+#include "settingsfile.h"
 #include "translator.h"
 #include "updates.h"
 #ifdef CARGOHATCH_TEST_CONTROL
@@ -109,9 +110,14 @@ int main(int argc, char *argv[]) {
         configFile = qEnvironmentVariable("CARGOHATCH_CONFIG");
     if (!configFile.isEmpty())
         configFile = QFileInfo(FolderAliases::expand(configFile, QDir::currentPath())).absoluteFilePath();
-    std::unique_ptr<QSettings> settingsFile =
-        configFile.isEmpty() ? std::make_unique<QSettings>(QSettings::IniFormat, QSettings::UserScope, "cargohatch", "cargohatch")
-                             : std::make_unique<QSettings>(configFile, QSettings::IniFormat);
+    // Saved without waiting for the disk (SettingsFile).
+    std::unique_ptr<QSettings> settingsFile = SettingsFile::open(configFile);
+    // However main ends, after the windows (made below, so gone first) have
+    // saved what they keep, the last changes reach the disk.
+    struct CloseSettings {
+        std::unique_ptr<QSettings> &settings;
+        ~CloseSettings() { SettingsFile::close(std::move(settings)); }
+    } closeSettings{settingsFile};
     QSettings &settings = *settingsFile;
     Theme theme;
     Theme::setApp(&theme);
@@ -126,14 +132,14 @@ int main(int argc, char *argv[]) {
         args << Instance::pathOf(arg, QDir::currentPath());
     const bool separate = parser.isSet(separateOption) || parser.isSet(layoutOption);
     const bool service = parser.isSet(serviceOption);
-    if (!separate && !service && Instance::forward(args, settings.fileName()))
+    if (!separate && !service && Instance::forward(args, SettingsFile::path(settings)))
         return 0;
     FolderAliases::setUser(TabOptions::load(settings).aliases);
     // Files taken out of archives to be opened, from earlier days (ARC-10).
     Archives::tidyPrivateFolders();
     ListerManager listers(&settings);
     Instance instance(&listers);
-    instance.setConfigFile(settings.fileName());
+    instance.setConfigFile(SettingsFile::path(settings));
     if (service) {
         // Another CargoHatch, or another file manager, answers already.
         if (separate || !instance.serve())
@@ -154,7 +160,7 @@ int main(int argc, char *argv[]) {
     if (!separate)
         Instance::syncService(Applications::defaultFor(QStringLiteral("inode/directory")).id ==
                                   QLatin1String("cargohatch.desktop"),
-                              Instance::program(), Instance::argumentsFor(settings.fileName()));
+                              Instance::program(), Instance::argumentsFor(SettingsFile::path(settings)));
     if (service)
         return app.exec();
     // The remembered window comes back as it was; a folder given on the

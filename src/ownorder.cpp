@@ -1,4 +1,5 @@
 #include "ownorder.h"
+#include "backgroundsave.h"
 
 #include <QDir>
 #include <QFile>
@@ -14,10 +15,9 @@ namespace {
 QString s_file;
 
 QJsonObject readAll() {
-    QFile f(OwnOrder::file());
-    if (!f.open(QIODevice::ReadOnly))
-        return {};
-    return QJsonDocument::fromJson(f.readAll()).object();
+    // With a save still on its way, what it's writing.
+    const std::optional<QByteArray> bytes = BackgroundSave::read(OwnOrder::file());
+    return bytes ? QJsonDocument::fromJson(*bytes).object() : QJsonObject();
 }
 
 } // namespace
@@ -46,13 +46,9 @@ bool OwnOrder::save(const QString &folder, const QStringList &names) {
         all.remove(key);
     else
         all.insert(key, QJsonArray::fromStringList(names));
-    QDir().mkpath(QFileInfo(file()).path());
     // Written whole, then put in place, so a crash leaves the last one.
-    QSaveFile f(file());
-    if (!f.open(QIODevice::WriteOnly))
-        return false;
-    f.write(QJsonDocument(all).toJson(QJsonDocument::Compact));
-    return f.commit();
+    BackgroundSave::write(file(), QJsonDocument(all).toJson(QJsonDocument::Compact));
+    return true;
 }
 
 QStringList OwnOrder::moved(QStringList order, const QStringList &moved, const QString &before) {

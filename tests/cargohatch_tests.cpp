@@ -24,6 +24,8 @@
 #include <QTreeView>
 #include <QtTest>
 
+#include "backgroundsave.h"
+#include "settingsfile.h"
 #include "filefacts.h"
 #include "listlook.h"
 #include "lookdialogs.h"
@@ -2231,6 +2233,7 @@ private slots:
         for (const char *name : {"photos.zip", "photos.zip.bak", "other.zip.Xy34Zw", "photos.zip.Old999"})
             QVERIFY2(QFileInfo::exists(stick + '/' + name), name);
         QVERIFY(left->pending().isEmpty());
+        BackgroundSave::flush();
         QVERIFY(!QFileInfo::exists(LeftBehind::file()));
 
         // Kept: left where it is, and not asked about again.
@@ -11200,6 +11203,79 @@ private slots:
         QCOMPARE(model.folderSize("inner"), -1);
     }
 
+    void savesDontWaitForTheDisk()
+    {
+        // A busy disk makes a safe save take seconds; the window's thread
+        // only hands the bytes over.
+        QTemporaryDir dir;
+        const QString path = dir.path() + "/deep/state.json";
+        BackgroundSave::setDelayForTests(1500);
+        QElapsedTimer clock;
+        clock.start();
+        BackgroundSave::write(path, "one");
+        BackgroundSave::write(path, "two"); // replaces "one" if not written yet
+        QVERIFY2(clock.elapsed() < 200, qPrintable(QString::number(clock.elapsed())));
+        QVERIFY(!QFileInfo::exists(path));
+        // What it will hold is read back meanwhile, to change and save again.
+        QCOMPARE(BackgroundSave::read(path).value_or("none"), QByteArray("two"));
+        BackgroundSave::flush();
+        QCOMPARE(read(path), QByteArray("two"));
+        BackgroundSave::setDelayForTests(0);
+        BackgroundSave::remove(path);
+        QVERIFY(!BackgroundSave::read(path));
+        BackgroundSave::flush();
+        QVERIFY(!QFileInfo::exists(path));
+    }
+
+    void settingsAreSavedFromACopy()
+    {
+        QTemporaryDir dir;
+        const QString runtime = dir.path() + "/run";
+        QDir().mkpath(runtime);
+        QFile::setPermissions(runtime, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        const QByteArray oldRuntime = qgetenv("XDG_RUNTIME_DIR");
+        qputenv("XDG_RUNTIME_DIR", QFile::encodeName(runtime));
+        const QString real = dir.path() + "/shared.ini";
+        {
+            QSettings before(real, QSettings::IniFormat);
+            before.setValue("tabs/position", "left");
+        }
+        std::unique_ptr<QSettings> settings = SettingsFile::open(real);
+        QCOMPARE(SettingsFile::path(*settings), real);
+        QVERIFY(settings->fileName() != real);
+        QVERIFY(settings->fileName().startsWith(runtime + "/cargohatch/settings-"));
+        QCOMPARE(settings->value("tabs/position").toString(), QString("left"));
+        // On a busy disk, saving doesn't wait for it.
+        BackgroundSave::setDelayForTests(2000);
+        settings->setValue("list/parentItem", true);
+        QElapsedTimer clock;
+        clock.start();
+        settings->sync();
+        QVERIFY2(clock.elapsed() < 200, qPrintable(QString::number(clock.elapsed())));
+        BackgroundSave::setDelayForTests(0);
+        QTRY_VERIFY(read(real).contains("parentItem=true"));
+        // Its own save arriving isn't taken for someone else's.
+        BackgroundSave::flush();
+        QVERIFY(!SettingsFile::takeIn(*settings));
+        // Another CargoHatch sharing the file (CFG-07) changes it.
+        {
+            QSettings other(real, QSettings::IniFormat);
+            other.setValue("tabs/position", "right");
+        }
+        QVERIFY(SettingsFile::takeIn(*settings));
+        settings->sync();
+        QCOMPARE(settings->value("tabs/position").toString(), QString("right"));
+        QVERIFY(settings->value("list/parentItem").toBool());
+        // The last change reaches the file at the end, and the copy goes.
+        settings->setValue("list/parentItem", false);
+        const QString copyFolder = QFileInfo(settings->fileName()).absolutePath();
+        SettingsFile::close(std::move(settings));
+        QVERIFY(read(real).contains("parentItem=false"));
+        QVERIFY(read(real).contains("position=right"));
+        QVERIFY(!QFileInfo::exists(copyFolder));
+        qputenv("XDG_RUNTIME_DIR", oldRuntime);
+    }
+
     void listReadsAgainAfterOwnOperations()
     {
         // A network share sends no change events: what CargoHatch itself
@@ -14530,6 +14606,7 @@ private slots:
         QVERIFY(!OperationLog::instance()->nextUndo());
         QCOMPARE(log->listed().first(), QString("Rename sub to pieces: Done"));
         // An entry from before the rows named things shows its title.
+        BackgroundSave::flush();
         {
             QFile f(OperationLog::file());
             QVERIFY(f.open(QIODevice::WriteOnly | QIODevice::Truncate));
@@ -14539,6 +14616,7 @@ private slots:
         QCOMPARE(log->listed(), QStringList({"Copy: Done"}));
         const QString sub = "sub";
         QVERIFY(w.renameFolder(a + "/pieces", &sub));
+        BackgroundSave::flush();
         QVERIFY(read(OperationLog::file()).contains("\"what\":\"Rename pieces to sub\""));
         // Off, nothing more is noted.
         options.logOperations = false;
@@ -15171,6 +15249,7 @@ private slots:
         QCOMPARE(history->recent(10).size(), 3);
         // Kept, and read back.
         history->save();
+        BackgroundSave::flush();
         QVERIFY(QFile::exists(file));
         FolderHistory::setFile(file);
         QCOMPARE(history->recent(10).size(), 3);

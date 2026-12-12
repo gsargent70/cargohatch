@@ -275,6 +275,13 @@ CargoHatch 1.0.0, newest first.
       folder window said "Folder the new side opens in:" with OK; its
       button now says Choose.
 
+### CFG-23: saving never holds up the window (1.5.0)
+
+- [ ] Use CargoHatch for an evening as usual, with other heavy work going
+      on (builds, encodes, big copies): no "not responding" pop-ups.
+      Why by hand: the freeze came from the whole PC's disk being busy,
+      which the tests only imitate (each write slowed to 2 s).
+
 ### NET-16: lists on network shares keep up (1.5.0)
 
 - [x] On your NAS share: copy a file onto it with CargoHatch (F5 from the

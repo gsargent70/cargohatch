@@ -10,6 +10,8 @@ CONFIG += link_pkgconfig
 PKGCONFIG += libraw_r libarchive
 
 HEADERS += \
+    src/backgroundsave.h \
+    src/settingsfile.h \
     src/breadcrumb.h \
     src/terminal.h \
     src/filedrag.h \
@@ -82,6 +84,8 @@ HEADERS += \
 
 SOURCES += \
     src/main.cpp \
+    src/backgroundsave.cpp \
+    src/settingsfile.cpp \
     src/breadcrumb.cpp \
     src/terminal.cpp \
     src/filedrag.cpp \
