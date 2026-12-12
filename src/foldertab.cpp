@@ -602,6 +602,9 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     m_model->setFlat(m_inArchive ? ViewFormat::Flat::Off : m_format.flat,
                      m_proxy->globalFilter().showHidden || m_proxy->showsEverything(), false);
     m_model->setFolder(path);
+    // SORT-05: this folder's own order, if it has one.
+    if (m_format.ownOrder)
+        applySort();
     m_breadcrumb->setPath(path, m_ghost);
     updateButtons();
     emit pathChanged(path);

@@ -68,6 +68,10 @@ public:
     // can be folded away. Folders get a group of their own, first, with
     // `foldersApart`.
     void setGrouping(bool on, Column column = Column::Name, bool reversed = false, bool foldersApart = false);
+    // SORT-05: sorts by place in `names` (an item's name as the model has
+    // it), items not in it after, by the sort column; off when empty.
+    void setOwnOrder(const QStringList &names);
+    bool hasOwnOrder() const { return m_ownOn; }
     bool isGrouped() const { return m_grouped; }
     Column groupColumn() const { return m_groupBy; }
     // The group of the item in the model's `row`.
@@ -104,6 +108,8 @@ private:
     // The usual comparison of two items side by side.
     bool itemLess(int a, int b, int column, bool descending) const;
     void sourceChanged();
+    bool m_ownOn = false;
+    QHash<QString, int> m_ownRanks;
     void updateHeaders();
     int compareGroups(const GroupKey &a, const GroupKey &b) const;
     bool m_grouped = false;

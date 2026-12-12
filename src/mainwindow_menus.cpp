@@ -162,17 +162,33 @@ void MainWindow::fillSortMenu() {
     for (int c = 0; c < Columns::count(); ++c) {
         QAction *a = m_sortMenu->addAction(Columns::title(Column(c)));
         a->setCheckable(true);
-        a->setChecked(format.sortColumn == Column(c));
+        a->setChecked(!format.ownOrder && format.sortColumn == Column(c));
         columns->addAction(a);
         connect(a, &QAction::triggered, this, [tab, c] {
             tab->sortBy(Column(c), ListLook::current().startsReversed(Column(c)));
         });
     }
+    // SORT-05: an order of one's own, dragged into place.
+    m_sortMenu->addSeparator();
+    QAction *own = m_sortMenu->addAction(tr("My Own Order"));
+    own->setCheckable(true);
+    own->setChecked(format.ownOrder);
+    columns->addAction(own);
+    connect(own, &QAction::triggered, tab, [tab] { tab->setOwnOrder(true); });
+    QAction *earlier = m_sortMenu->addAction(tr("Move Selected Items Up"));
+    earlier->setEnabled(tab->selectedCount() > 0);
+    connect(earlier, &QAction::triggered, tab, [tab] { tab->moveSelectedInOrder(-1); });
+    QAction *later = m_sortMenu->addAction(tr("Move Selected Items Down"));
+    later->setEnabled(tab->selectedCount() > 0);
+    connect(later, &QAction::triggered, tab, [tab] { tab->moveSelectedInOrder(1); });
+    QAction *forget = m_sortMenu->addAction(tr("Forget My Order for This Folder"));
+    forget->setEnabled(format.ownOrder);
+    connect(forget, &QAction::triggered, tab, [tab] { tab->forgetOwnOrder(); });
     m_sortMenu->addSeparator();
     QAction *reverse = m_sortMenu->addAction(tr("Reverse Order"));
     reverse->setCheckable(true);
     reverse->setChecked(format.reverse);
-    connect(reverse, &QAction::triggered, this, [tab](bool on) { tab->sortBy(tab->format().sortColumn, on); });
+    connect(reverse, &QAction::triggered, this, [tab](bool on) { tab->setReverse(on); });
 
     m_sortMenu->addSeparator();
     auto *orders = new QActionGroup(m_sortMenu);

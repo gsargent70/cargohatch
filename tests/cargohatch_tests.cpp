@@ -112,6 +112,7 @@
 #include <QListWidget>
 #include "filesortproxy.h"
 #include "grouping.h"
+#include "ownorder.h"
 #include "viewformat.h"
 #include "foldertab.h"
 #include "frozentreeview.h"
@@ -17458,6 +17459,117 @@ private slots:
         look.folderArrows = true;
         look.save(settings);
         QVERIFY(ListLook::load(settings).folderArrows);
+    }
+
+    // --- An order of one's own (SORT-05) ------------------------------------
+
+    void ownOrderMovesNamesIntoPlace()
+    {
+        using OwnOrder::moved;
+        const QStringList abcd{"a", "b", "c", "d"};
+        QCOMPARE(moved(abcd, {"d"}, "a"), (QStringList{"d", "a", "b", "c"}));
+        QCOMPARE(moved(abcd, {"a", "c"}, "d"), (QStringList{"b", "a", "c", "d"}));
+        QCOMPARE(moved(abcd, {"a"}, QString()), (QStringList{"b", "c", "d", "a"}));
+        // Before one of those moving: they stay together, at the end.
+        QCOMPARE(moved(abcd, {"b", "c"}, "c"), (QStringList{"a", "d", "b", "c"}));
+    }
+
+    void ownOrderIsDraggedIntoPlaceAndKept()
+    {
+        QTemporaryDir data;
+        OwnOrder::setFile(data.path() + "/order.json");
+        const auto restore = qScopeGuard([] { OwnOrder::setFile({}); });
+        QTemporaryDir dir;
+        for (const QString &name : {"a.txt", "b.txt", "c.txt", "d.txt"})
+            write(dir.path() + "/" + name, "x");
+        QDir(dir.path()).mkdir("folder");
+        const auto path = [&](const QString &name) { return QDir(dir.path()).filePath(name); };
+        FolderTab tab(dir.path());
+        tab.resize(700, 400);
+        QTRY_COMPARE(tab.itemCount(), 5);
+
+        // Turned on, nothing moves.
+        tab.setOwnOrder(true);
+        QCOMPARE(shownRows(tab), (QStringList{"folder", "a.txt", "b.txt", "c.txt", "d.txt"}));
+        QVERIFY(tab.format().ownOrder);
+        tab.putInOrder({path("d.txt")}, path("folder"), false);
+        QCOMPARE(shownRows(tab), (QStringList{"d.txt", "folder", "a.txt", "b.txt", "c.txt"}));
+        tab.putInOrder({path("a.txt"), path("folder")}, path("c.txt"), true);
+        QCOMPARE(shownRows(tab), (QStringList{"d.txt", "b.txt", "c.txt", "folder", "a.txt"}));
+        // Kept in CargoHatch's own file, not in the folder.
+        QCOMPARE(OwnOrder::load(dir.path()), (QStringList{"d.txt", "b.txt", "c.txt", "folder", "a.txt"}));
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden).size(), 4);
+
+        // Moved a step with the Sort menu's commands.
+        tab.selectNames({"c.txt"});
+        tab.moveSelectedInOrder(-1);
+        QCOMPARE(shownRows(tab), (QStringList{"d.txt", "c.txt", "b.txt", "folder", "a.txt"}));
+        tab.moveSelectedInOrder(1);
+        tab.moveSelectedInOrder(1);
+        QCOMPARE(shownRows(tab), (QStringList{"d.txt", "b.txt", "folder", "c.txt", "a.txt"}));
+        QCOMPARE(tab.selectedCount(), 1);
+
+        // Something new goes at the end.
+        write(path("e.txt"), "x");
+        QTRY_COMPARE(shownRows(tab).size(), 6);
+        QCOMPARE(shownRows(tab).last(), QString("e.txt"));
+
+        // Reversed, and dragged into place that way too.
+        tab.setReverse(true);
+        QCOMPARE(shownRows(tab), (QStringList{"e.txt", "a.txt", "c.txt", "folder", "b.txt", "d.txt"}));
+        tab.putInOrder({path("e.txt")}, path("b.txt"), true);
+        QCOMPARE(shownRows(tab), (QStringList{"a.txt", "c.txt", "folder", "b.txt", "e.txt", "d.txt"}));
+        tab.setReverse(false);
+        QCOMPARE(shownRows(tab), (QStringList{"d.txt", "e.txt", "b.txt", "folder", "c.txt", "a.txt"}));
+
+        // Sorting by a column leaves it; it comes back as it was.
+        tab.sortBy(Column::Name, false);
+        QVERIFY(!tab.format().ownOrder);
+        QCOMPARE(shownRows(tab).first(), QString("folder"));
+        tab.setOwnOrder(true);
+        QCOMPARE(shownRows(tab).first(), QString("d.txt"));
+        // Saved with the format, and found again by another tab.
+        QVERIFY(ViewFormat::fromString(tab.format().toString()).ownOrder);
+        FolderTab other(dir.path());
+        other.setFormat(tab.format());
+        QTRY_COMPARE(shownRows(other), shownRows(tab));
+
+        // Dropped between items: before or after them; on a folder's
+        // middle: into it.
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *shown = w.activeTab();
+        shown->setFormat(tab.format());
+        QTRY_COMPARE(shownRows(*shown), shownRows(tab));
+        FileDropTarget::pretendSource(shown->detailsView());
+        const auto unpretend = qScopeGuard([] { FileDropTarget::pretendSource(nullptr); });
+        QWidget *area = shown->detailsView()->viewport();
+        const auto rect = [&](const QString &name) {
+            return shown->detailsView()->visualRect(shown->proxy()->index(int(shownRows(*shown).indexOf(name)), 0));
+        };
+        QRect r = rect("d.txt");
+        QVERIFY(drop(area, QPoint(r.center().x(), r.top() + 2), {path("a.txt")}));
+        QTRY_COMPARE(shownRows(*shown).first(), QString("a.txt"));
+        r = rect("b.txt");
+        QVERIFY(drop(area, QPoint(r.center().x(), r.bottom() - 2), {path("a.txt")}));
+        QTRY_COMPARE(shownRows(*shown), (QStringList{"d.txt", "e.txt", "b.txt", "a.txt", "folder", "c.txt"}));
+        QVERIFY(QFile::exists(path("a.txt")));
+        r = rect("folder");
+        QVERIFY(drop(area, QPoint(r.left() + 30, r.center().y()), {path("c.txt")}));
+        QTRY_VERIFY(QFile::exists(path("folder/c.txt")));
+        // From somewhere else: copied or moved in, as ever.
+        FileDropTarget::pretendSource(nullptr);
+        QTemporaryDir elsewhere;
+        write(elsewhere.path() + "/new.txt", "x");
+        r = rect("d.txt");
+        QVERIFY(drop(area, QPoint(r.center().x(), r.top() + 2), {elsewhere.path() + "/new.txt"}));
+        QTRY_VERIFY(QFile::exists(path("new.txt")));
+
+        // Forgotten: back to the column's order, and out of the file.
+        tab.forgetOwnOrder();
+        QVERIFY(!tab.format().ownOrder);
+        QVERIFY(OwnOrder::load(dir.path()).isEmpty());
     }
 
     // --- Drag and drop (IDEA-18) ----------------------------------------

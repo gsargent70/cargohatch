@@ -175,7 +175,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | SORT-02 | Folders first / files first / mixed; keep folders alphabetical | L | M | Done v0.2.0 |  |
 | SORT-03 | **Natural numeric** sort; **word sort** (special hyphen handling); sort name and extension separately | L | M | Done v0.2.0 |  |
 | SORT-04 | Ignore prefixes ("The ", "A ") when sorting | L | S | Done (unreleased) | View → Sort By → Ignore “The” and “A” at the Start, off at first; the words are in Preferences → File lists |
-| SORT-05 | **Manual sort**: drag to reorder, with the order saved per folder | L (sidecar/xattr) | M | Idea |  |
+| SORT-05 | **Manual sort**: drag to reorder, with the order saved per folder | L (sidecar/xattr) | M | Done (unreleased) | View → Sort By → My Own Order. Starts as the order shown; a drop on an item's edge puts the items before or after it, the middle of a folder's name moves them in (the user's choice); Move Selected Items Up/Down; new items at the end; Reverse Order works. Kept per folder in ~/.local/share/cargohatch/order.json (the user's choice: no xattr or sidecar); Forget My Order for This Folder. In every view mode |
 | SORT-06 | Sort newly created or copied files into place, or append them at the end | L | S | Done v0.8.0 | View → Sort By → Put New Items at the End (off: new items sort into place, as before): items that appear while a folder is shown go after the rest in the order they came, whichever way it's sorted, until it's sorted again or left |
 | SORT-07 | Shortcuts to folders sort like folders | L (symlinks) | S | Done (unreleased) | Links to folders were already listed and sorted as folders; a test now keeps it so |
 

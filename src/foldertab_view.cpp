@@ -50,6 +50,7 @@
 #include "folderaliases.h"
 #include "filefilter.h"
 #include "filesortproxy.h"
+#include "ownorder.h"
 #include "icons.h"
 #include "selectpattern.h"
 #include "textsize.h"
@@ -104,7 +105,10 @@ void FolderTab::setFormat(const ViewFormat &format) {
     applyGrouping();
     fitNameColumn();
     m_proxy->setFolderOrder(format.folderOrder);
-    sortBy(format.sortColumn, format.reverse);
+    m_format.sortColumn = format.sortColumn;
+    m_format.reverse = format.reverse;
+    m_format.ownOrder = format.ownOrder;
+    applySort();
     applyMode();
     emit formatChanged();
 }
@@ -481,9 +485,126 @@ void FolderTab::sortBy(Column column, bool reverse) {
     m_model->forgetArrivals();
     m_format.sortColumn = column;
     m_format.reverse = reverse;
-    const Qt::SortOrder order = reverse ? Qt::DescendingOrder : Qt::AscendingOrder;
-    m_proxy->sort(int(column), order);
-    m_details->header()->setSortIndicator(int(column), order);
+    m_format.ownOrder = false;
+    applySort();
+    emit formatChanged();
+}
+
+void FolderTab::setReverse(bool reverse) {
+    m_model->forgetArrivals();
+    m_format.reverse = reverse;
+    applySort();
+    emit formatChanged();
+}
+
+void FolderTab::applySort() {
+    const Qt::SortOrder order = m_format.reverse ? Qt::DescendingOrder : Qt::AscendingOrder;
+    if (m_format.ownOrder) {
+        QStringList names = OwnOrder::load(m_path);
+        // None yet: the order the list is in now, so nothing moves.
+        if (names.isEmpty()) {
+            names = shownOrder();
+            if (m_format.reverse)
+                std::reverse(names.begin(), names.end());
+        }
+        m_proxy->setOwnOrder(names);
+    } else if (m_proxy->hasOwnOrder()) {
+        m_proxy->setOwnOrder({});
+    }
+    m_proxy->sort(int(m_format.sortColumn), order);
+    m_details->header()->setSortIndicator(m_format.ownOrder ? -1 : int(m_format.sortColumn), order);
+}
+
+QStringList FolderTab::shownOrder() const {
+    QStringList names;
+    for (int row = 0; row < m_proxy->rowCount(); ++row) {
+        const FileEntry &e = m_model->entry(m_proxy->mapToSource(m_proxy->index(row, 0)).row());
+        if (e.isItem() && !e.isParent && (m_model->isFlat() || !e.name.contains('/')))
+            names << e.name;
+    }
+    return names;
+}
+
+void FolderTab::setOwnOrder(bool on) {
+    if (on == m_format.ownOrder)
+        return;
+    m_model->forgetArrivals();
+    m_format.ownOrder = on;
+    applySort();
+    emit formatChanged();
+}
+
+void FolderTab::putInOrder(const QStringList &paths, const QString &target, bool after) {
+    QStringList shown = shownOrder();
+    QStringList moving;
+    for (const QString &path : paths)
+        if (const QString name = itemName(path); shown.contains(name))
+            moving << name;
+    if (moving.isEmpty())
+        return;
+    // In the order they're shown, whatever order they were picked in.
+    std::sort(moving.begin(), moving.end(),
+              [&shown](const QString &a, const QString &b) { return shown.indexOf(a) < shown.indexOf(b); });
+    const QString targetName = target.isEmpty() ? QString() : itemName(target);
+    // Every item, as shown top to bottom: the saved order first, so items
+    // hidden by a filter keep their places.
+    QStringList order;
+    for (const QString &name : OwnOrder::load(m_path))
+        if (m_model->rowOf(name) >= 0)
+            order << name;
+    if (m_format.reverse)
+        std::reverse(order.begin(), order.end());
+    for (const QString &name : std::as_const(shown))
+        if (!order.contains(name))
+            order << name;
+    order = OwnOrder::moved(order, moving, QString());
+    for (const QString &name : std::as_const(moving))
+        order.removeAll(name);
+    qsizetype at = targetName.isEmpty() || moving.contains(targetName) ? -1 : order.indexOf(targetName);
+    if (at < 0)
+        at = order.size();
+    else if (after)
+        ++at;
+    for (const QString &name : std::as_const(moving))
+        order.insert(at++, name);
+    if (m_format.reverse)
+        std::reverse(order.begin(), order.end());
+    OwnOrder::save(m_path, order);
+    m_format.ownOrder = true;
+    rememberSelection();
+    applySort();
+    emit formatChanged();
+}
+
+void FolderTab::moveSelectedInOrder(int step) {
+    const QStringList shown = shownOrder();
+    QStringList selected;
+    for (const auto &item : selectedItems())
+        selected << item.first;
+    QList<qsizetype> at;
+    for (const QString &name : selected)
+        if (const qsizetype i = shown.indexOf(name); i >= 0)
+            at << i;
+    if (at.isEmpty())
+        return;
+    std::sort(at.begin(), at.end());
+    // Past the next item that isn't moving.
+    qsizetype target = step < 0 ? at.first() - 1 : at.last() + 1;
+    while (target >= 0 && target < shown.size() && selected.contains(shown.at(target)))
+        target += step;
+    if (target < 0 || target >= shown.size())
+        return;
+    const QString base = m_path.endsWith('/') ? m_path : m_path + '/';
+    QStringList paths;
+    for (const qsizetype i : std::as_const(at))
+        paths << base + shown.at(i);
+    putInOrder(paths, base + shown.at(target), step > 0);
+}
+
+void FolderTab::forgetOwnOrder() {
+    OwnOrder::save(m_path, {});
+    m_format.ownOrder = false;
+    applySort();
     emit formatChanged();
 }
 
@@ -1201,16 +1322,73 @@ void FolderTab::startDrag() {
 }
 
 void FolderTab::acceptDrops(QAbstractItemView *view) {
-    new FileDropTarget(view->viewport(), [this, view](const QPoint &pos) -> FileDropTarget::Place {
+    auto *target = new FileDropTarget(view->viewport(), [this, view](const QPoint &pos) -> FileDropTarget::Place {
+        const QModelIndex index = view->indexAt(pos);
+        // SORT-05: in an order of one's own, the edges of an item are
+        // between it and the next, and only the middle of a folder's name
+        // is the folder.
+        FileDropTarget::Place between;
+        if (m_format.ownOrder && !m_inArchive)
+            between = placeBetween(view, index, pos);
         // On a folder, into it; in Details, only on its name, so there is
         // somewhere left that means the folder being shown.
         if (refusesChanges())
             return {};
-        const QModelIndex index = view->indexAt(pos);
-        if (isFolderAt(index) && (view != m_details || index.column() == int(Column::Name)))
+        if (isFolderAt(index) && (view != m_details || index.column() == int(Column::Name)) && !between.between)
             return {pathAt(index), view->visualRect(index)};
-        return {m_path, view->viewport()->rect()};
+        FileDropTarget::Place place{m_path, view->viewport()->rect()};
+        place.between = between.between;
+        place.target = between.target;
+        place.after = between.after;
+        place.line = between.line;
+        return place;
     });
+    target->setReorder([this](const QStringList &paths, const QString &item, bool after) {
+        putInOrder(paths, item, after);
+    });
+}
+
+FileDropTarget::Place FolderTab::placeBetween(QAbstractItemView *view, const QModelIndex &index, const QPoint &pos) const {
+    FileDropTarget::Place place;
+    const QRect area = view->viewport()->rect();
+    const auto entryAt = [this](const QModelIndex &i) -> const FileEntry * {
+        if (!i.isValid() || i.model() != m_proxy)
+            return nullptr;
+        return &m_model->entry(m_proxy->mapToSource(i).row());
+    };
+    const FileEntry *e = entryAt(index);
+    if (!index.isValid()) {
+        // Past the last item: the end.
+        place.between = true;
+        const int last = m_proxy->rowCount() - 1;
+        const QRect r = last >= 0 ? view->visualRect(m_proxy->index(last, 0)) : QRect();
+        place.line = view == m_details ? QRect(area.left(), r.isValid() ? r.bottom() - 1 : 0, area.width(), 3)
+                                       : QRect(r.isValid() ? r.right() - 1 : 0, r.top(), 3, r.height());
+        return place;
+    }
+    // Not on a heading, "..", or an item inside a folder open in place.
+    if (!e || e->isGroup || e->isParent || (!m_model->isFlat() && e->name.contains('/')))
+        return place;
+    QRect r = view->visualRect(index);
+    const bool down = view == m_details || (view == m_icons && m_icons->flow() == QListView::TopToBottom);
+    double part = down ? double(pos.y() - r.top()) / qMax(1, r.height())
+                       : double(pos.x() - r.left()) / qMax(1, r.width());
+    if (!down && isRightToLeft())
+        part = 1 - part;
+    // The middle of a folder's name is the folder.
+    if (e->isDir && part > 0.25 && part < 0.75 && (view != m_details || index.column() == int(Column::Name)))
+        return place;
+    place.between = true;
+    place.target = pathAt(index);
+    place.after = part >= 0.5;
+    if (down) {
+        const int y = place.after ? r.bottom() : r.top();
+        place.line = view == m_details ? QRect(area.left(), y - 1, area.width(), 3) : QRect(r.left(), y - 1, r.width(), 3);
+    } else {
+        const int x = place.after != isRightToLeft() ? r.right() : r.left();
+        place.line = QRect(x - 1, r.top(), 3, r.height());
+    }
+    return place;
 }
 
 bool FolderTab::showContextMenu(QAbstractItemView *view, QContextMenuEvent *event) {

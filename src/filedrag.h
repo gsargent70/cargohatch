@@ -115,7 +115,15 @@ public:
         QString folder;
         // What to mark, within the area.
         QRect rect;
+        // SORT-05: between two items of a list in an order of one's own:
+        // items dragged from that list go just before (or after) this one,
+        // which is empty for the end, and `line` shows where.
+        bool between = false;
+        QString target;
+        bool after = false;
+        QRect line;
     };
+    using Reorder = std::function<void(const QStringList &paths, const QString &target, bool after)>;
     using Finder = std::function<Place(const QPoint &)>;
 
     FileDropTarget(QWidget *area, Finder placeAt);
@@ -123,6 +131,11 @@ public:
     void setHover(std::function<void(const QPoint &)> hover) { m_hover = std::move(hover); }
     // How long "a moment" is, in milliseconds; 0 never calls it.
     void setHoverDelay(int ms);
+    // SORT-05: what a drop between items does with items from the same list.
+    void setReorder(Reorder reorder) { m_reorder = std::move(reorder); }
+    // For tests, whose made-up drags come from no widget: drags are taken
+    // to come from `source`; null goes back.
+    static void pretendSource(QWidget *source);
     int hoverDelay() const { return m_hoverDelay; }
 
 protected:
@@ -140,6 +153,10 @@ private:
 
     QWidget *m_area;
     Finder m_placeAt;
+    Reorder m_reorder;
+    // Whether dropping now would put the items in another place in the list.
+    bool m_reordering = false;
+    bool reorders(QDropEvent *event) const;
     std::function<void(const QPoint &)> m_hover;
     QPointer<QWidget> m_marker;
     QTimer m_hoverTimer;

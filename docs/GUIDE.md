@@ -1013,6 +1013,8 @@ heading's right-click menu, copies just that one.
   and a click beside the names selects nothing.
 - **Boxes to tick beside names**: ticking one adds the item to the selection
   or takes it out, without holding Ctrl. They show in every view mode.
+- **Arrows to open folders in place**, in Details and Power (see *Folders
+  that open in place*).
 - **Hide extensions**, of every file or only the ones you list. Programs
   always show theirs, so `photo.jpg.sh` can't pass for a picture.
 - **Show names that are all capitals in small letters**: `HOLIDAY.JPG` shows
@@ -1056,13 +1058,32 @@ By** has the same choices for every view mode, plus:
 
 A link to a folder sorts among the folders.
 
+#### My own order
+
+**View → Sort By → My Own Order** keeps the list in an order you choose. It
+starts as the order the list is in, and then you drag items into place: drop
+them on the top or bottom edge of an item to put them before or after it,
+or past the end of the list to put them last. A line shows where they'll go.
+The middle of a folder's name still means the folder, so dropping there
+moves the items into it, and items dragged in from somewhere else are
+copied or moved in as usual. **Move Selected Items Up** and **Move Selected
+Items Down** move the selected items a step without the mouse. New items go
+at the end, and **Reverse Order** turns your order upside down.
+
+Each folder keeps its own order, in CargoHatch's data folder
+(`~/.local/share/cargohatch/order.json`): nothing is written to the folder
+or the files. Clicking a column heading or choosing a column sorts by it
+instead, and choosing **My Own Order** again brings your order back. **Forget
+My Order for This Folder** throws it away.
+
 **View → Default Format → Make This Format the Default** makes the tab's
 view mode, columns and sort the ones new tabs start with, and **Go Back to
 the Default Format** puts a tab back to it.
 
 ### Folders that open in place
 
-Turn on **Arrows to open folders in place** in **Preferences → List Look**,
+Turn on **Arrows to open folders in place** in **Preferences → List
+appearance**,
 and in Details and Power each folder gets an arrow before its name. Click
 the arrow, or press Right on the folder, and what's in it is listed under it,
 moved over a step; click it again, or press Left, to close it. Alt+click

@@ -7,6 +7,7 @@
 #include <memory>
 #include <QWidget>
 
+#include "filedrag.h"
 #include "filemodel.h"
 #include "findbar.h"
 #include "globalfilter.h"
@@ -108,6 +109,17 @@ public:
     void collapseAllGroups(bool collapse);
     // On a group's heading, folds the group or opens it; false elsewhere.
     bool toggleGroupAt(const QModelIndex &index);
+    // SORT-05: in the order of one's own, dragged into place, kept for each
+    // folder; it starts as the order the list is in now.
+    void setOwnOrder(bool on);
+    // Puts the items at `paths` just before the item at `target`, or just
+    // after it; an empty target is the end. Turns the order of one's own on.
+    void putInOrder(const QStringList &paths, const QString &target, bool after);
+    // Moves the selected items one place up the list (-1) or down (1).
+    void moveSelectedInOrder(int step);
+    // Forgets this folder's order, going back to the one it started as.
+    void forgetOwnOrder();
+    void setReverse(bool reverse);
     // VIEW-13: whether folders have arrows that open them in place: the
     // option is on, in Details or Power, not in Flat View or an archive.
     bool foldersOpenInPlace() const;
@@ -513,6 +525,12 @@ private:
     bool m_autoLocation = false;
     void applyFlat();
     void applyGrouping();
+    void applySort();
+    // SORT-05: where a drop at `pos`, on `index`, would put items in an order
+    // of one's own; `between` false for the middle of a folder, which is it.
+    FileDropTarget::Place placeBetween(QAbstractItemView *view, const QModelIndex &index, const QPoint &pos) const;
+    // The items as the list shows them now, by name, top-level only.
+    QStringList shownOrder() const;
     // Closes every folder open in place when they can't be any more.
     void applyTree();
     // On a folder's arrow in Details: opens or closes it (Alt: every level).

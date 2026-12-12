@@ -392,9 +392,26 @@ bool FileSortProxy::lessThan(const QModelIndex &left, const QModelIndex &right) 
     return itemLess(a, b, left.column(), descending);
 }
 
+void FileSortProxy::setOwnOrder(const QStringList &names) {
+    m_ownRanks.clear();
+    for (int i = 0; i < names.size(); ++i)
+        m_ownRanks.insert(names.at(i), i);
+    m_ownOn = !names.isEmpty();
+    resort();
+}
+
 bool FileSortProxy::itemLess(int a, int b, int column, bool descending) const {
     const FileEntry &x = m_model->entry(a);
     const FileEntry &y = m_model->entry(b);
+    // SORT-05: the order of one's own, first; what isn't in it goes after,
+    // in the usual order.
+    if (m_ownOn) {
+        const int rx = m_ownRanks.value(x.name, INT_MAX), ry = m_ownRanks.value(y.name, INT_MAX);
+        if (rx != ry)
+            return rx < ry;
+        if (rx != INT_MAX)
+            return false;
+    }
     // SORT-06: items that have just arrived go after the rest, in order.
     if (FileModel::newAtEnd()) {
         const int ax = m_model->arrival(a), ay = m_model->arrival(b);

@@ -70,6 +70,9 @@ struct ViewFormat {
     // keeps its width instead of giving way to the other columns.
     bool wideName = false;
     Column sortColumn = Column::Name;
+    // SORT-05: in the order dragged into place, kept for each folder
+    // (OwnOrder), instead of by sortColumn.
+    bool ownOrder = false;
     bool reverse = false;
     // VIEW-08: how many pixels across the pictures are in Thumbnails.
     int thumbnailSize = 128;

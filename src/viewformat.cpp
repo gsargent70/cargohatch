@@ -149,6 +149,7 @@ QString ViewFormat::toString() const {
         (wideName ? QStringLiteral(";wideName=1") : QString()) +
         (thumbnailSize != 128 ? QStringLiteral(";thumbnails=%1").arg(thumbnailSize) : QString()) +
         (flat != Flat::Off ? QStringLiteral(";flat=%1").arg(kFlats[int(flat)]) : QString()) +
+        (ownOrder ? QStringLiteral(";own=1") : QString()) +
         (grouped ? QStringLiteral(";group=%1").arg(Columns::id(groupBy)) : QString()) +
         (groupsReversed ? QStringLiteral(";groupReverse=1") : QString()) +
         (foldersApart ? QStringLiteral(";foldersApart=1") : QString());
@@ -200,6 +201,8 @@ ViewFormat ViewFormat::fromString(const QString &text) {
                 format.grouped = true;
                 format.groupBy = column;
             }
+        } else if (key == "own") {
+            format.ownOrder = value == "1";
         } else if (key == "groupReverse") {
             format.groupsReversed = value == "1";
         } else if (key == "foldersApart") {

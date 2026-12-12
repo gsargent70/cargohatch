@@ -239,6 +239,18 @@ bool FileDropTarget::eventFilter(QObject *watched, QEvent *event) {
         // these in.
         if (m_paths.isEmpty())
             enter(e);
+        // SORT-05: put in another place in the list.
+        if (consider(e) != FileDrag::Action::None && m_reordering) {
+            e->setDropAction(Qt::MoveAction);
+            e->accept();
+            const QStringList paths = m_paths;
+            const Place place = m_place;
+            leave();
+            FileDrag::afterDrag(m_area, [reorder = m_reorder, paths, place] {
+                reorder(paths, place.target, place.after);
+            });
+            return true;
+        }
         FileDrag::Drop drop;
         drop.action = consider(e);
         auto *receiver = dynamic_cast<FileDrag::Receiver *>(m_area->window());
@@ -310,6 +322,25 @@ FileDrag::Question FileDropTarget::question(const QString &folder) const {
     return q;
 }
 
+namespace {
+QPointer<QWidget> s_pretendSource;
+} // namespace
+
+void FileDropTarget::pretendSource(QWidget *source) {
+    s_pretendSource = source;
+}
+
+bool FileDropTarget::reorders(QDropEvent *event) const {
+    // Only items dragged from this list, all from the folder it shows.
+    const auto *source = s_pretendSource ? s_pretendSource.data() : qobject_cast<const QWidget *>(event->source());
+    if (!m_reorder || !m_place.between || !source || source->window() != m_area->window())
+        return false;
+    const QString folder = QFileInfo(m_place.folder).canonicalFilePath();
+    if (folder.isEmpty() || m_parents.size() != 1)
+        return false;
+    return QFileInfo(*m_parents.cbegin()).canonicalFilePath() == folder;
+}
+
 FileDrag::Action FileDropTarget::consider(QDropEvent *event) {
     m_pos = event->position().toPoint();
     const Place place = m_paths.isEmpty() ? Place{} : m_placeAt(m_pos);
@@ -346,6 +377,16 @@ FileDrag::Action FileDropTarget::consider(QDropEvent *event) {
     m_place = place;
 
     auto *receiver = dynamic_cast<FileDrag::Receiver *>(m_area->window());
+    m_reordering = reorders(event);
+    if (m_reordering) {
+        event->setDropAction(Qt::MoveAction);
+        mark(place.line);
+        if (receiver)
+            receiver->describeDrop(tr("Put them here in the list"));
+        if (!m_scrollTimer.isActive() && qobject_cast<QAbstractScrollArea *>(m_area->parentWidget()))
+            m_scrollTimer.start();
+        return FileDrag::Action::Move;
+    }
     m_question.possible = event->possibleActions();
     m_question.modifiers = event->modifiers();
     m_question.foreign = !event->source();
