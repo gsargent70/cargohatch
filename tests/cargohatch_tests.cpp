@@ -4924,6 +4924,19 @@ private slots:
         QVERIFY(!model.index(0, 0).data(FileModel::PictureRole).isValid());
     }
 
+    // Waveforms and the facts of sounds and videos take seconds a file, so
+    // they're made on the media pool, not where pictures' thumbnails are.
+    void mediaWorkStaysOffThePicturesPool()
+    {
+        QThreadPool *pictures = FileModel::workPoolFor("image/jpeg");
+        QVERIFY(pictures != MediaWork::pool());
+        QCOMPARE(FileModel::workPoolFor("audio/mpeg"), MediaWork::pool());
+        QCOMPARE(FileModel::workPoolFor("audio/ogg"), MediaWork::pool());
+        QCOMPARE(FileModel::workPoolFor("video/mp4"), MediaWork::pool());
+        QCOMPARE(FileModel::workPoolFor("text/plain"), pictures);
+        QCOMPARE(FileModel::workPoolFor(QString()), pictures);
+    }
+
     void soundsShowTheirWaveform()
     {
         const LookGuard guard;

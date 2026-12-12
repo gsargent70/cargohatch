@@ -202,6 +202,9 @@ public:
     // (off at first: only a link's target).
     static void setDetailTips(bool on);
     static bool newAtEnd();
+    // Where thumbnails and facts for a file of this type are made: sounds
+    // and videos on the media pool, the rest on the thumbnail pool.
+    static QThreadPool *workPoolFor(const QString &mimeName);
     // When the item in `row` arrived, counting from 1; 0 if it was there
     // when the folder was read.
     int arrival(int row) const { return m_arrivals.value(m_entries.at(row).name, 0); }

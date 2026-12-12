@@ -956,6 +956,14 @@ QString FileModel::filePath(int row) const {
     return m_folder.endsWith('/') ? m_folder + name : m_folder + '/' + name;
 }
 
+QThreadPool *FileModel::workPoolFor(const QString &mimeName) {
+    // Sounds and videos are decoded for waveforms and read for their facts,
+    // seconds a file; on the media pool the viewer pane uses, they don't hold
+    // up the pictures.
+    const bool media = !mimeName.startsWith(QLatin1String("image/")) && FileFacts::canHave(mimeName);
+    return media ? MediaWork::pool() : thumbnailPool();
+}
+
 void FileModel::reindexRows() {
     m_rows.clear();
     for (int i = 0; i < m_entries.size(); ++i)
@@ -1215,7 +1223,7 @@ void FileModel::requestThumbnail(int row) const {
     // The last screenful asked for comes first: those scrolled past can
     // wait.
     watcher->setFuture(
-        QtConcurrent::task(std::move(make)).onThreadPool(*thumbnailPool()).withPriority(request / 50).spawn());
+        QtConcurrent::task(std::move(make)).onThreadPool(*workPoolFor(e.isDir ? QString() : e.mimeName)).withPriority(request / 50).spawn());
 }
 
 void FileModel::keepFacts(const QString &name, const FileFacts &facts) {
@@ -1247,7 +1255,7 @@ const FileFacts *FileModel::facts(int row) const {
         self->m_factsPending.remove(name);
         self->keepFacts(name, watcher->result());
     });
-    watcher->setFuture(QtConcurrent::run(thumbnailPool(), [path = filePath(row), mimeName = e.mimeName] {
+    watcher->setFuture(QtConcurrent::run(workPoolFor(e.mimeName), [path = filePath(row), mimeName = e.mimeName] {
         return FileFacts::read(path, mimeName);
     }));
     return nullptr;
