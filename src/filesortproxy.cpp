@@ -404,7 +404,9 @@ bool FileSortProxy::itemLess(int a, int b, int column, bool descending) const {
     const FileEntry &x = m_model->entry(a);
     const FileEntry &y = m_model->entry(b);
     // SORT-05: the order of one's own, first; what isn't in it goes after,
-    // in the usual order.
+    // in the usual order. Unlike the checks above, this one isn't turned
+    // round for Reverse on purpose: reversed, the whole list is mirrored,
+    // so what isn't in the order comes first (ownOrderIsDraggedIntoPlaceAndKept).
     if (m_ownOn) {
         const int rx = m_ownRanks.value(x.name, INT_MAX), ry = m_ownRanks.value(y.name, INT_MAX);
         if (rx != ry)
