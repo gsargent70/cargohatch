@@ -288,6 +288,116 @@ void MainWindow::fillFlatMenu() {
     }
 }
 
+void MainWindow::changeFolderFormats(const std::function<void(FolderFormats &)> &change) {
+    TabOptions options = m_options;
+    change(options.folderFormats);
+    if (options.folderFormats != m_options.folderFormats)
+        setTabOptions(options);
+}
+
+void MainWindow::saveFolderFormat(bool subfolders) {
+    FolderTab *tab = activeTab();
+    const QString format = tab->formatToSave().toString();
+    const FolderFormats::Entry *entry = tab->folderFormat();
+    changeFolderFormats([&](FolderFormats &formats) {
+        // One saved for this folder alone would hide the one saved now for
+        // it and its sub-folders.
+        if (subfolders && entry && entry->path == tab->currentPath() && !entry->subfolders)
+            formats.remove(tab->currentPath(), false);
+        formats.set(tab->currentPath(), subfolders, format);
+    });
+}
+
+void MainWindow::editFolderFormats() {
+    FolderFormatsDialog dialog(m_options.folderFormats, this);
+    if (dialog.exec() == QDialog::Accepted)
+        changeFolderFormats([&](FolderFormats &formats) { formats = dialog.formats(); });
+}
+
+void MainWindow::fillFormatMenu() {
+    m_formatMenu->clear();
+    FolderTab *tab = activeTab();
+    const auto add = [](QMenu *menu, const QString &text, QObject *context, auto act) {
+        QAction *a = menu->addAction(text);
+        connect(a, &QAction::triggered, context, act);
+        return a;
+    };
+    const auto nameOf = [](const QString &path) {
+        const QString name = QFileInfo(path).fileName();
+        return QString(name.isEmpty() ? path : name).replace('&', "&&");
+    };
+    const FolderFormats::Entry *entry = tab->folderFormat();
+    if (entry && tab->showsFolderFormat()) {
+        // Says whose format it is; a saved one isn't always the folder's own.
+        const QString text = entry->subfolders ? tr("Format of “%1” and Its Sub-folders") : tr("Format of “%1”");
+        m_formatMenu->addAction(text.arg(nameOf(entry->path)))->setEnabled(false);
+        m_formatMenu->addSeparator();
+    }
+    // FMT-02.
+    add(m_formatMenu, tr("Save for This Folder"), this, [this] { saveFolderFormat(false); });
+    add(m_formatMenu, tr("Save for This Folder and Its Sub-folders"), this, [this] { saveFolderFormat(true); });
+    add(m_formatMenu, tr("Make This Format the Default"), this, [this] {
+        TabOptions options = m_options;
+        options.defaultFormat = activeTab()->format().toString();
+        setTabOptions(options);
+    });
+    m_formatMenu->addSeparator();
+    add(m_formatMenu, tr("Go Back to This Folder's Format"), tab, [tab] { tab->returnToFolderFormat(); })
+        ->setEnabled(entry && tab->formatToSave().toString() != ViewFormat::fromString(entry->format).toString());
+    add(m_formatMenu, tr("Go Back to the Default Format"), this,
+        [this] { activeTab()->setFormat(ViewFormat::fromString(m_options.defaultFormat)); });
+    QString forget = tr("Forget This Folder's Format");
+    if (entry && entry->subfolders)
+        forget = tr("Forget the Format of “%1” and Its Sub-folders").arg(nameOf(entry->path));
+    const FolderFormats::Entry saved = entry ? *entry : FolderFormats::Entry();
+    add(m_formatMenu, forget, this, [this, saved] {
+        changeFolderFormats([&](FolderFormats &formats) { formats.remove(saved.path, saved.subfolders); });
+    })->setEnabled(entry);
+
+    m_formatMenu->addSeparator();
+    QMenu *favourites = m_formatMenu->addMenu(tr("Favourite Formats"));
+    for (const FolderFormats::Favourite &f : m_options.folderFormats.favourites)
+        add(favourites, QString(f.name).replace('&', "&&"), tab,
+            [tab, format = f.format] { tab->applyFormat(ViewFormat::fromString(format)); })
+            ->setToolTip(FolderFormats::describe(f.format));
+    favourites->addSeparator();
+    add(favourites, tr("Add This Format…"), this, [this] {
+        const QString format = activeTab()->formatToSave().toString();
+        const QString name = askName(tr("Add Favourite Format"), tr("Name for this format:"),
+                                     m_options.folderFormats.favouriteNames());
+        changeFolderFormats([&](FolderFormats &formats) { formats.setFavourite(name, format); });
+    });
+    add(m_formatMenu, tr("Saved Formats…"), this, [this] { editFolderFormats(); })
+        ->setEnabled(!m_options.folderFormats.folders.isEmpty() || !m_options.folderFormats.favourites.isEmpty());
+
+    // FMT-01.
+    m_formatMenu->addSeparator();
+    QMenu *text = m_formatMenu->addMenu(tr("Text Size in This Tab"));
+    auto *sizes = new QActionGroup(text);
+    QList<int> percents = TextSize::steps();
+    percents.prepend(0);
+    for (int percent : std::as_const(percents)) {
+        QAction *a = add(text, percent ? tr("%1%").arg(percent) : tr("As Everywhere"), tab,
+                         [tab, percent] { tab->setOwnTextSize(percent); });
+        a->setCheckable(true);
+        a->setChecked(tab->ownTextSize() == percent);
+        sizes->addAction(a);
+        if (!percent)
+            text->addSeparator();
+    }
+
+    // FMT-06.
+    m_formatMenu->addSeparator();
+    QAction *lock = add(m_formatMenu, tr("Keep This Format in This Tab"), tab, [tab](bool on) { tab->setFormatLocked(on); });
+    lock->setCheckable(true);
+    lock->setChecked(tab->hasFormatLock());
+    FileDisplay *display = m_displays[m_active];
+    QAction *side = add(m_formatMenu, tr("Keep Formats on This Side"), display,
+                        [display](bool on) { display->setFormatLocked(on); });
+    side->setCheckable(true);
+    side->setChecked(display->isFormatLocked());
+}
+
 void MainWindow::fillTabGroupMenus() {
     for (QMenu *menu : {m_openGroupMenu, m_addGroupMenu, m_deleteGroupMenu})
         menu->clear();

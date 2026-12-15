@@ -7,6 +7,7 @@
 #include "favorites.h"
 #include "findbar.h"
 #include "folderaliases.h"
+#include "folderformats.h"
 #include "folderpairs.h"
 #include "globalfilter.h"
 #include "listlook.h"
@@ -98,6 +99,8 @@ struct TabOptions {
 
     // The view format new tabs start with (ViewFormat::toString()).
     QString defaultFormat;
+    // FMT-02: the formats saved for folders, and the favourites.
+    FolderFormats folderFormats;
     // How names sort (SORT-02, SORT-03).
     bool naturalSort = true;
     bool wordSort = false;

@@ -4,6 +4,8 @@
 #include <QString>
 #include <QStringList>
 
+#include "quickfilter.h"
+
 // The columns a file list can show (VIEW-02). The order here is the model's
 // column order; what the user sees is set by the format.
 enum class Column {
@@ -84,6 +86,16 @@ struct ViewFormat {
     Column groupBy = Column::Name;
     bool groupsReversed = false;
     bool foldersApart = false;
+    // FMT-01: the text's size in percent (TextSize), or 0 for the size it
+    // has everywhere.
+    int textSize = 0;
+    // FMT-01: what the filter bar and View → Show Only leave in the list.
+    // Only formats saved for a folder or by name have them
+    // (FolderTab::formatToSave); a tab's own format never does.
+    QuickFilter filter;
+    QStringList types;
+    // Without the filters.
+    ViewFormat look() const;
     // The column the list is grouped by now, if any: Location in Flat View's
     // grouped mode.
     bool groupsNow() const { return isDetailed() && (grouped || flat == Flat::Grouped); }

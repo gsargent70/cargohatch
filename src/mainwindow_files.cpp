@@ -1526,6 +1526,8 @@ void MainWindow::followRename(const QString &oldPath, const QString &newPath) {
         if (path == oldPath || path.startsWith(oldPath + '/'))
             pin = pin.section('\t', 0, 0) + '\t' + newPath + path.mid(oldPath.size());
     }
-    if (options.tree.pinned != m_options.tree.pinned)
+    // And the formats saved for it and the folders in it (FMT-02).
+    options.folderFormats.follow(oldPath, newPath);
+    if (options.tree.pinned != m_options.tree.pinned || options.folderFormats != m_options.folderFormats)
         setTabOptions(options);
 }

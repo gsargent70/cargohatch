@@ -5,10 +5,12 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
 #include <QWidget>
 
 #include "filedrag.h"
 #include "filemodel.h"
+#include "folderformats.h"
 #include "findbar.h"
 #include "globalfilter.h"
 #include "quickfilter.h"
@@ -80,6 +82,35 @@ public:
     enum class Similar { Extension, Type, Sorted };
     ViewFormat format() const;
     void setFormat(const ViewFormat &format);
+    // FMT-01: the format with the filters showing now, to be kept for a
+    // folder or by name; and a format put on by hand, with its filters.
+    ViewFormat formatToSave() const;
+    void applyFormat(const ViewFormat &format);
+    // FMT-02: the formats saved for folders. Going into one that has one
+    // shows it that way, and leaving brings back the tab's own format.
+    // `fallback` is the default format, for a tab that has no other look.
+    void setFolderFormats(const FolderFormats &formats, const ViewFormat &fallback);
+    // The saved format that goes with this folder, if any, showing or not.
+    const FolderFormats::Entry *folderFormat() const { return m_folderFormats.find(m_path); }
+    // Whether the tab shows a saved format; changes made since don't count.
+    bool showsFolderFormat() const { return !m_formatKey.isEmpty(); }
+    // Puts this folder's saved format back after changes to it.
+    void returnToFolderFormat();
+    // The tab's own format, while a folder's saved one shows.
+    const std::optional<ViewFormat> &ownFormat() const { return m_ownFormat; }
+    // Takes up a format kept with a tab's state, as the one the tab has had
+    // all along: `own` is its own if it showed a saved one.
+    void restoreFormat(const ViewFormat &format, const std::optional<ViewFormat> &own = {}, bool locked = false);
+    // FMT-06: keeps the format it has, whichever folder it goes to; for
+    // this tab, or because its whole side does.
+    bool isFormatLocked() const { return m_formatLocked || m_sideFormatLocked; }
+    bool hasFormatLock() const { return m_formatLocked; }
+    void setFormatLocked(bool locked);
+    void setSideFormatLocked(bool locked);
+    // FMT-01: this tab's text size in percent, or 0 for the size it has
+    // everywhere.
+    int ownTextSize() const { return m_format.textSize; }
+    void setOwnTextSize(int percent);
     void setViewMode(ViewFormat::Mode mode);
     // VIEW-16: takes up the lists' text size (TextSize) after it changes.
     void applyTextSize();
@@ -514,6 +545,30 @@ private:
     RenameDelegate *m_plainDelegate;
     RenameDelegate *m_detailsDelegate;
     ViewFormat m_format;
+    // FMT-02.
+    FolderFormats m_folderFormats;
+    ViewFormat m_fallbackFormat;
+    // Which saved format shows (Entry::key()), or empty.
+    QString m_formatKey;
+    std::optional<ViewFormat> m_ownFormat;
+    // The format the tab came into this folder with.
+    ViewFormat m_arrivedFormat;
+    // The filters showing came from a saved format, and go with it.
+    bool m_formatFilters = false;
+    bool m_applyingFilters = false;
+    bool m_formatLocked = false;
+    bool m_sideFormatLocked = false;
+    // Takes note of which saved format goes with the folder now; returns
+    // the format to show if that changed.
+    std::optional<ViewFormat> nextFolderFormat(bool arriving);
+    // The same, showing it: after the saved formats or a lock changed.
+    void updateFolderFormat();
+    void showFormatFilters(const ViewFormat &format);
+    void dropFormatFilters();
+    void lockChanged(bool wasLocked);
+    // Closes the filter bar without moving the keyboard from elsewhere.
+    void closeFilterBar();
+    int textPercent() const;
     // The Name column's width as set (by hand or by the format), which a
     // narrow list may show narrower for now (fitNameColumn); -1 until set.
     int m_nameWidth = -1;

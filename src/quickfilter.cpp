@@ -185,6 +185,13 @@ void FilterBar::open() {
     m_edit->selectAll();
 }
 
+void FilterBar::showFilter(const QuickFilter &filter) {
+    m_edit->setText(filter.text);
+    setMode(filter.mode);
+    apply();
+    show();
+}
+
 void FilterBar::close() {
     m_edit->clear();
     setMode(m_defaultMode);

@@ -325,7 +325,8 @@ void FileDisplay::rebuildLayout() {
 
 FolderTab *FileDisplay::makeTab(const QString &path) const {
     auto *tab = new FolderTab(path);
-    tab->setFormat(ViewFormat::fromString(m_options.defaultFormat));
+    tab->restoreFormat(ViewFormat::fromString(m_options.defaultFormat));
+    tab->setSideFormatLocked(m_formatLocked);
     applySortOptions(tab);
     return tab;
 }
@@ -353,6 +354,8 @@ void FileDisplay::applySortOptions(FolderTab *tab) const {
     tab->setLocationButtons(m_options.locationButtons);
     tab->setFilterOptions(m_options.filterMode, {m_options.filterRealTime, m_options.filterClearOnNavigate,
                                                  m_options.filterSelectFirst});
+    // FMT-02: last, as it can put up a filter.
+    tab->setFolderFormats(m_options.folderFormats, ViewFormat::fromString(m_options.defaultFormat));
 }
 
 FolderTab *FileDisplay::addTab(const QString &path) {
@@ -367,8 +370,12 @@ FolderTab *FileDisplay::restoreTab(const ListerState::Tab &state, int index) {
     // would no longer match it.
     if (QFileInfo(tab->currentPath()) == QFileInfo(state.path))
         tab->setHistory(state.history);
-    if (!state.format.isEmpty())
-        tab->setFormat(ViewFormat::fromString(state.format));
+    if (!state.format.isEmpty()) {
+        std::optional<ViewFormat> own;
+        if (!state.ownFormat.isEmpty())
+            own = ViewFormat::fromString(state.ownFormat);
+        tab->restoreFormat(ViewFormat::fromString(state.format), own, state.formatLocked);
+    }
     tab->setLabel(state.label);
     tab->setColorName(state.color);
     if (!state.tree.isEmpty())
@@ -393,6 +400,9 @@ ListerState::Tab FileDisplay::tabState(const FolderTab *tab) {
     state.home = tab->homePath();
     state.color = tab->colorName();
     state.format = tab->format().toString();
+    if (tab->ownFormat())
+        state.ownFormat = tab->ownFormat()->toString();
+    state.formatLocked = tab->hasFormatLock();
     state.tree = tab->treeBranches();
     state.readOnly = tab->isReadOnly();
     state.limit = tab->limit();
@@ -436,7 +446,7 @@ FolderTab *FileDisplay::duplicateTab(int index) {
         return nullptr;
     FolderTab *copy = makeTab(source->currentPath());
     copy->setHistory(source->history());
-    copy->setFormat(source->format());
+    copy->restoreFormat(source->format(), source->ownFormat(), source->hasFormatLock());
     copy->setLabel(source->label());
     copy->setColorName(source->colorName());
     copy->setHomePath(source->homePath());
@@ -493,7 +503,14 @@ FolderTab *FileDisplay::takeTab(int index) {
     return taken;
 }
 
+void FileDisplay::setFormatLocked(bool locked) {
+    m_formatLocked = locked;
+    for (int i = 0; i < tabCount(); ++i)
+        tab(i)->setSideFormatLocked(locked);
+}
+
 void FileDisplay::insertTab(FolderTab *tab, int index) {
+    tab->setSideFormatLocked(m_formatLocked);
     connectTab(tab);
     const int at = index < 0 || index > tabCount() ? tabCount() : index;
     m_stack->insertWidget(at, tab);
@@ -822,6 +839,11 @@ void FileDisplay::fillLockMenu(QMenu *menu, FolderTab *target) {
     readOnly->setCheckable(true);
     readOnly->setChecked(target->isReadOnly());
     connect(readOnly, &QAction::triggered, target, &FolderTab::setReadOnly);
+    // FMT-06.
+    QAction *format = menu->addAction(tr("Keep This Format"));
+    format->setCheckable(true);
+    format->setChecked(target->hasFormatLock());
+    connect(format, &QAction::triggered, target, &FolderTab::setFormatLocked);
     // NAV-12: kept inside the folder it's in now.
     QAction *inside = menu->addAction(target->limit().isEmpty()
                                           ? tr("Keep Inside This Folder")

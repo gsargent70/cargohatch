@@ -66,6 +66,11 @@ void ListerState::save(QSettings &settings, const QString &group, bool tabsOnly)
     for (int s = 0; s < 2; ++s) {
         const QString prefix = QString("side%1").arg(s);
         settings.setValue(prefix + "/current", sides[s].current);
+        // A side's lock belongs to its window, not to a group of tabs.
+        if (sides[s].formatLocked && !tabsOnly)
+            settings.setValue(prefix + "/formatLocked", true);
+        else
+            settings.remove(prefix + "/formatLocked");
         settings.beginWriteArray(prefix + "/tabs", int(sides[s].tabs.size()));
         for (int i = 0; i < sides[s].tabs.size(); ++i) {
             settings.setArrayIndex(i);
@@ -86,6 +91,8 @@ void ListerState::save(QSettings &settings, const QString &group, bool tabsOnly)
             optional("link", tab.link, tab.link >= 0);
             optional("tree", tab.tree, !tab.tree.isEmpty());
             optional("format", tab.format, !tab.format.isEmpty());
+            optional("ownFormat", tab.ownFormat, !tab.ownFormat.isEmpty());
+            optional("formatLocked", tab.formatLocked, tab.formatLocked);
             optional("readOnly", tab.readOnly, tab.readOnly);
             optional("limit", tab.limit, !tab.limit.isEmpty());
         }
@@ -121,6 +128,7 @@ ListerState ListerState::load(QSettings &settings, const QString &group) {
     for (int s = 0; s < 2; ++s) {
         const QString prefix = QString("side%1").arg(s);
         state.sides[s].current = settings.value(prefix + "/current", 0).toInt();
+        state.sides[s].formatLocked = settings.value(prefix + "/formatLocked", false).toBool();
         const int count = settings.beginReadArray(prefix + "/tabs");
         for (int i = 0; i < count; ++i) {
             settings.setArrayIndex(i);
@@ -141,6 +149,8 @@ ListerState ListerState::load(QSettings &settings, const QString &group) {
             tab.color = settings.value("color").toString();
             tab.link = settings.value("link", -1).toInt();
             tab.format = settings.value("format").toString();
+            tab.ownFormat = settings.value("ownFormat").toString();
+            tab.formatLocked = settings.value("formatLocked", false).toBool();
             tab.tree = settings.value("tree").toStringList();
             tab.readOnly = settings.value("readOnly", false).toBool();
             tab.limit = settings.value("limit").toString();

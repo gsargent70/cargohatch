@@ -68,6 +68,9 @@ on a real desktop, and settings carry forward from one version to the next.
 - Folders that open in place in Details, with an arrow, one level or all.
 - Groups under headings by any column (Today, Yesterday… for dates; Tiny to
   Gigantic for sizes), each one folded away with a click.
+- Folder formats: save how a folder looks (view mode, columns, sort, groups,
+  filters, thumbnail and text size) for it alone or everything inside it, keep
+  favourite formats by name, or lock a tab's format.
 - Each tab keeps its own view mode, columns and sort, and the list updates as
   files come and go.
 - Hidden files stay hidden until you press Ctrl+H, and you can hide your own

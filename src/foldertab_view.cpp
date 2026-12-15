@@ -86,7 +86,13 @@ ViewFormat FolderTab::format() const {
 }
 
 void FolderTab::setFormat(const ViewFormat &format) {
-    m_format = format;
+    m_format = format.look();
+    // FMT-01: the text's size first; the widths go with it.
+    if (const QFont font = TextSize::font(textPercent()); font != m_details->font()) {
+        m_details->setFont(font);
+        m_icons->setFont(font);
+        m_details->setIconSize(QSize(TextSize::iconSize(16, textPercent()), TextSize::iconSize(16, textPercent())));
+    }
     QHeaderView *header = m_details->header();
     for (int c = 0; c < Columns::count(); ++c)
         header->setSectionHidden(c, !format.hasColumn(Column(c)));
@@ -110,6 +116,173 @@ void FolderTab::setFormat(const ViewFormat &format) {
     m_format.ownOrder = format.ownOrder;
     applySort();
     applyMode();
+    emit formatChanged();
+}
+
+ViewFormat FolderTab::formatToSave() const {
+    ViewFormat format = this->format();
+    if (!m_filterBar->isHidden())
+        format.filter = m_proxy->quickFilter();
+    format.types = m_proxy->typeFilter();
+    return format;
+}
+
+void FolderTab::applyFormat(const ViewFormat &format) {
+    setFormat(format);
+    dropFormatFilters();
+    showFormatFilters(format);
+    updateBanner();
+    emit statusChanged();
+}
+
+std::optional<ViewFormat> FolderTab::nextFolderFormat(bool arriving) {
+    if (isFormatLocked())
+        return {};
+    const FolderFormats::Entry *entry = folderFormat();
+    const QString key = entry ? entry->key() : QString();
+    if (key == m_formatKey)
+        return {};
+    m_formatKey = key;
+    if (!entry) {
+        const std::optional<ViewFormat> own = std::exchange(m_ownFormat, std::nullopt);
+        return own ? *own : format();
+    }
+    const ViewFormat next = ViewFormat::fromString(entry->format).look();
+    if (!m_ownFormat) {
+        // Saved just now: the tab's own format is the one it came here
+        // with, not the one that was made for this folder. If it came with
+        // the same one, nothing says what it had before, so the default.
+        m_ownFormat = arriving ? format() : m_arrivedFormat;
+        if (!arriving && m_ownFormat->toString() == next.toString())
+            m_ownFormat = m_fallbackFormat;
+    }
+    return next;
+}
+
+void FolderTab::updateFolderFormat() {
+    if (m_path.isEmpty())
+        return;
+    const std::optional<ViewFormat> next = nextFolderFormat(false);
+    if (!next)
+        return;
+    const QString filters = formatToSave().toString();
+    const ViewFormat saved = showsFolderFormat() ? ViewFormat::fromString(folderFormat()->format) : *next;
+    if (filters != saved.toString()) {
+        applyFormat(saved);
+        return;
+    }
+    // Saved from this very tab: it looks right already, and only its
+    // filters now go with the folder.
+    m_formatFilters = saved.filter.isActive() || !saved.types.isEmpty();
+    emit formatChanged();
+}
+
+void FolderTab::setFolderFormats(const FolderFormats &formats, const ViewFormat &fallback) {
+    m_fallbackFormat = fallback;
+    if (formats == m_folderFormats)
+        return;
+    m_folderFormats = formats;
+    updateFolderFormat();
+}
+
+void FolderTab::returnToFolderFormat() {
+    if (const FolderFormats::Entry *entry = folderFormat())
+        applyFormat(ViewFormat::fromString(entry->format));
+}
+
+void FolderTab::restoreFormat(const ViewFormat &format, const std::optional<ViewFormat> &own, bool locked) {
+    dropFormatFilters();
+    m_formatLocked = locked;
+    m_formatKey.clear();
+    m_ownFormat.reset();
+    m_arrivedFormat = own ? *own : format;
+    setFormat(m_arrivedFormat);
+    if (isFormatLocked()) {
+        setFormat(format);
+        m_arrivedFormat = format;
+        return;
+    }
+    updateFolderFormat();
+    if (!showsFolderFormat())
+        return;
+    // Its own is known here, and so are the changes made to the saved one.
+    m_ownFormat = m_arrivedFormat;
+    if (own)
+        setFormat(format);
+}
+
+void FolderTab::lockChanged(bool wasLocked) {
+    if (isFormatLocked() != wasLocked) {
+        if (isFormatLocked()) {
+            // The look it has is its own now, to take along.
+            m_formatKey.clear();
+            m_ownFormat.reset();
+            m_formatFilters = false;
+            m_arrivedFormat = format();
+        } else {
+            updateFolderFormat();
+        }
+        emit statusChanged();
+    }
+}
+
+void FolderTab::setFormatLocked(bool locked) {
+    const bool was = isFormatLocked();
+    m_formatLocked = locked;
+    lockChanged(was);
+}
+
+void FolderTab::setSideFormatLocked(bool locked) {
+    const bool was = isFormatLocked();
+    m_sideFormatLocked = locked;
+    lockChanged(was);
+}
+
+void FolderTab::showFormatFilters(const ViewFormat &format) {
+    // The selection and the cursor stay where they are, unlike when a
+    // filter is typed.
+    m_applyingFilters = true;
+    if (format.filter.isActive()) {
+        m_filterBar->showFilter(format.filter);
+        m_formatFilters = true;
+    }
+    if (!format.types.isEmpty()) {
+        setTypeFilter(format.types);
+        m_formatFilters = true;
+    }
+    m_applyingFilters = false;
+}
+
+void FolderTab::dropFormatFilters() {
+    if (!std::exchange(m_formatFilters, false))
+        return;
+    if (!m_filterBar->isHidden())
+        closeFilterBar();
+    if (!typeFilter().isEmpty())
+        setTypeFilter({});
+}
+
+void FolderTab::closeFilterBar() {
+    const bool hadFocus = isAncestorOf(QApplication::focusWidget());
+    QWidget *focus = QApplication::focusWidget();
+    m_filterBar->close();
+    // Closing takes the keyboard to the list; if it was elsewhere in
+    // another tab or side, it goes back there.
+    if (!hadFocus && focus)
+        focus->setFocus();
+}
+
+int FolderTab::textPercent() const {
+    return m_format.textSize > 0 ? m_format.textSize : TextSize::percent();
+}
+
+void FolderTab::setOwnTextSize(int percent) {
+    if (percent == m_format.textSize)
+        return;
+    m_format = format(); // keep any column changes made by hand
+    m_format.textSize = percent;
+    applyTextSize();
+    m_format = format();
     emit formatChanged();
 }
 
@@ -160,14 +333,14 @@ void FolderTab::setViewMode(ViewFormat::Mode mode) {
 }
 
 void FolderTab::applyTextSize() {
-    const QFont font = TextSize::font();
+    const QFont font = TextSize::font(textPercent());
     if (font == m_details->font())
         return;
     // The columns keep their widths in proportion to the text.
     const double ratio = double(QFontMetrics(font).averageCharWidth()) / m_details->fontMetrics().averageCharWidth();
     m_details->setFont(font);
     m_icons->setFont(font);
-    m_details->setIconSize(QSize(TextSize::iconSize(), TextSize::iconSize()));
+    m_details->setIconSize(QSize(TextSize::iconSize(16, textPercent()), TextSize::iconSize(16, textPercent())));
     QHeaderView *header = m_details->header();
     const int nameWidth = m_nameWidth >= 0 ? qRound(m_nameWidth * ratio) : -1;
     const bool wideName = m_wideName;
@@ -389,7 +562,7 @@ void FolderTab::applyMode() {
     const QModelIndex current = fileView()->currentIndex();
     const QFontMetrics metrics = m_icons->fontMetrics();
     const int line = metrics.height();
-    const int small = TextSize::iconSize();
+    const int small = TextSize::iconSize(16, textPercent());
     const int thumb = m_format.thumbnailSize;
     const bool names = ListLook::current().thumbNames;
     m_model->setThumbnailSize(m_format.mode == ViewFormat::Mode::Thumbnails ? thumb : 0, devicePixelRatioF());
@@ -1623,7 +1796,7 @@ void FolderTab::applyQuickFilter(const QuickFilter &filter) {
         rememberSelection();
     m_proxy->setQuickFilter(filter);
     countItems();
-    if (filter.isActive() && m_filterBehaviour.selectFirst && m_proxy->rowCount() > 0)
+    if (filter.isActive() && m_filterBehaviour.selectFirst && !m_applyingFilters && m_proxy->rowCount() > 0)
         focusName(nameAt(0));
     else if (fileView()->currentIndex().isValid())
         fileView()->scrollTo(fileView()->currentIndex());

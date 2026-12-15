@@ -2,6 +2,8 @@
 
 #include <QMainWindow>
 
+#include <functional>
+
 #include "applications.h"
 #include <QPointer>
 
@@ -523,6 +525,15 @@ private:
     static const QList<QPair<ListLook::Fit, QString>> &thumbnailFits();
     void fillSortMenu();
     void fillFlatMenu();
+    void fillFormatMenu();
+    // FMT-02: keeps the active tab's format for its folder.
+    void saveFolderFormat(bool subfolders);
+    void changeFolderFormats(const std::function<void(FolderFormats &)> &change);
+    void editFolderFormats();
+    // VIEW-16, FMT-01: a step up (1) or down (-1), or back to normal (0),
+    // for the active tab if it has a text size of its own, or else everywhere.
+    void stepTextSize(int step);
+    void updateTextActions();
     void fillGroupMenu();
     void fillLayoutMenus();
     void saveTabGroupAs();
@@ -672,7 +683,7 @@ private:
     void fillFrequentMenu();
     void fillPreferences(PreferencesDialog *dialog);
     void refreshPreferences();
-    QMenu *m_tabsMenu, *m_settingsMenu, *m_selectMenu, *m_defaultFormatMenu, *m_dualLayoutMenu;
+    QMenu *m_tabsMenu, *m_settingsMenu, *m_selectMenu, *m_formatMenu, *m_dualLayoutMenu;
     QMenu *m_tabLockMenu, *m_tabColorMenu;
     QAction *m_open, *m_makeHome, *m_linkTab, *m_shortcuts, *m_renameSeveral;
     QPointer<ShortcutsDialog> m_shortcutsDialog;
@@ -770,7 +781,7 @@ private:
     QAction *m_copyTable, *m_copyCsv;
     QList<QAction *> m_modeActions;
     QActionGroup *m_modeGroup;
-    QAction *m_cycleMode, *m_saveFormat, *m_resetFormat, *m_refresh;
+    QAction *m_cycleMode, *m_refresh;
     QAction *m_newTab, *m_duplicateTab, *m_moveTab, *m_closeTab, *m_reopenTab, *m_quit;
     QMenu *m_splitMenu;
     QAction *m_splitToSide, *m_splitToWindow;

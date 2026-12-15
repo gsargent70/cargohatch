@@ -330,6 +330,27 @@ QStringList idsOf(const QList<Applications::App> &apps)
 // Notifications the tests have sent.
 static QStringList s_notified;
 
+// Chooses the item called `text` from View → Folder Format, or from one of
+// the menus in it, as it is now.
+static void chooseFormat(MainWindow &w, const QString &text) {
+    QMenu *formats = nullptr;
+    for (QMenu *menu : w.findChildren<QMenu *>())
+        if (menu->title() == "Folder Format")
+            formats = menu;
+    QVERIFY(formats);
+    emit formats->aboutToShow();
+    QList<QAction *> actions = formats->actions();
+    for (QAction *a : formats->actions())
+        if (a->menu())
+            actions << a->menu()->actions();
+    for (QAction *a : std::as_const(actions))
+        if (a->text() == text && a->isEnabled()) {
+            a->trigger();
+            return;
+        }
+    QFAIL(qPrintable("no such item to choose: " + text));
+}
+
 class CargoHatchTests : public QObject {
     Q_OBJECT
 
@@ -4618,6 +4639,449 @@ private slots:
         o.defaultFormat = tab->format().toString();
         w.setTabOptions(o);
         QCOMPARE(w.display(0)->addTab(dir.path())->format().mode, ViewFormat::Mode::Tiles);
+    }
+
+    // --- Folder formats (v1.6) ------------------------------------------
+
+    void formatsKeepFiltersAndTextSize()
+    {
+        ViewFormat f;
+        f.mode = ViewFormat::Mode::Thumbnails;
+        f.textSize = 125;
+        // Every sign the text form uses itself.
+        f.filter.text = QStringLiteral("a;b=1,c%20:*|\u00e9 \u4e2d.jpg");
+        f.filter.mode.partial = false;
+        f.filter.mode.anyWord = true;
+        f.types = {"type:picture", "ext:jpg", "ext:", "ext:a,b"};
+        const ViewFormat back = ViewFormat::fromString(f.toString());
+        QCOMPARE(back.toString(), f.toString());
+        QVERIFY(back.filter == f.filter);
+        QCOMPARE(back.types, f.types);
+        QCOMPARE(back.textSize, 125);
+        QVERIFY(!back.look().filter.isActive());
+        QVERIFY(back.look().types.isEmpty());
+        QCOMPARE(back.look().textSize, 125);
+        // Plain formats are written as they always were, and nonsense is
+        // left out.
+        QCOMPARE(ViewFormat().toString(),
+                 QString("mode=details;columns=name:320,size:90,type:160,modified:150;sort=name;reverse=0;folders=folders-first"));
+        QCOMPARE(ViewFormat::fromString("text=9000").textSize, 200);
+        QCOMPARE(ViewFormat::fromString("text=big").textSize, 0);
+    }
+
+    void savedFormatsGoWithTheNearestFolder()
+    {
+        FolderFormats f;
+        auto found = [&](const QString &path) {
+            const FolderFormats::Entry *e = f.find(path);
+            return e ? e->format : QString("none");
+        };
+        QCOMPARE(found("/a"), QString("none"));
+        f.set("/a", true, "tree");
+        f.set("/a/b", false, "own");
+        f.set("/a/b/c", true, "deep");
+        QCOMPARE(found("/"), QString("none"));
+        QCOMPARE(found("/a"), QString("tree"));
+        QCOMPARE(found("/a/x/y"), QString("tree"));
+        QCOMPARE(found("/a/b"), QString("own"));
+        QCOMPARE(found("/a/b/x"), QString("tree")); // not the one for b alone
+        QCOMPARE(found("/a/b/c/d"), QString("deep"));
+        QCOMPARE(found("/ab"), QString("none")); // begins the same, isn't inside
+        // A folder's own goes before the one for it and its sub-folders,
+        // whichever was saved first.
+        f.set("/a", false, "alone");
+        QCOMPARE(found("/a"), QString("alone"));
+        QCOMPARE(found("/a/x"), QString("tree"));
+        f.remove("/a", true);
+        f.set("/a", true, "again");
+        QCOMPARE(found("/a"), QString("alone"));
+        QCOMPARE(found("/a/x"), QString("again"));
+        f.set("/", true, "root");
+        QCOMPARE(found("/z/z"), QString("root"));
+        QCOMPARE(found("/a/x"), QString("again"));
+
+        // Renamed folders take theirs along, in place of any old ones there.
+        f.set("/q/b", false, "stale");
+        f.follow("/a", "/q");
+        QCOMPARE(found("/q"), QString("alone"));
+        QCOMPARE(found("/q/b"), QString("own"));
+        QCOMPARE(found("/q/b/c/d"), QString("deep"));
+        QCOMPARE(found("/a"), QString("root"));
+
+        // Kept in the settings, with favourites; removing them all too.
+        QTemporaryDir dir;
+        QSettings settings(dir.path() + "/s.ini", QSettings::IniFormat);
+        QVERIFY(TabOptions::load(settings).folderFormats == FolderFormats());
+        f.setFavourite("Photos", "one");
+        f.setFavourite("Photos", "two");
+        f.setFavourite("", "three");
+        QCOMPARE(f.favouriteNames(), QStringList{"Photos"});
+        TabOptions options;
+        options.folderFormats = f;
+        options.save(settings);
+        QVERIFY(TabOptions::load(settings).folderFormats == f);
+        options.folderFormats = {};
+        options.save(settings);
+        QVERIFY(TabOptions::load(settings).folderFormats == FolderFormats());
+    }
+
+    void foldersShowTheirSavedFormat()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        for (const char *name : {"/photos/june/raw", "/music", "/docs"})
+            QDir().mkpath(base + name);
+        for (const char *name : {"/photos/a.jpg", "/photos/b.txt", "/photos/june/c.jpg", "/photos/june/d.txt", "/music/e.txt"})
+            write(base + name, "x");
+        MainWindow w(base);
+        w.show();
+        FolderTab *tab = w.activeTab();
+        auto mode = [&] { return tab->format().mode; };
+        using Mode = ViewFormat::Mode;
+
+        // With nothing saved, a tab's format goes along, as ever.
+        tab->setViewMode(Mode::Tiles);
+        tab->openPath(base + "/docs");
+        QCOMPARE(mode(), Mode::Tiles);
+        QVERIFY(!tab->showsFolderFormat());
+
+        // Changed in the folder and saved for it: elsewhere it's as before.
+        tab->openPath(base + "/photos");
+        tab->setViewMode(Mode::Details);
+        tab->sortBy(Column::Size, true);
+        tab->setGrouping(true, Column::Type);
+        tab->setOwnTextSize(150);
+        const QString saved = tab->format().toString();
+        chooseFormat(w, "Save for This Folder and Its Sub-folders");
+        QVERIFY(tab->showsFolderFormat());
+        QCOMPARE(tab->format().toString(), saved); // nothing moved
+        tab->openPath(base + "/music");
+        QCOMPARE(mode(), Mode::Tiles);
+        QCOMPARE(tab->ownTextSize(), 0);
+        QVERIFY(!tab->format().grouped);
+        tab->openPath(base + "/photos/june");
+        QCOMPARE(mode(), Mode::Details);
+        QCOMPARE(tab->format().sortColumn, Column::Size);
+        QVERIFY(tab->format().reverse && tab->format().grouped);
+        QCOMPARE(tab->detailsView()->font().pointSizeF(), QApplication::font().pointSizeF() * 1.5);
+
+        // Changes last while looking round in there, and no longer.
+        tab->setViewMode(Mode::List);
+        tab->openPath(base + "/photos/june/raw");
+        QCOMPARE(mode(), Mode::List);
+        chooseFormat(w, "Go Back to This Folder's Format");
+        QCOMPARE(mode(), Mode::Details);
+        tab->setViewMode(Mode::List);
+        tab->goBack(2);
+        QCOMPARE(tab->currentPath(), base + "/music");
+        QCOMPARE(mode(), Mode::Tiles);
+        tab->openPath(base + "/photos");
+        QCOMPARE(mode(), Mode::Details);
+
+        // One of june's own, over the one it was getting.
+        tab->openPath(base + "/photos/june");
+        tab->setViewMode(Mode::SmallIcons);
+        chooseFormat(w, "Save for This Folder");
+        tab->openPath(base + "/photos/june/raw");
+        QCOMPARE(mode(), Mode::Details);
+        tab->openPath(base + "/photos/june");
+        QCOMPARE(mode(), Mode::SmallIcons);
+        // Other tabs, new or already there, show it too.
+        FolderTab *other = w.display(0)->addTab(base + "/photos/june");
+        QCOMPARE(other->format().mode, Mode::SmallIcons);
+        other->openPath(base);
+        QCOMPARE(other->format().mode, Mode::Details); // the default
+        other->openPath(base + "/photos/june");
+        chooseFormat(w, "Forget This Folder's Format");
+        for (FolderTab *t : {tab, other}) {
+            QCOMPARE(t->format().mode, Mode::Details);
+            QCOMPARE(t->format().sortColumn, Column::Size);
+        }
+        chooseFormat(w, "Forget the Format of “photos” and Its Sub-folders");
+        QCOMPARE(mode(), Mode::Tiles);
+        QVERIFY(!tab->showsFolderFormat());
+        QVERIFY(w.tabOptions().folderFormats == FolderFormats());
+
+        // Saved as it was when the tab arrived: the default elsewhere.
+        tab->openPath(base + "/docs");
+        w.display(0)->setCurrentIndex(0);
+        chooseFormat(w, "Save for This Folder");
+        QCOMPARE(mode(), Mode::Tiles);
+        tab->openPath(base);
+        QCOMPARE(mode(), Mode::Details);
+
+        // Renaming a folder keeps its format.
+        QVERIFY(QDir().rename(base + "/docs", base + "/papers"));
+        w.followRename(base + "/docs", base + "/papers");
+        tab->openPath(base + "/papers");
+        QCOMPARE(mode(), Mode::Tiles);
+    }
+
+    void savedFormatsBringTheirFilters()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        for (const char *name : {"/photos/june", "/music"})
+            QDir().mkpath(base + name);
+        for (const char *name : {"/photos/a.jpg", "/photos/b.txt", "/photos/june/c.jpg", "/photos/june/d.txt",
+                                 "/music/e.txt", "/music/f.jpg"})
+            write(base + name, "x");
+        for (bool clears : {true, false}) {
+            MainWindow w(base);
+            TabOptions options = w.tabOptions();
+            options.filterClearOnNavigate = clears;
+            w.setTabOptions(options);
+            w.show();
+            FolderTab *tab = w.activeTab();
+            tab->openPath(base + "/photos");
+            QTRY_COMPARE(tab->itemCount(), 3);
+            tab->openFilterBar();
+            QTest::keyClicks(tab->filterBar()->editor(), "*.jpg");
+            QCOMPARE(tab->itemCount(), 1);
+            chooseFormat(w, "Save for This Folder and Its Sub-folders");
+            QCOMPARE(tab->itemCount(), 1);
+            tab->openPath(base + "/photos/june");
+            QTRY_COMPARE(tab->itemCount(), 1);
+            QVERIFY(tab->filterBar()->isVisible());
+            QCOMPARE(tab->filterBar()->editor()->text(), QString("*.jpg"));
+            QVERIFY(tab->selectedPaths().isEmpty()); // a filter typed selects; this doesn't
+            // It goes with the folder, whatever typed ones do.
+            tab->openPath(base + "/music");
+            QTRY_COMPARE(tab->itemCount(), 2);
+            QVERIFY(tab->filterBar()->isHidden());
+            // The default never has one, and neither do windows kept.
+            tab->openPath(base + "/photos");
+            QTRY_COMPARE(tab->itemCount(), 1);
+            chooseFormat(w, "Make This Format the Default");
+            QVERIFY(!w.tabOptions().defaultFormat.contains("filter"));
+            QVERIFY(!w.state().sides[0].tabs.first().format.contains("filter"));
+            // Forgotten, all shows again.
+            chooseFormat(w, "Forget the Format of “photos” and Its Sub-folders");
+            QTRY_COMPARE(tab->itemCount(), 3);
+            QVERIFY(tab->filterBar()->isHidden());
+            // The kinds of file shown, the same way.
+            tab->setTypeFilter({"ext:txt"});
+            chooseFormat(w, "Save for This Folder");
+            tab->openPath(base + "/music");
+            QTRY_COMPARE(tab->itemCount(), 2);
+            tab->openPath(base + "/photos");
+            QTRY_COMPARE(tab->itemCount(), 2); // june and b.txt
+            QCOMPARE(tab->typeFilter(), QStringList{"ext:txt"});
+        }
+    }
+
+    void lockedFormatsStayPut()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        for (const char *name : {"/photos", "/music"})
+            QDir().mkpath(base + name);
+        MainWindow w(base);
+        w.show();
+        using Mode = ViewFormat::Mode;
+        TabOptions options = w.tabOptions();
+        ViewFormat thumbs;
+        thumbs.mode = Mode::Thumbnails;
+        options.folderFormats.set(base + "/photos", false, thumbs.toString());
+        w.setTabOptions(options);
+        FolderTab *tab = w.activeTab();
+        tab->setViewMode(Mode::List);
+        chooseFormat(w, "Keep This Format in This Tab");
+        QVERIFY(tab->statusText().contains("Format locked") || tab->itemCount() < 0);
+        tab->openPath(base + "/photos");
+        QCOMPARE(tab->format().mode, Mode::List);
+        // Another change of settings doesn't let it through.
+        options = w.tabOptions();
+        options.textSize = 110;
+        w.setTabOptions(options);
+        QCOMPARE(tab->format().mode, Mode::List);
+        // The saved one can still be asked for, and then that's kept.
+        chooseFormat(w, "Go Back to This Folder's Format");
+        tab->openPath(base + "/music");
+        QCOMPARE(tab->format().mode, Mode::Thumbnails);
+        tab->setViewMode(Mode::List);
+        tab->openPath(base + "/photos");
+        // A copy of the tab, and the window opened again, are locked too.
+        QVERIFY(w.display(0)->duplicateTab(0)->hasFormatLock());
+        QSettings settings(dir.path() + "/s.ini", QSettings::IniFormat);
+        w.state().save(settings, "w");
+        MainWindow back(ListerState::load(settings, "w"));
+        QVERIFY(back.display(0)->tab(0)->hasFormatLock());
+        QCOMPARE(back.display(0)->tab(0)->format().mode, Mode::List);
+        // Unlocked, the folder's shows; and what the tab had comes back.
+        tab->setFormatLocked(false);
+        QCOMPARE(tab->format().mode, Mode::Thumbnails);
+        tab->openPath(base + "/music");
+        QCOMPARE(tab->format().mode, Mode::List);
+
+        // The whole side: every tab, and new ones; not the other side's.
+        w.display(0)->setCurrentIndex(0);
+        chooseFormat(w, "Keep Formats on This Side");
+        tab->openPath(base + "/photos");
+        QCOMPARE(tab->format().mode, Mode::List);
+        QCOMPARE(w.display(0)->addTab(base + "/photos")->format().mode, Mode::Details);
+        QCOMPARE(w.display(1)->addTab(base + "/photos")->format().mode, Mode::Thumbnails);
+        w.state().save(settings, "side");
+        MainWindow again(ListerState::load(settings, "side"));
+        QVERIFY(again.display(0)->isFormatLocked());
+        QVERIFY(!again.display(1)->isFormatLocked());
+        // Off, with one tab's own lock still on.
+        tab->setFormatLocked(true);
+        w.display(0)->setFormatLocked(false);
+        QCOMPARE(tab->format().mode, Mode::List);
+        QCOMPARE(w.display(0)->tab(w.display(0)->tabCount() - 1)->format().mode, Mode::Thumbnails);
+    }
+
+    void folderFormatsSurviveARestart()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        for (const char *name : {"/photos", "/music"})
+            QDir().mkpath(base + name);
+        QSettings settings(dir.path() + "/s.ini", QSettings::IniFormat);
+        using Mode = ViewFormat::Mode;
+        {
+            MainWindow w(base + "/music", &settings);
+            FolderTab *tab = w.activeTab();
+            tab->setViewMode(Mode::Tiles);
+            tab->openPath(base + "/photos");
+            tab->setViewMode(Mode::Thumbnails);
+            chooseFormat(w, "Save for This Folder");
+            tab->setThumbnailSize(256); // changed since, not saved
+            w.state().save(settings, "w");
+        }
+        {
+            MainWindow w(ListerState::load(settings, "w"), &settings);
+            FolderTab *tab = w.activeTab();
+            QVERIFY(tab->showsFolderFormat());
+            QCOMPARE(tab->thumbnailSize(), 256);
+            FolderTab *copy = w.display(0)->duplicateTab(0);
+            tab->openPath(base + "/music");
+            QCOMPARE(tab->format().mode, Mode::Tiles);
+            copy->openPath(base + "/music");
+            QCOMPARE(copy->format().mode, Mode::Tiles);
+            tab->openPath(base + "/photos");
+            QCOMPARE(tab->thumbnailSize(), 128);
+            // Forgotten while the window was closed.
+            w.state().save(settings, "w");
+            TabOptions options = w.tabOptions();
+            options.folderFormats = {};
+            w.setTabOptions(options);
+        }
+        MainWindow w(ListerState::load(settings, "w"), &settings);
+        QCOMPARE(w.display(0)->tab(0)->format().mode, Mode::Tiles);
+        QVERIFY(!w.display(0)->tab(0)->showsFolderFormat());
+    }
+
+    void savedFlatViewReadsTheFolderOnce()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/tree/in");
+        QDir().mkpath(base + "/plain");
+        write(base + "/tree/in/a.txt", "x");
+        write(base + "/plain/b.txt", "x");
+        MainWindow w(base + "/plain");
+        ViewFormat flat;
+        flat.flat = ViewFormat::Flat::FilesOnly;
+        TabOptions options = w.tabOptions();
+        options.folderFormats.set(base + "/tree", false, flat.toString());
+        w.setTabOptions(options);
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        QSignalSpy resets(tab->model(), &QAbstractItemModel::modelReset);
+        QSignalSpy loads(tab, &FolderTab::folderLoaded);
+        tab->openPath(base + "/tree");
+        QCOMPARE(resets.count(), 1);
+        QTRY_COMPARE(loads.count(), 1);
+        QCOMPARE(tab->model()->rowOf("in/a.txt"), 0);
+        QVERIFY(!tab->detailsView()->isColumnHidden(int(Column::Location)));
+        tab->openPath(base + "/plain");
+        QTRY_COMPARE(loads.count(), 2);
+        QCOMPARE(tab->flat(), ViewFormat::Flat::Off);
+        QVERIFY(tab->detailsView()->isColumnHidden(int(Column::Location)));
+        QVERIFY(tab->model()->rowOf("b.txt") >= 0);
+    }
+
+    void textSizeOfATabsOwn()
+    {
+        QTemporaryDir dir;
+        MainWindow w(dir.path());
+        w.show();
+        FolderTab *tab = w.activeTab();
+        FolderTab *other = w.display(0)->addTab(dir.path());
+        w.display(0)->setCurrentIndex(0);
+        const qreal normal = QApplication::font().pointSizeF();
+        const int nameWidth = tab->format().columns.first().width;
+        tab->setOwnTextSize(125);
+        QCOMPARE(tab->detailsView()->font().pointSizeF(), normal * 1.25);
+        QCOMPARE(other->detailsView()->font().pointSizeF(), normal);
+        QVERIFY(tab->format().columns.first().width > nameWidth);
+        // Bigger, Smaller and Normal act on it, and on every list otherwise.
+        auto press = [&](int key) { QTest::keyClick(tab->fileView(), Qt::Key(key), Qt::ControlModifier); };
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        tab->setFocus();
+        press(Qt::Key_Equal);
+        QCOMPARE(tab->ownTextSize(), 150);
+        QCOMPARE(w.tabOptions().textSize, 100);
+        press(Qt::Key_Minus);
+        QCOMPARE(tab->ownTextSize(), 125);
+        press(Qt::Key_0);
+        QCOMPARE(tab->ownTextSize(), 0);
+        QCOMPARE(tab->detailsView()->font().pointSizeF(), normal);
+        press(Qt::Key_Equal);
+        QCOMPARE(w.tabOptions().textSize, 110);
+        QCOMPARE(other->detailsView()->font().pointSizeF(), normal * 1.1);
+        press(Qt::Key_0);
+        QCOMPARE(w.tabOptions().textSize, 100);
+    }
+
+    void favouriteFormats()
+    {
+        QTemporaryDir dir;
+        MainWindow w(dir.path());
+        w.show();
+        FolderTab *tab = w.activeTab();
+        tab->setViewMode(ViewFormat::Mode::Tiles);
+        QTimer::singleShot(0, &w, [] {
+            auto *d = qobject_cast<QInputDialog *>(QApplication::activeModalWidget());
+            QVERIFY(d);
+            d->setTextValue("Big & bold");
+            d->accept();
+        });
+        chooseFormat(w, "Add This Format…");
+        QCOMPARE(w.tabOptions().folderFormats.favouriteNames(), QStringList{"Big & bold"});
+        tab->setViewMode(ViewFormat::Mode::List);
+        chooseFormat(w, "Big && bold");
+        QCOMPARE(tab->format().mode, ViewFormat::Mode::Tiles);
+
+        // The list of what's saved: renaming a favourite, and deleting.
+        FolderFormats formats = w.tabOptions().folderFormats;
+        formats.setFavourite("Second", ViewFormat().toString());
+        formats.set("/somewhere", true, ViewFormat().toString());
+        FolderFormatsDialog dialog(formats);
+        auto *list = dialog.findChild<QTreeWidget *>("savedFormats");
+        QCOMPARE(list->topLevelItemCount(), 3);
+        QCOMPARE(list->topLevelItem(1)->text(2), QString("Tiles, by Name"));
+        auto button = [&](const QString &text) {
+            for (QPushButton *b : dialog.findChildren<QPushButton *>())
+                if (b->text() == text)
+                    return b;
+            return static_cast<QPushButton *>(nullptr);
+        };
+        list->setCurrentItem(list->topLevelItem(0));
+        QVERIFY(!button("&Rename")->isEnabled()); // a folder's
+        list->setCurrentItem(list->topLevelItem(1));
+        QVERIFY(button("&Rename")->isEnabled());
+        list->topLevelItem(1)->setText(0, "Second"); // taken
+        QCOMPARE(list->topLevelItem(1)->text(0), QString("Big & bold"));
+        list->topLevelItem(1)->setText(0, " Cards ");
+        QCOMPARE(dialog.formats().favouriteNames(), (QStringList{"Cards", "Second"}));
+        list->setCurrentItem(list->topLevelItem(0));
+        button("&Delete")->click();
+        QVERIFY(dialog.formats().folders.isEmpty());
+        button("&Delete")->click(); // and on to the next
+        QCOMPARE(dialog.formats().favouriteNames(), QStringList{"Second"});
     }
 
     // --- Thumbnails and the look of the list (v1.4) ---------------------
@@ -17032,7 +17496,7 @@ private slots:
         // Every kind of lock the tab's own menu has.
         QCOMPARE(entries(w, {"Tabs", "Lock Tab"}),
                  QStringList({"Unlocked", "Locked", "Locked, Changes Allowed", "Locked, Reusing One Tab", "Read Only",
-                              "Keep Inside This Folder"}));
+                              "Keep This Format", "Keep Inside This Folder"}));
         menuEntry(w, {"Tabs", "Lock Tab", "Locked, Changes Allowed"})->trigger();
         QCOMPARE(tab->lock(), FolderTab::Lock::AllowChanges);
         QVERIFY(entries(w, {"Tabs", "Lock Tab"}).contains("Return to Locked Folder"));

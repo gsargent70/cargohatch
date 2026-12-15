@@ -345,15 +345,8 @@ void MainWindow::createActions() {
     connect(m_groupMenu, &QMenu::aboutToShow, this, &MainWindow::fillGroupMenu);
     m_flatMenu = m_viewMenu->addMenu(QString());
     connect(m_flatMenu, &QMenu::aboutToShow, this, &MainWindow::fillFlatMenu);
-    m_defaultFormatMenu = m_viewMenu->addMenu(QString());
-    m_saveFormat = action(m_defaultFormatMenu, {}, [this] {
-        TabOptions options = m_options;
-        options.defaultFormat = activeTab()->format().toString();
-        setTabOptions(options);
-    });
-    m_resetFormat = action(m_defaultFormatMenu, {}, [this] {
-        activeTab()->setFormat(ViewFormat::fromString(m_options.defaultFormat));
-    });
+    m_formatMenu = m_viewMenu->addMenu(QString());
+    connect(m_formatMenu, &QMenu::aboutToShow, this, &MainWindow::fillFormatMenu);
     m_viewMenu->addSeparator();
     // Reads the folder again: for shares that don't say when they change,
     // and big trees in Flat View (VIEW-14).
@@ -378,17 +371,13 @@ void MainWindow::createActions() {
     m_addUpFolders = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_S)}, [this] { addUpFolders(); });
     m_filterBar = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_F)}, [this] { activeTab()->openFilterBar(); });
     m_viewMenu->addSeparator();
-    // VIEW-16: the lists' and tree's text size, for every window.
-    const auto textSize = [this](int percent) {
-        TabOptions options = m_options;
-        options.textSize = percent;
-        setTabOptions(options);
-    };
+    // VIEW-16: the lists' and tree's text size, for every window; or a
+    // tab's own (FMT-01).
     m_biggerText = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_Equal), QKeySequence(Qt::CTRL | Qt::Key_Plus)},
-                          [this, textSize] { textSize(TextSize::bigger(m_options.textSize)); });
+                          [this] { stepTextSize(1); });
     m_smallerText = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_Minus)},
-                           [this, textSize] { textSize(TextSize::smaller(m_options.textSize)); });
-    m_normalText = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_0)}, [textSize] { textSize(100); });
+                           [this] { stepTextSize(-1); });
+    m_normalText = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_0)}, [this] { stepTextSize(0); });
     m_viewMenu->addSeparator();
     m_showTree = action(m_viewMenu, {QKeySequence(Qt::Key_F9)}, [this] { setTreeShown(!m_treeShown); });
     m_showTree->setCheckable(true);
@@ -832,9 +821,7 @@ void MainWindow::retranslate() {
     m_sortMenu->setTitle(tr("Sort By"));
     m_flatMenu->setTitle(tr("Flat View"));
     m_groupMenu->setTitle(tr("Group By"));
-    m_defaultFormatMenu->setTitle(tr("Default Format"));
-    m_saveFormat->setText(tr("Make This Format the Default"));
-    m_resetFormat->setText(tr("Go Back to the Default Format"));
+    m_formatMenu->setTitle(tr("Folder Format"));
     m_showHidden->setText(tr("Show Hidden Files"));
     m_showEverything->setText(tr("Show Everything in This Tab"));
     m_typeFilterMenu->setTitle(tr("Show Only"));

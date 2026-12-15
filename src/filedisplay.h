@@ -43,6 +43,10 @@ public:
     // Whether the last tab may be closed, in which case closing it asks the
     // window to deal with it (lastTabCloseRequested).
     void setLastTabClosable(bool closable);
+    // FMT-06: every tab on this side keeps the format it has, whichever
+    // folder it goes to.
+    bool isFormatLocked() const { return m_formatLocked; }
+    void setFormatLocked(bool locked);
 
     // A new tab goes at the end, or beside the current tab when the options
     // say so.
@@ -187,6 +191,7 @@ private:
     QToolButton *m_listButton;
     QMenu *m_listMenu;
     TabOptions m_options;
+    bool m_formatLocked = false;
     Role m_role = Role::None;
     bool m_locked = false;
     bool m_canMoveTabs = false;

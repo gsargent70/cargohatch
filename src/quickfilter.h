@@ -67,6 +67,9 @@ public:
 
     // Shows the bar, with the keyboard in it.
     void open();
+    // FMT-01: shows the bar filtering by `filter`, leaving the keyboard
+    // where it is.
+    void showFilter(const QuickFilter &filter);
     // Clears the filter and hides the bar.
     void close();
     QMenu *optionsMenu() const { return m_menu; }

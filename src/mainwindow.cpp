@@ -341,6 +341,9 @@ void MainWindow::applyState(const ListerState &state) {
     if (!state.geometry.isEmpty())
         restoreGeometry(state.geometry);
     setLayout(state.stacked ? Layout::Stacked : Layout::SideBySide);
+    // FMT-06: first, so the tabs come back with the format they had.
+    for (int side = 0; side < 2; ++side)
+        m_displays[side]->setFormatLocked(state.sides[side].formatLocked);
     addStateTabs(state);
     m_active = qBound(0, state.active, 1);
     if (m_displays[m_active]->tabCount() == 0) {
@@ -414,6 +417,7 @@ ListerState MainWindow::state() const {
             s.sides[side].tabs << tab;
         }
         s.sides[side].current = qMax(0, display->currentIndex());
+        s.sides[side].formatLocked = display->isFormatLocked();
     }
     return s;
 }
@@ -717,10 +721,32 @@ void MainWindow::nameDeleteActions() {
     m_deleteForever->setText(m_options.useTrash ? tr("Delete Permanently…") : tr("Move to Trash"));
 }
 
+void MainWindow::updateTextActions() {
+    const FolderTab *tab = activeTab();
+    const int own = tab ? tab->ownTextSize() : 0;
+    const int size = own > 0 ? own : m_options.textSize;
+    m_biggerText->setEnabled(size < TextSize::steps().last());
+    m_smallerText->setEnabled(size > TextSize::steps().first());
+    m_normalText->setEnabled(own > 0 || m_options.textSize != 100);
+}
+
+void MainWindow::stepTextSize(int step) {
+    FolderTab *tab = activeTab();
+    const int own = tab ? tab->ownTextSize() : 0;
+    const int size = own > 0 ? own : m_options.textSize;
+    const int next = step > 0 ? TextSize::bigger(size) : step < 0 ? TextSize::smaller(size) : 100;
+    if (own > 0) {
+        // Back to normal is the size everywhere else.
+        tab->setOwnTextSize(step == 0 ? 0 : next);
+        return;
+    }
+    TabOptions options = m_options;
+    options.textSize = next;
+    setTabOptions(options);
+}
+
 void MainWindow::updateOptionActions() {
-    m_biggerText->setEnabled(m_options.textSize < TextSize::steps().last());
-    m_smallerText->setEnabled(m_options.textSize > TextSize::steps().first());
-    m_normalText->setEnabled(m_options.textSize != 100);
+    updateTextActions();
     for (QAction *a : std::as_const(m_dropActions))
         a->setChecked(a->data().toString() == m_options.dropAction);
     m_whenExistsActions.at(int(WhenExistsNames::fromId(m_options.whenExists)))->setChecked(true);
@@ -1066,6 +1092,7 @@ void MainWindow::updateChrome() {
         }
     }
     updateStatusBars();
+    updateTextActions();
     syncTrees();
     m_showTree->setChecked(m_treeShown);
     m_lockTree->setChecked(m_treeLocked);
@@ -1283,10 +1310,15 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
         // VIEW-16: Ctrl+wheel makes the text bigger or smaller, a notch at a
         // time.
         m_wheelText += static_cast<QWheelEvent *>(event)->angleDelta().y();
-        int size = m_options.textSize;
+        // FMT-01: a tab with a text size of its own, over its list.
+        FolderTab *shown = m_displays[sideOf(widget)]->currentTab();
+        FolderTab *own = shown && shown->ownTextSize() > 0 && shown->isAncestorOf(widget) ? shown : nullptr;
+        int size = own ? own->ownTextSize() : m_options.textSize;
         for (; qAbs(m_wheelText) >= 120; m_wheelText -= m_wheelText > 0 ? 120 : -120)
             size = m_wheelText > 0 ? TextSize::bigger(size) : TextSize::smaller(size);
-        if (size != m_options.textSize) {
+        if (own) {
+            own->setOwnTextSize(size);
+        } else if (size != m_options.textSize) {
             TabOptions options = m_options;
             options.textSize = size;
             setTabOptions(options);

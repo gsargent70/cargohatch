@@ -272,6 +272,9 @@ says **Read only**, and the choice is kept with the tab. It's a guard for
 browsing a backup or someone else's files: the same folder in another tab,
 or in another program, can still be changed.
 
+**Keep This Format** keeps the tab's view as it is, whichever folder it goes
+to; see [Folder formats](#folder-formats).
+
 **Keep Inside This Folder**, last in the same menu, fences the tab in: it
 can go anywhere inside the folder it's in now, but not above or beside it.
 Up stops there and **Go → Root** goes there; going anywhere outside it, by
@@ -928,8 +931,8 @@ In Thumbnails mode:
 **Hold Ctrl and turn the mouse wheel** to make them bigger or smaller, from
 48 to 512 pixels across. **View → Thumbnails** has the same as **Bigger
 Thumbnails**, **Smaller Thumbnails** and **Normal Thumbnail Size**. Each tab
-keeps its own size, and **Make This Format the Default** keeps it for new
-tabs. (In the other modes, Ctrl and the wheel change the size of the text.)
+keeps its own size, and **View → Folder Format** keeps it for a folder or
+for new tabs. (In the other modes, Ctrl and the wheel change the size of the text.)
 
 The same menu chooses what goes with each picture, in every tab:
 
@@ -1076,10 +1079,6 @@ or the files. Clicking a column heading or choosing a column sorts by it
 instead, and choosing **My Own Order** again brings your order back. **Forget
 My Order for This Folder** throws it away.
 
-**View → Default Format → Make This Format the Default** makes the tab's
-view mode, columns and sort the ones new tabs start with, and **Go Back to
-the Default Format** puts a tab back to it.
-
 ### Folders that open in place
 
 Turn on **Arrows to open folders in place** in **Preferences → List
@@ -1160,6 +1159,50 @@ Several** works only on items directly in the folder. When you copy or
 move items from sub-folders to the other side, or with **Copy To**,
 CargoHatch asks whether to **Keep Their Folders**, making the same
 sub-folders where they go, or put them **All in One Folder**.
+
+### Folder formats
+
+How a tab shows its files is its **format**: the view mode, the columns with
+their widths and order, the sort, the groups, Flat View, the size of the
+thumbnails and the size of the text. Each tab has its own, and takes it along
+from folder to folder. **View → Folder Format** can also keep one for a
+folder, so your photos always open as thumbnails and your downloads with the
+newest first:
+
+- **Save for This Folder** keeps the format for the folder you're in, and
+  **Save for This Folder and Its Sub-folders** for everything inside it too.
+  Every tab and window shows it that way from then on.
+- **Make This Format the Default** makes it the one new tabs start with.
+- **Go Back to This Folder's Format** and **Go Back to the Default Format**
+  undo what you've changed since.
+- **Forget This Folder's Format** goes back to how it was before. In a
+  sub-folder, the menu names the folder the format was saved for.
+
+When you leave a folder with a saved format, the tab goes back to the format
+it had before. While you're there you can change anything as usual; the
+changes last until you leave, unless you save again. A sub-folder with a
+format of its own uses that one, and otherwise the nearest folder above it
+that was saved with its sub-folders decides.
+
+If you save while the filter bar or **View → Show Only** is in use, the
+filter is saved as well, and comes back each time you go there; press Esc in
+the filter bar to see everything. The default never has a filter. Renaming a
+folder in CargoHatch keeps its format.
+
+**Favourite Formats → Add This Format…** gives a format a name, to put on any
+tab from the same menu. **Saved Formats…** lists every format you've saved,
+to rename the favourites or delete any of them.
+
+**Text Size in This Tab** gives one tab its own text size, as part of its
+format: 80%, 90%, 100%, 110%, 125%, 150%, 175% or 200% of the desktop's. Ctrl+=, Ctrl+- and Ctrl+0 (and Ctrl with the wheel) then change that
+tab alone, and **As Everywhere**, or Ctrl+0, puts it back with the rest.
+
+**Keep This Format in This Tab** stops folders from changing the tab's
+format: it keeps the look it has wherever it goes, until you turn it off.
+**Keep Formats on This Side** does the same for every tab on that side. The
+status bar then says **Format locked**. You can still change the view
+yourself, or ask for the folder's own with **Go Back to This Folder's
+Format**. Turning the lock off shows the folder's saved format straight away.
 
 ### Hidden files
 

@@ -33,6 +33,10 @@ struct ListerState {
         // The tab's view format (ViewFormat::toString()), or empty for the
         // default.
         QString format;
+        // FMT-02: the tab's own format, while it shows one saved for its
+        // folder; and FMT-06, whether folders leave its format alone.
+        QString ownFormat;
+        bool formatLocked = false;
         // The tab's own expanded branches of the folder tree, when tabs
         // remember them (TREE-04).
         QStringList tree;
@@ -44,6 +48,8 @@ struct ListerState {
     struct Side {
         QList<Tab> tabs;
         int current = 0;
+        // FMT-06, for every tab on the side.
+        bool formatLocked = false;
     };
 
     QByteArray geometry;

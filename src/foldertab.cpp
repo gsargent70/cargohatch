@@ -587,14 +587,15 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     // Looking for something, or filtering, is about one folder.
     closeFind(m_findBar->editor()->hasFocus());
     clearHighlights();
-    if (m_filterBehaviour.clearOnNavigate && !m_filterBar->isHidden()) {
-        const bool hadFocus = isAncestorOf(QApplication::focusWidget());
-        QWidget *focus = QApplication::focusWidget();
-        m_filterBar->close();
-        // Closing takes the keyboard to the list; if it was elsewhere in
-        // another tab or side, it goes back there.
-        if (!hadFocus && focus)
-            focus->setFocus();
+    if (m_filterBehaviour.clearOnNavigate && !m_filterBar->isHidden())
+        closeFilterBar();
+    dropFormatFilters();
+    // FMT-02: the format saved for this folder, or the tab's own again.
+    const std::optional<ViewFormat> next = nextFolderFormat(true);
+    if (next) {
+        // Known before the folder is read, so it's only read once.
+        m_format = format();
+        m_format.flat = next->flat;
     }
     if (record)
         m_history.visit(path);
@@ -603,8 +604,13 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
                      m_proxy->globalFilter().showHidden || m_proxy->showsEverything(), false);
     m_model->setFolder(path);
     // SORT-05: this folder's own order, if it has one.
-    if (m_format.ownOrder)
+    if (next)
+        setFormat(*next);
+    else if (m_format.ownOrder)
         applySort();
+    m_arrivedFormat = m_ownFormat ? *m_ownFormat : format();
+    if (showsFolderFormat())
+        showFormatFilters(ViewFormat::fromString(folderFormat()->format));
     m_breadcrumb->setPath(path, m_ghost);
     updateButtons();
     emit pathChanged(path);
@@ -849,6 +855,8 @@ QString FolderTab::statusText() const {
         text += QStringLiteral("  ·  ") + tr("In an archive");
     else if (m_readOnly)
         text += QStringLiteral("  ·  ") + tr("Read only");
+    if (isFormatLocked())
+        text += QStringLiteral("  ·  ") + tr("Format locked");
     return text;
 }
 

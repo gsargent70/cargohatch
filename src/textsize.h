@@ -16,9 +16,12 @@ void setPercent(int percent);
 int bigger(int percent);
 int smaller(int percent);
 
-// The application's font at the current size.
+// The application's font at the current size, or at `percent` of the
+// desktop's.
 QFont font();
+QFont font(int percent);
 // A small icon's size, `base` pixels at 100%.
 int iconSize(int base = 16);
+int iconSize(int base, int percent);
 
 } // namespace TextSize

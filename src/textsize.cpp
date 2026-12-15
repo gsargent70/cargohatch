@@ -36,16 +36,24 @@ int TextSize::smaller(int percent) {
 }
 
 QFont TextSize::font() {
+    return font(s_percent);
+}
+
+QFont TextSize::font(int percent) {
     QFont font = QApplication::font();
-    if (s_percent == 100)
+    if (percent == 100)
         return font;
     if (font.pointSizeF() > 0)
-        font.setPointSizeF(font.pointSizeF() * s_percent / 100.0);
+        font.setPointSizeF(font.pointSizeF() * percent / 100.0);
     else if (font.pixelSize() > 0)
-        font.setPixelSize(qRound(font.pixelSize() * s_percent / 100.0));
+        font.setPixelSize(qRound(font.pixelSize() * percent / 100.0));
     return font;
 }
 
 int TextSize::iconSize(int base) {
-    return std::max(12, qRound(base * s_percent / 100.0));
+    return iconSize(base, s_percent);
+}
+
+int TextSize::iconSize(int base, int percent) {
+    return std::max(12, qRound(base * percent / 100.0));
 }

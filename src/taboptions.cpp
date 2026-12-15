@@ -58,6 +58,7 @@ TabOptions TabOptions::load(QSettings &settings) {
         o.statusBar = QStringLiteral("window");
     o.findExistingTab = settings.value("tabs/findExistingTab", o.findExistingTab).toBool();
     o.defaultFormat = settings.value("format/default").toString();
+    o.folderFormats = FolderFormats::load(settings);
     o.naturalSort = settings.value("sorting/natural", o.naturalSort).toBool();
     o.wordSort = settings.value("sorting/wordSort", o.wordSort).toBool();
     o.extensionsSeparately = settings.value("sorting/extensionsSeparately", o.extensionsSeparately).toBool();
@@ -245,6 +246,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("tabs/findExistingTab", findExistingTab);
     if (!defaultFormat.isEmpty())
         settings.setValue("format/default", defaultFormat);
+    folderFormats.save(settings);
     settings.setValue("sorting/natural", naturalSort);
     settings.setValue("sorting/wordSort", wordSort);
     settings.setValue("sorting/extensionsSeparately", extensionsSeparately);

@@ -1,8 +1,10 @@
 #include "viewformat.h"
 
 #include <QCoreApplication>
+#include <QUrl>
 
 #include "grouping.h"
+#include "textsize.h"
 
 namespace Columns {
 namespace {
@@ -137,10 +139,34 @@ QString ViewFormat::flatTitle(Flat flat) {
     return {};
 }
 
+ViewFormat ViewFormat::look() const {
+    ViewFormat format = *this;
+    format.filter = {};
+    format.types.clear();
+    return format;
+}
+
 QString ViewFormat::toString() const {
     QStringList cols;
     for (const ColumnState &c : columns)
         cols << QString("%1:%2").arg(Columns::id(c.column)).arg(c.width);
+    // What's typed in a filter can have any of the signs used here in it.
+    const auto encoded = [](const QString &text) { return QString::fromLatin1(QUrl::toPercentEncoding(text)); };
+    QString filterText;
+    if (filter.isActive()) {
+        filterText = ";filter=" + encoded(filter.text) + ";filterMode=";
+        const QuickFilter::Mode &m = filter.mode;
+        for (const auto &[on, letter] : {std::pair(m.ignoreAccents, 'a'), std::pair(m.ignoreExtensions, 'e'),
+                                         std::pair(m.anyWord, 'w'), std::pair(m.partial, 'p'), std::pair(m.regex, 'r')})
+            if (on)
+                filterText += QLatin1Char(letter);
+    }
+    if (!types.isEmpty()) {
+        QStringList list;
+        for (const QString &type : types)
+            list << encoded(type);
+        filterText += ";types=" + list.join(',');
+    }
     return
         QString("mode=%1;columns=%2;sort=%3;reverse=%4;folders=%5")
         .arg(modeId(mode), cols.join(','), Columns::id(sortColumn))
@@ -152,7 +178,8 @@ QString ViewFormat::toString() const {
         (ownOrder ? QStringLiteral(";own=1") : QString()) +
         (grouped ? QStringLiteral(";group=%1").arg(Columns::id(groupBy)) : QString()) +
         (groupsReversed ? QStringLiteral(";groupReverse=1") : QString()) +
-        (foldersApart ? QStringLiteral(";foldersApart=1") : QString());
+        (foldersApart ? QStringLiteral(";foldersApart=1") : QString()) +
+        (textSize > 0 ? QStringLiteral(";text=%1").arg(textSize) : QString()) + filterText;
 }
 
 ViewFormat ViewFormat::fromString(const QString &text) {
@@ -194,6 +221,23 @@ ViewFormat ViewFormat::fromString(const QString &text) {
             const int size = value.toInt(&ok);
             if (ok)
                 format.thumbnailSize = qBound(32, size, 512);
+        } else if (key == "text") {
+            bool ok = false;
+            const int size = value.toInt(&ok);
+            if (ok && size > 0)
+                format.textSize = qBound(TextSize::steps().first(), size, TextSize::steps().last());
+        } else if (key == "filter") {
+            format.filter.text = QUrl::fromPercentEncoding(value.toLatin1());
+        } else if (key == "filterMode") {
+            QuickFilter::Mode &m = format.filter.mode;
+            m.ignoreAccents = value.contains('a');
+            m.ignoreExtensions = value.contains('e');
+            m.anyWord = value.contains('w');
+            m.partial = value.contains('p');
+            m.regex = value.contains('r');
+        } else if (key == "types") {
+            for (const QString &type : value.split(',', Qt::SkipEmptyParts))
+                format.types << QUrl::fromPercentEncoding(type.toLatin1());
         } else if (key == "group") {
             bool ok = false;
             const Column column = Columns::fromId(value, &ok);
