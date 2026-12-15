@@ -76,6 +76,8 @@ public:
     // Closes every tab, leaving the display empty; for a side that is going
     // away.
     void closeAllTabs();
+    // FMT-05: before the window goes (FolderTab::rememberFormat()).
+    void rememberFormats();
     // Removes a tab without deleting it, so it can move to the other side.
     FolderTab *takeTab(int index);
     void insertTab(FolderTab *tab, int index = -1);

@@ -108,6 +108,15 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
       m_closeTab(navButton(this)),
       m_findBar(new FindBar(this)),
       m_filterBar(new FilterBar(this)) {
+    // FMT-05: dragging a column makes many changes, remembered as one.
+    m_rememberTimer = new QTimer(this);
+    m_rememberTimer->setSingleShot(true);
+    m_rememberTimer->setInterval(400);
+    connect(m_rememberTimer, &QTimer::timeout, this, &FolderTab::rememberFormat);
+    connect(this, &FolderTab::formatChanged, this, [this] {
+        if (m_folderFormats.remember)
+            m_rememberTimer->start();
+    });
     // Details and Power: a flat list with movable columns, and no tree
     // expansion (that is the separate expandable-folders feature). Sorting
     // is done here rather than by the view, so a heading click can pick the
@@ -554,6 +563,8 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
         return false;
     }
 
+    // FMT-05: before it's another folder's.
+    rememberFormat();
     if (m_home.isEmpty())
         m_home = path;
     m_ghost = m_path.isEmpty() ? QString() : nextGhost(m_path, m_ghost, path);
@@ -609,6 +620,7 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     else if (m_format.ownOrder)
         applySort();
     m_arrivedFormat = m_ownFormat ? *m_ownFormat : format();
+    noteFormat();
     if (showsFolderFormat())
         showFormatFilters(ViewFormat::fromString(folderFormat()->format));
     m_breadcrumb->setPath(path, m_ghost);

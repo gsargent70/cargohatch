@@ -5084,6 +5084,344 @@ private slots:
         QCOMPARE(dialog.formats().favouriteNames(), QStringList{"Second"});
     }
 
+    void patternsFitFolders()
+    {
+        auto fits = [](const QString &path, const QString &pattern, bool regex = false) {
+            return FolderFormats::fits(path, pattern, regex);
+        };
+        QVERIFY(fits("/home/x/Photos", "*/Photos*"));
+        QVERIFY(fits("/home/x/photos 2024/june/raw", "*/Photos*")); // any case, and what's inside
+        QVERIFY(!fits("/home/x/My Photos", "*/Photos*"));
+        // Without a slash, the folder's name alone.
+        QVERIFY(fits("/home/x/Photos", "photos"));
+        QVERIFY(fits("/home/x/DCIM", "Photos; dcim"));
+        QVERIFY(!fits("/home/x/Photos/june", "Photos"));
+        QVERIFY(fits("/a/b/", "*/b/") == false); // paths never end in one
+        QVERIFY(fits("/a/b", "*/b/"));           // but a pattern may
+        QVERIFY(fits("/media/stick/a/b", "/media/*/b"));
+        QVERIFY(fits("/a/s1/b", "/a/s?/b"));
+        QVERIFY(fits("/a/s1", "/a/s[12]"));
+        QVERIFY(!fits("/a/s3", "/a/s[12]"));
+        QVERIFY(fits(QDir::homePath() + "/Pictures/x", "~/Pictures/*"));
+        QVERIFY(!fits("/elsewhere/Pictures/x", "~/Pictures/*"));
+        QVERIFY(fits(QDir::homePath(), "~"));
+        QVERIFY(!fits(QDir::homePath() + "/x", "~"));
+        // A regular expression is for the whole path.
+        QVERIFY(fits("/data/2024", "/data/\\d{4}", true));
+        QVERIFY(!fits("/data/2024/x", "/data/\\d{4}", true));
+        QVERIFY(!fits("/data/(", "/data/(", true)); // broken: fits nothing
+        QVERIFY(!FolderFormats::patternError("/data/(", true).isEmpty());
+        QVERIFY(!FolderFormats::patternError(" ", false).isEmpty());
+        QCOMPARE(FormatPatternDialog::suggestion("/a/b[1];c"), QString("*/b?1??c*"));
+        QVERIFY(fits("/a/b[1];c", FormatPatternDialog::suggestion("/a/b[1];c")));
+        QVERIFY(FormatPatternDialog::suggestion("/").isEmpty());
+
+        // What was remembered, its own, the first pattern, the folder above.
+        FolderFormats f;
+        auto found = [&](const QString &path) {
+            const FolderFormats::Entry *e = f.find(path);
+            return e ? e->format : QString("none");
+        };
+        f.set("/p", true, "above");
+        f.setPattern("*/x*", false, "second");
+        f.setPattern("*/xy", false, "first");
+        f.setPattern("(", true, "broken");
+        QCOMPARE(f.patterns.size(), 2);
+        QCOMPARE(found("/p/a"), QString("above"));
+        QCOMPARE(found("/p/xy"), QString("first"));
+        QCOMPARE(found("/p/xz"), QString("second"));
+        f.set("/p/xy", true, "own");
+        QCOMPARE(found("/p/xy"), QString("own"));
+        QCOMPARE(found("/p/xy/xz"), QString("second"));
+        f.rememberFor("/p/xy", "seen");
+        QCOMPARE(found("/p/xy"), QString("own")); // not turned on
+        f.remember = true;
+        QCOMPARE(found("/p/xy"), QString("seen"));
+        QCOMPARE(f.findSaved("/p/xy")->format, QString("own"));
+        // Renamed, those come too, and a pattern stays as it is.
+        f.follow("/p", "/q");
+        QCOMPARE(found("/q/xy"), QString("seen"));
+        QCOMPARE(found("/p/xy"), QString("first"));
+
+        // Kept, and the oldest dropped when there are too many.
+        f.rememberFor("/odd;\nname, \"x\"", "mode=tiles;filter=a%3Bb");
+        QTemporaryDir dir;
+        QSettings settings(dir.path() + "/s.ini", QSettings::IniFormat);
+        TabOptions options;
+        options.folderFormats = f;
+        options.save(settings);
+        settings.sync();
+        {
+            QSettings again(dir.path() + "/s.ini", QSettings::IniFormat);
+            QVERIFY(TabOptions::load(again).folderFormats == f);
+        }
+        options.folderFormats = {};
+        options.save(settings);
+        QVERIFY(TabOptions::load(settings).folderFormats == FolderFormats());
+        for (int i = 0; i < FolderFormats::kMaxRemembered; ++i)
+            f.rememberFor("/n/" + QString::number(i), "x");
+        QCOMPARE(f.remembered.size(), FolderFormats::kMaxRemembered);
+        QCOMPARE(found("/q/xy"), QString("own"));
+        QCOMPARE(found("/n/0"), QString("x"));
+    }
+
+    void matchingFoldersShareAFormat()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        for (const char *name : {"/trip/Photos", "/work/Photos old", "/music"})
+            QDir().mkpath(base + name);
+        MainWindow w(base + "/music");
+        w.show();
+        FolderTab *tab = w.activeTab();
+        auto mode = [&] { return tab->format().mode; };
+        using Mode = ViewFormat::Mode;
+        tab->openPath(base + "/trip/Photos");
+        tab->setViewMode(Mode::Thumbnails);
+        QString note, suggested;
+        QTimer::singleShot(0, &w, [&] {
+            auto *d = qobject_cast<FormatPatternDialog *>(QApplication::activeModalWidget());
+            QVERIFY(d);
+            auto *edit = d->findChild<QLineEdit *>();
+            auto *ok = d->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+            suggested = d->pattern();
+            edit->setText("*/nothing");
+            for (QLabel *label : d->findChildren<QLabel *>())
+                if (label->text().contains("doesn't match."))
+                    note = label->text();
+            d->findChild<QCheckBox *>()->setChecked(true); // "*/…" isn't one
+            QVERIFY(!ok->isEnabled());
+            d->findChild<QCheckBox *>()->setChecked(false);
+            edit->setText(suggested);
+            QVERIFY(ok->isEnabled());
+            d->accept();
+        });
+        chooseFormat(w, "Save for Matching Folders…");
+        QCOMPARE(suggested, QString("*/Photos*"));
+        QVERIFY(!note.isEmpty());
+        QVERIFY(tab->showsFolderFormat());
+        tab->openPath(base + "/music");
+        QCOMPARE(mode(), Mode::Details);
+        tab->openPath(base + "/work/Photos old");
+        QCOMPARE(mode(), Mode::Thumbnails);
+        chooseFormat(w, "Forget the Format of Folders Matching “*/Photos*”");
+        QCOMPARE(mode(), Mode::Details);
+        QVERIFY(w.tabOptions().folderFormats == FolderFormats());
+    }
+
+    void changesAreRememberedForEachFolder()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        for (const char *name : {"/photos", "/music", "/docs"})
+            QDir().mkpath(base + name);
+        write(base + "/photos/a.jpg", "x");
+        write(base + "/photos/b.txt", "x");
+        QSettings settings(dir.path() + "/s.ini", QSettings::IniFormat);
+        using Mode = ViewFormat::Mode;
+        auto remembered = [](const MainWindow &w) { return w.tabOptions().folderFormats.remembered.size(); };
+        {
+            MainWindow w(base + "/docs", &settings);
+            w.resize(900, 600);
+            w.show();
+            FolderTab *tab = w.activeTab();
+            auto mode = [&] { return tab->format().mode; };
+            // Off, as it starts: the format goes along.
+            tab->setViewMode(Mode::Tiles);
+            tab->openPath(base + "/music");
+            QCOMPARE(mode(), Mode::Tiles);
+            QCOMPARE(remembered(w), 0);
+            chooseFormat(w, "Remember Changes for Each Folder");
+            QCOMPARE(remembered(w), 0); // what was changed before isn't
+
+            // Each folder keeps its own, and others show what the tab had.
+            tab->setViewMode(Mode::List);
+            tab->openPath(base + "/photos");
+            QCOMPARE(remembered(w), 1);
+            QCOMPARE(mode(), Mode::Tiles);
+            tab->setViewMode(Mode::Details);
+            tab->sortBy(Column::Size, true);
+            // By itself after a moment, as one.
+            QTRY_COMPARE(remembered(w), 2);
+            FolderTab *other = w.display(0)->addTab(base + "/photos");
+            QCOMPARE(other->format().sortColumn, Column::Size);
+            tab->openPath(base + "/music");
+            QCOMPARE(mode(), Mode::List);
+            tab->openPath(base + "/docs");
+            QCOMPARE(mode(), Mode::Tiles);
+
+            // A second tab in the folder stays as it is until it's back.
+            tab->openPath(base + "/photos");
+            tab->setViewMode(Mode::Power);
+            tab->rememberFormat();
+            QCOMPARE(other->format().mode, Mode::Details);
+            other->openPath(base + "/docs");
+            QCOMPARE(other->format().mode, Mode::Details); // a new tab's own
+            QCOMPARE(other->format().sortColumn, Column::Name);
+            other->openPath(base + "/photos");
+            QCOMPARE(other->format().mode, Mode::Power);
+
+            // Things that aren't changes made here: the window's and the
+            // text's size, going around, a filter.
+            const FolderFormats before = w.tabOptions().folderFormats;
+            w.resize(700, 500);
+            QCoreApplication::processEvents();
+            TabOptions options = w.tabOptions();
+            options.textSize = 150;
+            w.setTabOptions(options);
+            tab->setTypeFilter({"image"});
+            for (const char *name : {"/docs", "/music", "/photos", "/docs"})
+                tab->openPath(base + name);
+            for (FolderTab *t : {tab, other})
+                t->rememberFormat();
+            QVERIFY(w.tabOptions().folderFormats == before);
+            options.textSize = 100;
+            w.setTabOptions(options);
+
+            // Nor those in a locked tab.
+            w.display(0)->setCurrentIndex(0);
+            tab->openPath(base + "/docs");
+            tab->setFormatLocked(true);
+            tab->setViewMode(Mode::SmallIcons);
+            tab->openPath(base + "/music");
+            QCOMPARE(mode(), Mode::SmallIcons);
+            tab->setFormatLocked(false);
+            QCOMPARE(mode(), Mode::List);
+            QVERIFY(w.tabOptions().folderFormats == before);
+
+            // Forgotten, the tab's own comes back.
+            chooseFormat(w, "Forget This Folder's Format");
+            QCOMPARE(remembered(w), 1);
+            QCOMPARE(mode(), Mode::SmallIcons);
+            // Closed right after a change: not lost.
+            tab->setViewMode(Mode::LargeIcons);
+            w.close();
+        }
+        MainWindow w(base + "/docs", &settings);
+        FolderTab *tab = w.activeTab();
+        QCOMPARE(remembered(w), 2);
+        tab->openPath(base + "/music");
+        QCOMPARE(tab->format().mode, Mode::LargeIcons);
+        // Turned off, they aren't used, but kept for when it's on again.
+        // The tab's own is the last window's.
+        chooseFormat(w, "Remember Changes for Each Folder");
+        QCOMPARE(tab->format().mode, Mode::SmallIcons);
+        QCOMPARE(remembered(w), 2);
+        tab->openPath(base + "/photos");
+        QCOMPARE(tab->format().mode, Mode::SmallIcons);
+        chooseFormat(w, "Remember Changes for Each Folder");
+        tab->openPath(base + "/music");
+        QCOMPARE(tab->format().mode, Mode::LargeIcons);
+    }
+
+    void rememberedChangesGoOverSavedFormats()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        for (const char *name : {"/photos/june", "/music"})
+            QDir().mkpath(base + name);
+        write(base + "/photos/a.jpg", "x");
+        write(base + "/photos/b.txt", "x");
+        MainWindow w(base + "/music");
+        w.show();
+        FolderTab *tab = w.activeTab();
+        auto mode = [&] { return tab->format().mode; };
+        using Mode = ViewFormat::Mode;
+        TabOptions options = w.tabOptions();
+        ViewFormat saved;
+        saved.mode = Mode::Thumbnails;
+        saved.types = {"image"};
+        options.folderFormats.set(base + "/photos", true, saved.toString());
+        options.folderFormats.remember = true;
+        w.setTabOptions(options);
+
+        // Only where the change was made; the saved filter stays with it.
+        tab->openPath(base + "/photos");
+        tab->setViewMode(Mode::Tiles);
+        tab->openPath(base + "/photos/june");
+        QCOMPARE(mode(), Mode::Thumbnails);
+        tab->openPath(base + "/music");
+        QCOMPARE(mode(), Mode::Details);
+        tab->openPath(base + "/photos");
+        QCOMPARE(mode(), Mode::Tiles);
+        QCOMPARE(tab->typeFilter(), QStringList{"image"});
+        // Changed back by hand, there's nothing to remember.
+        tab->setViewMode(Mode::Thumbnails);
+        tab->rememberFormat();
+        QVERIFY(w.tabOptions().folderFormats.remembered.isEmpty());
+        // Back to the saved one from the menu.
+        tab->setViewMode(Mode::List);
+        chooseFormat(w, "Go Back to This Folder's Format");
+        QCOMPARE(mode(), Mode::Thumbnails);
+        QVERIFY(w.tabOptions().folderFormats.remembered.isEmpty());
+        tab->rememberFormat();
+        QVERIFY(w.tabOptions().folderFormats.remembered.isEmpty());
+        // Saving takes the place of what was remembered.
+        tab->setViewMode(Mode::SmallIcons);
+        tab->rememberFormat();
+        QCOMPARE(w.tabOptions().folderFormats.remembered.size(), 1);
+        chooseFormat(w, "Save for This Folder and Its Sub-folders");
+        QVERIFY(w.tabOptions().folderFormats.remembered.isEmpty());
+        tab->openPath(base + "/photos/june");
+        QCOMPARE(mode(), Mode::SmallIcons);
+        tab->openPath(base + "/music");
+        QCOMPARE(mode(), Mode::Details);
+    }
+
+    void savedFormatsListHasEveryKind()
+    {
+        const QString tiles = [] {
+            ViewFormat f;
+            f.mode = ViewFormat::Mode::Tiles;
+            return f.toString();
+        }();
+        FolderFormats formats;
+        formats.set("/one", false, tiles);
+        formats.setPattern("*/b", false, tiles);
+        formats.setPattern("*/a", false, tiles);
+        formats.setFavourite("Fav", tiles);
+        formats.rememberFor("/seen/1", tiles);
+        formats.rememberFor("/seen/2", tiles);
+        formats.remember = true;
+        FolderFormatsDialog dialog(formats);
+        auto *list = dialog.findChild<QTreeWidget *>("savedFormats");
+        auto rows = [&] {
+            QStringList names;
+            for (int i = 0; i < list->topLevelItemCount(); ++i)
+                names << list->topLevelItem(i)->text(0);
+            return names;
+        };
+        auto button = [&](const QString &text) {
+            for (QPushButton *b : dialog.findChildren<QPushButton *>())
+                if (b->text() == text)
+                    return b;
+            return static_cast<QPushButton *>(nullptr);
+        };
+        QCOMPARE(rows(), (QStringList{"/one", "*/a", "*/b", "Fav", "/seen/2", "/seen/1"}));
+        list->setCurrentItem(list->topLevelItem(1));
+        QVERIFY(!button("Move &Up")->isEnabled());
+        button("Move Do&wn")->click();
+        QCOMPARE(rows().mid(1, 2), (QStringList{"*/b", "*/a"}));
+        QVERIFY(!button("Move Do&wn")->isEnabled()); // still on */a
+        QTimer::singleShot(0, &dialog, [] {
+            auto *d = qobject_cast<FormatPatternDialog *>(QApplication::activeModalWidget());
+            QVERIFY(d);
+            d->findChild<QLineEdit *>()->setText(".*/a\\d");
+            d->findChild<QCheckBox *>()->setChecked(true);
+            d->accept();
+        });
+        button("&Edit Pattern…")->click();
+        QCOMPARE(dialog.formats().patterns.last().path, QString(".*/a\\d"));
+        QVERIFY(dialog.formats().patterns.last().regex);
+        list->setCurrentItem(list->topLevelItem(5));
+        button("&Delete")->click();
+        QCOMPARE(dialog.formats().remembered.size(), 1);
+        QCOMPARE(dialog.formats().remembered.first().path, QString("/seen/2"));
+        button("&Clear Remembered")->click();
+        QCOMPARE(rows(), (QStringList{"/one", "*/b", ".*/a\\d", "Fav"}));
+        QVERIFY(!button("&Clear Remembered")->isEnabled());
+    }
+
     // --- Thumbnails and the look of the list (v1.4) ---------------------
 
     void listLooksAreKept()

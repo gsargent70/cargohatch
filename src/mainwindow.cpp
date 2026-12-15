@@ -1363,6 +1363,11 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
     return QMainWindow::eventFilter(watched, event);
 }
 
+void MainWindow::rememberFormats() {
+    for (FileDisplay *display : m_displays)
+        display->rememberFormats();
+}
+
 void MainWindow::closeEvent(QCloseEvent *event) {
     // ARC-18: closing the last window ends CargoHatch, and with it the
     // saving back into archives. Not when quitting (asked already) or when
@@ -1371,6 +1376,7 @@ void MainWindow::closeEvent(QCloseEvent *event) {
         event->ignore();
         return;
     }
+    rememberFormats();
     m_closing = true;
     if (m_manager)
         m_manager->windowClosing(this);

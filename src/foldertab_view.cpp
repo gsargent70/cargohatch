@@ -32,6 +32,7 @@
 #include <QFrame>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QLabel>
 #include <QStackedWidget>
 #include <QStorageInfo>
@@ -159,12 +160,50 @@ std::optional<ViewFormat> FolderTab::nextFolderFormat(bool arriving) {
     return next;
 }
 
+void FolderTab::noteFormat() {
+    m_rememberTimer->stop();
+    m_knownFormat = format().toString();
+}
+
+void FolderTab::rememberFormat() {
+    m_rememberTimer->stop();
+    // A locked tab's format is the tab's, not the folder's.
+    if (!m_folderFormats.remember || isFormatLocked() || m_path.isEmpty())
+        return;
+    ViewFormat now = format();
+    const QString text = now.toString();
+    if (text == m_knownFormat)
+        return;
+    m_knownFormat = text;
+    // What's typed in the filter bar isn't kept, but the filters saved for
+    // the folder go on.
+    const FolderFormats::Entry *saved = m_folderFormats.findSaved(m_path);
+    QString before;
+    if (saved) {
+        const ViewFormat format = ViewFormat::fromString(saved->format);
+        now.filter = format.filter;
+        now.types = format.types;
+        before = format.toString();
+    }
+    const bool back = saved && now.toString() == before;
+    if (!m_ownFormat) {
+        // The tab's own is the one it came with, as when saving by hand.
+        m_ownFormat = m_arrivedFormat;
+        if (m_ownFormat->toString() == text)
+            m_ownFormat = m_fallbackFormat;
+    }
+    m_folderFormats.rememberFor(m_path, back ? QString() : now.toString());
+    m_formatKey = folderFormat()->key();
+    emit formatRemembered(m_path, back ? QString() : now.toString());
+}
+
 void FolderTab::updateFolderFormat() {
     if (m_path.isEmpty())
         return;
     const std::optional<ViewFormat> next = nextFolderFormat(false);
     if (!next)
         return;
+    const auto noted = qScopeGuard([this] { noteFormat(); });
     const QString filters = formatToSave().toString();
     const ViewFormat saved = showsFolderFormat() ? ViewFormat::fromString(folderFormat()->format) : *next;
     if (filters != saved.toString()) {
@@ -181,7 +220,19 @@ void FolderTab::setFolderFormats(const FolderFormats &formats, const ViewFormat 
     m_fallbackFormat = fallback;
     if (formats == m_folderFormats)
         return;
+    const bool remembering = m_folderFormats.remember;
     m_folderFormats = formats;
+    if (formats.remember && !remembering) {
+        // What was changed before counts as the tab's own.
+        if (!m_ownFormat)
+            m_arrivedFormat = format();
+        noteFormat();
+    }
+    // FMT-05: what's remembered from another tab is for the next time;
+    // two tabs in one folder can differ.
+    const FolderFormats::Entry *entry = folderFormat();
+    if (remembering && entry && entry->kind == FolderFormats::Kind::Remembered)
+        return;
     updateFolderFormat();
 }
 
@@ -191,6 +242,7 @@ void FolderTab::returnToFolderFormat() {
 }
 
 void FolderTab::restoreFormat(const ViewFormat &format, const std::optional<ViewFormat> &own, bool locked) {
+    const auto noted = qScopeGuard([this] { noteFormat(); });
     dropFormatFilters();
     m_formatLocked = locked;
     m_formatKey.clear();
@@ -222,6 +274,8 @@ void FolderTab::lockChanged(bool wasLocked) {
         } else {
             updateFolderFormat();
         }
+        // Changes made under the lock were the tab's.
+        noteFormat();
         emit statusChanged();
     }
 }
@@ -336,6 +390,12 @@ void FolderTab::applyTextSize() {
     const QFont font = TextSize::font(textPercent());
     if (font == m_details->font())
         return;
+    // FMT-05: new widths for a new size everywhere aren't a change made here.
+    const bool unchanged = format().toString() == m_knownFormat;
+    const auto noted = qScopeGuard([this, unchanged] {
+        if (unchanged)
+            noteFormat();
+    });
     // The columns keep their widths in proportion to the text.
     const double ratio = double(QFontMetrics(font).averageCharWidth()) / m_details->fontMetrics().averageCharWidth();
     m_details->setFont(font);

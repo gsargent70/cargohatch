@@ -466,6 +466,7 @@ bool FileDisplay::closeTab(int index, bool evenIfLocked) {
         emit lastTabCloseRequested();
         return false;
     }
+    closing->rememberFormat();
     closing->setLinkedTab(nullptr);
     emit tabClosed(closing, index);
     takeTab(index);
@@ -473,7 +474,13 @@ bool FileDisplay::closeTab(int index, bool evenIfLocked) {
     return true;
 }
 
+void FileDisplay::rememberFormats() {
+    for (int i = 0; i < tabCount(); ++i)
+        tab(i)->rememberFormat();
+}
+
 void FileDisplay::closeAllTabs() {
+    rememberFormats();
     while (tabCount() > 0) {
         const int index = tabCount() - 1;
         FolderTab *closing = tab(index);
@@ -551,6 +558,11 @@ void FileDisplay::connectTab(FolderTab *tab) {
     connect(tab, &FolderTab::renamed, this, &FileDisplay::tabRenamed);
     // The window's View menu shows the tab's mode, so it hears of changes too.
     connect(tab, &FolderTab::formatChanged, this, [this, tab] { emit tabStatusChanged(tab); });
+    connect(tab, &FolderTab::formatRemembered, this, [this](const QString &path, const QString &format) {
+        TabOptions options = m_options;
+        options.folderFormats.rememberFor(path, format);
+        emit optionsChangeRequested(options);
+    });
     connect(tab, &FolderTab::decorationChanged, this, [this, tab] {
         updateTabLabel(tab);
         updateCloseButtons();

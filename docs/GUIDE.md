@@ -1172,6 +1172,8 @@ newest first:
 - **Save for This Folder** keeps the format for the folder you're in, and
   **Save for This Folder and Its Sub-folders** for everything inside it too.
   Every tab and window shows it that way from then on.
+- **Save for Matching Folders…** keeps it for every folder whose path fits a
+  pattern, wherever it is (see below).
 - **Make This Format the Default** makes it the one new tabs start with.
 - **Go Back to This Folder's Format** and **Go Back to the Default Format**
   undo what you've changed since.
@@ -1180,9 +1182,29 @@ newest first:
 
 When you leave a folder with a saved format, the tab goes back to the format
 it had before. While you're there you can change anything as usual; the
-changes last until you leave, unless you save again. A sub-folder with a
-format of its own uses that one, and otherwise the nearest folder above it
-that was saved with its sub-folders decides.
+changes last until you leave, unless you save again or have CargoHatch
+remember them. A folder with a format of its own uses that one. Otherwise the
+first pattern it matches decides, and after that the nearest folder above it
+that was saved with its sub-folders.
+
+In a pattern for **Save for Matching Folders…**, `*` stands for anything,
+slashes too, and `?` for any one character; capitals make no difference. So
+`*/Photos*` is for every folder whose name begins with Photos and everything
+inside them, and `~/Projects/*` for everything in Projects in your home
+folder. A pattern without a `/`, such as `DCIM`, is compared with the
+folder's name alone. Put `;` between several, or tick **Regular expression**
+for one that has to match the whole path. The window says whether the folder
+you're in matches. A new pattern goes before the others.
+
+**Remember Changes for Each Folder** saves you the saving: whatever you
+change about a folder's format, it opens that way the next time, in any tab.
+It's off until you turn it on. Only that folder is affected, and what you
+type in the filter bar isn't remembered. Another tab that already shows the
+folder stays as it is. A remembered format goes before a saved one; **Go Back
+to This Folder's Format** drops it for the saved one, and **Forget This
+Folder's Format** just drops it. CargoHatch remembers the 500 folders you
+changed last. Turning this off goes back to the saved formats, and the
+remembered ones wait until you turn it on again.
 
 If you save while the filter bar or **View → Show Only** is in use, the
 filter is saved as well, and comes back each time you go there; press Esc in
@@ -1190,8 +1212,10 @@ the filter bar to see everything. The default never has a filter. Renaming a
 folder in CargoHatch keeps its format.
 
 **Favourite Formats → Add This Format…** gives a format a name, to put on any
-tab from the same menu. **Saved Formats…** lists every format you've saved,
-to rename the favourites or delete any of them.
+tab from the same menu. **Saved Formats…** lists every format you've saved
+and every one remembered. There you can rename the favourites, change the
+patterns and put them in order, and delete any of them, or all the
+remembered ones with **Clear Remembered**.
 
 **Text Size in This Tab** gives one tab its own text size, as part of its
 format: 80%, 90%, 100%, 110%, 125%, 150%, 175% or 200% of the desktop's. Ctrl+=, Ctrl+- and Ctrl+0 (and Ctrl with the wheel) then change that

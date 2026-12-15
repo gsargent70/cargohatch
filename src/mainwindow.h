@@ -91,6 +91,8 @@ public:
 
     // This window's folders, tabs and layout, to remember or reopen.
     ListerState state() const;
+    // FMT-05: changes to formats made a moment ago, before the window goes.
+    void rememberFormats();
     // How much of the split the first display has, from 0 to 1.
     double splitRatio() const;
     bool isClosing() const { return m_closing; }
@@ -529,6 +531,8 @@ private:
     // FMT-02: keeps the active tab's format for its folder.
     void saveFolderFormat(bool subfolders);
     void changeFolderFormats(const std::function<void(FolderFormats &)> &change);
+    // FMT-03: keeps it for folders that fit a pattern.
+    void savePatternFormat();
     void editFolderFormats();
     // VIEW-16, FMT-01: a step up (1) or down (-1), or back to normal (0),
     // for the active tab if it has a text size of its own, or else everywhere.

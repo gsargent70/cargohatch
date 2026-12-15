@@ -447,6 +447,8 @@ void ListerManager::windowClosing(MainWindow *window) {
 }
 
 void ListerManager::quit(MainWindow *from) {
+    for (MainWindow *window : windows())
+        window->rememberFormats();
     if (m_rememberOnClose && from)
         saveAsDefault(from);
     saveSession();

@@ -29,6 +29,7 @@ class QMenu;
 class QModelIndex;
 class QStackedWidget;
 class QToolButton;
+class QTimer;
 class QTreeView;
 class ThumbDelegate;
 class TileDelegate;
@@ -92,6 +93,10 @@ public:
     void setFolderFormats(const FolderFormats &formats, const ViewFormat &fallback);
     // The saved format that goes with this folder, if any, showing or not.
     const FolderFormats::Entry *folderFormat() const { return m_folderFormats.find(m_path); }
+    // FMT-05: hands on changes made to the format here since the folder was
+    // shown, if they're to be remembered. Does so by itself a moment after
+    // each; before the tab goes, it has to be asked.
+    void rememberFormat();
     // Whether the tab shows a saved format; changes made since don't count.
     bool showsFolderFormat() const { return !m_formatKey.isEmpty(); }
     // Puts this folder's saved format back after changes to it.
@@ -438,6 +443,9 @@ signals:
     void decorationChanged();
     // The view mode, columns or sort changed.
     void formatChanged();
+    // FMT-05: `format` is to be remembered for `path`; empty if it's back
+    // to the one saved for it.
+    void formatRemembered(const QString &path, const QString &format);
     // A locked tab was asked to go to `path`; the display opens it elsewhere.
     void redirectRequested(const QString &path);
     // The user asked to open `path` in a new tab (middle-click a folder).
@@ -563,6 +571,10 @@ private:
     std::optional<ViewFormat> nextFolderFormat(bool arriving);
     // The same, showing it: after the saved formats or a lock changed.
     void updateFolderFormat();
+    // FMT-05: the format as it was put on, to tell what's changed by hand.
+    QString m_knownFormat;
+    QTimer *m_rememberTimer = nullptr;
+    void noteFormat();
     void showFormatFilters(const ViewFormat &format);
     void dropFormatFilters();
     void lockChanged(bool wasLocked);
