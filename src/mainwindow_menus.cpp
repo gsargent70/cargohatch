@@ -11,6 +11,7 @@
 #include <QCloseEvent>
 #include <QDesktopServices>
 #include <QDir>
+#include <QClipboard>
 #include <QFileInfo>
 #include <QKeyEvent>
 #include <QInputDialog>
@@ -40,6 +41,7 @@
 #include <QLineEdit>
 
 #include "archivedialog.h"
+#include "filefilter.h"
 #include "checkouts.h"
 #include "devices.h"
 #include "zipdirectory.h"
@@ -326,6 +328,39 @@ void MainWindow::savePatternFormat() {
     });
 }
 
+void MainWindow::saveContentFormat() {
+    FolderTab *tab = activeTab();
+    const QString path = tab->currentPath();
+    const QString format = tab->formatToSave().toString();
+    const FolderContent content = tab->content();
+    FormatContentDialog dialog(QString(), 75, 1, &content, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    changeFolderFormats([&](FolderFormats &formats) {
+        if (content.fits(dialog.kind(), dialog.percent(), dialog.atLeast())) {
+            formats.remove(path, false);
+            formats.rememberFor(path, QString());
+        }
+        formats.setContent(dialog.kind(), dialog.percent(), dialog.atLeast(), format);
+    });
+}
+
+void MainWindow::copyFormat() {
+    const QString format = activeTab()->formatToSave().toString();
+    FileClipboard::instance()->setText(format);
+    showBriefly(tr("Copied the format as text: %1").arg(FolderFormats::describe(format)));
+}
+
+void MainWindow::pasteFormat() {
+    const std::optional<ViewFormat> format = ViewFormat::findIn(QGuiApplication::clipboard()->text());
+    if (!format) {
+        showBriefly(tr("There's no format on the clipboard. Copy Format puts one there."));
+        return;
+    }
+    activeTab()->applyFormat(*format);
+    showBriefly(tr("Pasted the format: %1").arg(FolderFormats::describe(format->toString())));
+}
+
 void MainWindow::editFolderFormats() {
     FolderFormatsDialog dialog(m_options.folderFormats, this);
     if (dialog.exec() == QDialog::Accepted)
@@ -356,6 +391,8 @@ void MainWindow::fillFormatMenu() {
             text = tr("Format Remembered for “%1”").arg(nameOf(entry->path));
         else if (entry->kind == Kind::Pattern)
             text = tr("Format of Folders Matching “%1”").arg(pattern);
+        else if (entry->kind == Kind::Content)
+            text = tr("Format for Folders of %1").arg(FileTypes::title(entry->path));
         else if (entry->subfolders)
             text = tr("Format of “%1” and Its Sub-folders").arg(nameOf(entry->path));
         m_formatMenu->addAction(text)->setEnabled(false);
@@ -365,6 +402,7 @@ void MainWindow::fillFormatMenu() {
     add(m_formatMenu, tr("Save for This Folder"), this, [this] { saveFolderFormat(false); });
     add(m_formatMenu, tr("Save for This Folder and Its Sub-folders"), this, [this] { saveFolderFormat(true); });
     add(m_formatMenu, tr("Save for Matching Folders…"), this, [this] { savePatternFormat(); });
+    add(m_formatMenu, tr("Save for Folders of One Kind of File…"), this, [this] { saveContentFormat(); });
     add(m_formatMenu, tr("Make This Format the Default"), this, [this] {
         TabOptions options = m_options;
         options.defaultFormat = activeTab()->format().toString();
@@ -373,7 +411,7 @@ void MainWindow::fillFormatMenu() {
     m_formatMenu->addSeparator();
     // What's remembered goes, for the one that was saved.
     const bool undo = entry && entry->kind == Kind::Remembered && tab->showsFolderFormat();
-    const FolderFormats::Entry *back = undo ? m_options.folderFormats.findSaved(tab->currentPath()) : entry;
+    const FolderFormats::Entry *back = undo ? tab->savedFormat() : entry;
     add(m_formatMenu, tr("Go Back to This Folder's Format"), tab, [this, tab, undo] {
         if (undo)
             changeFolderFormats([&](FolderFormats &formats) { formats.rememberFor(tab->currentPath(), QString()); });
@@ -384,6 +422,8 @@ void MainWindow::fillFormatMenu() {
     QString forget = tr("Forget This Folder's Format");
     if (entry && entry->kind == Kind::Pattern)
         forget = tr("Forget the Format of Folders Matching “%1”").arg(pattern);
+    else if (entry && entry->kind == Kind::Content)
+        forget = tr("Forget the Format for Folders of %1").arg(FileTypes::title(entry->path));
     else if (entry && entry->subfolders)
         forget = tr("Forget the Format of “%1” and Its Sub-folders").arg(nameOf(entry->path));
     const FolderFormats::Entry saved = entry ? *entry : FolderFormats::Entry();
@@ -406,7 +446,12 @@ void MainWindow::fillFormatMenu() {
     });
     add(m_formatMenu, tr("Saved Formats…"), this, [this] { editFolderFormats(); })
         ->setEnabled(!m_options.folderFormats.folders.isEmpty() || !m_options.folderFormats.favourites.isEmpty() ||
-                     !m_options.folderFormats.patterns.isEmpty() || !m_options.folderFormats.remembered.isEmpty());
+                     !m_options.folderFormats.patterns.isEmpty() || !m_options.folderFormats.contents.isEmpty() ||
+                     !m_options.folderFormats.remembered.isEmpty());
+
+    // FMT-07.
+    add(m_formatMenu, tr("Copy Format"), this, [this] { copyFormat(); });
+    add(m_formatMenu, tr("Paste Format"), this, [this] { pasteFormat(); });
 
     // FMT-01.
     m_formatMenu->addSeparator();

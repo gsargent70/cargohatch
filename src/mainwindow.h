@@ -533,6 +533,11 @@ private:
     void changeFolderFormats(const std::function<void(FolderFormats &)> &change);
     // FMT-03: keeps it for folders that fit a pattern.
     void savePatternFormat();
+    // FMT-04: keeps it for folders with mostly one kind of file.
+    void saveContentFormat();
+    // FMT-07.
+    void copyFormat();
+    void pasteFormat();
     void editFolderFormats();
     // VIEW-16, FMT-01: a step up (1) or down (-1), or back to normal (0),
     // for the active tab if it has a text size of its own, or else everywhere.

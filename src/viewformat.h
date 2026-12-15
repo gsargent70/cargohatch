@@ -4,6 +4,8 @@
 #include <QString>
 #include <QStringList>
 
+#include <optional>
+
 #include "quickfilter.h"
 
 // The columns a file list can show (VIEW-02). The order here is the model's
@@ -109,6 +111,9 @@ struct ViewFormat {
     QString toString() const;
     // Unknown or broken parts keep their defaults.
     static ViewFormat fromString(const QString &text);
+    // FMT-07: the first format in a text from anywhere, such as a message
+    // it was pasted into; none if there isn't one.
+    static std::optional<ViewFormat> findIn(const QString &text);
 
     static QString modeId(Mode mode);
     static QString modeTitle(Mode mode);

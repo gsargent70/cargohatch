@@ -382,6 +382,8 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
 
     connect(m_breadcrumb, &Breadcrumb::pathRequested, this, &FolderTab::openPath);
     connect(m_model, &FileModel::loaded, this, [this] {
+        // FMT-04: first, so the list is never seen the other way.
+        useContent();
         m_itemCount = 0;
         countItems();
         if (!m_selectWhenLoaded.isEmpty()) {
@@ -601,6 +603,9 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     if (m_filterBehaviour.clearOnNavigate && !m_filterBar->isHidden())
         closeFilterBar();
     dropFormatFilters();
+    m_content = {};
+    m_contentDue = true;
+    m_restoredFormat.reset();
     // FMT-02: the format saved for this folder, or the tab's own again.
     const std::optional<ViewFormat> next = nextFolderFormat(true);
     if (next) {
@@ -621,8 +626,8 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
         applySort();
     m_arrivedFormat = m_ownFormat ? *m_ownFormat : format();
     noteFormat();
-    if (showsFolderFormat())
-        showFormatFilters(ViewFormat::fromString(folderFormat()->format));
+    if (const FolderFormats::Entry *entry = folderFormat(); entry && showsFolderFormat())
+        showFormatFilters(ViewFormat::fromString(entry->format));
     m_breadcrumb->setPath(path, m_ghost);
     updateButtons();
     emit pathChanged(path);

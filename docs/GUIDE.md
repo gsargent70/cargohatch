@@ -1174,6 +1174,8 @@ newest first:
   Every tab and window shows it that way from then on.
 - **Save for Matching Folders…** keeps it for every folder whose path fits a
   pattern, wherever it is (see below).
+- **Save for Folders of One Kind of File…** keeps it for folders with mostly
+  pictures, say, or music (see below).
 - **Make This Format the Default** makes it the one new tabs start with.
 - **Go Back to This Folder's Format** and **Go Back to the Default Format**
   undo what you've changed since.
@@ -1184,8 +1186,8 @@ When you leave a folder with a saved format, the tab goes back to the format
 it had before. While you're there you can change anything as usual; the
 changes last until you leave, unless you save again or have CargoHatch
 remember them. A folder with a format of its own uses that one. Otherwise the
-first pattern it matches decides, and after that the nearest folder above it
-that was saved with its sub-folders.
+first pattern it matches decides, then the nearest folder above it that was
+saved with its sub-folders, and last what kind of files are in it.
 
 In a pattern for **Save for Matching Folders…**, `*` stands for anything,
 slashes too, and `?` for any one character; capitals make no difference. So
@@ -1195,6 +1197,14 @@ folder. A pattern without a `/`, such as `DCIM`, is compared with the
 folder's name alone. Put `;` between several, or tick **Regular expression**
 for one that has to match the whole path. The window says whether the folder
 you're in matches. A new pattern goes before the others.
+
+**Save for Folders of One Kind of File…** asks for the kind (pictures, music,
+videos, documents, text, archives or programs), how much of the folder has to
+be that kind, 75% of the files at first, and the fewest files there have to
+be. It starts with the kind there's most of where you are, and says whether
+that folder matches. Folders and hidden files aren't counted. The files are
+counted when you go into a folder; ones that come or go while you're there
+don't change how it looks.
 
 **Remember Changes for Each Folder** saves you the saving: whatever you
 change about a folder's format, it opens that way the next time, in any tab.
@@ -1214,8 +1224,13 @@ folder in CargoHatch keeps its format.
 **Favourite Formats → Add This Format…** gives a format a name, to put on any
 tab from the same menu. **Saved Formats…** lists every format you've saved
 and every one remembered. There you can rename the favourites, change the
-patterns and put them in order, and delete any of them, or all the
+patterns and the kinds of file and put them in order, and delete any of them, or all the
 remembered ones with **Clear Remembered**.
+
+**Copy Format** puts the tab's format on the clipboard as a line of text, with
+the filter if one is in use, to keep or to send to someone. **Paste Format**
+puts the format on the clipboard on the tab you're in; it finds the line in a
+longer message too.
 
 **Text Size in This Tab** gives one tab its own text size, as part of its
 format: 80%, 90%, 100%, 110%, 125%, 150%, 175% or 200% of the desktop's. Ctrl+=, Ctrl+- and Ctrl+0 (and Ctrl with the wheel) then change that

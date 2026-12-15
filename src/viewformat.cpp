@@ -1,6 +1,7 @@
 #include "viewformat.h"
 
 #include <QCoreApplication>
+#include <QRegularExpression>
 #include <QUrl>
 
 #include "grouping.h"
@@ -182,6 +183,17 @@ QString ViewFormat::toString() const {
         (textSize > 0 ? QStringLiteral(";text=%1").arg(textSize) : QString()) + filterText;
 }
 
+std::optional<ViewFormat> ViewFormat::findIn(const QString &text) {
+    // toString() has no spaces in it, and always starts with these two.
+    static const QRegularExpression format(QStringLiteral("\\bmode=([a-z-]+);columns=[^\\s\"'<>]+"));
+    const QRegularExpressionMatch match = format.match(text.left(1 << 20));
+    if (!match.hasMatch() || std::none_of(std::begin(kModes), std::end(kModes), [&match](const char *mode) {
+            return match.captured(1) == QLatin1String(mode);
+        }))
+        return {};
+    return fromString(match.captured());
+}
+
 ViewFormat ViewFormat::fromString(const QString &text) {
     ViewFormat format;
     for (const QString &part : text.split(';', Qt::SkipEmptyParts)) {
@@ -200,7 +212,7 @@ ViewFormat ViewFormat::fromString(const QString &text) {
                     continue;
                 bool widthOk = false;
                 const int width = entry.section(':', 1).toInt(&widthOk);
-                cols << ColumnState{column, widthOk && width > 10 ? width : Columns::defaultWidth(column)};
+                cols << ColumnState{column, widthOk && width > 10 ? qMin(width, 10000) : Columns::defaultWidth(column)};
             }
             if (!cols.isEmpty()) {
                 if (!std::any_of(cols.begin(), cols.end(), [](auto &c) { return c.column == Column::Name; }))

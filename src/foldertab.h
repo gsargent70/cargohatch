@@ -92,7 +92,12 @@ public:
     // `fallback` is the default format, for a tab that has no other look.
     void setFolderFormats(const FolderFormats &formats, const ViewFormat &fallback);
     // The saved format that goes with this folder, if any, showing or not.
-    const FolderFormats::Entry *folderFormat() const { return m_folderFormats.find(m_path); }
+    // FMT-04: one for what's in it is known once the folder has been read.
+    const FolderFormats::Entry *folderFormat() const;
+    // The same, whatever was remembered.
+    const FolderFormats::Entry *savedFormat() const;
+    // What's in this folder now.
+    FolderContent content() const;
     // FMT-05: hands on changes made to the format here since the folder was
     // shown, if they're to be remembered. Does so by itself a moment after
     // each; before the tab goes, it has to be asked.
@@ -570,11 +575,19 @@ private:
     // the format to show if that changed.
     std::optional<ViewFormat> nextFolderFormat(bool arriving);
     // The same, showing it: after the saved formats or a lock changed.
-    void updateFolderFormat();
+    void updateFolderFormat(bool arriving = false);
     // FMT-05: the format as it was put on, to tell what's changed by hand.
     QString m_knownFormat;
     QTimer *m_rememberTimer = nullptr;
     void noteFormat();
+    // FMT-04: what was in the folder when the tab came here, which decides
+    // its format; files coming and going later don't change it. Still to be
+    // found out while m_contentDue.
+    FolderContent m_content;
+    bool m_contentDue = false;
+    void useContent();
+    // The format to go back to once that's known, after a restart.
+    std::optional<ViewFormat> m_restoredFormat;
     void showFormatFilters(const ViewFormat &format);
     void dropFormatFilters();
     void lockChanged(bool wasLocked);

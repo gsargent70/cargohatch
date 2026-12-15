@@ -136,12 +136,71 @@ void FolderTab::applyFormat(const ViewFormat &format) {
     emit statusChanged();
 }
 
+const FolderFormats::Entry *FolderTab::folderFormat() const {
+    const FolderFormats::Entry *entry = m_folderFormats.find(m_path);
+    return entry ? entry : m_folderFormats.findContent(m_content);
+}
+
+const FolderFormats::Entry *FolderTab::savedFormat() const {
+    const FolderFormats::Entry *entry = m_folderFormats.findSaved(m_path);
+    return entry ? entry : m_folderFormats.findContent(m_content);
+}
+
+FolderContent FolderTab::content() const {
+    // Most files in a folder share a few types, so each is looked up once.
+    QHash<QString, int> types;
+    for (int row = 0; row < m_model->itemCount(); ++row) {
+        const FileEntry &e = m_model->entry(row);
+        // Not what's in folders open in place, or in Flat View.
+        if (e.isItem() && !e.isDir && !e.isHidden && !e.isListedHidden && !e.name.contains('/'))
+            ++types[e.mimeName];
+    }
+    FolderContent content;
+    for (auto it = types.cbegin(); it != types.cend(); ++it)
+        content.add(it.key(), it.value());
+    return content;
+}
+
+void FolderTab::useContent() {
+    if (!m_contentDue)
+        return;
+    if (m_folderFormats.contents.isEmpty()) {
+        m_contentDue = false;
+        return;
+    }
+    // A change made while it was being read counts.
+    rememberFormat();
+    m_content = content();
+    const FolderFormats::Entry *entry = folderFormat();
+    // Flat View reads the folder again, which has to wait until the model
+    // is done with telling of this read.
+    if (!isFormatLocked() && (entry ? entry->kind == FolderFormats::Kind::Content : m_ownFormat.has_value())) {
+        const ViewFormat::Flat flat = entry ? ViewFormat::fromString(entry->format).flat : m_ownFormat->flat;
+        if (flat != m_format.flat) {
+            QTimer::singleShot(0, this, [this, path = m_path] {
+                if (m_contentDue && path == m_path) {
+                    m_contentDue = false;
+                    updateFolderFormat(true);
+                }
+            });
+            return;
+        }
+    }
+    m_contentDue = false;
+    updateFolderFormat(true);
+}
+
 std::optional<ViewFormat> FolderTab::nextFolderFormat(bool arriving) {
     if (isFormatLocked())
         return {};
     const FolderFormats::Entry *entry = folderFormat();
     const QString key = entry ? entry->key() : QString();
     if (key == m_formatKey)
+        return {};
+    // FMT-04: from one folder of pictures to the next, the look stays while
+    // the next is read, rather than change twice.
+    static const QString byContent = QString::number(int(FolderFormats::Kind::Content));
+    if (!entry && arriving && m_contentDue && m_formatKey.startsWith(byContent))
         return {};
     m_formatKey = key;
     if (!entry) {
@@ -177,7 +236,7 @@ void FolderTab::rememberFormat() {
     m_knownFormat = text;
     // What's typed in the filter bar isn't kept, but the filters saved for
     // the folder go on.
-    const FolderFormats::Entry *saved = m_folderFormats.findSaved(m_path);
+    const FolderFormats::Entry *saved = savedFormat();
     QString before;
     if (saved) {
         const ViewFormat format = ViewFormat::fromString(saved->format);
@@ -197,17 +256,26 @@ void FolderTab::rememberFormat() {
     emit formatRemembered(m_path, back ? QString() : now.toString());
 }
 
-void FolderTab::updateFolderFormat() {
+void FolderTab::updateFolderFormat(bool arriving) {
     if (m_path.isEmpty())
         return;
-    const std::optional<ViewFormat> next = nextFolderFormat(false);
-    if (!next)
+    const std::optional<ViewFormat> next = nextFolderFormat(arriving);
+    const FolderFormats::Entry *entry = folderFormat();
+    const bool byContent = arriving && entry && entry->kind == FolderFormats::Kind::Content && showsFolderFormat();
+    const std::optional<ViewFormat> restored = std::exchange(m_restoredFormat, std::nullopt);
+    if (!next) {
+        // The look stayed from the folder before, but not its filters.
+        if (byContent)
+            showFormatFilters(ViewFormat::fromString(entry->format));
         return;
+    }
     const auto noted = qScopeGuard([this] { noteFormat(); });
     const QString filters = formatToSave().toString();
     const ViewFormat saved = showsFolderFormat() ? ViewFormat::fromString(folderFormat()->format) : *next;
     if (filters != saved.toString()) {
         applyFormat(saved);
+        if (byContent && restored)
+            setFormat(*restored);
         return;
     }
     // Saved from this very tab: it looks right already, and only its
@@ -221,7 +289,13 @@ void FolderTab::setFolderFormats(const FolderFormats &formats, const ViewFormat 
     if (formats == m_folderFormats)
         return;
     const bool remembering = m_folderFormats.remember;
+    const bool contentsChanged = formats.contents != m_folderFormats.contents;
     m_folderFormats = formats;
+    if (contentsChanged && !m_contentDue) {
+        // Being read again (Flat View), it's known after that.
+        m_contentDue = m_itemCount < 0;
+        m_content = m_contentDue ? FolderContent() : content();
+    }
     if (formats.remember && !remembering) {
         // What was changed before counts as the tab's own.
         if (!m_ownFormat)
@@ -255,8 +329,12 @@ void FolderTab::restoreFormat(const ViewFormat &format, const std::optional<View
         return;
     }
     updateFolderFormat();
-    if (!showsFolderFormat())
+    if (!showsFolderFormat()) {
+        // One for what's in the folder may be found yet.
+        if (own)
+            m_restoredFormat = format;
         return;
+    }
     // Its own is known here, and so are the changes made to the saved one.
     m_ownFormat = m_arrivedFormat;
     if (own)

@@ -5410,7 +5410,7 @@ private slots:
             d->findChild<QCheckBox *>()->setChecked(true);
             d->accept();
         });
-        button("&Edit Pattern…")->click();
+        button("&Edit…")->click();
         QCOMPARE(dialog.formats().patterns.last().path, QString(".*/a\\d"));
         QVERIFY(dialog.formats().patterns.last().regex);
         list->setCurrentItem(list->topLevelItem(5));
@@ -5420,6 +5420,271 @@ private slots:
         button("&Clear Remembered")->click();
         QCOMPARE(rows(), (QStringList{"/one", "*/b", ".*/a\\d", "Fav"}));
         QVERIFY(!button("&Clear Remembered")->isEnabled());
+    }
+
+    void foldersOfOneKindShareAFormat()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        const auto make = [&](const QString &folder, const QStringList &names) {
+            QDir().mkpath(base + folder);
+            for (const QString &name : names)
+                write(base + folder + '/' + name, "x");
+        };
+        make("/june", {"1.jpg", "2.png", "3.jpg", "notes.txt", ".a.txt", ".b.txt", ".c.txt"});
+        make("/june/in/side", {"a.txt", "b.txt"});
+        make("/july", {"1.jpg", "2.jpg"});
+        make("/mixed", {"1.jpg", "2.jpg", "a.txt", "b.txt"});
+        make("/songs", {"1.mp3", "2.ogg", "cover.jpg"});
+        make("/empty", {});
+        using Mode = ViewFormat::Mode;
+        QSettings settings(dir.path() + "/s.ini", QSettings::IniFormat);
+        const auto go = [](FolderTab *tab, const QString &path) {
+            QSignalSpy loads(tab, &FolderTab::folderLoaded);
+            tab->openPath(path);
+            QTRY_VERIFY(loads.count() > 0);
+        };
+        {
+            MainWindow w(base + "/mixed", &settings);
+            w.show();
+            FolderTab *tab = w.activeTab();
+            QTRY_COMPARE(tab->itemCount(), 4);
+            auto mode = [&] { return tab->format().mode; };
+            tab->setViewMode(Mode::Tiles); // the tab's own
+            go(tab, base + "/june");
+            QCOMPARE(tab->content().files, 4); // no hidden ones, no folders
+            tab->setViewMode(Mode::Thumbnails);
+            QStringList notes;
+            QTimer::singleShot(0, &w, [&] {
+                auto *d = qobject_cast<FormatContentDialog *>(QApplication::activeModalWidget());
+                QVERIFY(d);
+                QCOMPARE(d->kind(), QString("picture")); // what there's most of
+                QCOMPARE(d->percent(), 75);
+                const QList<QSpinBox *> spins = d->findChildren<QSpinBox *>();
+                QSpinBox *percent = spins.at(0)->maximum() == 100 ? spins.at(0) : spins.at(1);
+                for (int value : {76, 75}) {
+                    percent->setValue(value);
+                    for (QLabel *label : d->findChildren<QLabel *>())
+                        if (label->text().contains("3 of 4"))
+                            notes << label->text();
+                }
+                d->accept();
+            });
+            chooseFormat(w, "Save for Folders of One Kind of File…");
+            QCOMPARE(notes.size(), 2);
+            QVERIFY(notes.at(0).contains("doesn't match"));
+            QVERIFY(!notes.at(1).contains("doesn't match"));
+            QVERIFY(tab->showsFolderFormat());
+            QCOMPARE(mode(), Mode::Thumbnails);
+            go(tab, base + "/mixed"); // half isn't enough
+            QCOMPARE(mode(), Mode::Tiles);
+            QVERIFY(!tab->showsFolderFormat());
+            go(tab, base + "/empty");
+            QCOMPARE(mode(), Mode::Tiles);
+            // Already so when the list first shows: no look at the other.
+            QList<Mode> seen;
+            connect(tab, &FolderTab::folderLoaded, &w, [&] { seen << mode(); });
+            go(tab, base + "/july");
+            QCOMPARE(seen, QList<Mode>{Mode::Thumbnails});
+            // And from one to the next it doesn't change in between.
+            QList<Mode> between;
+            connect(tab, &FolderTab::formatChanged, &w, [&] { between << mode(); });
+            go(tab, base + "/june");
+            QVERIFY(!between.contains(Mode::Tiles));
+            QCOMPARE(mode(), Mode::Thumbnails);
+            go(tab, base + "/songs");
+            QCOMPARE(mode(), Mode::Tiles);
+
+            // Files coming and going don't change it while it's shown.
+            go(tab, base + "/july");
+            for (int i = 0; i < 5; ++i)
+                write(base + "/july/" + QString::number(i) + ".txt", "x");
+            QTRY_COMPARE(tab->itemCount(), 7);
+            QCOMPARE(mode(), Mode::Thumbnails);
+            for (int i = 0; i < 5; ++i)
+                QFile::remove(base + "/july/" + QString::number(i) + ".txt");
+            QTRY_COMPARE(tab->itemCount(), 2);
+
+            // One by the path goes first, and the fewest files count.
+            TabOptions options = w.tabOptions();
+            ViewFormat list;
+            list.mode = Mode::List;
+            options.folderFormats.set(base, true, list.toString());
+            w.setTabOptions(options);
+            QCOMPARE(mode(), Mode::List);
+            options.folderFormats.remove(base, true);
+            options.folderFormats.contents.first().atLeast = 3;
+            w.setTabOptions(options);
+            QCOMPARE(mode(), Mode::Tiles);
+            options.folderFormats.contents.first().atLeast = 2;
+            w.setTabOptions(options);
+            QCOMPARE(mode(), Mode::Thumbnails);
+
+            // A locked tab isn't changed, until it's unlocked.
+            go(tab, base + "/mixed");
+            tab->setFormatLocked(true);
+            go(tab, base + "/june");
+            QCOMPARE(mode(), Mode::Tiles);
+            tab->setFormatLocked(false);
+            QCOMPARE(mode(), Mode::Thumbnails);
+            tab->setThumbnailSize(256); // a change that isn't saved
+            w.state().save(settings, "w");
+        }
+        MainWindow w(ListerState::load(settings, "w"), &settings);
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->thumbnailSize(), 256);
+        QVERIFY(tab->showsFolderFormat());
+        go(tab, base + "/mixed");
+        QCOMPARE(tab->format().mode, Mode::Tiles);
+        QCOMPARE(tab->thumbnailSize(), 128);
+        go(tab, base + "/june");
+        // Remembering goes over it for the one folder.
+        chooseFormat(w, "Remember Changes for Each Folder");
+        tab->setViewMode(Mode::SmallIcons);
+        go(tab, base + "/july");
+        QCOMPARE(tab->format().mode, Mode::Thumbnails);
+        go(tab, base + "/june");
+        QCOMPARE(tab->format().mode, Mode::SmallIcons);
+        chooseFormat(w, "Go Back to This Folder's Format");
+        QCOMPARE(tab->format().mode, Mode::Thumbnails);
+        chooseFormat(w, "Forget the Format for Folders of Pictures");
+        QCOMPARE(tab->format().mode, Mode::Tiles);
+        QVERIFY(w.tabOptions().folderFormats.contents.isEmpty());
+    }
+
+    void contentFormatsWithFlatViewAndFilters()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        for (const char *name : {"/a/in", "/b", "/plain"})
+            QDir().mkpath(base + name);
+        for (const char *name : {"/a/1.jpg", "/a/2.jpg", "/a/3.jpg", "/a/n.txt", "/a/in/x.jpg", "/b/1.jpg", "/b/2.jpg",
+                                 "/b/3.jpg", "/b/n.txt", "/plain/n.txt"})
+            write(base + name, "x");
+        MainWindow w(base + "/plain");
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        TabOptions options = w.tabOptions();
+        ViewFormat flat;
+        flat.flat = ViewFormat::Flat::FilesOnly;
+        flat.types = {"type:picture"};
+        options.folderFormats.setContent("picture", 70, 1, flat.toString());
+        w.setTabOptions(options);
+        tab->openPath(base + "/a");
+        QTRY_COMPARE(tab->itemCount(), 4);
+        QCOMPARE(tab->flat(), ViewFormat::Flat::FilesOnly);
+        // The next one has the filter too.
+        tab->openPath(base + "/b");
+        QTRY_COMPARE(tab->itemCount(), 3);
+        QCOMPARE(tab->typeFilter(), QStringList{"type:picture"});
+        tab->openPath(base + "/plain");
+        QTRY_COMPARE(tab->flat(), ViewFormat::Flat::Off);
+        QTRY_COMPARE(tab->itemCount(), 1);
+        QVERIFY(tab->typeFilter().isEmpty());
+    }
+
+    void contentFormatsAreKept()
+    {
+        FolderContent c;
+        QVERIFY(!c.fits("picture", 1, 1)); // nothing there
+        QCOMPARE(c.mostly(), QString());
+        c.add("image/png", 2);
+        c.add("audio/mpeg", 1);
+        QCOMPARE(c.files, 3);
+        QCOMPARE(c.mostly(), QString("picture"));
+        QVERIFY(c.fits("picture", 66, 3));
+        QVERIFY(!c.fits("picture", 67, 3)); // 66.7 isn't 67
+        QVERIFY(c.fits("picture", 66, 1) && !c.fits("picture", 66, 4));
+
+        FolderFormats f;
+        f.setContent("music", 30, 2, "songs");
+        f.setContent("picture", 60, 1, "old");
+        f.setContent("nonsense", 60, 1, "x");
+        f.setContent("picture", 50, 1, "pictures");
+        QCOMPARE(f.contents.size(), 2);
+        QCOMPARE(f.findContent(c)->format, QString("pictures")); // the first that fits
+        f.contents.swapItemsAt(0, 1);
+        QCOMPARE(f.findContent(c)->format, QString("songs"));
+        QTemporaryDir dir;
+        QSettings settings(dir.path() + "/s.ini", QSettings::IniFormat);
+        TabOptions options;
+        options.folderFormats = f;
+        options.save(settings);
+        QVERIFY(TabOptions::load(settings).folderFormats == f);
+        options.folderFormats = {};
+        options.save(settings);
+        QVERIFY(TabOptions::load(settings).folderFormats == FolderFormats());
+
+        // In the list, after the patterns.
+        f.setPattern("*/a", false, "x");
+        FolderFormatsDialog dialog(f);
+        auto *list = dialog.findChild<QTreeWidget *>("savedFormats");
+        QCOMPARE(list->topLevelItem(1)->text(0), QString("Music"));
+        QCOMPARE(list->topLevelItem(1)->text(1), QString("Folders with 30% of these, from 2 files"));
+        QCOMPARE(list->topLevelItem(2)->text(1), QString("Folders with 50% of these"));
+        auto button = [&](const QString &text) {
+            for (QPushButton *b : dialog.findChildren<QPushButton *>())
+                if (b->text() == text)
+                    return b;
+            return static_cast<QPushButton *>(nullptr);
+        };
+        list->setCurrentItem(list->topLevelItem(1));
+        QVERIFY(!button("Move &Up")->isEnabled());
+        button("Move Do&wn")->click();
+        QCOMPARE(dialog.formats().contents.first().path, QString("picture"));
+        QTimer::singleShot(0, &dialog, [] {
+            auto *d = qobject_cast<FormatContentDialog *>(QApplication::activeModalWidget());
+            QVERIFY(d);
+            QCOMPARE(d->kind(), QString("music"));
+            QVERIFY(!d->findChild<QComboBox *>()->isEnabled());
+            for (QSpinBox *spin : d->findChildren<QSpinBox *>())
+                spin->setValue(spin->maximum() == 100 ? 90 : 7);
+            d->accept();
+        });
+        button("&Edit…")->click();
+        QCOMPARE(dialog.formats().contents.last().percent, 90);
+        QCOMPARE(dialog.formats().contents.last().atLeast, 7);
+        button("&Delete")->click();
+        QCOMPARE(dialog.formats().contents.size(), 1);
+    }
+
+    void formatsAreCopiedAsText()
+    {
+        ViewFormat format;
+        format.mode = ViewFormat::Mode::Tiles;
+        format.sortColumn = Column::Size;
+        format.filter.text = "a; b=\"c\" <d>";
+        const QString text = format.toString();
+        QCOMPARE(ViewFormat::findIn(text)->toString(), text);
+        // In a message, with quotes or on a line of its own.
+        for (const QString &around : {QString("Try this: %1 it's good"), QString("\n  \"%1\"\n"), QString("<p>%1</p>")})
+            QCOMPARE(ViewFormat::findIn(around.arg(text))->toString(), text);
+        for (const QString &not_ : {QString(), QString("hello"), QString("mode=tiles"), QString("mode=sideways;columns=name:9"),
+                                    QString("/home/x/mode=list")})
+            QVERIFY(!ViewFormat::findIn(not_));
+        QVERIFY(ViewFormat::findIn("mode=list;columns=name:2000000000")->columns.first().width <= 10000);
+
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "x");
+        MainWindow w(dir.path());
+        w.show();
+        FolderTab *tab = w.activeTab();
+        tab->setViewMode(ViewFormat::Mode::Tiles);
+        tab->setTypeFilter({"type:text"});
+        chooseFormat(w, "Copy Format");
+        const QString copied = QGuiApplication::clipboard()->text();
+        QCOMPARE(copied, tab->formatToSave().toString());
+        FolderTab *other = w.display(0)->addTab(dir.path());
+        w.display(0)->setCurrentIndex(1);
+        QCOMPARE(w.activeTab(), other);
+        chooseFormat(w, "Paste Format");
+        QCOMPARE(other->formatToSave().toString(), copied);
+        // Anything else leaves it be.
+        QGuiApplication::clipboard()->setText("nothing of use");
+        chooseFormat(w, "Paste Format");
+        QCOMPARE(other->formatToSave().toString(), copied);
     }
 
     // --- Thumbnails and the look of the list (v1.4) ---------------------

@@ -1,20 +1,24 @@
 #include "folderformats.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFormLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSettings>
+#include <QSpinBox>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
 #include <algorithm>
 
+#include "filefilter.h"
 #include "selectpattern.h"
 #include "viewformat.h"
 
@@ -53,6 +57,25 @@ void followIn(QList<FolderFormats::Entry> &entries, const QString &oldPath, cons
 
 } // namespace
 
+void FolderContent::add(const QString &mimeName, int count) {
+    files += count;
+    for (const QString &id : FileTypes::ids())
+        if (FileTypes::matches(id, mimeName))
+            kinds[id] += count;
+}
+
+QString FolderContent::mostly() const {
+    QString best;
+    for (const QString &id : FileTypes::ids())
+        if (kinds.value(id) > kinds.value(best))
+            best = id;
+    return best;
+}
+
+bool FolderContent::fits(const QString &kind, int percent, int atLeast) const {
+    return files > 0 && files >= atLeast && qint64(kinds.value(kind)) * 100 >= qint64(percent) * files;
+}
+
 const FolderFormats::Entry *FolderFormats::find(const QString &path) const {
     if (remember)
         for (const Entry &e : remembered)
@@ -79,6 +102,13 @@ const FolderFormats::Entry *FolderFormats::findSaved(const QString &path) const 
         if (fits(path, e.path, e.regex))
             return &e;
     return best;
+}
+
+const FolderFormats::Entry *FolderFormats::findContent(const FolderContent &content) const {
+    for (const Entry &e : contents)
+        if (content.fits(e.path, e.percent, e.atLeast))
+            return &e;
+    return nullptr;
 }
 
 bool FolderFormats::fits(const QString &path, const QString &pattern, bool regex) {
@@ -155,6 +185,18 @@ void FolderFormats::setPattern(const QString &pattern, bool regex, const QString
     patterns.prepend(Entry{pattern, false, format, Kind::Pattern, regex});
 }
 
+void FolderFormats::setContent(const QString &kind, int percent, int atLeast, const QString &format) {
+    if (!FileTypes::ids().contains(kind))
+        return;
+    const Entry entry{kind, false, format, Kind::Content, false, qBound(1, percent, 100), qMax(1, atLeast)};
+    for (Entry &e : contents)
+        if (e.path == kind) {
+            e = entry;
+            return;
+        }
+    contents.prepend(entry);
+}
+
 void FolderFormats::rememberFor(const QString &path, const QString &format) {
     remembered.removeIf([&](const Entry &e) { return e.path == path; });
     if (path.isEmpty() || format.isEmpty())
@@ -174,6 +216,9 @@ void FolderFormats::forget(const Entry &entry) {
         break;
     case Kind::Remembered:
         rememberFor(entry.path, QString());
+        break;
+    case Kind::Content:
+        contents.removeIf([&](const Entry &e) { return e.path == entry.path; });
         break;
     }
 }
@@ -219,6 +264,14 @@ FolderFormats FolderFormats::load(QSettings &settings) {
                                       settings.value("regex", false).toBool()};
     }
     settings.endArray();
+    count = settings.beginReadArray("format/contents");
+    // From the last, as each goes before the others.
+    for (int i = count - 1; i >= 0; --i) {
+        settings.setArrayIndex(i);
+        formats.setContent(settings.value("kind").toString(), settings.value("percent", 75).toInt(),
+                           settings.value("atLeast", 1).toInt(), settings.value("format").toString());
+    }
+    settings.endArray();
     formats.remember = settings.value("format/remember", false).toBool();
     // Many of them, so each is one text: the format, a line end, the path.
     const QStringList remembered = settings.value("format/remembered").toStringList();
@@ -254,6 +307,18 @@ void FolderFormats::save(QSettings &settings) const {
             settings.setValue("pattern", patterns.at(i).path);
             settings.setValue("regex", patterns.at(i).regex);
             settings.setValue("format", patterns.at(i).format);
+        }
+        settings.endArray();
+    }
+    settings.remove("format/contents");
+    if (!contents.isEmpty()) {
+        settings.beginWriteArray("format/contents", int(contents.size()));
+        for (int i = 0; i < contents.size(); ++i) {
+            settings.setArrayIndex(i);
+            settings.setValue("kind", contents.at(i).path);
+            settings.setValue("percent", contents.at(i).percent);
+            settings.setValue("atLeast", contents.at(i).atLeast);
+            settings.setValue("format", contents.at(i).format);
         }
         settings.endArray();
     }
@@ -351,12 +416,69 @@ void FormatPatternDialog::validate() {
         m_note->setText(tr("The folder you're in doesn't match."));
 }
 
+FormatContentDialog::FormatContentDialog(const QString &kind, int percent, int atLeast, const FolderContent *content,
+                                         QWidget *parent)
+    : QDialog(parent),
+      m_hasContent(content),
+      m_content(content ? *content : FolderContent()),
+      m_kind(new QComboBox(this)),
+      m_percent(new QSpinBox(this)),
+      m_atLeast(new QSpinBox(this)),
+      m_note(new QLabel(this)) {
+    setWindowTitle(tr("Format for One Kind of File"));
+    for (const QString &id : FileTypes::ids())
+        m_kind->addItem(FileTypes::title(id), id);
+    const QString first = kind.isEmpty() ? m_content.mostly() : kind;
+    m_kind->setCurrentIndex(qMax(0, m_kind->findData(first)));
+    m_kind->setEnabled(kind.isEmpty());
+    m_percent->setRange(1, 100);
+    m_percent->setSuffix(QStringLiteral("%"));
+    m_percent->setValue(percent);
+    m_atLeast->setRange(1, 100000);
+    m_atLeast->setValue(atLeast);
+    auto *form = new QFormLayout;
+    form->addRow(tr("&Use this format for folders of:"), m_kind);
+    form->addRow(tr("At least this &much of the files:"), m_percent);
+    form->addRow(tr("&Fewest files in the folder:"), m_atLeast);
+    auto *hint = new QLabel(tr("Folders and hidden files aren't counted. A format saved for a folder, for matching "
+                               "folders or for a folder above goes before this one."),
+                            this);
+    hint->setWordWrap(true);
+    m_note->setWordWrap(true);
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    auto *layout = new QVBoxLayout(this);
+    layout->addLayout(form);
+    layout->addWidget(hint);
+    layout->addWidget(m_note);
+    layout->addStretch(1);
+    layout->addWidget(buttons);
+    connect(m_kind, &QComboBox::currentIndexChanged, this, &FormatContentDialog::updateNote);
+    connect(m_percent, &QSpinBox::valueChanged, this, &FormatContentDialog::updateNote);
+    connect(m_atLeast, &QSpinBox::valueChanged, this, &FormatContentDialog::updateNote);
+    updateNote();
+}
+
+QString FormatContentDialog::kind() const { return m_kind->currentData().toString(); }
+
+int FormatContentDialog::percent() const { return m_percent->value(); }
+
+int FormatContentDialog::atLeast() const { return m_atLeast->value(); }
+
+void FormatContentDialog::updateNote() {
+    m_note->setVisible(m_hasContent);
+    const QString here = m_content.fits(kind(), percent(), atLeast()) ? tr("The folder you're in matches: %1 of %2 files.")
+                                                                     : tr("The folder you're in doesn't match: %1 of %2 files.");
+    m_note->setText(here.arg(m_content.kinds.value(kind())).arg(m_content.files));
+}
+
 FolderFormatsDialog::FolderFormatsDialog(const FolderFormats &formats, QWidget *parent)
     : QDialog(parent),
       m_formats(formats),
       m_list(new QTreeWidget(this)),
       m_rename(new QPushButton(tr("&Rename"), this)),
-      m_edit(new QPushButton(tr("&Edit Pattern…"), this)),
+      m_edit(new QPushButton(tr("&Edit…"), this)),
       m_up(new QPushButton(tr("Move &Up"), this)),
       m_down(new QPushButton(tr("Move Do&wn"), this)),
       m_delete(new QPushButton(tr("&Delete"), this)),
@@ -373,7 +495,7 @@ FolderFormatsDialog::FolderFormatsDialog(const FolderFormats &formats, QWidget *
     m_list->header()->resizeSection(0, em * 34);
     m_list->header()->resizeSection(1, em * 22);
     m_list->header()->setStretchLastSection(true);
-    m_up->setToolTip(tr("A folder gets the first pattern it matches"));
+    m_up->setToolTip(tr("A folder gets the first one that fits it"));
     m_down->setToolTip(m_up->toolTip());
     m_clear->setToolTip(tr("Forget the formats remembered from your changes"));
 
@@ -409,9 +531,9 @@ FolderFormatsDialog::FolderFormatsDialog(const FolderFormats &formats, QWidget *
         if (item->text(0) != favourite.name)
             item->setText(0, favourite.name);
     });
-    connect(m_edit, &QPushButton::clicked, this, &FolderFormatsDialog::editPattern);
-    connect(m_up, &QPushButton::clicked, this, [this] { movePattern(-1); });
-    connect(m_down, &QPushButton::clicked, this, [this] { movePattern(1); });
+    connect(m_edit, &QPushButton::clicked, this, &FolderFormatsDialog::editSelected);
+    connect(m_up, &QPushButton::clicked, this, [this] { moveSelected(-1); });
+    connect(m_down, &QPushButton::clicked, this, [this] { moveSelected(1); });
     connect(m_delete, &QPushButton::clicked, this, &FolderFormatsDialog::removeSelected);
     connect(m_clear, &QPushButton::clicked, this, [this] {
         m_formats.remembered.clear();
@@ -433,6 +555,9 @@ void FolderFormatsDialog::removeSelected() {
     case Row::Pattern:
         m_formats.patterns.removeAt(index);
         break;
+    case Row::Content:
+        m_formats.contents.removeAt(index);
+        break;
     case Row::Remembered:
         m_formats.remembered.removeAt(index);
         break;
@@ -446,30 +571,43 @@ void FolderFormatsDialog::removeSelected() {
         m_list->setCurrentItem(m_list->topLevelItem(std::min(row, m_list->topLevelItemCount() - 1)));
 }
 
-void FolderFormatsDialog::movePattern(int step) {
+void FolderFormatsDialog::moveSelected(int step) {
     QTreeWidgetItem *item = m_list->selectedItems().value(0);
-    if (!item || Row(item->data(0, kKindRole).toInt()) != Row::Pattern)
+    const Row kind = item ? Row(item->data(0, kKindRole).toInt()) : Row::Folder;
+    if (kind != Row::Pattern && kind != Row::Content)
         return;
+    QList<FolderFormats::Entry> &entries = kind == Row::Pattern ? m_formats.patterns : m_formats.contents;
     const int index = item->data(0, kIndexRole).toInt();
     const int row = m_list->indexOfTopLevelItem(item);
-    if (index + step < 0 || index + step >= m_formats.patterns.size())
+    if (index + step < 0 || index + step >= entries.size())
         return;
-    m_formats.patterns.swapItemsAt(index, index + step);
+    entries.swapItemsAt(index, index + step);
     fill();
     m_list->setCurrentItem(m_list->topLevelItem(row + step));
 }
 
-void FolderFormatsDialog::editPattern() {
+void FolderFormatsDialog::editSelected() {
     QTreeWidgetItem *item = m_list->selectedItems().value(0);
-    if (!item || Row(item->data(0, kKindRole).toInt()) != Row::Pattern)
-        return;
-    const int index = item->data(0, kIndexRole).toInt();
+    const Row kind = item ? Row(item->data(0, kKindRole).toInt()) : Row::Folder;
+    const int index = item ? item->data(0, kIndexRole).toInt() : 0;
     const int row = m_list->indexOfTopLevelItem(item);
-    FormatPatternDialog dialog(m_formats.patterns.at(index).path, m_formats.patterns.at(index).regex, QString(), this);
-    if (dialog.exec() != QDialog::Accepted)
+    if (kind == Row::Pattern) {
+        FolderFormats::Entry &e = m_formats.patterns[index];
+        FormatPatternDialog dialog(e.path, e.regex, QString(), this);
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        e.path = dialog.pattern();
+        e.regex = dialog.isRegex();
+    } else if (kind == Row::Content) {
+        FolderFormats::Entry &e = m_formats.contents[index];
+        FormatContentDialog dialog(e.path, e.percent, e.atLeast, nullptr, this);
+        if (dialog.exec() != QDialog::Accepted)
+            return;
+        e.percent = dialog.percent();
+        e.atLeast = dialog.atLeast();
+    } else {
         return;
-    m_formats.patterns[index].path = dialog.pattern();
-    m_formats.patterns[index].regex = dialog.isRegex();
+    }
     fill();
     m_list->setCurrentItem(m_list->topLevelItem(row));
 }
@@ -493,6 +631,12 @@ void FolderFormatsDialog::fill() {
         add(e.path, e.regex ? tr("Folders matching it (regular expression)") : tr("Folders matching it"), e.format,
             Row::Pattern, i);
     }
+    for (int i = 0; i < m_formats.contents.size(); ++i) {
+        const FolderFormats::Entry &e = m_formats.contents.at(i);
+        const QString use = e.atLeast > 1 ? tr("Folders with %1% of these, from %2 files") : tr("Folders with %1% of these");
+        add(FileTypes::title(e.path), e.atLeast > 1 ? use.arg(e.percent).arg(e.atLeast) : use.arg(e.percent), e.format,
+            Row::Content, i);
+    }
     for (int i = 0; i < m_formats.favourites.size(); ++i) {
         const FolderFormats::Favourite &f = m_formats.favourites.at(i);
         QTreeWidgetItem *item = add(f.name, tr("Favourite"), f.format, Row::Favourite, i);
@@ -510,11 +654,12 @@ void FolderFormatsDialog::updateButtons() {
     const QTreeWidgetItem *item = m_list->selectedItems().value(0);
     const Row kind = item ? Row(item->data(0, kKindRole).toInt()) : Row::Folder;
     const int index = item ? item->data(0, kIndexRole).toInt() : 0;
-    const bool pattern = kind == Row::Pattern;
+    const bool ordered = kind == Row::Pattern || kind == Row::Content;
+    const qsizetype count = kind == Row::Pattern ? m_formats.patterns.size() : m_formats.contents.size();
     m_rename->setEnabled(kind == Row::Favourite);
-    m_edit->setEnabled(pattern);
-    m_up->setEnabled(pattern && index > 0);
-    m_down->setEnabled(pattern && index + 1 < m_formats.patterns.size());
+    m_edit->setEnabled(ordered);
+    m_up->setEnabled(ordered && index > 0);
+    m_down->setEnabled(ordered && index + 1 < count);
     m_delete->setEnabled(item);
     m_clear->setEnabled(!m_formats.remembered.isEmpty());
 }

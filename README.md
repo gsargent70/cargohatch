@@ -69,8 +69,9 @@ on a real desktop, and settings carry forward from one version to the next.
 - Groups under headings by any column (Today, Yesterday… for dates; Tiny to
   Gigantic for sizes), each one folded away with a click.
 - Folder formats: save how a folder looks (view mode, columns, sort, groups,
-  filters, thumbnail and text size) for it alone, everything inside it or every
-  folder that matches a pattern, have changes remembered folder by folder, keep
+  filters, thumbnail and text size) for it alone, everything inside it, every
+  folder that matches a pattern or every folder of mostly pictures (or music, or
+  videos…), copy a format as text, have changes remembered folder by folder, keep
   favourite formats by name, or lock a tab's format.
 - Each tab keeps its own view mode, columns and sort, and the list updates as
   files come and go.
