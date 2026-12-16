@@ -1209,11 +1209,11 @@ don't change how it looks.
 **Remember Changes for Each Folder** saves you the saving: whatever you
 change about a folder's format, it opens that way the next time, in any tab.
 It's off until you turn it on. Only that folder is affected. **Filters of
-This Format…** are remembered, but what you type in the filter bar isn't. Another tab that already shows the
-folder stays as it is. A remembered format goes before a saved one; **Go Back
-to This Folder's Format** drops it for the saved one, and **Forget This
-Folder's Format** just drops it. CargoHatch remembers the 500 folders you
-changed last. Turning this off goes back to the saved formats, and the
+This Format…** are remembered, but what you type in the filter bar isn't.
+Another tab that already shows the folder stays as it is. A remembered format
+goes before a saved one; **Go Back to This Folder's Format** drops it for the
+saved one, and **Forget This Folder's Format** just drops it. CargoHatch
+remembers the 500 folders you changed last. Turning this off goes back to the saved formats, and the
 remembered ones wait until you turn it on again.
 
 If you save while the filter bar or **View → Show Only** is in use, the
@@ -1234,8 +1234,8 @@ out, and its **Show All** button shows them for now.
 **Favourite Formats → Add This Format…** gives a format a name, to put on any
 tab from the same menu. **Saved Formats…** lists every format you've saved
 and every one remembered. There you can rename the favourites, change the
-patterns and the kinds of file and put them in order, and delete any of them, or all the
-remembered ones with **Clear Remembered**.
+patterns and the kinds of file and put them in order, and delete any of them,
+or all the remembered ones with **Clear Remembered**.
 
 **Copy Format** puts the tab's format on the clipboard as a line of text, with
 the filter if one is in use, to keep or to send to someone. **Paste Format**

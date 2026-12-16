@@ -278,5 +278,9 @@
   "Copied %n rows.": {
     "one": "Copied %n row.",
     "other": "Copied %n rows."
+  },
+  "This format's filters leave out %n items.": {
+    "one": "This format's filters leave out %n item.",
+    "other": "This format's filters leave out %n items."
   }
 }

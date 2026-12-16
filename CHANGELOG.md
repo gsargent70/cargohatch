@@ -1,5 +1,33 @@
 # Changelog
 
+## 1.6.0 (unreleased)
+
+Folders that remember how you like to see them. No new dependencies, and
+settings carry forward. Nothing changes until you save a format.
+
+- **Folder formats** (View → Folder Format) keep how a folder looks: the
+  view mode, columns, sort, groups, Flat View, thumbnail size and text size.
+  Save one for:
+  - **a folder**, with or without its sub-folders;
+  - **matching folders**, by a pattern such as `*/Photos*` or a regular
+    expression;
+  - **folders of one kind of file**, such as any folder that's mostly
+    pictures. You choose how much of it has to be, and from how many files.
+- **Remember Changes for Each Folder** does the saving for you: each folder
+  opens the way you left it. Off until you turn it on.
+- **Filters of This Format…** leaves files and folders out of a folder's
+  list by name, or shows only the ones you name. Links, read-only files,
+  files that can be run and empty files can be hidden too, or be the only
+  files shown. A strip over the list says how many items are left out, and
+  Show All brings them back for now.
+- **Favourite Formats** have a name and go on any tab from the menu. **Saved
+  Formats…** lists everything saved or remembered, to change, put in order
+  or delete.
+- **Copy Format** and **Paste Format** share a format as a line of text.
+- **Keep This Format in This Tab** and **Keep Formats on This Side** stop
+  folders from changing how a tab looks.
+- **Text Size in This Tab** gives one tab a text size of its own.
+
 ## 1.5.0 (2026-12-13)
 
 Three waves at once, so the version skips 1.3 and 1.4: filters you build
