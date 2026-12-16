@@ -268,6 +268,20 @@ void FileSortProxy::setTypeFilter(const QStringList &types) {
     endFilterChange();
 }
 
+void FileSortProxy::setFormatFilter(const FormatFilter &filter) {
+    if (filter == m_formatFilter)
+        return;
+    beginFilterChange();
+    m_countsDirty = true;
+    m_formatFilter = filter;
+    m_formatMatcher = FormatFilter::Matcher(filter);
+    endFilterChange();
+}
+
+bool FileSortProxy::isLeftOut(int row) const {
+    return !m_everything && m_formatMatcher.hides(m_model->entry(row), m_model->isInArchive());
+}
+
 namespace {
 
 // VIEW-14: the folders an item from a sub-folder is inside, in Flat View.
@@ -324,7 +338,7 @@ bool FileSortProxy::isFilteredOut(int row) const {
     }
     if (m_everything)
         return false;
-    if (m_hiddenNames.contains(e.name))
+    if (m_hiddenNames.contains(e.name) || isLeftOut(row))
         return true;
     if (m_types.isEmpty() || e.isDir)
         return false;

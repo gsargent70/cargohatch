@@ -345,6 +345,13 @@ void MainWindow::saveContentFormat() {
     });
 }
 
+void MainWindow::editFormatFilter() {
+    FolderTab *tab = activeTab();
+    FormatFilterDialog dialog(tab->formatFilter(), this);
+    if (dialog.exec() == QDialog::Accepted)
+        tab->setFormatFilter(dialog.filter());
+}
+
 void MainWindow::copyFormat() {
     const QString format = activeTab()->formatToSave().toString();
     FileClipboard::instance()->setText(format);
@@ -455,6 +462,7 @@ void MainWindow::fillFormatMenu() {
 
     // FMT-01.
     m_formatMenu->addSeparator();
+    add(m_formatMenu, tr("Filters of This Format…"), this, [this] { editFormatFilter(); });
     QMenu *text = m_formatMenu->addMenu(tr("Text Size in This Tab"));
     auto *sizes = new QActionGroup(text);
     QList<int> percents = TextSize::steps();

@@ -222,6 +222,10 @@ public:
     void hideNames(const QStringList &names);
     QStringList typeFilter() const;
     void setTypeFilter(const QStringList &types);
+    // FILT-02: the filters of the tab's format, for this folder; kept with
+    // the format when that's saved. Show All sets them aside for now.
+    const FormatFilter &formatFilter() const { return m_formatFilter; }
+    void setFormatFilter(const FormatFilter &filter);
     // Shows what was hidden by hand or by type again.
     void unhide();
     // What the strip says; empty when there's none.
@@ -568,6 +572,12 @@ private:
     ViewFormat m_arrivedFormat;
     // The filters showing came from a saved format, and go with it.
     bool m_formatFilters = false;
+    FormatFilter m_formatFilter;
+    void useFormatFilter(const FormatFilter &filter);
+    // The look with the filters of the format, as remembered (FMT-05).
+    ViewFormat formatToKeep() const;
+    // How many items those leave out.
+    int m_leftOut = 0;
     bool m_applyingFilters = false;
     bool m_formatLocked = false;
     bool m_sideFormatLocked = false;

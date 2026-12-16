@@ -6,6 +6,7 @@
 
 #include <optional>
 
+#include "formatfilter.h"
 #include "quickfilter.h"
 
 // The columns a file list can show (VIEW-02). The order here is the model's
@@ -96,6 +97,9 @@ struct ViewFormat {
     // (FolderTab::formatToSave); a tab's own format never does.
     QuickFilter filter;
     QStringList types;
+    // FILT-02: the same goes for these, the format's own.
+    FormatFilter names;
+    bool isFiltered() const { return filter.isActive() || !types.isEmpty() || names.isActive(); }
     // Without the filters.
     ViewFormat look() const;
     // The column the list is grouped by now, if any: Location in Flat View's

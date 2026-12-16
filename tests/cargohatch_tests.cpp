@@ -5687,6 +5687,172 @@ private slots:
         QCOMPARE(other->formatToSave().toString(), copied);
     }
 
+    void formatFiltersMatch()
+    {
+        auto entry = [](const QString &name, bool dir = false) {
+            FileEntry e;
+            e.name = name;
+            e.isDir = dir;
+            e.size = 5;
+            e.permissions = QFile::ReadUser | QFile::WriteUser | QFile::ReadOwner | QFile::WriteOwner;
+            return e;
+        };
+        auto hides = [](const FormatFilter &f, const FileEntry &e) { return FormatFilter::Matcher(f).hides(e, false); };
+        FormatFilter f;
+        QVERIFY(!f.isActive() && !hides(f, entry("a")));
+        f.showFiles = {"*.jpg;*.png", false};
+        f.hideFiles = {"draft.*", false};
+        QVERIFY(!hides(f, entry("A.JPG")));
+        QVERIFY(hides(f, entry("a.txt")));
+        QVERIFY(hides(f, entry("draft.png"))); // hidden, even so
+        QVERIFY(!hides(f, entry("a.txt", true))); // folders are apart
+        f = {};
+        f.showFolders = {"\\d{4}", true};
+        f.hideFolders = {"tmp", false};
+        QVERIFY(!hides(f, entry("2024", true)) && hides(f, entry("x2024", true)) && !hides(f, entry("a.txt")));
+        // What's in a folder goes or stays with it.
+        QVERIFY(!hides(f, entry("2024/june", true)) && !hides(f, entry("2024/june/a.txt")));
+        QVERIFY(hides(f, entry("old/a.txt")));
+        QVERIFY(hides(f, entry("2024/tmp/a.txt")) && hides(f, entry("2024/tmp", true)));
+        // Broken ones do nothing.
+        f = {};
+        f.showFiles = {"(", true};
+        f.hideFiles = {"(", true};
+        QVERIFY(!hides(f, entry("a.txt")));
+        FileEntry up = entry("..", true);
+        up.isParent = true;
+        f.showFolders = {"x", false};
+        QVERIFY(!hides(f, up));
+
+        using Attribute = FormatFilter::Attribute;
+        using Want = FormatFilter::Want;
+        QList<FileEntry> special{entry("link"), entry("read"), entry("run"), entry("none")};
+        special[0].isLink = true;
+        special[1].permissions = QFile::ReadUser | QFile::ReadOwner;
+        special[2].permissions |= QFile::ExeOwner;
+        special[3].size = 0;
+        for (int i = 0; i < int(Attribute::Count); ++i)
+            for (int j = 0; j < special.size(); ++j) {
+                FormatFilter one;
+                one.attributes[i] = Want::Hidden;
+                QCOMPARE(hides(one, special.at(j)), i == j);
+                one.attributes[i] = Want::Only;
+                QCOMPARE(hides(one, special.at(j)), i != j);
+                QVERIFY(!hides(one, entry("dir", true)));
+            }
+
+        // With the rest of the format, as text.
+        ViewFormat format;
+        format.names.showFiles = {"a=1;b,c \"%\"", false};
+        format.names.hideFiles = {"^x|y;$", true};
+        format.names.hideFolders = {"tmp", false};
+        format.names.attributes = {Want::Only, Want::Shown, Want::Hidden, Want::Hidden};
+        const ViewFormat again = ViewFormat::fromString(format.toString());
+        QVERIFY(again.names == format.names);
+        QCOMPARE(ViewFormat::findIn("see " + format.toString() + " ok")->toString(), format.toString());
+        QVERIFY(!format.look().names.isActive());
+        QVERIFY(FolderFormats::describe(format.toString()).endsWith("filtered"));
+        QCOMPARE(ViewFormat().toString(), format.look().toString()); // nothing added when not in use
+    }
+
+    void formatFiltersGoWithTheFolder()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        for (const char *name : {"/code/build/deep", "/code/src", "/other/build"})
+            QDir().mkpath(base + name);
+        for (const char *name : {"/code/a.cpp", "/code/a.o", "/code/b.o", "/code/build/x.cpp", "/code/src/c.cpp", "/other/z.o"})
+            write(base + name, "x");
+        MainWindow w(base + "/code");
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 5);
+        auto setFilters = [&](const QString &files, const QString &folders) {
+            QTimer::singleShot(0, &w, [files, folders] {
+                auto *d = qobject_cast<FormatFilterDialog *>(QApplication::activeModalWidget());
+                QVERIFY(d);
+                auto *ok = d->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+                auto *box = d->findChild<QLineEdit *>("hideFiles");
+                d->findChild<QLineEdit *>("hideFolders")->setText(folders);
+                box->setText("(");
+                QVERIFY(ok->isEnabled()); // a wildcard can have one
+                for (QCheckBox *regex : d->findChildren<QCheckBox *>())
+                    regex->setChecked(true);
+                QVERIFY(!ok->isEnabled());
+                for (QCheckBox *regex : d->findChildren<QCheckBox *>())
+                    regex->setChecked(false);
+                box->setText(files);
+                d->accept();
+            });
+            chooseFormat(w, "Filters of This Format…");
+        };
+        setFilters("*.o", "build");
+        QCOMPARE(tab->itemCount(), 2);
+        QCOMPARE(tab->bannerText(), QString("This format's filters leave out 3 items."));
+        QVERIFY(tab->proxy()->isLeftOut(tab->model()->rowOf("a.o")));
+        // Not saved: gone on leaving.
+        tab->openPath(base + "/other");
+        QTRY_COMPARE(tab->itemCount(), 2);
+        QVERIFY(tab->bannerText().isEmpty());
+        tab->openPath(base + "/code");
+        QTRY_COMPARE(tab->itemCount(), 5);
+
+        setFilters("*.o", "build");
+        chooseFormat(w, "Save for This Folder");
+        QCOMPARE(tab->itemCount(), 2);
+        tab->openPath(base + "/other");
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->openPath(base + "/code");
+        QTRY_COMPARE(tab->itemCount(), 2);
+        // Flat View leaves out what's in the folder too.
+        tab->setFlat(ViewFormat::Flat::FilesOnly);
+        QTRY_COMPARE(tab->itemCount(), 2);
+        QVERIFY(tab->proxy()->isLeftOut(tab->model()->rowOf("build/x.cpp")));
+        QVERIFY(!tab->proxy()->isLeftOut(tab->model()->rowOf("src/c.cpp")));
+        tab->setFlat(ViewFormat::Flat::Off);
+        QTRY_COMPARE(tab->itemCount(), 2);
+        // Show All is for now, and so is Show Everything.
+        tab->unhide();
+        QCOMPARE(tab->itemCount(), 5);
+        QVERIFY(tab->bannerText().isEmpty());
+        QVERIFY(tab->formatFilter().isActive());
+        chooseFormat(w, "Go Back to This Folder's Format");
+        QCOMPARE(tab->itemCount(), 2);
+        tab->setShowEverything(true);
+        QCOMPARE(tab->itemCount(), 5);
+        tab->setShowEverything(false);
+        QCOMPARE(tab->itemCount(), 2);
+        // The default never has them.
+        chooseFormat(w, "Make This Format the Default");
+        QVERIFY(!ViewFormat::fromString(w.tabOptions().defaultFormat).isFiltered());
+        chooseFormat(w, "Forget This Folder's Format");
+        QCOMPARE(tab->itemCount(), 5);
+
+        // Remembered, unlike a filter that's typed; Show All isn't.
+        chooseFormat(w, "Remember Changes for Each Folder");
+        setFilters("*.o", "");
+        tab->openPath(base + "/other");
+        tab->openPath(base + "/code");
+        QTRY_COMPARE(tab->itemCount(), 3);
+        tab->unhide();
+        QCOMPARE(tab->itemCount(), 5);
+        tab->setThumbnailSize(256);
+        tab->openPath(base + "/other");
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->openPath(base + "/code");
+        QTRY_COMPARE(tab->itemCount(), 3);
+        QCOMPARE(tab->thumbnailSize(), 256);
+        // Just coming and going remembers nothing more.
+        const FolderFormats before = w.tabOptions().folderFormats;
+        tab->rememberFormat();
+        QVERIFY(w.tabOptions().folderFormats == before);
+        setFilters("", "");
+        QCOMPARE(tab->itemCount(), 5);
+        tab->openPath(base + "/other");
+        tab->openPath(base + "/code");
+        QTRY_COMPARE(tab->itemCount(), 5);
+    }
+
     // --- Thumbnails and the look of the list (v1.4) ---------------------
 
     void listLooksAreKept()

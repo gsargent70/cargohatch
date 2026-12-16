@@ -50,6 +50,11 @@ public:
     // none. Empty shows all.
     const QStringList &typeFilter() const { return m_types; }
     void setTypeFilter(const QStringList &types);
+    // FILT-02: what the tab's format leaves out.
+    const FormatFilter &formatFilter() const { return m_formatFilter; }
+    void setFormatFilter(const FormatFilter &filter);
+    // Whether that's why the item in the model's `row` isn't showing.
+    bool isLeftOut(int row) const;
 
     // Why the item in the model's `row` isn't showing. Never shown is also
     // hidden (FILT-04).
@@ -102,6 +107,8 @@ private:
     bool m_everything = false;
     QSet<QString> m_hiddenNames;
     QStringList m_types;
+    FormatFilter m_formatFilter;
+    FormatFilter::Matcher m_formatMatcher;
     // The least and the most in each column, until the list changes.
     mutable QHash<int, QPair<double, double>> m_spans;
 

@@ -66,6 +66,7 @@ HEADERS += \
     src/filesortproxy.h \
     src/tiledelegate.h \
     src/viewformat.h \
+    src/formatfilter.h \
     src/folderformats.h \
     src/foldertab.h \
     src/listmouse.h src/listlook.h src/thumbmakers.h src/filefacts.h src/waveform.h src/thumbdelegate.h src/lookdialogs.h \
@@ -141,6 +142,7 @@ SOURCES += \
     src/filesortproxy.cpp \
     src/tiledelegate.cpp \
     src/viewformat.cpp \
+    src/formatfilter.cpp \
     src/folderformats.cpp \
     src/foldertab.cpp \
     src/listmouse.cpp src/listlook.cpp src/thumbmakers.cpp src/filefacts.cpp src/waveform.cpp src/thumbdelegate.cpp src/lookdialogs.cpp \

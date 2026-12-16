@@ -125,12 +125,38 @@ ViewFormat FolderTab::formatToSave() const {
     if (!m_filterBar->isHidden())
         format.filter = m_proxy->quickFilter();
     format.types = m_proxy->typeFilter();
+    format.names = m_proxy->formatFilter();
     return format;
+}
+
+ViewFormat FolderTab::formatToKeep() const {
+    ViewFormat format = this->format();
+    format.names = m_formatFilter;
+    return format;
+}
+
+void FolderTab::useFormatFilter(const FormatFilter &filter) {
+    m_formatFilter = filter;
+    m_proxy->setFormatFilter(filter);
+    countItems();
+}
+
+void FolderTab::setFormatFilter(const FormatFilter &filter) {
+    if (filter == m_proxy->formatFilter() && filter == m_formatFilter)
+        return;
+    if (filter.isActive())
+        m_proxy->setShowEverything(false);
+    rememberSelection();
+    useFormatFilter(filter);
+    updateBanner();
+    emit formatChanged();
+    emit statusChanged();
 }
 
 void FolderTab::applyFormat(const ViewFormat &format) {
     setFormat(format);
     dropFormatFilters();
+    useFormatFilter({});
     showFormatFilters(format);
     updateBanner();
     emit statusChanged();
@@ -221,7 +247,7 @@ std::optional<ViewFormat> FolderTab::nextFolderFormat(bool arriving) {
 
 void FolderTab::noteFormat() {
     m_rememberTimer->stop();
-    m_knownFormat = format().toString();
+    m_knownFormat = formatToKeep().toString();
 }
 
 void FolderTab::rememberFormat() {
@@ -229,7 +255,7 @@ void FolderTab::rememberFormat() {
     // A locked tab's format is the tab's, not the folder's.
     if (!m_folderFormats.remember || isFormatLocked() || m_path.isEmpty())
         return;
-    ViewFormat now = format();
+    ViewFormat now = formatToKeep();
     const QString text = now.toString();
     if (text == m_knownFormat)
         return;
@@ -248,7 +274,7 @@ void FolderTab::rememberFormat() {
     if (!m_ownFormat) {
         // The tab's own is the one it came with, as when saving by hand.
         m_ownFormat = m_arrivedFormat;
-        if (m_ownFormat->toString() == text)
+        if (m_ownFormat->toString() == now.look().toString())
             m_ownFormat = m_fallbackFormat;
     }
     m_folderFormats.rememberFor(m_path, back ? QString() : now.toString());
@@ -265,8 +291,10 @@ void FolderTab::updateFolderFormat(bool arriving) {
     const std::optional<ViewFormat> restored = std::exchange(m_restoredFormat, std::nullopt);
     if (!next) {
         // The look stayed from the folder before, but not its filters.
-        if (byContent)
+        if (byContent) {
             showFormatFilters(ViewFormat::fromString(entry->format));
+            noteFormat();
+        }
         return;
     }
     const auto noted = qScopeGuard([this] { noteFormat(); });
@@ -281,6 +309,7 @@ void FolderTab::updateFolderFormat(bool arriving) {
     // Saved from this very tab: it looks right already, and only its
     // filters now go with the folder.
     m_formatFilters = saved.filter.isActive() || !saved.types.isEmpty();
+    m_formatFilter = saved.names;
     emit formatChanged();
 }
 
@@ -318,6 +347,7 @@ void FolderTab::returnToFolderFormat() {
 void FolderTab::restoreFormat(const ViewFormat &format, const std::optional<ViewFormat> &own, bool locked) {
     const auto noted = qScopeGuard([this] { noteFormat(); });
     dropFormatFilters();
+    useFormatFilter({});
     m_formatLocked = locked;
     m_formatKey.clear();
     m_ownFormat.reset();
@@ -382,6 +412,8 @@ void FolderTab::showFormatFilters(const ViewFormat &format) {
         setTypeFilter(format.types);
         m_formatFilters = true;
     }
+    if (format.names.isActive())
+        useFormatFilter(format.names);
     m_applyingFilters = false;
 }
 
@@ -469,7 +501,7 @@ void FolderTab::applyTextSize() {
     if (font == m_details->font())
         return;
     // FMT-05: new widths for a new size everywhere aren't a change made here.
-    const bool unchanged = format().toString() == m_knownFormat;
+    const bool unchanged = formatToKeep().toString() == m_knownFormat;
     const auto noted = qScopeGuard([this, unchanged] {
         if (unchanged)
             noteFormat();
@@ -1310,6 +1342,8 @@ void FolderTab::setTypeFilter(const QStringList &types) {
 
 void FolderTab::unhide() {
     m_proxy->setHiddenNames({});
+    // For now; the format still has them.
+    m_proxy->setFormatFilter({});
     setTypeFilter({});
 }
 
@@ -1337,6 +1371,8 @@ void FolderTab::updateBanner() {
             hidden += m_model->rowOf(name) >= 0;
         if (hidden)
             says << tr("You've hidden %n items here.", "", hidden);
+        if (m_leftOut)
+            says << tr("This format's filters leave out %n items.", "", m_leftOut);
         button = tr("Show All");
         m_bannerAction = BannerAction::ShowAll;
     }

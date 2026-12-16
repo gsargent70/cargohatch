@@ -537,6 +537,8 @@ private:
     void saveContentFormat();
     // FMT-07.
     void copyFormat();
+    // FILT-02.
+    void editFormatFilter();
     void pasteFormat();
     void editFolderFormats();
     // VIEW-16, FMT-01: a step up (1) or down (-1), or back to normal (0),

@@ -347,7 +347,7 @@ QString FolderFormats::describe(const QString &text) {
     const QString sort = format.ownOrder ? QCoreApplication::translate("FolderFormats", "My Own Order")
                                          : Columns::title(format.sortColumn);
     const QString mode = ViewFormat::modeTitle(format.mode);
-    if (format.filter.isActive() || !format.types.isEmpty())
+    if (format.isFiltered())
         return QCoreApplication::translate("FolderFormats", "%1, by %2, filtered").arg(mode, sort);
     return QCoreApplication::translate("FolderFormats", "%1, by %2").arg(mode, sort);
 }

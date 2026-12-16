@@ -144,6 +144,7 @@ ViewFormat ViewFormat::look() const {
     ViewFormat format = *this;
     format.filter = {};
     format.types.clear();
+    format.names = {};
     return format;
 }
 
@@ -168,6 +169,7 @@ QString ViewFormat::toString() const {
             list << encoded(type);
         filterText += ";types=" + list.join(',');
     }
+    filterText += names.toString();
     return
         QString("mode=%1;columns=%2;sort=%3;reverse=%4;folders=%5")
         .arg(modeId(mode), cols.join(','), Columns::id(sortColumn))
@@ -199,6 +201,8 @@ ViewFormat ViewFormat::fromString(const QString &text) {
     for (const QString &part : text.split(';', Qt::SkipEmptyParts)) {
         const QString key = part.section('=', 0, 0).trimmed();
         const QString value = part.section('=', 1).trimmed();
+        if (format.names.read(key, value))
+            continue;
         if (key == "mode") {
             for (int i = 0; i < int(Mode::Count); ++i)
                 if (value == kModes[i])

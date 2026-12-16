@@ -603,6 +603,8 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     if (m_filterBehaviour.clearOnNavigate && !m_filterBar->isHidden())
         closeFilterBar();
     dropFormatFilters();
+    m_leftOut = 0;
+    useFormatFilter({});
     m_content = {};
     m_contentDue = true;
     m_restoredFormat.reset();
@@ -625,9 +627,9 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     else if (m_format.ownOrder)
         applySort();
     m_arrivedFormat = m_ownFormat ? *m_ownFormat : format();
-    noteFormat();
     if (const FolderFormats::Entry *entry = folderFormat(); entry && showsFolderFormat())
         showFormatFilters(ViewFormat::fromString(entry->format));
+    noteFormat();
     m_breadcrumb->setPath(path, m_ghost);
     updateButtons();
     emit pathChanged(path);
@@ -884,6 +886,7 @@ void FolderTab::countItems() {
     // Nor are groups' headings (VIEW-15), and folded groups still count.
     const int items = m_proxy->shownItems();
     int hidden = 0, filteredOut = 0;
+    m_leftOut = 0;
     if (m_proxy->rowCount() < m_model->rowCount()) {
         for (int row = 0; row < m_model->itemCount(); ++row) {
             // FILT-04: what's never shown isn't mentioned either.
@@ -891,8 +894,10 @@ void FolderTab::countItems() {
                 continue;
             if (m_proxy->isHidden(row))
                 ++hidden;
-            else if (m_proxy->isFilteredOut(row))
+            else if (m_proxy->isFilteredOut(row)) {
                 ++filteredOut;
+                m_leftOut += m_proxy->isLeftOut(row);
+            }
         }
     }
     updateBanner();
@@ -917,6 +922,8 @@ QString FolderTab::whyNotShowing(int row) const {
         return name.startsWith('.') || m_model->entry(row).isListedHidden
                    ? tr("%1 is hidden here. Ctrl+H shows hidden files.").arg(name)
                    : tr("%1 is hidden by the global filters.").arg(name);
+    if (m_proxy->isLeftOut(row))
+        return tr("%1 is left out by the filters of this folder's format.").arg(name);
     return tr("%1 doesn't match the filter, so it isn't showing.").arg(name);
 }
 

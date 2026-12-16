@@ -1208,8 +1208,8 @@ don't change how it looks.
 
 **Remember Changes for Each Folder** saves you the saving: whatever you
 change about a folder's format, it opens that way the next time, in any tab.
-It's off until you turn it on. Only that folder is affected, and what you
-type in the filter bar isn't remembered. Another tab that already shows the
+It's off until you turn it on. Only that folder is affected. **Filters of
+This Format…** are remembered, but what you type in the filter bar isn't. Another tab that already shows the
 folder stays as it is. A remembered format goes before a saved one; **Go Back
 to This Folder's Format** drops it for the saved one, and **Forget This
 Folder's Format** just drops it. CargoHatch remembers the 500 folders you
@@ -1218,8 +1218,18 @@ remembered ones wait until you turn it on again.
 
 If you save while the filter bar or **View → Show Only** is in use, the
 filter is saved as well, and comes back each time you go there; press Esc in
-the filter bar to see everything. The default never has a filter. Renaming a
+the filter bar to see everything. The default never has filters. Renaming a
 folder in CargoHatch keeps its format.
+
+**Filters of This Format…** chooses what the list leaves out, for good rather
+than for a moment: files and folders to hide by name, such as `*.o` or
+`build`, or the only ones to show. Wildcards go between `;`, or tick
+**Regular expression** for one that has to match the whole name. Links to
+files, read-only files, files that can be run and empty files can each be
+hidden, or be the only files shown. What's in a hidden folder is left out of
+Flat View too. Save the format for the folder to keep its filters; otherwise
+they last until you leave. A strip over the list says how many items are left
+out, and its **Show All** button shows them for now.
 
 **Favourite Formats → Add This Format…** gives a format a name, to put on any
 tab from the same menu. **Saved Formats…** lists every format you've saved
