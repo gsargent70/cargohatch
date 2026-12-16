@@ -226,6 +226,10 @@ public:
     // the format when that's saved. Show All sets them aside for now.
     const FormatFilter &formatFilter() const { return m_formatFilter; }
     void setFormatFilter(const FormatFilter &filter);
+    // FMT-08: likewise the colour the format gives the tab, or empty. One
+    // picked for the tab itself (colorName()) shows instead.
+    QString formatColor() const { return m_formatColor; }
+    void setFormatColor(const QString &name);
     // Shows what was hidden by hand or by type again.
     void unhide();
     // What the strip says; empty when there's none.
@@ -574,6 +578,8 @@ private:
     bool m_formatFilters = false;
     FormatFilter m_formatFilter;
     void useFormatFilter(const FormatFilter &filter);
+    QString m_formatColor;
+    void useFormatColor(const QString &name);
     // The look with the filters of the format, as remembered (FMT-05).
     ViewFormat formatToKeep() const;
     // How many items those leave out.

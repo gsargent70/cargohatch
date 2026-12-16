@@ -477,6 +477,26 @@ void MainWindow::fillFormatMenu() {
             text->addSeparator();
     }
 
+    // FMT-08.
+    QMenu *colors = m_formatMenu->addMenu(tr("Tab Colour of This Format"));
+    auto *hues = new QActionGroup(colors);
+    QStringList names = Theme::hueNames();
+    names.prepend(QString());
+    for (const QString &name : std::as_const(names)) {
+        QAction *a = add(colors, name.isEmpty() ? tr("No Colour") : Theme::hueLabel(name), tab, [this, tab, name] {
+            tab->setFormatColor(name);
+            if (!name.isEmpty() && !tab->colorName().isEmpty())
+                showBriefly(tr("This tab has a colour of its own, which shows instead. Tabs → Colour → No Colour takes it away."));
+        });
+        if (!name.isEmpty())
+            a->setIcon(m_displays[m_active]->swatch(name));
+        a->setCheckable(true);
+        a->setChecked(tab->formatColor() == name);
+        hues->addAction(a);
+        if (name.isEmpty())
+            colors->addSeparator();
+    }
+
     // FMT-05.
     m_formatMenu->addSeparator();
     QAction *remember = add(m_formatMenu, tr("Remember Changes for Each Folder"), this, [this](bool on) {

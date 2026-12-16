@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QIcon>
 #include <QWidget>
 
 #include "listerstate.h"
@@ -91,6 +92,7 @@ public:
     // The submenus of a tab's lock and colour, filled afresh for `target`
     // each time they open.
     void fillLockMenu(QMenu *menu, FolderTab *target);
+    QIcon swatch(const QString &name) const;
     void fillColorMenu(QMenu *menu, FolderTab *target);
     // The menu showTabList() pops up, filled with the current tabs.
     QMenu *tabListMenu();

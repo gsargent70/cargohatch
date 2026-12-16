@@ -6052,6 +6052,111 @@ private slots:
         QCOMPARE(WindowStyles::load(settings).names().value(2), QString("Job & Co"));
     }
 
+    void formatsColourTheirTabs()
+    {
+        // As text: known colours only, and no part of the look.
+        ViewFormat f;
+        QVERIFY(!f.toString().contains("tabColor"));
+        f.tabColor = "green";
+        QCOMPARE(ViewFormat::fromString(f.toString()).tabColor, QString("green"));
+        QVERIFY(f.look().tabColor.isEmpty() && !f.isFiltered());
+        QVERIFY(ViewFormat::fromString("mode=details;tabColor=plaid").tabColor.isEmpty());
+        QCOMPARE(FolderFormats::describe(f.toString()), QString("Details, by Name, tab colour: Green"));
+
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        for (const char *name : {"/a/in", "/b", "/pics1", "/pics2"})
+            QDir().mkpath(base + name);
+        for (const char *name : {"/pics1/1.png", "/pics1/2.png", "/pics2/3.png", "/b/z.txt"})
+            write(base + name, "x");
+        MainWindow w(base + "/a");
+        w.show();
+        FolderTab *tab = w.activeTab();
+        FileDisplay *display = w.display(0);
+        QTRY_COMPARE(tab->itemCount(), 1);
+        auto color = [&] { return display->tabBar()->tabColor(0); };
+        // What a tab coloured by hand looks like, to compare with.
+        QHash<QString, QColor> hues;
+        for (const QString &name : Theme::hueNames()) {
+            tab->setColorName(name);
+            hues[name] = color();
+            QVERIFY(hues[name].isValid());
+        }
+        tab->setColorName({});
+        QVERIFY(!color().isValid());
+
+        // Not saved: gone on leaving.
+        chooseFormat(w, "Green");
+        QCOMPARE(color(), hues["green"]);
+        tab->openPath(base + "/b");
+        QVERIFY(!color().isValid());
+
+        // Saved with the sub-folders, it's there and in them, and no further.
+        tab->openPath(base + "/a");
+        chooseFormat(w, "Green");
+        chooseFormat(w, "Save for This Folder and Its Sub-folders");
+        QCOMPARE(color(), hues["green"]);
+        tab->openPath(base + "/a/in");
+        QCOMPARE(color(), hues["green"]);
+        tab->openPath(base + "/b");
+        QVERIFY(!color().isValid());
+        QVERIFY(!tab->format().toString().contains("tabColor"));
+
+        // It goes before a rule's, and the tab's own before both.
+        TabOptions options = w.tabOptions();
+        options.setColorRule(base, "red");
+        w.setTabOptions(options);
+        QCOMPARE(color(), hues["red"]);
+        tab->openPath(base + "/a");
+        QCOMPARE(color(), hues["green"]);
+        tab->setColorName("blue");
+        QCOMPARE(color(), hues["blue"]);
+        tab->setColorName({});
+        options = w.tabOptions();
+        options.setColorRule(base, {});
+        w.setTabOptions(options);
+
+        // Changed and put back; the default never has one.
+        chooseFormat(w, "No Colour");
+        QVERIFY(!color().isValid());
+        chooseFormat(w, "Go Back to This Folder's Format");
+        QCOMPARE(color(), hues["green"]);
+        chooseFormat(w, "Make This Format the Default");
+        QVERIFY(!w.tabOptions().defaultFormat.contains("tabColor"));
+
+        // A new tab there has it, and loses it with the format.
+        FolderTab *copy = display->duplicateTab(0);
+        QCOMPARE(copy->formatColor(), QString("green"));
+        QCOMPARE(display->tabBar()->tabColor(1), hues["green"]);
+        chooseFormat(w, "Forget the Format of “a” and Its Sub-folders");
+        QVERIFY(!color().isValid());
+        QVERIFY(!display->tabBar()->tabColor(1).isValid());
+        display->closeTab(1);
+
+        // By what's in the folder: it stays from one to the next.
+        options = w.tabOptions();
+        f.tabColor = "cyan";
+        options.folderFormats.setContent("picture", 75, 1, f.toString());
+        w.setTabOptions(options);
+        tab->openPath(base + "/pics1");
+        QTRY_COMPARE(color(), hues["cyan"]);
+        chooseFormat(w, "Magenta"); // not saved
+        tab->openPath(base + "/pics2");
+        QVERIFY(color().isValid());
+        QTRY_COMPARE(tab->itemCount(), 1);
+        QTRY_COMPARE(color(), hues["cyan"]);
+        tab->openPath(base + "/b");
+        QTRY_VERIFY(!color().isValid());
+
+        // Remembered.
+        chooseFormat(w, "Remember Changes for Each Folder");
+        chooseFormat(w, "Yellow");
+        tab->openPath(base + "/a");
+        QVERIFY(!color().isValid());
+        tab->openPath(base + "/b");
+        QCOMPARE(color(), hues["yellow"]);
+    }
+
     // --- Thumbnails and the look of the list (v1.4) ---------------------
 
     void listLooksAreKept()

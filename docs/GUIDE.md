@@ -263,8 +263,8 @@ colours every tab that opens there or in a folder inside it, and **Forget
 the Colour for This Folder** removes that rule.
 
 **Preferences → Tabs → Tab Colour Rules…** lists the rules, in order: the first one that matches a tab's
-folder gives it its colour, and a colour picked for one tab comes before
-them all. **Add** makes a new rule and **Add Current Folder** one for the
+folder gives it its colour, and a colour picked for one tab, or one from its
+[format](#folder-formats), comes before them all. **Add** makes a new rule and **Add Current Folder** one for the
 folder you're in; double-click a folder to change it, using `*` and `?` as
 wildcards and `~` for your home folder, and pick its colour beside it.
 **Move Up** and **Move Down** change the order, and **Remove** takes a rule
@@ -1250,6 +1250,12 @@ hidden, or be the only files shown. What's in a hidden folder is left out of
 Flat View too. Save the format for the folder to keep its filters; otherwise
 they last until you leave. A strip over the list says how many items are left
 out, and its **Show All** button shows them for now.
+
+**Tab Colour of This Format** colours the tab while the format is in use:
+save it for your photo folders, and any tab showing one stands out. Like the
+filters, it goes when you leave, unless you save it. A colour you pick for
+the tab itself with **Tabs → Colour** shows instead, and the format's shows
+before one from **Tab Colour Rules…**.
 
 **Favourite Formats → Add This Format…** gives a format a name, to put on any
 tab from the same menu. **Saved Formats…** lists every format you've saved

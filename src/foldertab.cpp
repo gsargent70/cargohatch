@@ -610,6 +610,10 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
     m_restoredFormat.reset();
     // FMT-02: the format saved for this folder, or the tab's own again.
     const std::optional<ViewFormat> next = nextFolderFormat(true);
+    // FMT-08: where the look stays until the next folder is read, so does
+    // the colour.
+    if (next || folderFormat() || m_formatKey.isEmpty())
+        useFormatColor({});
     if (next) {
         // Known before the folder is read, so it's only read once.
         m_format = format();

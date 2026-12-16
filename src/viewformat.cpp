@@ -6,6 +6,7 @@
 
 #include "grouping.h"
 #include "textsize.h"
+#include "theme.h"
 
 namespace Columns {
 namespace {
@@ -145,6 +146,7 @@ ViewFormat ViewFormat::look() const {
     format.filter = {};
     format.types.clear();
     format.names = {};
+    format.tabColor.clear();
     return format;
 }
 
@@ -182,7 +184,8 @@ QString ViewFormat::toString() const {
         (grouped ? QStringLiteral(";group=%1").arg(Columns::id(groupBy)) : QString()) +
         (groupsReversed ? QStringLiteral(";groupReverse=1") : QString()) +
         (foldersApart ? QStringLiteral(";foldersApart=1") : QString()) +
-        (textSize > 0 ? QStringLiteral(";text=%1").arg(textSize) : QString()) + filterText;
+        (textSize > 0 ? QStringLiteral(";text=%1").arg(textSize) : QString()) +
+        (!tabColor.isEmpty() ? QStringLiteral(";tabColor=%1").arg(tabColor) : QString()) + filterText;
 }
 
 std::optional<ViewFormat> ViewFormat::findIn(const QString &text) {
@@ -242,6 +245,9 @@ ViewFormat ViewFormat::fromString(const QString &text) {
             const int size = value.toInt(&ok);
             if (ok && size > 0)
                 format.textSize = qBound(TextSize::steps().first(), size, TextSize::steps().last());
+        } else if (key == "tabColor") {
+            if (Theme::hueNames().contains(value))
+                format.tabColor = value;
         } else if (key == "filter") {
             format.filter.text = QUrl::fromPercentEncoding(value.toLatin1());
         } else if (key == "filterMode") {

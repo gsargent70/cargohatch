@@ -99,8 +99,11 @@ struct ViewFormat {
     QStringList types;
     // FILT-02: the same goes for these, the format's own.
     FormatFilter names;
+    // FMT-08: and for the colour the format gives its tab, one of
+    // Theme::hueNames(), or empty.
+    QString tabColor;
     bool isFiltered() const { return filter.isActive() || !types.isEmpty() || names.isActive(); }
-    // Without the filters.
+    // Without the filters and the tab's colour.
     ViewFormat look() const;
     // The column the list is grouped by now, if any: Location in Flat View's
     // grouped mode.

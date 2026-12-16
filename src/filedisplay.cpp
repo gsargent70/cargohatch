@@ -638,7 +638,10 @@ void FileDisplay::updateTabLabel(FolderTab *tab) {
                                 : tab->linkedTab()       ? Icons::link(palette())
                                 : m_options.tabFolderIcons ? folderIcon(tab->currentPath())
                                                          : QIcon());
-    const QString colorName = !tab->colorName().isEmpty() ? tab->colorName() : m_options.colorFor(tab->currentPath());
+    // The tab's own, its format's (FMT-08), or that of a rule.
+    const QString colorName = !tab->colorName().isEmpty()     ? tab->colorName()
+                              : !tab->formatColor().isEmpty() ? tab->formatColor()
+                                                              : m_options.colorFor(tab->currentPath());
     const QColor color = colorName.isEmpty() ? QColor() : hue(colorName);
     if (color != m_tabBar->tabColor(index)) {
         m_tabBar->setTabColor(index, color);
@@ -876,9 +879,7 @@ void FileDisplay::fillColorMenu(QMenu *menu, FolderTab *target) {
     none->setChecked(target->colorName().isEmpty());
     connect(none, &QAction::triggered, this, [target] { target->setColorName({}); });
     for (const QString &name : Theme::hueNames()) {
-        QPixmap swatch(16, 16);
-        swatch.fill(hue(name));
-        QAction *a = menu->addAction(QIcon(swatch), Theme::hueLabel(name));
+        QAction *a = menu->addAction(swatch(name), Theme::hueLabel(name));
         a->setCheckable(true);
         a->setChecked(target->colorName() == name);
         connect(a, &QAction::triggered, this, [target, name] { target->setColorName(name); });
@@ -990,6 +991,12 @@ void FileDisplay::renameTab(FolderTab *tab) {
                                                QLineEdit::Normal, tab->label(), &ok);
     if (ok)
         tab->setLabel(name);
+}
+
+QIcon FileDisplay::swatch(const QString &name) const {
+    QPixmap pixmap(16, 16);
+    pixmap.fill(hue(name));
+    return QIcon(pixmap);
 }
 
 QColor FileDisplay::hue(const QString &name) const {

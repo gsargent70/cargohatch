@@ -126,12 +126,14 @@ ViewFormat FolderTab::formatToSave() const {
         format.filter = m_proxy->quickFilter();
     format.types = m_proxy->typeFilter();
     format.names = m_proxy->formatFilter();
+    format.tabColor = m_formatColor;
     return format;
 }
 
 ViewFormat FolderTab::formatToKeep() const {
     ViewFormat format = this->format();
     format.names = m_formatFilter;
+    format.tabColor = m_formatColor;
     return format;
 }
 
@@ -151,6 +153,20 @@ void FolderTab::setFormatFilter(const FormatFilter &filter) {
     updateBanner();
     emit formatChanged();
     emit statusChanged();
+}
+
+void FolderTab::useFormatColor(const QString &name) {
+    if (name == m_formatColor)
+        return;
+    m_formatColor = name;
+    emit decorationChanged();
+}
+
+void FolderTab::setFormatColor(const QString &name) {
+    if (name == m_formatColor)
+        return;
+    useFormatColor(name);
+    emit formatChanged();
 }
 
 void FolderTab::applyFormat(const ViewFormat &format) {
@@ -348,6 +364,7 @@ void FolderTab::restoreFormat(const ViewFormat &format, const std::optional<View
     const auto noted = qScopeGuard([this] { noteFormat(); });
     dropFormatFilters();
     useFormatFilter({});
+    useFormatColor({});
     m_formatLocked = locked;
     m_formatKey.clear();
     m_ownFormat.reset();
@@ -414,6 +431,7 @@ void FolderTab::showFormatFilters(const ViewFormat &format) {
     }
     if (format.names.isActive())
         useFormatFilter(format.names);
+    useFormatColor(format.tabColor);
     m_applyingFilters = false;
 }
 

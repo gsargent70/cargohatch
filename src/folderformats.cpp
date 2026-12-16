@@ -20,6 +20,7 @@
 
 #include "filefilter.h"
 #include "selectpattern.h"
+#include "theme.h"
 #include "viewformat.h"
 
 namespace {
@@ -347,9 +348,12 @@ QString FolderFormats::describe(const QString &text) {
     const QString sort = format.ownOrder ? QCoreApplication::translate("FolderFormats", "My Own Order")
                                          : Columns::title(format.sortColumn);
     const QString mode = ViewFormat::modeTitle(format.mode);
-    if (format.isFiltered())
-        return QCoreApplication::translate("FolderFormats", "%1, by %2, filtered").arg(mode, sort);
-    return QCoreApplication::translate("FolderFormats", "%1, by %2").arg(mode, sort);
+    const QString look = format.isFiltered()
+                             ? QCoreApplication::translate("FolderFormats", "%1, by %2, filtered").arg(mode, sort)
+                             : QCoreApplication::translate("FolderFormats", "%1, by %2").arg(mode, sort);
+    if (format.tabColor.isEmpty())
+        return look;
+    return QCoreApplication::translate("FolderFormats", "%1, tab colour: %2").arg(look, Theme::hueLabel(format.tabColor));
 }
 
 FormatPatternDialog::FormatPatternDialog(const QString &pattern, bool regex, const QString &folder, QWidget *parent)
@@ -491,7 +495,7 @@ FolderFormatsDialog::FolderFormatsDialog(const FolderFormats &formats, QWidget *
     m_list->setTextElideMode(Qt::ElideMiddle);
     m_list->setEditTriggers(QAbstractItemView::NoEditTriggers);
     const int em = fontMetrics().averageCharWidth();
-    m_list->setMinimumSize(em * 80, fontMetrics().lineSpacing() * 14);
+    m_list->setMinimumSize(em * 100, fontMetrics().lineSpacing() * 14);
     m_list->header()->resizeSection(0, em * 34);
     m_list->header()->resizeSection(1, em * 22);
     m_list->header()->setStretchLastSection(true);
