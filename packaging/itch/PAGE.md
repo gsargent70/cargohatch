@@ -50,7 +50,8 @@ and favourites. Press Ctrl+G and type a few letters to jump to any folder you
 use.
 
 **Seeing your files.** Seven view modes, columns you choose, a viewer pane
-for pictures, video, sound, PDFs and text, and a picture viewer.
+for pictures, video, sound, PDFs and text, and a picture viewer. Folders can
+each keep the look you give them.
 
 **Doing things with them.** Copying and moving with progress, pausing and
 undo; renaming many files at once; archives opened like folders; finding

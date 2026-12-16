@@ -41,7 +41,7 @@ int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     app.setApplicationName("cargohatch");
     app.setApplicationDisplayName("CargoHatch");
-    app.setApplicationVersion("1.5.0");
+    app.setApplicationVersion("1.6.0");
 #ifdef CARGOHATCH_TEST_CONTROL
     // Marked, so a test copy is never taken for the real one.
     app.setApplicationDisplayName("CargoHatch (test control)");

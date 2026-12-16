@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.6.0 (unreleased)
+## 1.6.0 (2026-12-20)
 
 Folders that remember how you like to see them. No new dependencies, and
 settings carry forward. Nothing changes until you save a format.
