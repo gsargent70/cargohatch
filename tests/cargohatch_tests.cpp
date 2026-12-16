@@ -332,6 +332,34 @@ static QStringList s_notified;
 
 // Chooses the item called `text` from View → Folder Format, or from one of
 // the menus in it, as it is now.
+static QMenu *styleMenu(MainWindow &w) {
+    for (QMenu *menu : w.findChildren<QMenu *>())
+        if (menu->title() == "Window Style") {
+            emit menu->aboutToShow();
+            return menu;
+        }
+    return nullptr;
+}
+
+static void chooseStyle(MainWindow &w, const QString &text) {
+    QMenu *menu = styleMenu(w);
+    QVERIFY(menu);
+    for (QAction *a : menu->actions())
+        if (a->text() == text && a->isEnabled()) {
+            a->trigger();
+            return;
+        }
+    QFAIL(qPrintable("No style command: " + text));
+}
+
+static QString tickedStyle(MainWindow &w) {
+    QStringList ticked;
+    for (QAction *a : styleMenu(w)->actions())
+        if (a->isChecked())
+            ticked << a->text();
+    return ticked.join('|');
+}
+
 static void chooseFormat(MainWindow &w, const QString &text) {
     QMenu *formats = nullptr;
     for (QMenu *menu : w.findChildren<QMenu *>())
@@ -5851,6 +5879,177 @@ private slots:
         tab->openPath(base + "/other");
         tab->openPath(base + "/code");
         QTRY_COMPARE(tab->itemCount(), 5);
+    }
+
+    void windowStylesAreText()
+    {
+        WindowStyle s;
+        s.name = "Mine; a=b";
+        s.dual = s.stacked = s.tree = s.viewer = s.viewerBelow = s.utility = s.setsLocks = true;
+        s.locked[1] = true;
+        s.split = 300;
+        s.treeWidth = 222;
+        s.viewerSize = 400;
+        s.utilitySize = 250;
+        s.utilityPage = "find";
+        const WindowStyle again = WindowStyle::fromString(s.toString(), s.name);
+        QVERIFY(again == s);
+        QVERIFY(again.locked[1] && !again.locked[0] && again.viewerBelow && again.split == 300 && again.treeWidth == 222);
+        QCOMPARE(s.describe(), QString("Two sides, stacked, folder tree, viewer pane below, utility panel, formats kept"));
+        // Sizes don't count for which style a window has; nor does how the
+        // sides lie when there's one.
+        WindowStyle now = s;
+        now.split = 500;
+        QVERIFY(now.fits(s));
+        now.stacked = false;
+        QVERIFY(!now.fits(s));
+        WindowStyle one, other;
+        other.stacked = other.viewerBelow = true;
+        QVERIFY(one.fits(other));
+        // One that leaves the locks alone fits either way.
+        now.locked[0] = true;
+        other = now;
+        other.setsLocks = false;
+        other.locked[0] = false;
+        QVERIFY(now.fits(other));
+
+        QTemporaryDir dir;
+        QSettings settings(dir.filePath("s.ini"), QSettings::IniFormat);
+        WindowStyles styles = WindowStyles::load(settings);
+        QCOMPARE(styles.names(), QStringList({"One Side", "Two Sides", "Tree and Files", "Tree, Files and Viewer"}));
+        styles.save(settings);
+        QVERIFY(!settings.contains("window/styles"));
+        styles.set(s);
+        styles.save(settings);
+        settings.sync();
+        QSettings reread(dir.filePath("s.ini"), QSettings::IniFormat);
+        QVERIFY(WindowStyles::load(reread) == styles);
+        QCOMPARE(styles.names().size(), 5);
+        s.split = 600;
+        styles.set(s); // in place
+        QCOMPARE(styles.names().size(), 5);
+        QCOMPARE(styles.all().last().split, 600);
+        // With every one deleted, they don't come back.
+        styles.setAll({});
+        styles.save(settings);
+        settings.sync();
+        QSettings empty(dir.filePath("s.ini"), QSettings::IniFormat);
+        QVERIFY(WindowStyles::load(empty).names().isEmpty());
+    }
+
+    void windowStylesArrangeTheWindow()
+    {
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/a");
+        QDir().mkpath(base + "/b");
+        QSettings settings(dir.filePath("s.ini"), QSettings::IniFormat);
+        {
+            ListerManager manager(&settings);
+            MainWindow *w = manager.openWindow(ListerState::startingIn({}, base + "/a"));
+            w->resize(1200, 900);
+            w->show();
+            QVERIFY(QTest::qWaitForWindowExposed(w));
+            QCOMPARE(tickedStyle(*w), QString("One Side"));
+            chooseStyle(*w, "Tree, Files and Viewer");
+            QVERIFY(w->isTreeShown() && w->isViewerShown() && !w->isDual());
+            QCOMPARE(tickedStyle(*w), QString("Tree, Files and Viewer"));
+            chooseStyle(*w, "Two Sides");
+            QVERIFY(!w->isTreeShown() && !w->isViewerShown() && w->isDual());
+
+            // One of one's own, with sizes and a lock.
+            w->activeTab()->openPath(base + "/b");
+            w->setLayout(MainWindow::Layout::Stacked);
+            w->setSplitRatio(0.3);
+            w->setTreeShown(true);
+            w->setViewerBelow(true);
+            w->setViewerShown(true);
+            chooseFormat(*w, "Keep Formats on This Side");
+            QTest::qWait(50);
+            const WindowStyle mine = w->windowStyle();
+            QVERIFY(mine.locked[0] != mine.locked[1]);
+            QTimer::singleShot(0, w, [] {
+                auto *d = qobject_cast<QInputDialog *>(QApplication::activeModalWidget());
+                QVERIFY(d);
+                d->setTextValue("Work");
+                d->accept();
+            });
+            chooseStyle(*w, "Save Window as Style…");
+            QCOMPARE(tickedStyle(*w), QString("Work"));
+            const int tabs = w->state().tabCount();
+
+            chooseStyle(*w, "One Side");
+            QVERIFY(!w->isDual() && !w->isTreeShown() && !w->isViewerShown());
+            // That one leaves the formats' locks alone.
+            QVERIFY(w->windowStyle().locked[0] == mine.locked[0] && w->windowStyle().locked[1] == mine.locked[1]);
+            chooseFormat(*w, "Keep Formats on This Side");
+            w->setLayout(MainWindow::Layout::SideBySide);
+            w->setViewerBelow(false);
+            chooseStyle(*w, "Work");
+            QTest::qWait(50);
+            const WindowStyle back = w->windowStyle();
+            QVERIFY2(back.fits(mine), qPrintable(back.toString() + " / " + mine.toString()));
+            auto near = [&](int x, int y) { return qAbs(x - y) <= 15; };
+            QVERIFY2(near(back.split, mine.split) && near(back.viewerSize, mine.viewerSize) &&
+                         near(back.treeWidth, mine.treeWidth),
+                     qPrintable(back.toString() + " / " + mine.toString()));
+            // The folders and tabs are as they were.
+            QCOMPARE(w->state().tabCount(), tabs);
+            QCOMPARE(w->activeTab()->currentPath(), base + "/b");
+
+            // Every size, with the panels hidden before and then showing.
+            for (const char *text : {"sides=one", "sides=one;tree=300;viewer=500;utility=400;page=find",
+                                     "sides=two;split=350;tree=200;viewerBelow=300;utility=450;page=find",
+                                     "sides=two;split=600;tree=280;viewer=250;utility=390;page=find"}) {
+                const WindowStyle wanted = WindowStyle::fromString(text, "x");
+                w->applyStyle(wanted);
+                QTest::qWait(50);
+                const WindowStyle got = w->windowStyle();
+                const QString both = got.toString() + " / " + text;
+                QVERIFY2(got.fits(wanted), qPrintable(both));
+                if (wanted.tree)
+                    QVERIFY2(near(got.treeWidth, wanted.treeWidth) && near(got.viewerSize, wanted.viewerSize) &&
+                                 near(got.utilitySize, wanted.utilitySize) && (!wanted.dual || near(got.split, wanted.split)),
+                             qPrintable(both));
+            }
+
+            // Another window has it too, and takes it at its own size.
+            MainWindow *second = manager.openWindow(ListerState::startingIn({}, base + "/a"));
+            second->resize(1000, 1100);
+            second->show();
+            QVERIFY(QTest::qWaitForWindowExposed(second));
+            chooseStyle(*second, "Work");
+            QTest::qWait(50);
+            QVERIFY2(near(second->windowStyle().split, mine.split), qPrintable(second->windowStyle().toString()));
+            QVERIFY(second->isDual() && second->isTreeShown());
+
+            // Renamed, moved and deleted in its window.
+            QTimer::singleShot(0, w, [] {
+                auto *d = qobject_cast<WindowStylesDialog *>(QApplication::activeModalWidget());
+                QVERIFY(d);
+                auto *list = d->findChild<QTreeWidget *>("windowStyles");
+                QCOMPARE(list->topLevelItemCount(), 5);
+                auto press = [d](const QString &text) {
+                    for (QPushButton *b : d->findChildren<QPushButton *>())
+                        if (b->text() == text) {
+                            QVERIFY(b->isEnabled());
+                            b->click();
+                        }
+                };
+                press("&Delete");
+                list->setCurrentItem(list->topLevelItem(3));
+                list->topLevelItem(3)->setText(0, "Two Sides"); // taken
+                QCOMPARE(list->topLevelItem(3)->text(0), QString("Work"));
+                list->topLevelItem(3)->setText(0, "Job & Co");
+                press("Move &Up");
+                d->accept();
+            });
+            chooseStyle(*w, "Edit Styles…");
+            QCOMPARE(w->tabOptions().windowStyles.names(),
+                     QStringList({"Two Sides", "Tree and Files", "Job & Co", "Tree, Files and Viewer"}));
+            chooseStyle(*second, "Job && Co");
+        }
+        QCOMPARE(WindowStyles::load(settings).names().value(2), QString("Job & Co"));
     }
 
     // --- Thumbnails and the look of the list (v1.4) ---------------------

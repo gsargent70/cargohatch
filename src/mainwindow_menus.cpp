@@ -550,6 +550,51 @@ void clearMenu(QMenu *menu) {
 
 } // namespace
 
+void MainWindow::changeStyles(const QList<WindowStyle> &styles) {
+    TabOptions options = m_options;
+    options.windowStyles.setAll(styles);
+    if (options.windowStyles != m_options.windowStyles)
+        setTabOptions(options);
+}
+
+void MainWindow::fillStyleMenu() {
+    m_styleMenu->clear();
+    const QList<WindowStyle> styles = m_options.windowStyles.all();
+    const WindowStyle now = windowStyle();
+    // One is ticked: the one chosen last, or the first that fits.
+    int ticked = -1;
+    for (int i = 0; i < styles.size(); ++i)
+        if (now.fits(styles.at(i)) && (ticked < 0 || styles.at(i).name == m_styleName))
+            ticked = i;
+    for (int i = 0; i < styles.size(); ++i) {
+        const WindowStyle &s = styles.at(i);
+        QAction *a = m_styleMenu->addAction(QString(s.name).replace('&', "&&"));
+        a->setCheckable(true);
+        a->setChecked(i == ticked);
+        a->setToolTip(s.describe());
+        connect(a, &QAction::triggered, this, [this, s] { applyStyle(s); });
+    }
+    m_styleMenu->addSeparator();
+    connect(m_styleMenu->addAction(tr("Save Window as Style…")), &QAction::triggered, this, [this] {
+        WindowStyle s = windowStyle();
+        s.name = askName(tr("Save Window Style"), tr("Name for this arrangement of the window:"),
+                         m_options.windowStyles.names());
+        if (s.name.isEmpty())
+            return;
+        WindowStyles changed = m_options.windowStyles;
+        changed.set(s);
+        m_styleName = s.name;
+        changeStyles(changed.all());
+    });
+    QAction *edit = m_styleMenu->addAction(tr("Edit Styles…"));
+    edit->setEnabled(!styles.isEmpty());
+    connect(edit, &QAction::triggered, this, [this] {
+        WindowStylesDialog dialog(m_options.windowStyles.all(), this);
+        if (dialog.exec() == QDialog::Accepted)
+            changeStyles(dialog.styles());
+    });
+}
+
 void MainWindow::fillLayoutMenus() {
     for (QMenu *menu : {m_openLayoutMenu, m_deleteLayoutMenu, m_hideLayoutMenu})
         clearMenu(menu);

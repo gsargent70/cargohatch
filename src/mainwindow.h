@@ -368,6 +368,10 @@ public slots:
     void editTreeOptions();
     // LST-09: the viewer pane, beside the files or below them.
     bool isViewerShown() const { return m_viewerShown; }
+    // LST-18: how the window is arranged now, and arranging it as a style
+    // says. The folders and tabs stay.
+    WindowStyle windowStyle() const;
+    void applyStyle(const WindowStyle &style);
     void setViewerShown(bool shown);
     bool isViewerBelow() const { return m_viewerBelow; }
     void setViewerBelow(bool below);
@@ -539,6 +543,9 @@ private:
     void copyFormat();
     // FILT-02.
     void editFormatFilter();
+    // LST-18.
+    void fillStyleMenu();
+    void changeStyles(const QList<WindowStyle> &styles);
     void pasteFormat();
     void editFolderFormats();
     // VIEW-16, FMT-01: a step up (1) or down (-1), or back to normal (0),
@@ -674,6 +681,7 @@ private:
     QPointer<FolderTab> m_treeTabs[3];
     void createTrees();
     void placeTrees();
+    void sizeTree(int t);
     // IDEA-36: gives trees squeezed by a narrow window back the width they
     // were given, as far as there is room.
     void regrowTrees();
@@ -694,7 +702,9 @@ private:
     void fillFrequentMenu();
     void fillPreferences(PreferencesDialog *dialog);
     void refreshPreferences();
-    QMenu *m_tabsMenu, *m_settingsMenu, *m_selectMenu, *m_formatMenu, *m_dualLayoutMenu;
+    QMenu *m_tabsMenu, *m_settingsMenu, *m_selectMenu, *m_formatMenu, *m_styleMenu, *m_dualLayoutMenu;
+    // The style chosen last, ticked while the window still fits it.
+    QString m_styleName;
     QMenu *m_tabLockMenu, *m_tabColorMenu;
     QAction *m_open, *m_makeHome, *m_linkTab, *m_shortcuts, *m_renameSeveral;
     QPointer<ShortcutsDialog> m_shortcutsDialog;

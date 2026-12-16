@@ -72,6 +72,26 @@ The size is kept for next time, and Preferences → Appearance
 has it too, with **Reset Appearance**, which puts the theme and the text
 size back as they were at first without touching any other setting.
 
+### Window styles
+
+A **window style** is how a window is arranged: one side or two and how
+they're split, the folder tree, the viewer pane, the utility panel, and the
+size of each. **View → Window Style** lists them; pick one and the window
+takes that arrangement, while your folders and tabs stay where they are. The
+one your window has now is ticked.
+
+It starts with **One Side**, **Two Sides**, **Tree and Files** and **Tree,
+Files and Viewer**. To add your own, arrange the window the way you want it
+and choose **Save Window as Style…**. The name of one that's already there
+replaces it. Your own styles also keep whether each side has **Keep Formats
+on This Side** on. Sizes are kept as a share of the window, so a style suits
+a small window and a large one.
+
+**Edit Styles…** renames, reorders and deletes them. Every window has the
+same list. What all windows share, such as the status bar and the favourites
+bar, isn't part of a style. To bring back folders and tabs too, save a
+[layout](#windows-and-layouts) instead.
+
 ### The keyboard in the window
 
 **Go → Move the Keyboard To** puts the keyboard in one part of the window:

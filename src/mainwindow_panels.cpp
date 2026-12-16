@@ -510,6 +510,13 @@ void MainWindow::showSide(int side, bool shown) {
     m_panels[side]->setVisible(shown);
 }
 
+void MainWindow::sizeTree(int t) {
+    auto *splitter = t < 2 ? m_panels[t] : m_outer;
+    const int width = m_trees[t]->sizeHint().width();
+    const int rest = qMax(0, splitter->width() - width);
+    splitter->setSizes(splitter->indexOf(m_trees[t]) == 0 ? QList<int>{width, rest} : QList<int>{rest, width});
+}
+
 void MainWindow::placeTrees() {
     const TreeOptions &o = m_options.tree;
     const bool each = m_dual && !o.shared;
@@ -533,12 +540,8 @@ void MainWindow::placeTrees() {
                 treeTab(t)->setFocus();
         }
         m_trees[t]->setVisible(show);
-        if (show) {
-            auto *splitter = t < 2 ? m_panels[t] : m_outer;
-            const int width = m_trees[t]->sizeHint().width();
-            const int rest = qMax(0, splitter->width() - width);
-            splitter->setSizes(splitter->indexOf(m_trees[t]) == 0 ? QList<int>{width, rest} : QList<int>{rest, width});
-        }
+        if (show)
+            sizeTree(t);
     }
     syncTrees();
     // The trees have their new sizes once the window has been laid out.
@@ -583,6 +586,75 @@ void MainWindow::setTreeLocked(bool locked) {
     for (FolderTree *tree : m_trees)
         tree->setLocked(locked);
     updateChrome(); // unlocked, they catch up with the tabs
+}
+
+WindowStyle MainWindow::windowStyle() const {
+    const auto share = [](int size, int total) { return total > 0 ? qBound(1, qRound(1000.0 * size / total), 1000) : 0; };
+    WindowStyle s;
+    s.dual = m_dual;
+    s.stacked = m_layout == Layout::Stacked;
+    if (m_dual)
+        s.split = qRound(splitRatio() * 1000);
+    s.tree = m_treeShown;
+    if (m_treeShown)
+        s.treeWidth = m_trees[m_trees[2]->isHidden() ? 0 : 2]->sizeHint().width();
+    s.viewer = m_viewerShown;
+    s.viewerBelow = m_viewerBelow;
+    if (m_viewerShown)
+        s.viewerSize = m_viewerBelow ? share(m_viewer->height(), m_viewSplit->height())
+                                     : share(m_viewer->width(), m_viewSplit->width());
+    s.utility = m_utilityShown;
+    s.utilityPage = m_utility->currentPage();
+    if (m_utilityShown)
+        s.utilitySize = share(m_utility->height(), m_utilitySplit->height());
+    s.setsLocks = true;
+    for (int side = 0; side < 2; ++side)
+        s.locked[side] = m_displays[side]->isFormatLocked();
+    return s;
+}
+
+void MainWindow::applyStyle(const WindowStyle &style) {
+    m_styleName = style.name;
+    // From the outside in, as each panel takes its room from the next.
+    if (style.utility) {
+        if (!style.utilityPage.isEmpty())
+            m_utility->showPage(style.utilityPage);
+        if (style.utilitySize > 0)
+            m_utilitySize = qRound(m_utilitySplit->height() * style.utilitySize / 1000.0);
+    }
+    setUtilityShown(style.utility);
+    if (style.utility && style.utilitySize > 0)
+        placeUtility();
+    if (style.viewer) {
+        setViewerBelow(style.viewerBelow);
+        if (style.viewerSize > 0)
+            m_viewerSize = qRound((m_viewerBelow ? m_viewSplit->height() : m_viewSplit->width()) * style.viewerSize /
+                                  1000.0);
+    }
+    setViewerShown(style.viewer);
+    if (style.viewer && style.viewerSize > 0)
+        placeViewer();
+    if (style.dual) {
+        if (style.stacked != (m_layout == Layout::Stacked))
+            setLayout(style.stacked ? Layout::Stacked : Layout::SideBySide);
+        turnOnDual();
+    } else {
+        setDual(false);
+    }
+    if (style.tree && style.treeWidth > 0) {
+        for (FolderTree *tree : m_trees)
+            tree->setPreferredWidth(style.treeWidth);
+        for (int t = 0; t < 3; ++t)
+            if (!m_trees[t]->isHidden())
+                sizeTree(t);
+    }
+    setTreeShown(style.tree);
+    if (style.dual && style.split > 0)
+        setSplitRatio(style.split / 1000.0);
+    if (style.setsLocks)
+        for (int side = 0; side < 2; ++side)
+            m_displays[side]->setFormatLocked(style.locked[side]);
+    updateChrome();
 }
 
 void MainWindow::setTreeShown(bool shown) {

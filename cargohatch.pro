@@ -66,6 +66,7 @@ HEADERS += \
     src/filesortproxy.h \
     src/tiledelegate.h \
     src/viewformat.h \
+    src/windowstyle.h \
     src/formatfilter.h \
     src/folderformats.h \
     src/foldertab.h \
@@ -142,6 +143,7 @@ SOURCES += \
     src/filesortproxy.cpp \
     src/tiledelegate.cpp \
     src/viewformat.cpp \
+    src/windowstyle.cpp \
     src/formatfilter.cpp \
     src/folderformats.cpp \
     src/foldertab.cpp \

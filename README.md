@@ -32,6 +32,8 @@ on a real desktop, and settings carry forward from one version to the next.
 - Several windows, which can pair up as source and destination. Save a set of
   tabs as a group, or every open window as a layout, and open it again later,
   also from the command line (`cargohatch --layout Work`).
+- Window styles arrange the panels in one go: one side or two, the tree, the
+  viewer, and their sizes, from a menu.
 - The last window you close comes back, tabs, history and all.
 
 **Getting around**

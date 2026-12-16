@@ -379,6 +379,10 @@ void MainWindow::createActions() {
                            [this] { stepTextSize(-1); });
     m_normalText = action(m_viewMenu, {QKeySequence(Qt::CTRL | Qt::Key_0)}, [this] { stepTextSize(0); });
     m_viewMenu->addSeparator();
+    // LST-18.
+    m_styleMenu = m_viewMenu->addMenu(QString());
+    m_styleMenu->setToolTipsVisible(true);
+    connect(m_styleMenu, &QMenu::aboutToShow, this, &MainWindow::fillStyleMenu);
     m_showTree = action(m_viewMenu, {QKeySequence(Qt::Key_F9)}, [this] { setTreeShown(!m_treeShown); });
     m_showTree->setCheckable(true);
     m_lockTree = action(m_viewMenu, {}, [this] { setTreeLocked(!m_treeLocked); });
@@ -834,6 +838,7 @@ void MainWindow::retranslate() {
     m_biggerText->setText(tr("Bigger Text"));
     m_smallerText->setText(tr("Smaller Text"));
     m_normalText->setText(tr("Normal Text Size"));
+    m_styleMenu->setTitle(tr("Window Style"));
     m_showTree->setText(tr("Folder Tree"));
     m_lockTree->setText(tr("Lock Folder Tree"));
     m_tabBarMenu->setTitle(tr("Tab Position"));

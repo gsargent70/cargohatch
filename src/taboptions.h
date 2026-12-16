@@ -8,6 +8,7 @@
 #include "findbar.h"
 #include "folderaliases.h"
 #include "folderformats.h"
+#include "windowstyle.h"
 #include "folderpairs.h"
 #include "globalfilter.h"
 #include "listlook.h"
@@ -101,6 +102,8 @@ struct TabOptions {
     QString defaultFormat;
     // FMT-02: the formats saved for folders, and the favourites.
     FolderFormats folderFormats;
+    // LST-18.
+    WindowStyles windowStyles;
     // How names sort (SORT-02, SORT-03).
     bool naturalSort = true;
     bool wordSort = false;
