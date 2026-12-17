@@ -74,6 +74,7 @@
 #include <QContextMenuEvent>
 #include <QMessageBox>
 #include <QtEndian>
+#include <array>
 #include <QInputDialog>
 #include <QTreeWidget>
 #include "findbar.h"
@@ -89,6 +90,7 @@
 #include <QSpinBox>
 #include <QStatusBar>
 #include <sys/stat.h>
+#include <sys/xattr.h>
 #include <unistd.h>
 #include "operationrunner.h"
 #include "progresswindow.h"
@@ -7092,6 +7094,211 @@ private slots:
         QVERIFY(!progress.isEmpty());
         QCOMPARE(progress.last().at(0).toLongLong(), progress.last().at(1).toLongLong());
         QCOMPARE(progress.last().at(1).toLongLong(), qint64(10));
+    }
+
+    // COPY-05.
+    void copiesKeepNotesAndOwners()
+    {
+        QTemporaryDir dir;
+        const QString src = dir.path() + "/src", sub = src + "/sub", file = sub + "/a.txt", link = src + "/link";
+        QDir().mkpath(sub);
+        write(file, "alpha");
+        QVERIFY(QFile::link("sub/a.txt", link));
+        auto path = [](const QString &p) { return QFile::encodeName(p); };
+        auto set = [&](const QString &p, const char *name, const QByteArray &value) {
+            return ::lsetxattr(path(p).constData(), name, value.constData(), value.size(), 0) == 0;
+        };
+        auto get = [&](const QString &p, const char *name) {
+            QByteArray value(4096, '\0');
+            const ssize_t n = ::lgetxattr(path(p).constData(), name, value.data(), value.size());
+            return n < 0 ? QByteArray("none") : value.left(n);
+        };
+        auto statOf = [&](const QString &p) {
+            struct stat st {};
+            ::lstat(path(p).constData(), &st);
+            return st;
+        };
+        if (!set(file, "user.xdg.tags", "red,blue"))
+            QSKIP("No extended attributes here");
+        QVERIFY(set(file, "user.empty", ""));
+        QVERIFY(set(file, "user.binary", QByteArray("a\0b", 3)));
+        QVERIFY(set(sub, "user.xdg.comment", "on a folder"));
+        // Someone else may read and write the file; its group may not.
+        auto acl = [](std::initializer_list<std::array<quint32, 3>> entries) {
+            QByteArray list(4, '\0');
+            qToLittleEndian<quint32>(2, list.data());
+            for (const auto &[tag, perm, id] : entries) {
+                QByteArray e(8, '\0');
+                qToLittleEndian<quint16>(tag, e.data());
+                qToLittleEndian<quint16>(perm, e.data() + 2);
+                qToLittleEndian<quint32>(id, e.data() + 4);
+                list += e;
+            }
+            return list;
+        };
+        constexpr quint32 kNobody = 0xffffffff;
+        const QByteArray list = acl({{0x01, 6, kNobody}, {0x02, 6, 12345}, {0x04, 0, kNobody}, {0x10, 6, kNobody}, {0x20, 0, kNobody}});
+        const char *const kList = "system.posix_acl_access";
+        const char *const kHanded = "system.posix_acl_default";
+        const bool lists = set(file, kList, list) && set(sub, kHanded, list);
+        if (lists)
+            QCOMPARE(statOf(file).st_mode & 0777, mode_t(0660));
+        // Read-only, and a link with a date of its own.
+        const QString readOnly = src + "/read-only.txt";
+        write(readOnly, "r");
+        QVERIFY(set(readOnly, "user.xdg.tags", "kept"));
+        ::chmod(path(readOnly).constData(), 0440);
+        const struct timespec old[2] = {{1000000000, 0}, {1000000000, 0}};
+        ::utimensat(AT_FDCWD, path(link).constData(), old, AT_SYMLINK_NOFOLLOW);
+        // A group of the user's other than the usual one, if there is any.
+        gid_t other = ::getgid();
+        for (const auto &[id, name] : Attributes::userGroups())
+            if (id != ::getgid() && ::lchown(path(file).constData(), uid_t(-1), id) == 0) {
+                other = id;
+                break;
+            }
+        ::chmod(path(readOnly).constData(), 06750);
+
+        auto copy = [&](const QString &to, FileOperation::Keep keep) {
+            FileOperation op(FileOperation::Kind::Copy, {src}, dir.path() + to);
+            op.setKeep(keep);
+            op.run();
+            QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+        };
+        // As it starts: notes, but the copy is the user's own, and the group
+        // isn't let in by what the list allowed others.
+        copy("/usual", {});
+        QString out = dir.path() + "/usual/src";
+        QCOMPARE(get(out + "/sub/a.txt", "user.xdg.tags"), QByteArray("red,blue"));
+        QCOMPARE(get(out + "/sub/a.txt", "user.empty"), QByteArray());
+        QCOMPARE(get(out + "/sub/a.txt", "user.binary"), QByteArray("a\0b", 3));
+        QCOMPARE(get(out + "/sub", "user.xdg.comment"), QByteArray("on a folder"));
+        QCOMPARE(get(out + "/read-only.txt", "user.xdg.tags"), QByteArray("kept"));
+        QCOMPARE(statOf(out + "/link").st_mtim.tv_sec, time_t(1000000000));
+        QCOMPARE(statOf(out + "/sub/a.txt").st_gid, ::getgid());
+        // Still the same owner and group, so it runs as them.
+        QCOMPARE(statOf(out + "/read-only.txt").st_mode & 07777, mode_t(06750));
+        if (lists) {
+            QCOMPARE(get(out + "/sub/a.txt", kList), QByteArray("none"));
+            QCOMPARE(get(out + "/sub", kHanded), QByteArray("none"));
+            QCOMPARE(statOf(out + "/sub/a.txt").st_mode & 0777, mode_t(0600));
+        }
+        // Not even the notes.
+        copy("/bare", {false, false});
+        QCOMPARE(get(dir.path() + "/bare/src/sub/a.txt", "user.xdg.tags"), QByteArray("none"));
+        // Everything, over what the new folder hands down.
+        QDir().mkpath(dir.path() + "/all");
+        const QByteArray wide = acl({{0x01, 7, kNobody}, {0x02, 7, 54321}, {0x04, 7, kNobody}, {0x10, 7, kNobody}, {0x20, 7, kNobody}});
+        if (lists)
+            QVERIFY(set(dir.path() + "/all", kHanded, wide));
+        copy("/all", {true, true});
+        out = dir.path() + "/all/src";
+        QCOMPARE(statOf(out + "/sub/a.txt").st_gid, other);
+        if (lists) {
+            QCOMPARE(get(out + "/sub/a.txt", kList), list);
+            QCOMPARE(get(out + "/sub", kHanded), list);
+            QCOMPARE(get(out + "/read-only.txt", kList), QByteArray("none"));
+            QCOMPARE(get(out, kHanded), QByteArray("none"));
+        }
+        // Run as a group the copy doesn't have: not any more.
+        if (other != ::getgid()) {
+            ::chmod(path(file).constData(), 02660);
+            copy("/again", {});
+            QCOMPARE(statOf(dir.path() + "/again/src/sub/a.txt").st_mode & 07000, mode_t(0));
+            copy("/group", {true, true});
+            QCOMPARE(statOf(dir.path() + "/group/src/sub/a.txt").st_mode & 07000, mode_t(02000));
+        }
+
+        // Kept the way cp -a keeps them.
+        if (!QStandardPaths::findExecutable("cp").isEmpty() && !QStandardPaths::findExecutable("getfattr").isEmpty()) {
+            QDir().mkpath(dir.path() + "/cp");
+            QCOMPARE(QProcess::execute("cp", {"-a", src, dir.path() + "/cp/"}), 0);
+            auto dump = [](const QString &folder) {
+                QProcess p;
+                p.setWorkingDirectory(folder);
+                p.start("sh", {"-c", "getfattr -Rhd -m - src | sort; find src -printf '%p %m %U %G %s %T@ %l\\n' | sort"});
+                p.waitForFinished();
+                return p.readAllStandardOutput();
+            };
+            copy("/mine", {true, true});
+            const QByteArray theirs = dump(dir.path() + "/cp");
+            QVERIFY(theirs.contains("user.xdg.tags"));
+            QCOMPARE(dump(dir.path() + "/mine"), theirs);
+        }
+
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        TabOptions options;
+        QVERIFY(options.keepNotes && !options.keepOwner);
+        options.keepNotes = false;
+        options.keepOwner = true;
+        options.save(settings);
+        QVERIFY(!TabOptions::load(settings).keepNotes && TabOptions::load(settings).keepOwner);
+    }
+
+    // Moved to another drive, a file keeps what it would within one,
+    // whatever copies keep.
+    void movesBetweenDrivesKeepEverything()
+    {
+        QTemporaryDir here;
+        QTemporaryDir there("/dev/shm/cargohatch-XXXXXX");
+        struct stat a {}, b {};
+        if (!there.isValid() || ::stat(QFile::encodeName(here.path()).constData(), &a) != 0 ||
+            ::stat(QFile::encodeName(there.path()).constData(), &b) != 0 || a.st_dev == b.st_dev)
+            QSKIP("No second drive here");
+        write(here.path() + "/a.txt", "alpha");
+        const QByteArray from = QFile::encodeName(here.path() + "/a.txt");
+        const QByteArray to = QFile::encodeName(there.path() + "/a.txt");
+        const bool notes = ::setxattr(from.constData(), "user.xdg.tags", "red", 3, 0) == 0 &&
+                           ::setxattr(QFile::encodeName(there.path()).constData(), "user.x", "y", 1, 0) == 0;
+        if (!notes)
+            QSKIP("No extended attributes here");
+        FileOperation op(FileOperation::Kind::Move, {here.path() + "/a.txt"}, there.path());
+        op.setKeep({false, false});
+        op.run();
+        QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+        QVERIFY(!QFile::exists(here.path() + "/a.txt"));
+        char value[8] = {};
+        QCOMPARE(::getxattr(to.constData(), "user.xdg.tags", value, sizeof value), ssize_t(3));
+        QCOMPARE(QByteArray(value), QByteArray("red"));
+    }
+
+    void sparseFilesStaySparse()
+    {
+        QTemporaryDir dir;
+        const qint64 size = qint64(64) << 20;
+        // Emptiness at the start, between and at the end, and not on even
+        // boundaries; one that's all empty; and one empty only at the start.
+        auto make = [&](const QString &name, const QList<qint64> &at, qint64 length) {
+            QFile f(dir.path() + '/' + name);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            for (qint64 pos : at) {
+                QVERIFY(f.seek(pos));
+                f.write(QByteArray(3000000, char('a' + pos % 23)));
+            }
+            QVERIFY(f.resize(length));
+        };
+        make("disk.img", {5000001, 30000007}, size);
+        make("empty.img", {}, size);
+        make("end.img", {size - 3000000}, size);
+        auto room = [&](const QString &p) {
+            struct stat st {};
+            ::stat(QFile::encodeName(p).constData(), &st);
+            return qint64(st.st_blocks) * 512;
+        };
+        if (room(dir.path() + "/empty.img") > (1 << 20))
+            QSKIP("No sparse files here");
+        for (const QString name : {"disk.img", "empty.img", "end.img"}) {
+            FileOperation op(FileOperation::Kind::Copy, {dir.path() + '/' + name}, dir.path() + "/out");
+            QSignalSpy progress(&op, &FileOperation::progress);
+            op.run();
+            QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+            const QString out = dir.path() + "/out/" + name;
+            QCOMPARE(QFileInfo(out).size(), size);
+            QVERIFY(read(out) == read(dir.path() + '/' + name));
+            QVERIFY2(room(out) <= room(dir.path() + '/' + name) + (256 << 10), qPrintable(name));
+            QCOMPARE(progress.last().at(0).toLongLong(), size);
+            QCOMPARE(progress.last().at(1).toLongLong(), size);
+        }
     }
 
     void moveRenamesAndRefusesItself()

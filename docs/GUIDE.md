@@ -1862,6 +1862,27 @@ asking when one of the same name, size and date (to two seconds) is
 already there, so copying a folder again only brings what's new or
 changed.
 
+### What copies keep
+
+Copies have the dates and permissions of the originals. **Preferences →
+Copying and moving → What copies keep** decides the rest:
+
+- **Tags and comments**: on, as it starts. These and anything else programs
+  have noted on a file or folder, such as where a download came from, are
+  extended attributes.
+- **The owner, group and access list**: off, as it starts. Copies are then
+  yours, and in a shared folder they belong to its group. Turn it on for
+  backups. Only root can give files to someone else, but you can give them to
+  any group you're in. A program set to run as its owner or group loses that
+  if the copy has another.
+
+Moving keeps all of it, to another drive too. Not every drive can hold it:
+USB sticks with FAT or exFAT have no permissions or owners, nor many network
+shares, and what can't be kept is left out without a message.
+
+Sparse files, such as disk images that are mostly empty, take no more room
+as copies than they did, if the drive allows it.
+
 ### The jobs bar and the progress window
 
 Copies, moves, deletes and the like that are under way show in the **jobs

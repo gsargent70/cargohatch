@@ -121,6 +121,14 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Skip files already there"), &TabOptions::skipIdentical,
          tr("A file with the same name, size and date (to two seconds) is left as it is, without asking"));
     d->addKeywords(QT_TR_NOOP("identical same skip"));
+    d->addGroup(tr("What copies keep"));
+    flag(tr("Tags and comments"), &TabOptions::keepNotes,
+         tr("And anything else programs have noted on a file, as extended attributes. Dates and permissions are always "
+            "kept, and moves keep everything"));
+    d->addKeywords(QT_TR_NOOP("extended attributes xattr metadata preserve"));
+    flag(tr("The owner, group and access list"), &TabOptions::keepOwner,
+         tr("As far as you may give files to others. Off, copies are yours, and in a shared folder belong to its group"));
+    d->addKeywords(QT_TR_NOOP("acl chown preserve permissions"));
     d->addGroup(tr("Jobs"));
     flag(tr("One job at a time on each drive"), &TabOptions::onePerDrive,
          tr("A copy or move waits for the one before it writing to the same drive, as two at once are slower"));

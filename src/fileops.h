@@ -170,6 +170,18 @@ public:
     // Copying an item into the folder it is already in makes a copy under a
     // free name, instead of being an error. For pasting (CLIP-01).
     void setCopyOntoItself(bool copy) { m_copyOntoItself = copy; }
+    // COPY-05: what a copy keeps besides its permissions and dates. A move
+    // keeps everything, as it does within a drive.
+    struct Keep {
+        // Tags, comments, where a download came from: what programs have
+        // noted on the file (the user's extended attributes).
+        bool notes = true;
+        // Its owner and group, where the user may give them, and its access
+        // list. Otherwise the copy belongs to whoever makes it, or to the
+        // group of the folder it's in.
+        bool owner = false;
+    };
+    void setKeep(const Keep &keep) { m_keep = keep; }
     void setLinkType(LinkType type) { m_linkType = type; }
     // FIND-09, COPY-12: for a copy or a move, the folder each source goes
     // into, in the order of the sources, instead of the one destination.
@@ -383,6 +395,7 @@ private:
     bool m_duplicate = false;
     std::optional<UpdateRule> m_update;
     int m_updated = 0;
+    Keep m_keep;
     bool m_countFirst = true;
     bool m_counting = false;
     QElapsedTimer m_countClock;

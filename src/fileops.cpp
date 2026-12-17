@@ -16,17 +16,133 @@
 #include <QSet>
 #include <QTemporaryDir>
 #include <QThread>
+#include <QtEndian>
 
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/stat.h>
+#include <sys/xattr.h>
 #include <unistd.h>
 
 #include "fileops_p.h"
 
 using namespace FileOpsDetail;
+
+namespace {
+
+constexpr char kAccessList[] = "system.posix_acl_access";
+constexpr char kDefaultList[] = "system.posix_acl_default";
+
+// What the group itself may do, by the access list `list`. With one, the
+// group's place in the permissions holds the most anyone on the list may
+// do, so without the list the group could be let in by mistake.
+std::optional<mode_t> groupBits(const QByteArray &list) {
+    // A version, then entries of a kind, what it may do, and who.
+    struct Entry {
+        quint16 tag, perm;
+        quint32 id;
+    };
+    constexpr quint16 kGroup = 0x04, kMask = 0x10;
+    std::optional<mode_t> group;
+    mode_t mask = 7;
+    for (qsizetype at = 4; at + qsizetype(sizeof(Entry)) <= list.size(); at += sizeof(Entry)) {
+        const quint16 tag = qFromLittleEndian<quint16>(list.constData() + at);
+        const quint16 perm = qFromLittleEndian<quint16>(list.constData() + at + 2);
+        if (tag == kGroup)
+            group = perm & 7;
+        else if (tag == kMask)
+            mask = perm & 7;
+    }
+    return group ? std::optional<mode_t>((*group & mask) << 3) : std::nullopt;
+}
+
+void keepNotes(const QByteArray &from, const QByteArray &to) {
+    const ssize_t size = ::llistxattr(from.constData(), nullptr, 0);
+    if (size <= 0)
+        return;
+    QByteArray names(size, '\0');
+    const ssize_t length = ::llistxattr(from.constData(), names.data(), names.size());
+    if (length <= 0)
+        return;
+    names.truncate(length);
+    for (const QByteArray &name : names.split('\0')) {
+        // The system's own are its business.
+        if (!name.startsWith("user."))
+            continue;
+        if (const auto value = attribute(from, name.constData()))
+            ::lsetxattr(to.constData(), name.constData(), value->constData(), value->size(), 0);
+    }
+}
+
+} // namespace
+
+std::optional<QByteArray> FileOpsDetail::attribute(const QByteArray &path, const char *name) {
+    // It can grow between asking and reading.
+    for (int tries = 0; tries < 3; ++tries) {
+        const ssize_t size = ::lgetxattr(path.constData(), name, nullptr, 0);
+        if (size < 0)
+            return std::nullopt;
+        QByteArray value(size, '\0');
+        const ssize_t length = size > 0 ? ::lgetxattr(path.constData(), name, value.data(), value.size()) : 0;
+        if (length >= 0) {
+            value.truncate(length);
+            return value;
+        }
+        if (errno != ERANGE)
+            return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+void FileOpsDetail::keepAttributes(const QString &source, const Stat &from, const QString &to,
+                                   const FileOperation::Keep &keep) {
+    const QByteArray origin = QFile::encodeName(source);
+    const QByteArray path = QFile::encodeName(to);
+    const struct timespec times[2] = {from.st.st_atim, from.st.st_mtim};
+    if (keep.owner) {
+        // Only root can give files away; a group can be one of the user's.
+        if (::lchown(path.constData(), from.st.st_uid, from.st.st_gid) != 0)
+            (void)!::lchown(path.constData(), uid_t(-1), from.st.st_gid);
+    }
+    if (from.isLink()) {
+        ::utimensat(AT_FDCWD, path.constData(), times, AT_SYMLINK_NOFOLLOW);
+        return;
+    }
+    // While the file can still be written to.
+    if (keep.notes)
+        keepNotes(origin, path);
+    mode_t mode = from.st.st_mode & 07777;
+    const auto list = attribute(origin, kAccessList);
+    bool listKept = false;
+    if (keep.owner) {
+        // What the new folder hands down gives way to what the item had.
+        if (list)
+            listKept = ::lsetxattr(path.constData(), kAccessList, list->constData(), list->size(), 0) == 0;
+        else
+            ::lremovexattr(path.constData(), kAccessList);
+        if (from.isDir()) {
+            if (const auto handed = attribute(origin, kDefaultList))
+                ::lsetxattr(path.constData(), kDefaultList, handed->constData(), handed->size(), 0);
+            else
+                ::lremovexattr(path.constData(), kDefaultList);
+        }
+    }
+    if (list && !listKept)
+        if (const auto group = groupBits(*list))
+            mode = (mode & ~mode_t(S_IRWXG)) | *group;
+    // A program that runs as its owner or group mustn't run as another.
+    const Stat made = statOf(to);
+    if (!from.isDir() && made.ok) {
+        if (made.st.st_uid != from.st.st_uid)
+            mode &= ~mode_t(S_ISUID);
+        if (made.st.st_gid != from.st.st_gid)
+            mode &= ~mode_t(S_ISGID);
+    }
+    ::chmod(path.constData(), mode);
+    ::utimensat(AT_FDCWD, path.constData(), times, AT_SYMLINK_NOFOLLOW);
+}
 
 
 QString WhenExistsNames::id(WhenExists policy) {
@@ -722,7 +838,7 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         const int failuresBefore = int(m_errors.size());
         for (const QString &child : entriesOf(source))
             transfer(source + '/' + child, target, false);
-        keepAttributes(s, target);
+        keepAttributes(source, s, target, m_kind == Kind::Move ? Keep{true, true} : m_keep);
         ok = int(m_errors.size()) == failuresBefore && !m_cancelled;
         if (ok && m_kind == Kind::Move && ::rmdir(QFile::encodeName(source).constData()) != 0) {
             fail(tr("Couldn't remove %1 after moving it: %2").arg(source, systemError()));
@@ -803,6 +919,14 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
         return false;
     }
 
+    // COPY-05: the empty stretches of a sparse file (a disk image, say)
+    // take no room on the drive, and don't in the copy either. They're
+    // looked for on a handle of their own, so as not to move `in`.
+    const qint64 size = s.st.st_size;
+    QFile map(source);
+    bool sparse = !append && qint64(s.st.st_blocks) * 512 < size && map.open(QIODevice::ReadOnly | QIODevice::Unbuffered);
+    qint64 dataEnd = 0;
+
     QByteArray buffer;
     qint64 copied = skipped;
     m_fileDone = skipped;
@@ -821,7 +945,31 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
             leaveOut(s.st.st_size - copied, name);
             return false;
         }
-        buffer = in.read(kChunk);
+        if (sparse && copied >= dataEnd) {
+            qint64 data = ::lseek(map.handle(), copied, SEEK_DATA);
+            if (data < 0 && errno == ENXIO)
+                data = size; // nothing but emptiness to the end
+            if (data < copied) {
+                sparse = false; // the drive can't say
+            } else {
+                dataEnd = data < size ? ::lseek(map.handle(), data, SEEK_HOLE) : size;
+                if (dataEnd <= data)
+                    dataEnd = size;
+            }
+            if (sparse && data > copied) {
+                if (!in.seek(data) || !(data < size ? save.seek(data) : save.resize(size))) {
+                    fail(tr("Couldn't write %1: %2").arg(target, writeError(save, target)));
+                    save.cancelWriting();
+                    leaveOut(size - copied, name);
+                    return false;
+                }
+                advance(data - copied, name);
+                copied = data;
+                m_fileDone = copied;
+                continue;
+            }
+        }
+        buffer = in.read(sparse ? qMin(kChunk, dataEnd - copied) : kChunk);
         if (buffer.isEmpty() && in.error() != QFile::NoError) {
             fail(tr("Couldn't read %1: %2").arg(source, in.errorString()));
             if (!append)
@@ -846,7 +994,7 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
         fail(tr("Couldn't write %1: %2").arg(target, writeError(save, target)));
         return false;
     }
-    keepAttributes(s, target);
+    keepAttributes(source, s, target, m_kind == Kind::Move ? Keep{true, true} : m_keep);
     return true;
 }
 
@@ -869,6 +1017,7 @@ bool FileOperation::copyLink(const QString &source, const QString &target) {
         fail(tr("Couldn't create the link %1: %2").arg(target, systemError()));
         return false;
     }
+    keepAttributes(source, statOf(source), target, m_kind == Kind::Move ? Keep{true, true} : m_keep);
     return true;
 }
 

@@ -12,11 +12,13 @@
 #include <QString>
 #include <QStringList>
 
+#include "fileops.h"
 #include "leftbehind.h"
 
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
+#include <optional>
 #include <sys/stat.h>
 
 namespace FileOpsDetail {
@@ -84,13 +86,13 @@ inline QStringList entriesOf(const QString &folder) {
                                   QDir::Name);
 }
 
-// Copies the permissions and modification time of `from` onto `to`.
-inline void keepAttributes(const Stat &from, const QString &to) {
-    const QByteArray path = QFile::encodeName(to);
-    ::chmod(path.constData(), from.st.st_mode & 07777);
-    const struct timespec times[2] = {from.st.st_atim, from.st.st_mtim};
-    ::utimensat(AT_FDCWD, path.constData(), times, AT_SYMLINK_NOFOLLOW);
-}
+// COPY-05: an extended attribute's value; nothing if there's none.
+std::optional<QByteArray> attribute(const QByteArray &path, const char *name);
+
+// Gives `to` the permissions and dates of `source`, as `from` found them,
+// and what else `keep` says, as far as the drive and the user's rights
+// allow: what can't be kept isn't an error.
+void keepAttributes(const QString &source, const Stat &from, const QString &to, const FileOperation::Keep &keep);
 
 inline qint64 sizeOf(const QString &path) {
     const Stat s = statOf(path);
