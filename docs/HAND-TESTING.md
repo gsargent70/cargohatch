@@ -53,6 +53,16 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### Wave 5, new ways to list
 
+- [ ] LOOK-05: turn on both sounds in Preferences → Copying and moving →
+      Jobs, then copy something big enough to take more than five seconds,
+      and copy a file onto a folder you can't write to. Each chime is
+      heard, sounds pleasant and isn't too loud. Why by hand: only you can
+      hear your speakers and judge the sound.
+- [ ] CFG-08: start a copy that takes a minute, choose Put the computer to
+      sleep under the jobs, and let it count down: the computer sleeps and
+      wakes with CargoHatch as it was. Then, on a day it's convenient, the
+      same with Shut down the computer. Why by hand: it really sleeps and
+      shuts down your computer, which a test must never do.
 - [ ] COPY-26: copy a folder with a few hundred small files to a USB stick,
       and pull the stick out as soon as CargoHatch says it's done, without
       ejecting. Put it back: every file is there and opens. Use a stick
