@@ -5,6 +5,7 @@
 #include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QEvent>
+#include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
@@ -17,6 +18,24 @@
 #include <QStackedWidget>
 #include <QTimer>
 #include <QVBoxLayout>
+
+namespace {
+
+// A label and its control side by side, or the control below the label where
+// a language's words are too long for both (IDEA-49).
+QWidget *labelled(QLabel *label, QWidget *control) {
+    auto *widget = new QWidget;
+    auto *form = new QFormLayout(widget);
+    form->setContentsMargins(0, 0, 0, 0);
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    form->setFieldGrowthPolicy(QFormLayout::FieldsStayAtSizeHint);
+    form->setLabelAlignment(Qt::AlignLeading | Qt::AlignVCenter);
+    form->setFormAlignment(Qt::AlignLeading | Qt::AlignTop);
+    form->addRow(label, control);
+    return widget;
+}
+
+} // namespace
 
 PreferencesDialog::PreferencesDialog(Builder build, QWidget *parent)
     : QDialog(parent), m_build(std::move(build)), m_search(new QLineEdit(this)), m_pageList(new QListWidget(this)),
@@ -116,9 +135,32 @@ PreferencesDialog::Row &PreferencesDialog::addRow(QWidget *widget, QWidget *cont
     return m_rows.last();
 }
 
+int PreferencesDialog::rowWidth() const {
+    // The page without its scroll bar and the frame round a group.
+    const int ch = fontMetrics().averageCharWidth();
+    return m_stack->width() - style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, this) - ch * 5;
+}
+
+// A tick box can't wrap its own text, so a long one is broken at a space.
+QString PreferencesDialog::broken(const QString &text) const {
+    const int room = rowWidth() - style()->pixelMetric(QStyle::PM_IndicatorWidth, nullptr, this) -
+                     style()->pixelMetric(QStyle::PM_CheckBoxLabelSpacing, nullptr, this);
+    QString out, line;
+    for (const QString &word : text.split(' ')) {
+        const QString longer = line.isEmpty() ? word : line + ' ' + word;
+        if (!line.isEmpty() && fontMetrics().horizontalAdvance(longer) > room) {
+            out += line + '\n';
+            line = word;
+        } else {
+            line = longer;
+        }
+    }
+    return out + line;
+}
+
 QCheckBox *PreferencesDialog::addCheck(const QString &text, std::function<bool()> get, std::function<void(bool)> set,
                                        const QString &tip) {
-    auto *box = new QCheckBox(text);
+    auto *box = new QCheckBox(broken(text));
     Row &row = addRow(box, box, text, tip);
     row.read = [box, get] { box->setChecked(get()); };
     connect(box, &QCheckBox::toggled, this, [this, set](bool on) {
@@ -132,16 +174,12 @@ QCheckBox *PreferencesDialog::addCheck(const QString &text, std::function<bool()
 QComboBox *PreferencesDialog::addChoice(const QString &text, std::function<Items()> items,
                                         std::function<QVariant()> get, std::function<void(const QVariant &)> set,
                                         const QString &tip) {
-    auto *widget = new QWidget;
-    auto *line = new QHBoxLayout(widget);
-    line->setContentsMargins(0, 0, 0, 0);
     auto *label = new QLabel(text);
     auto *box = new QComboBox;
     label->setBuddy(box);
     box->setSizeAdjustPolicy(QComboBox::AdjustToContents);
-    line->addWidget(label);
-    line->addWidget(box);
-    line->addStretch(1);
+    box->setMaximumWidth(rowWidth()); // a layout's name can be any length
+    QWidget *widget = labelled(label, box);
     Row &row = addRow(widget, box, text, tip);
     row.read = [box, items, get] {
         const Items list = items();
@@ -165,17 +203,12 @@ QComboBox *PreferencesDialog::addChoice(const QString &text, std::function<Items
 
 QSpinBox *PreferencesDialog::addNumber(const QString &text, int min, int max, const QString &suffix,
                                        std::function<int()> get, std::function<void(int)> set) {
-    auto *widget = new QWidget;
-    auto *line = new QHBoxLayout(widget);
-    line->setContentsMargins(0, 0, 0, 0);
     auto *label = new QLabel(text);
     auto *box = new QSpinBox;
     box->setRange(min, max);
     box->setSuffix(suffix);
     label->setBuddy(box);
-    line->addWidget(label);
-    line->addWidget(box);
-    line->addStretch(1);
+    QWidget *widget = labelled(label, box);
     Row &row = addRow(widget, box, text, {});
     row.read = [box, get] { box->setValue(get()); };
     connect(box, &QSpinBox::valueChanged, this, [this, set](int value) {

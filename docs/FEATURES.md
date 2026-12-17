@@ -37,7 +37,6 @@ The next new one is IDEA-50.
 | IDEA-43 | Grouping (VIEW-15) and folders that open in place (VIEW-13) in the icon, List, Thumbnails and Tiles modes too | Raised 2026-12-11: wave 5 does them in Details and Power only, the user's choice |
 | IDEA-46 | My Own Order reversed: keep items that aren't in the order (new files) at the bottom, instead of mirroring the whole list | Raised 2026-12-11 by the pre-release code review; Reverse mirrors on purpose for now (ownOrderIsDraggedIntoPlaceAndKept), the user may prefer this |
 | IDEA-47 | Say before a copy starts that it won't fit, now the files are counted first | Raised 2026-12-17 building COPY-09: the count gives the total, so it could be held against the room left on the drive, with a choice to go ahead anyway. Now a full drive is only found part way through |
-| IDEA-49 | Preferences without scrolling sideways in any language | Seen 2026-12-17 checking the translations: the long choice under Dragging files (move on the same drive, copy between drives) and a few other drop-downs make a page wider than its window in about 35 languages, German, French and Russian among them. The drop-downs could shorten instead |
 
 ---
 
@@ -543,6 +542,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | CFG-21 | A test-control build for running the hand checks by script: list what's on screen, press keys and click inside the program, run menu commands, save window pictures (docs/TEST-CONTROL.md) | L | M | Done v0.9.6 | Never in the package (`bin/build --test-control`). Was IDEA-32 |
 | CFG-22 | A test desktop and stand-in hardware for the hand checks: a nested desktop for drag and drop and other programs, a loop-image USB stick, local SFTP and Samba servers | L | M | Done v0.9.6 | tools/testdesk (sway with no screen, its own home and session bus, a virtual keyboard and tools/testpointer), tools/teststick, tools/testservers. Was IDEA-32 |
 | CFG-23 | Saving CargoHatch's own files never holds up the window | L | M | Done v1.5.0 | Reported by the user 2026-12-12: many "not responding" pop-ups. Caught on their running copy (main thread in D state, btrfs_sync_log, 12 s): the 2-minute session save fsynced cargohatch.ini on the UI thread while other programs were writing a lot. Now src/backgroundsave.* writes folder history, the operation log, own orders and left-behind notes on a thread of its own (BackgroundSave::read gives what a save on its way holds), and src/settingsfile.* keeps QSettings on a copy in $XDG_RUNTIME_DIR, sent to the real file in the background; changes another program makes to a shared file (CFG-07) are taken in; the last changes are written at exit (after the windows). Tests slow each write to 2 s and check the window doesn't wait |
+| CFG-24 | Preferences fit their window in every language | L | S | Done (unreleased) | Was IDEA-49. Long words made 44 pages in 29 languages scroll sideways, German, French and Russian among them. Now a drop-down goes below its label where both don't fit on a line, and a long tick box text takes two lines. English looks as before |
 
 ---
 

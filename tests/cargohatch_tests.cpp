@@ -786,6 +786,47 @@ private slots:
         QCoreApplication::removeTranslator(&translator);
     }
 
+    // IDEA-49: long words don't make a page wider than the window.
+    void preferencesPagesFitInEveryLanguage()
+    {
+        const auto keepLanguage = qScopeGuard([locale = QLocale(), direction = QGuiApplication::layoutDirection()] {
+            QLocale::setDefault(locale);
+            QGuiApplication::setLayoutDirection(direction);
+        });
+        QStringList wide;
+        int seen = 0;
+        for (const QString &file : QDir(":/i18n").entryList({"*.json"})) {
+            const QString code = file.chopped(5);
+            QTemporaryDir dir;
+            write(dir.path() + "/language", code.toUtf8() + "\n");
+            Translator translator(dir.path() + "/language", ":/i18n");
+            QCoreApplication::installTranslator(&translator);
+            {
+                // With settings, as some pages have more on them then.
+                QSettings settings(dir.path() + "/test.ini", QSettings::IniFormat);
+                ListerManager manager(&settings);
+                MainWindow *w = manager.openDefault(dir.path());
+                w->showPreferences();
+                PreferencesDialog *prefs = w->preferences();
+                QVERIFY(prefs);
+                for (const QString &page : prefs->pages()) {
+                    prefs->showPage(page);
+                    QCoreApplication::processEvents();
+                    for (QScrollArea *area : prefs->findChildren<QScrollArea *>())
+                        if (area->isVisible()) {
+                            ++seen;
+                            if (area->horizontalScrollBar()->maximum() > 0)
+                                wide << QString("%1/%2 by %3").arg(code, page).arg(area->horizontalScrollBar()->maximum());
+                        }
+                }
+                delete prefs;
+            }
+            QCoreApplication::removeTranslator(&translator);
+        }
+        QVERIFY(seen >= 50 * 13);
+        QVERIFY2(wide.isEmpty(), qPrintable(wide.join(", ")));
+    }
+
     // --- History (NAV-01) ------------------------------------------------
 
     void historyGoesBackAndForward()

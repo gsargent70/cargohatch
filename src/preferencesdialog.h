@@ -76,6 +76,8 @@ protected:
     void changeEvent(QEvent *event) override;
 
 private:
+    int rowWidth() const;
+    QString broken(const QString &text) const;
     struct Page {
         QString title;
         QWidget *content;
