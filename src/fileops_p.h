@@ -8,6 +8,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QFileDevice>
 #include <QIODevice>
 #include <QString>
 #include <QStringList>
@@ -15,9 +16,11 @@
 #include "fileops.h"
 #include "leftbehind.h"
 
+#include <atomic>
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
+#include <memory>
 #include <optional>
 #include <sys/stat.h>
 
@@ -45,6 +48,16 @@ inline Stat statOf(const QString &path) {
 
 inline QDateTime modified(const Stat &s) {
     return QDateTime::fromSecsSinceEpoch(s.st.st_mtim.tv_sec);
+}
+
+// The permission bits new files don't get, read without changing them.
+inline mode_t currentUmask() {
+    QFile status(QStringLiteral("/proc/self/status"));
+    if (status.open(QIODevice::ReadOnly))
+        for (const QByteArray &line : status.readAll().split('\n'))
+            if (line.startsWith("Umask:"))
+                return mode_t(line.mid(6).trimmed().toUInt(nullptr, 8));
+    return 022;
 }
 
 inline QString systemError() {
@@ -85,6 +98,40 @@ inline QStringList entriesOf(const QString &folder) {
     return QDir(folder).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
                                   QDir::Name);
 }
+
+// IDEA-48: when what's written has to be on the drive, not only on its way
+// there. Waiting after each file is safest, and slow with many small ones.
+enum class Settle {
+    Never,     // A drive inside the computer: the system sees to it.
+    InBatches, // One that can be pulled out: now and then, and at the end.
+    EachFile,  // A network drive, which may only say then that it failed.
+};
+Settle settleFor(const QString &folder);
+// For tests: the answer for every folder, or nothing to go back; and how
+// often a file, and a whole drive, has been waited for.
+void setSettle(std::optional<Settle> settle);
+struct Waits {
+    std::atomic<int> files{0};
+    std::atomic<int> drives{0};
+};
+Waits &waits();
+
+// A file written beside `target` under a temporary name, or none, and put
+// in its place by commit(). One that replaces another, or is to be `safe`,
+// is on the drive before it does.
+class NewFile {
+public:
+    NewFile(const QString &target, bool safe);
+    bool open();
+    QFileDevice &device() { return *m_file; }
+    bool commit();
+    void cancelWriting();
+
+private:
+    QString m_target;
+    bool m_safe;
+    std::unique_ptr<QFileDevice> m_file;
+};
 
 // COPY-05: an extended attribute's value; nothing if there's none.
 std::optional<QByteArray> attribute(const QByteArray &path, const char *name);

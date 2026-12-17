@@ -7262,6 +7262,125 @@ private slots:
         QCOMPARE(QByteArray(value), QByteArray("red"));
     }
 
+    // IDEA-48: new files aren't waited for one by one, but what could be
+    // lost is.
+    void copiesWaitForTheDriveWhenItMatters()
+    {
+        using namespace FileOpsDetail;
+        const auto back = qScopeGuard([] { setSettle(std::nullopt); });
+        QTemporaryDir dir;
+        const QString src = dir.path() + "/src";
+        QDir().mkpath(src);
+        for (int i = 0; i < 20; ++i)
+            write(src + QString("/f%1").arg(i), QByteArray(1000 + i, 'x'));
+        auto run = [&](FileOperation::Kind kind, const QStringList &from, const QString &to, WhenExists taken = WhenExists::Skip) {
+            waits().files = waits().drives = 0;
+            FileOperation op(kind, from, dir.path() + to);
+            op.setWhenExists(taken);
+            op.run();
+            QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+        };
+        using Kind = FileOperation::Kind;
+        setSettle(Settle::Never);
+        run(Kind::Copy, {src}, "/inside");
+        QCOMPARE(waits().files, 0);
+        QCOMPARE(waits().drives, 0);
+        QCOMPARE(read(dir.path() + "/inside/src/f7"), QByteArray(1007, 'x'));
+        // Nothing is left beside them.
+        QCOMPARE(QDir(dir.path() + "/inside/src").entryList(QDir::Files | QDir::Hidden).size(), 20);
+        // Replacing what's there: the old one goes only once the new one is
+        // safe.
+        run(Kind::Copy, {src}, "/inside", WhenExists::Replace);
+        QCOMPARE(waits().files, 20);
+        // One that can be pulled out: at the end, whatever else.
+        setSettle(Settle::InBatches);
+        run(Kind::Copy, {src}, "/stick");
+        QCOMPARE(waits().files, 0);
+        QVERIFY(waits().drives >= 1);
+        // A share: each.
+        setSettle(Settle::EachFile);
+        run(Kind::Copy, {src}, "/share");
+        QCOMPARE(waits().files, 20);
+        QCOMPARE(waits().drives, 0);
+        setSettle(Settle::Never);
+        // Moved to another drive, where the originals go.
+        QTemporaryDir other("/dev/shm/cargohatch-XXXXXX");
+        struct stat a {}, b {};
+        ::stat(QFile::encodeName(dir.path()).constData(), &a);
+        if (other.isValid() && ::stat(QFile::encodeName(other.path()).constData(), &b) == 0 && a.st_dev != b.st_dev) {
+            waits().files = 0;
+            FileOperation op(Kind::Move, {dir.path() + "/share/src"}, other.path());
+            op.run();
+            QVERIFY(op.errors().isEmpty());
+            QCOMPARE(waits().files, 20);
+            QVERIFY(!QFileInfo::exists(dir.path() + "/share/src"));
+        }
+        // Stopped part way, what's been copied is still seen to.
+        setSettle(Settle::InBatches);
+        waits().drives = 0;
+        FileOperation op(Kind::Copy, {src}, dir.path() + "/stopped");
+        connect(&op, &FileOperation::fileStarted, &op, [&op](int number) {
+            if (number == 5)
+                op.cancel();
+        });
+        op.run();
+        QVERIFY(QFileInfo::exists(dir.path() + "/stopped/src"));
+        QVERIFY(waits().drives >= 1);
+        setSettle(std::nullopt);
+        QCOMPARE(settleFor(QDir::homePath()), FolderSize::isNetwork(QDir::homePath()) ? Settle::EachFile : Settle::Never);
+
+        // A new file is for whoever usually may read one, however it's
+        // written; and a name taken in the meantime isn't written over.
+        const QString plain = dir.path() + "/plain", fresh = dir.path() + "/fresh";
+        write(plain, "p");
+        {
+            NewFile file(fresh, false);
+            QVERIFY(file.open());
+            file.device().write("new");
+            QVERIFY(!QFileInfo::exists(fresh));
+            QVERIFY(file.commit());
+        }
+        QCOMPARE(read(fresh), QByteArray("new"));
+        QCOMPARE(QFileInfo(fresh).permissions(), QFileInfo(plain).permissions());
+        {
+            NewFile file(dir.path() + "/late", false);
+            QVERIFY(file.open());
+            file.device().write("mine");
+            write(dir.path() + "/late", "theirs");
+            QVERIFY(!file.commit());
+        }
+        QCOMPARE(read(dir.path() + "/late"), QByteArray("theirs"));
+        {
+            NewFile file(dir.path() + "/never", false);
+            QVERIFY(file.open());
+            file.device().write("half");
+        }
+        QCOMPARE(QDir(dir.path()).entryList({"never*", "late.*"}, QDir::Files | QDir::Hidden), QStringList());
+    }
+
+    // Where a copy can share its contents with the original, changing one
+    // leaves the other alone.
+    void sharedCopiesGoTheirOwnWay()
+    {
+        QTemporaryDir dir;
+        QByteArray contents;
+        for (int i = 0; i < 400000; ++i)
+            contents += QByteArray::number(qint64(i) * 7919 % 100003);
+        write(dir.path() + "/a.bin", contents);
+        FileOperation op(FileOperation::Kind::Copy, {dir.path() + "/a.bin"}, dir.path() + "/to");
+        QSignalSpy progress(&op, &FileOperation::progress);
+        op.run();
+        QVERIFY(op.errors().isEmpty());
+        QVERIFY(read(dir.path() + "/to/a.bin") == contents);
+        QCOMPARE(progress.last().at(0).toLongLong(), qint64(contents.size()));
+        {
+            QFile f(dir.path() + "/to/a.bin");
+            QVERIFY(f.open(QIODevice::ReadWrite));
+            f.write("CHANGED");
+        }
+        QVERIFY(read(dir.path() + "/a.bin") == contents);
+    }
+
     void sparseFilesStaySparse()
     {
         QTemporaryDir dir;

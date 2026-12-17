@@ -1,7 +1,9 @@
 #include "fileops.h"
 
 #include "archives.h"
+#include "drives.h"
 #include "filemodel.h"
+#include "foldersize.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -14,14 +16,18 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSet>
+#include <QStorageInfo>
 #include <QTemporaryDir>
+#include <QTemporaryFile>
 #include <QThread>
 #include <QtEndian>
 
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
+#include <linux/fs.h>
 #include <signal.h>
+#include <sys/ioctl.h>
 #include <sys/stat.h>
 #include <sys/xattr.h>
 #include <unistd.h>
@@ -76,7 +82,69 @@ void keepNotes(const QByteArray &from, const QByteArray &to) {
     }
 }
 
+std::atomic<int> s_settle{-1};
+
 } // namespace
+
+FileOpsDetail::Settle FileOpsDetail::settleFor(const QString &folder) {
+    if (const int given = s_settle; given >= 0)
+        return Settle(given);
+    // A program between CargoHatch and the drive (NTFS, often) only passes
+    // on being asked to wait for a file, not for the whole drive.
+    const QByteArray type = QStorageInfo(folder).fileSystemType().toLower();
+    if (FolderSize::isNetwork(folder) || type.startsWith("fuse") || type == "virtiofs" || type == "vboxsf")
+        return Settle::EachFile;
+    return Drives::ejectableMount(folder).isEmpty() ? Settle::Never : Settle::InBatches;
+}
+
+void FileOpsDetail::setSettle(std::optional<Settle> settle) {
+    s_settle = settle ? int(*settle) : -1;
+}
+
+FileOpsDetail::Waits &FileOpsDetail::waits() {
+    static Waits waits;
+    return waits;
+}
+
+FileOpsDetail::NewFile::NewFile(const QString &target, bool safe)
+    : m_target(target), m_safe(safe || statOf(target).ok) {
+    // QSaveFile always waits for the drive. A temporary file doesn't, but
+    // can't take another's place, only a free one.
+    if (m_safe)
+        m_file = std::make_unique<QSaveFile>(target);
+    else
+        m_file = std::make_unique<QTemporaryFile>(target + QStringLiteral(".XXXXXX"));
+}
+
+bool FileOpsDetail::NewFile::open() {
+    if (m_safe)
+        return m_file->open(QIODevice::WriteOnly);
+    if (!static_cast<QTemporaryFile *>(m_file.get())->open())
+        return false;
+    // Made for the user alone; a new file is for whoever usually may.
+    static const mode_t masked = currentUmask();
+    ::fchmod(m_file->handle(), 0666 & ~masked);
+    return true;
+}
+
+bool FileOpsDetail::NewFile::commit() {
+    if (m_safe) {
+        ++waits().files;
+        return static_cast<QSaveFile *>(m_file.get())->commit();
+    }
+    auto *file = static_cast<QTemporaryFile *>(m_file.get());
+    if (!file->flush() || !file->rename(m_target))
+        return false;
+    file->setAutoRemove(false);
+    file->close();
+    return file->error() == QFileDevice::NoError;
+}
+
+void FileOpsDetail::NewFile::cancelWriting() {
+    if (m_safe)
+        static_cast<QSaveFile *>(m_file.get())->cancelWriting();
+    // A temporary file goes by itself.
+}
 
 std::optional<QByteArray> FileOpsDetail::attribute(const QByteArray &path, const char *name) {
     // It can grow between asking and reading.
@@ -343,6 +411,47 @@ bool FileOperation::confirmDelete(const QString &path, DeleteQuestion::Reason re
 }
 
 void FileOperation::run() {
+    m_settling.clear();
+    m_unsettled.clear();
+    m_settleClock.start();
+    work();
+    // Stopped or not: what was done is kept.
+    settle(true);
+}
+
+bool FileOperation::mustBeSafe(const QString &folder) {
+    // A moved file's original goes next, so it has to have arrived.
+    if (m_kind == Kind::Move)
+        return true;
+    const quint64 drive = statOf(folder).st.st_dev;
+    auto known = m_settling.constFind(drive);
+    if (known == m_settling.cend())
+        known = m_settling.insert(drive, int(settleFor(folder)));
+    if (*known == int(Settle::InBatches))
+        m_unsettled.insert(drive, folder);
+    return *known == int(Settle::EachFile);
+}
+
+void FileOperation::settle(bool last) {
+    // Often enough that the progress stays true, and little is lost when
+    // the drive is pulled out.
+    if (m_unsettled.isEmpty() || (!last && m_settleClock.elapsed() < 1000))
+        return;
+    const auto unsettled = std::exchange(m_unsettled, {});
+    for (const QString &folder : unsettled) {
+        const int fd = ::open(QFile::encodeName(folder).constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+        const bool ok = fd >= 0 && ::syncfs(fd) == 0;
+        const QString reason = systemError();
+        if (fd >= 0)
+            ::close(fd);
+        ++waits().drives;
+        if (!ok)
+            fail(tr("The last files copied to %1 may not be whole: %2").arg(folder, orGone(reason, folder + '/')));
+    }
+    m_settleClock.restart();
+}
+
+void FileOperation::work() {
     m_errors.clear();
     m_created.clear();
     m_skipped.clear();
@@ -891,9 +1000,9 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
     // A new or replaced file is written beside the target and renamed into
     // place at the end, so a failed copy never leaves half a file behind
     // or destroys the one it was replacing.
-    QSaveFile save(target);
+    NewFile save(target, mustBeSafe(QFileInfo(target).path()));
     QFile appendFile(target);
-    QIODevice *out = &save;
+    QIODevice *out = &save.device();
     qint64 skipped = 0;
     if (append) {
         out = &appendFile;
@@ -913,8 +1022,8 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
         if (t.isFile() && ::access(path.constData(), W_OK) != 0)
             ::chmod(path.constData(), (t.st.st_mode & 07777) | S_IWUSR);
     }
-    if (!append && !save.open(QIODevice::WriteOnly)) {
-        fail(tr("Couldn't write %1: %2").arg(target, writeError(save, target)));
+    if (!append && !save.open()) {
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
         leaveOut(s.st.st_size, name);
         return false;
     }
@@ -930,6 +1039,14 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
     QByteArray buffer;
     qint64 copied = skipped;
     m_fileDone = skipped;
+    // IDEA-48: on drives that can (btrfs, XFS), the copy shares what's in
+    // the file until one of them changes, and is there at once.
+    if (!append && size > 0 && ::ioctl(save.device().handle(), FICLONE, in.handle()) == 0) {
+        copied = size;
+        m_fileDone = size;
+        in.seek(in.size());
+        advance(size, name);
+    }
     while (!in.atEnd()) {
         waitWhilePaused();
         if (m_skipCurrent.exchange(false) && !m_cancelled) {
@@ -957,8 +1074,8 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
                     dataEnd = size;
             }
             if (sparse && data > copied) {
-                if (!in.seek(data) || !(data < size ? save.seek(data) : save.resize(size))) {
-                    fail(tr("Couldn't write %1: %2").arg(target, writeError(save, target)));
+                if (!in.seek(data) || !(data < size ? save.device().seek(data) : save.device().resize(size))) {
+                    fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
                     save.cancelWriting();
                     leaveOut(size - copied, name);
                     return false;
@@ -991,10 +1108,11 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
     if (append) {
         appendFile.close();
     } else if (!save.commit()) {
-        fail(tr("Couldn't write %1: %2").arg(target, writeError(save, target)));
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
         return false;
     }
     keepAttributes(source, s, target, m_kind == Kind::Move ? Keep{true, true} : m_keep);
+    settle();
     return true;
 }
 

@@ -1883,6 +1883,23 @@ shares, and what can't be kept is left out without a message.
 Sparse files, such as disk images that are mostly empty, take no more room
 as copies than they did, if the drive allows it.
 
+### When a copy is done
+
+On a USB stick or another drive you can eject, a copy is done once it's all
+written there. The same goes for network drives. Moving to another drive
+only removes each original once its copy is written, and a file being
+replaced stays until the new one is.
+
+Copies to a drive inside the computer are finished by the system in the
+moments after, which is much quicker with many small files. If the power
+goes just then, the newest copies may be missing or not whole, while the
+originals are untouched.
+
+Within one drive with btrfs or XFS, a copy is there at once, however big. It
+shares its contents with the original, and takes room only as one of them
+changes. Either can be changed or deleted without touching the other, but
+it's no backup: if the drive damages that part, both are hit.
+
 ### The jobs bar and the progress window
 
 Copies, moves, deletes and the like that are under way show in the **jobs

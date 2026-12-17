@@ -53,6 +53,11 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 ### Wave 5, new ways to list
 
+- [ ] COPY-26: copy a folder with a few hundred small files to a USB stick,
+      and pull the stick out as soon as CargoHatch says it's done, without
+      ejecting. Put it back: every file is there and opens. Use a stick
+      with nothing you'd miss. Why by hand: a real stick; even a stand-in
+      one needs your password to attach.
 - [ ] SORT-05: in a folder of your own, choose View → Sort By → My Own
       Order and drag a file with the mouse onto the top edge of another:
       a line shows where it goes, and it lands there. Drag one onto the

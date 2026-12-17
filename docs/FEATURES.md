@@ -24,7 +24,7 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
-The next new one is IDEA-48.
+The next new one is IDEA-49.
 
 | ID | Idea | Notes |
 |---|---|---|
@@ -37,7 +37,6 @@ The next new one is IDEA-48.
 | IDEA-43 | Grouping (VIEW-15) and folders that open in place (VIEW-13) in the icon, List, Thumbnails and Tiles modes too | Raised 2026-12-11: wave 5 does them in Details and Power only, the user's choice |
 | IDEA-46 | My Own Order reversed: keep items that aren't in the order (new files) at the bottom, instead of mirroring the whole list | Raised 2026-12-11 by the pre-release code review; Reverse mirrors on purpose for now (ownOrderIsDraggedIntoPlaceAndKept), the user may prefer this |
 | IDEA-47 | Say before a copy starts that it won't fit, now the files are counted first | Raised 2026-12-17 building COPY-09: the count gives the total, so it could be held against the room left on the drive, with a choice to go ahead anyway. Now a full drive is only found part way through |
-| IDEA-48 | Faster copying: instant copies within a btrfs or XFS drive (sharing the data until one changes, as `cp` does), and not waiting for the drive after every small file | Raised 2026-12-17 building COPY-05. On btrfs, 20,000 files of 2 KB take about 22 s, where `cp` takes 0.3 s: each file is flushed to the drive (fdatasync) before the next |
 
 ---
 
@@ -260,6 +259,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | COPY-23 | Open the desktop's folder chooser on top of the CargoHatch window (pass the window handle to the portal) | L | S | Done v0.8.0 | The portal's folder chooser is told which window it belongs to ("wayland:" plus an xdg-foreign handle, which Hyprland supports), so it opens over the Copy To…, Extract To… and other windows that ask for it. Qt only offers this privately, so it's looked up as the program runs and used only with the exact Qt it was built against; otherwise the chooser opens as before |
 | COPY-24 | When a drive goes away part way through a file, offer to remove the half-written temporary file (name.XXXXXX) once it's back | L | S | Done v0.9.11 | A bug from the hand checks 2026-12-05, with IDEA-37 (the same, for a change to an archive). A write that fails because its folder went away is noted in ~/.local/state/cargohatch/left-behind.json. When a drive is mounted, a phone or share comes back, or CargoHatch starts, it looks beside each noted file for one named like Qt's temporary files (the name, a dot and six letters or digits) last written in the ten minutes before the failure, and asks: Remove (the default) or Keep. Either way it isn't asked about again; one written to since it was found is left alone. Notes for a drive that never comes back go after 30 days. Drives that make files without names (ext4, btrfs) leave nothing behind; FAT and exFAT sticks and shares do. Agreed 2026-12-07: ask, Remove or Keep |
 | COPY-25 | Jobs take turns only on the drive they write to, not one they read from, so copies from the home folder to two sticks run side by side | L | S | Done v0.9.6 | Was IDEA-34, agreed 2026-12-05 after the hand checks |
+| COPY-26 | **Fast copies**: new files no longer wait for the drive one by one, and within a btrfs or XFS drive a copy is there at once, sharing its contents with the original until one of them changes | L | M | Done (unreleased) | Was IDEA-48. 20,000 files of 2 KB on btrfs: 0.36 s, was about 20 s (`cp -a`: 0.22 s); a file of 3 GB: at once, was 0.7 s. Extracting archives gains too. Still waited for, as something could be lost: a file that replaces another, a move to another drive, network drives and drives gone through FUSE. A drive that can be ejected is written out about once a second and at the end, so done still means it's all there. On a drive inside the computer, a power cut just after a copy can lose the newest files, as with `cp` |
 
 ## 10. Delete and recycle (DEL)
 

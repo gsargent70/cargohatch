@@ -472,16 +472,6 @@ bool FileOperation::addToArchive(Archives::Writer &writer, const QString &path, 
 
 namespace {
 
-// The permission bits new files don't get, read without changing them.
-mode_t currentUmask() {
-    QFile status(QStringLiteral("/proc/self/status"));
-    if (status.open(QIODevice::ReadOnly))
-        for (const QByteArray &line : status.readAll().split('\n'))
-            if (line.startsWith("Umask:"))
-                return mode_t(line.mid(6).trimmed().toUInt(nullptr, 8));
-    return 022;
-}
-
 QString nameIn(const QString &inner) {
     return inner.mid(inner.lastIndexOf('/') + 1);
 }
@@ -827,9 +817,9 @@ bool FileOperation::writeEntry(Archives::Reader &reader, const QString &display,
     startFile(display, size);
     // As with copying, a new file is written beside the target and renamed
     // into place at the end.
-    QSaveFile save(target);
+    NewFile save(target, mustBeSafe(QFileInfo(target).path()));
     QFile appendFile(target);
-    QIODevice *out = &save;
+    QIODevice *out = &save.device();
     qint64 skip = 0;
     if (append) {
         out = &appendFile;
@@ -844,8 +834,8 @@ bool FileOperation::writeEntry(Archives::Reader &reader, const QString &display,
         const Stat t = statOf(target);
         if (t.isFile() && ::access(path.constData(), W_OK) != 0)
             ::chmod(path.constData(), (t.st.st_mode & 07777) | S_IWUSR);
-        if (!save.open(QIODevice::WriteOnly)) {
-            fail(tr("Couldn't write %1: %2").arg(target, writeError(save, target)));
+        if (!save.open()) {
+            fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
             advance(size, name);
             return false;
         }
@@ -887,9 +877,10 @@ bool FileOperation::writeEntry(Archives::Reader &reader, const QString &display,
     if (append) {
         appendFile.close();
     } else if (!save.commit()) {
-        fail(tr("Couldn't write %1: %2").arg(target, writeError(save, target)));
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
         return false;
     }
+    settle();
     return true;
 }
 

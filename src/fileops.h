@@ -366,6 +366,11 @@ private:
     void leaveOut(qint64 bytes, const QString &name);
     // Where the source at `i` goes: its own name in its folder there.
     QString targetOf(int i) const;
+    // IDEA-48: whether a new file in `folder` has to be on the drive before
+    // the work goes on; and what's done about those that don't, after each
+    // one, and at the end (`last`).
+    bool mustBeSafe(const QString &folder);
+    void settle(bool last = false);
     void fail(const QString &message);
     void advance(qint64 amount, const QString &name);
     void startFile(const QString &path, qint64 size);
@@ -396,6 +401,12 @@ private:
     std::optional<UpdateRule> m_update;
     int m_updated = 0;
     Keep m_keep;
+    // The drives written to: what has to be done for each, by number, and
+    // a folder on those with files still on their way.
+    QHash<quint64, int> m_settling;
+    QHash<quint64, QString> m_unsettled;
+    QElapsedTimer m_settleClock;
+    void work();
     bool m_countFirst = true;
     bool m_counting = false;
     QElapsedTimer m_countClock;
