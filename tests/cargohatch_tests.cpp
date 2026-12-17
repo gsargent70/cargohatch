@@ -151,8 +151,11 @@
 #include "taboptions.h"
 #include "guidewindow.h"
 #include <QScrollBar>
+#include <QGlyphRun>
+#include <QRawFont>
 #include <QTextBlock>
 #include <QTextBrowser>
+#include <QTextLayout>
 #include "tabswitcher.h"
 #include "quickgo.h"
 #include "terminal.h"
@@ -786,14 +789,32 @@ private slots:
         QCoreApplication::removeTranslator(&translator);
     }
 
-    // IDEA-49: long words don't make a page wider than the window.
+    // Whether the fonts here have the letters of `text`. Without them boxes
+    // are drawn instead, whose widths say nothing about the real ones.
+    static bool canDraw(const QString &text)
+    {
+        QTextLayout layout(text, QApplication::font());
+        layout.beginLayout();
+        layout.createLine();
+        layout.endLayout();
+        const QList<QGlyphRun> runs = layout.glyphRuns();
+        return std::all_of(text.begin(), text.end(), [&](QChar c) {
+            return !c.isLetter() || std::any_of(runs.begin(), runs.end(), [c](const QGlyphRun &run) {
+                // Qt's stand-in that draws boxes claims every letter, but
+                // has no tables, as a real font does.
+                return !run.rawFont().fontTable("cmap").isEmpty() && run.rawFont().supportsCharacter(c);
+            });
+        });
+    }
+
+    // CFG-24: long words don't make a page wider than the window.
     void preferencesPagesFitInEveryLanguage()
     {
         const auto keepLanguage = qScopeGuard([locale = QLocale(), direction = QGuiApplication::layoutDirection()] {
             QLocale::setDefault(locale);
             QGuiApplication::setLayoutDirection(direction);
         });
-        QStringList wide;
+        QStringList wide, boxes;
         int seen = 0;
         for (const QString &file : QDir(":/i18n").entryList({"*.json"})) {
             const QString code = file.chopped(5);
@@ -809,6 +830,12 @@ private slots:
                 w->showPreferences();
                 PreferencesDialog *prefs = w->preferences();
                 QVERIFY(prefs);
+                if (!canDraw(prefs->pages().join(' '))) {
+                    boxes << code;
+                    delete prefs;
+                    QCoreApplication::removeTranslator(&translator);
+                    continue;
+                }
                 for (const QString &page : prefs->pages()) {
                     prefs->showPage(page);
                     QCoreApplication::processEvents();
@@ -823,7 +850,9 @@ private slots:
             }
             QCoreApplication::removeTranslator(&translator);
         }
-        QVERIFY(seen >= 50 * 13);
+        if (!boxes.isEmpty())
+            qInfo("No font here for %s", qPrintable(boxes.join(' ')));
+        QVERIFY2(seen >= 35 * 13, qPrintable(QString::number(seen))); // most need no more than DejaVu
         QVERIFY2(wide.isEmpty(), qPrintable(wide.join(", ")));
     }
 
