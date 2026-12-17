@@ -24,7 +24,7 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
-The next new one is IDEA-49.
+The next new one is IDEA-50.
 
 | ID | Idea | Notes |
 |---|---|---|
@@ -37,6 +37,7 @@ The next new one is IDEA-49.
 | IDEA-43 | Grouping (VIEW-15) and folders that open in place (VIEW-13) in the icon, List, Thumbnails and Tiles modes too | Raised 2026-12-11: wave 5 does them in Details and Power only, the user's choice |
 | IDEA-46 | My Own Order reversed: keep items that aren't in the order (new files) at the bottom, instead of mirroring the whole list | Raised 2026-12-11 by the pre-release code review; Reverse mirrors on purpose for now (ownOrderIsDraggedIntoPlaceAndKept), the user may prefer this |
 | IDEA-47 | Say before a copy starts that it won't fit, now the files are counted first | Raised 2026-12-17 building COPY-09: the count gives the total, so it could be held against the room left on the drive, with a choice to go ahead anyway. Now a full drive is only found part way through |
+| IDEA-49 | Preferences without scrolling sideways in any language | Seen 2026-12-17 checking the translations: the long choice under Dragging files (move on the same drive, copy between drives) and a few other drop-downs make a page wider than its window in about 35 languages, German, French and Russian among them. The drop-downs could shorten instead |
 
 ---
 
