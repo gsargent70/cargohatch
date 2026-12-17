@@ -6,12 +6,14 @@
 #include <QSet>
 
 #include "operationlog.h"
+#include "updaterule.h"
 #include <QHash>
 #include <QSet>
 #include <QStringList>
 
 #include <atomic>
 #include <functional>
+#include <optional>
 
 struct FileEntry;
 namespace Archives {
@@ -218,6 +220,15 @@ public:
     // COPY-10: a file already there with the same size and date (to two
     // seconds) is left as it is, without asking.
     void setSkipIdentical(bool skip) { m_skipIdentical = skip; }
+    // COPY-04: copies only the files the rule picks, replacing those there
+    // without asking; folders already there are merged. For a copy between
+    // folders on the disk.
+    void setUpdate(const UpdateRule &rule) { m_update = rule; }
+    bool isUpdate() const { return m_update.has_value(); }
+    // How many files an update copied, and how many it found there already
+    // and left.
+    int updated() const { return m_updated; }
+    int upToDate() const { return m_upToDate; }
     // ARC-11: asked for an archive's password when extracting needs one;
     // true once it has been given. Without one, protected items fail.
     using PasswordResolver = std::function<bool(const QString &archive)>;
@@ -316,6 +327,17 @@ private:
     // resume.
     bool resolve(const QString &source, QString *target, bool *append);
     bool resolve(const Incoming &incoming, QString *target, bool *append);
+    // What there is to do for `source`, going to `target`: its files and
+    // their bytes. For an update, only those it will copy.
+    struct Tally {
+        int files = 0;
+        qint64 bytes = 0;
+    };
+    void tally(const QString &source, const QString &target, Tally *tally) const;
+    // Counts `source` as done when it isn't going to `target` after all.
+    void passBy(const QString &source, const QString &target);
+    // Where the source at `i` goes: its own name in its folder there.
+    QString targetOf(int i) const;
     void fail(const QString &message);
     void advance(qint64 amount, const QString &name);
     void startFile(const QString &path, qint64 size);
@@ -343,6 +365,9 @@ private:
     bool m_policyForAll = false;
     Resolver m_resolver;
     bool m_duplicate = false;
+    std::optional<UpdateRule> m_update;
+    int m_updated = 0;
+    int m_upToDate = 0;
     bool m_copyOntoItself = false;
     LinkType m_linkType = LinkType::Symbolic;
     bool m_ownFolders = false;

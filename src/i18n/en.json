@@ -282,5 +282,13 @@
   "This format's filters leave out %n items.": {
     "one": "This format's filters leave out %n item.",
     "other": "This format's filters leave out %n items."
+  },
+  "%n files copied.": {
+    "one": "%n file copied.",
+    "other": "%n files copied."
+  },
+  "%n files were already up to date.": {
+    "one": "%n file was already up to date.",
+    "other": "%n files were already up to date."
   }
 }

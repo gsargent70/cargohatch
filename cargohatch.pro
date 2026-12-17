@@ -24,6 +24,8 @@ HEADERS += \
     src/favorites.h \
     src/treeoptions.h \
     src/tabsizedialog.h \
+    src/updaterule.h \
+    src/updatecopydialog.h \
     src/mountwatcher.h \
     src/drives.h \
     src/notify.h \
@@ -101,6 +103,8 @@ SOURCES += \
     src/favorites.cpp \
     src/treeoptions.cpp \
     src/tabsizedialog.cpp \
+    src/updaterule.cpp \
+    src/updatecopydialog.cpp \
     src/mountwatcher.cpp \
     src/drives.cpp \
     src/notify.cpp \

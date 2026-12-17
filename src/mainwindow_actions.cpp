@@ -236,6 +236,7 @@ void MainWindow::createActions() {
     m_moveToOther = action(m_editMenu, {QKeySequence(Qt::Key_F6)}, [this] { m_filterCopies ? copyFiltered(true) : copySelection(true); });
     m_copyTo = action(m_editMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F5)}, [this] { copySelectionTo(false); });
     m_moveTo = action(m_editMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F6)}, [this] { copySelectionTo(true); });
+    m_updateCopy = action(m_editMenu, {}, [this] { updateCopy(); });
     m_filteredMenu = m_editMenu->addMenu(QString());
     m_copyFiltered = action(m_filteredMenu, {}, [this] { copyFiltered(false); });
     m_moveFiltered = action(m_filteredMenu, {}, [this] { copyFiltered(true); });
@@ -764,6 +765,7 @@ void MainWindow::retranslate() {
     m_linkRelative->setText(tr("Relative Symbolic Links on the Other Side"));
     m_linkHard->setText(tr("Hard Links on the Other Side"));
     m_linkTo->setText(tr("Symbolic Links To…"));
+    m_updateCopy->setText(tr("Update Copy…"));
     m_filteredMenu->setTitle(tr("Filtered"));
     m_copyFiltered->setText(tr("Copy Filtered…"));
     m_moveFiltered->setText(tr("Move Filtered…"));

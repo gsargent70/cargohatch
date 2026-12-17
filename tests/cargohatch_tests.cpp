@@ -111,6 +111,7 @@
 #include "filefilter.h"
 #include "filtereditor.h"
 #include "filterdialogs.h"
+#include "updatecopydialog.h"
 #include <QListWidget>
 #include "filesortproxy.h"
 #include "grouping.h"
@@ -16032,6 +16033,318 @@ private slots:
         // Same size and date: taken to be the same file, and left alone.
         QCOMPARE(read(d + "/to/same.txt"), QByteArray("old"));
         QCOMPARE(read(d + "/to/changed.txt"), QByteArray("new"));
+    }
+
+    void updateRuleDecides()
+    {
+        const QDateTime then = QDateTime::fromSecsSinceEpoch(1700000000);
+        const auto takes = [&](const UpdateRule &rule, int seconds, qint64 from, qint64 to, bool link = false) {
+            return rule.replaces({!link, from, then.addSecs(seconds)}, {true, to, then});
+        };
+        UpdateRule rule;
+        QVERIFY(takes(rule, 3, 10, 10));
+        QVERIFY(!takes(rule, 2, 10, 10));
+        QVERIFY(!takes(rule, 0, 99, 10));
+        QVERIFY(!takes(rule, -3, 99, 10));
+        rule.seconds = 0;
+        QVERIFY(takes(rule, 1, 10, 10));
+        QVERIFY(!takes(rule, 0, 10, 10));
+        // An hour newer is the same time on a drive that keeps local time;
+        // an hour and a bit isn't.
+        rule.seconds = 2;
+        QVERIFY(takes(rule, 3600, 10, 10));
+        rule.ignoreHour = true;
+        QVERIFY(!takes(rule, 3600, 10, 10));
+        QVERIFY(!takes(rule, 3602, 10, 10));
+        QVERIFY(takes(rule, 3603, 10, 10));
+        QVERIFY(takes(rule, 3597, 10, 10));
+        // Sizes, whatever the dates.
+        rule.newer = false;
+        QVERIFY(!takes(rule, 9999, 10, 10));
+        rule.larger = true;
+        QVERIFY(takes(rule, -9999, 11, 10));
+        QVERIFY(!takes(rule, 0, 9, 10));
+        QVERIFY(!takes(rule, 0, 99, 10, true));
+        rule.kilobytes = 1;
+        QVERIFY(!takes(rule, 0, 1034, 10));
+        QVERIFY(takes(rule, 0, 1035, 10));
+        rule.larger = false;
+        rule.smaller = true;
+        QVERIFY(!takes(rule, 0, 10, 1034));
+        QVERIFY(takes(rule, 0, 10, 1035));
+        QVERIFY(!takes(rule, 0, 1035, 10));
+        // Kept as it was, and nonsense in the file is made sense of.
+        QTemporaryDir dir;
+        QSettings settings(dir.path() + "/u.conf", QSettings::IniFormat);
+        rule.missing = false;
+        rule.save(settings);
+        const UpdateRule back = UpdateRule::load(settings);
+        QVERIFY(!back.missing && !back.newer && !back.larger && back.smaller && back.ignoreHour);
+        QCOMPARE(back.seconds, 2);
+        QCOMPARE(back.kilobytes, 1);
+        settings.setValue("seconds", -5);
+        QCOMPARE(UpdateRule::load(settings).seconds, 0);
+    }
+
+    void updateCopyTakesOnlyWhatsNeeded()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path(), from = d + "/from", to = d + "/to/from";
+        const QDateTime then = QDateTime::fromSecsSinceEpoch(1700000000);
+        const auto put = [&](const QString &path, const QByteArray &data, int seconds) {
+            QDir().mkpath(QFileInfo(path).path());
+            write(path, data);
+            setDate(path, then.addSecs(seconds));
+        };
+        const auto lay = [&] {
+            QDir(d + "/to").removeRecursively();
+            put(from + "/new.txt", "new", 0);
+            put(from + "/sub/newer.txt", "newer", 60);
+            put(to + "/sub/newer.txt", "old", 0);
+            put(from + "/sub/same.txt", "source", 1);
+            put(to + "/sub/same.txt", "target", 0);
+            put(from + "/older.txt", "older but longer", -60);
+            put(to + "/older.txt", "later", 0);
+            put(from + "/fresh/deep/a.txt", "a", 0);
+            put(to + "/only-there.txt", "stays", 0);
+            QDir().mkpath(from + "/void");
+        };
+        lay();
+        const auto run = [&](FileOperation &op, const UpdateRule &rule) {
+            // Every answer it might ask for, and the other way of skipping
+            // files, are beside the point: the rule has decided.
+            op.setWhenExists(WhenExists::Skip);
+            op.setAskBeforeMerging(true);
+            op.setSkipIdentical(true);
+            op.setResolver([](const FileOperation::Conflict &) {
+                QTest::qFail("It asked", __FILE__, __LINE__);
+                return FileOperation::Resolution();
+            });
+            op.setUpdate(rule);
+            QSignalSpy progress(&op, &FileOperation::progress);
+            op.run();
+            QVERIFY2(op.errors().isEmpty() && op.skipped().isEmpty(), qPrintable(op.errors().join('\n')));
+            // Only what it copied counts, and all of it was.
+            QCOMPARE(progress.last().at(0).toLongLong(), progress.last().at(1).toLongLong());
+            QCOMPARE(progress.first().at(1).toLongLong(), progress.last().at(1).toLongLong());
+        };
+        {
+            FileOperation op(FileOperation::Kind::Copy, {from}, d + "/to");
+            QSignalSpy progress(&op, &FileOperation::progress);
+            run(op, {});
+            QCOMPARE(progress.last().at(1).toLongLong(), qint64(3 + 5 + 1));
+            QCOMPARE(op.updated(), 3);
+            QCOMPARE(op.upToDate(), 2);
+        }
+        QCOMPARE(read(to + "/new.txt"), QByteArray("new"));
+        QCOMPARE(read(to + "/sub/newer.txt"), QByteArray("newer"));
+        QCOMPARE(read(to + "/sub/same.txt"), QByteArray("target"));
+        QCOMPARE(read(to + "/older.txt"), QByteArray("later"));
+        QCOMPARE(read(to + "/fresh/deep/a.txt"), QByteArray("a"));
+        QCOMPARE(read(to + "/only-there.txt"), QByteArray("stays"));
+        QVERIFY(QFileInfo(to + "/void").isDir());
+        // Again, and there's nothing left to do.
+        {
+            FileOperation op(FileOperation::Kind::Copy, {from}, d + "/to");
+            run(op, {});
+            QCOMPARE(op.updated(), 0);
+            QCOMPARE(op.upToDate(), 5);
+            QVERIFY(op.steps().isEmpty());
+        }
+        // Only what's there already: no new files, and no new folders.
+        lay();
+        {
+            UpdateRule rule;
+            rule.missing = false;
+            FileOperation op(FileOperation::Kind::Copy, {from}, d + "/to");
+            run(op, rule);
+            QCOMPARE(op.updated(), 1);
+            QCOMPARE(read(to + "/sub/newer.txt"), QByteArray("newer"));
+            QVERIFY(!QFileInfo::exists(to + "/new.txt"));
+            QVERIFY(!QFileInfo::exists(to + "/fresh"));
+            QVERIFY(!QFileInfo::exists(to + "/void"));
+            // Nor the folders items would go into.
+            FileOperation apart(FileOperation::Kind::Copy, {from + "/fresh/deep/a.txt"}, d + "/to");
+            apart.setTargets({d + "/to/nowhere/deep"});
+            run(apart, rule);
+            QVERIFY(!QFileInfo::exists(d + "/to/nowhere"));
+        }
+        // To the second: same.txt is a second newer, and the same size.
+        {
+            UpdateRule rule;
+            rule.missing = false;
+            rule.seconds = 0;
+            FileOperation op(FileOperation::Kind::Copy, {from + "/sub/same.txt"}, to + "/sub");
+            run(op, rule);
+            QCOMPARE(read(to + "/sub/same.txt"), QByteArray("source"));
+        }
+        // Larger, though older.
+        {
+            UpdateRule rule;
+            rule.missing = rule.newer = false;
+            rule.larger = true;
+            FileOperation op(FileOperation::Kind::Copy, {from}, d + "/to");
+            run(op, rule);
+            QCOMPARE(op.updated(), 1);
+            QCOMPARE(read(to + "/older.txt"), QByteArray("older but longer"));
+        }
+        // A file where a folder should go is said, and the rest carries on.
+        lay();
+        QDir(to + "/sub").removeRecursively();
+        write(to + "/sub", "a file");
+        {
+            FileOperation op(FileOperation::Kind::Copy, {from}, d + "/to");
+            op.setUpdate({});
+            op.run();
+            QCOMPARE(op.errors().size(), 1);
+            QCOMPARE(read(to + "/sub"), QByteArray("a file"));
+            QCOMPARE(read(to + "/new.txt"), QByteArray("new"));
+        }
+    }
+
+    // The same tree brought up to date by rsync, file for file.
+    void updateCopyAgreesWithRsync()
+    {
+        const QString rsync = QStandardPaths::findExecutable("rsync");
+        if (rsync.isEmpty())
+            QSKIP("rsync isn't installed");
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QRandomGenerator random(4);
+        const QDateTime then = QDateTime::fromSecsSinceEpoch(1700000000);
+        for (int i = 0; i < 300; ++i) {
+            const QString name = QString("%1/%2/f%3").arg(random.bounded(6)).arg(random.bounded(4)).arg(i);
+            const int where = random.bounded(4);
+            // Within the slack, rsync goes on to compare sizes, so there
+            // they're given the same one.
+            const int apart = random.bounded(-6, 7);
+            const auto put = [&](const QString &side, const QByteArray &data, int seconds) {
+                const QString path = d + '/' + side + '/' + name;
+                QDir().mkpath(QFileInfo(path).path());
+                write(path, data);
+                setDate(path, then.addSecs(seconds));
+            };
+            if (where != 0)
+                put("from", QByteArray("from") + QByteArray(qAbs(apart) > 2 ? random.bounded(50) : 0, 'x'), apart);
+            if (where != 1)
+                for (const char *side : {"ours", "theirs"})
+                    put(side, "to--", 0);
+        }
+        for (const char *side : {"ours", "theirs"})
+            QDir().mkpath(d + '/' + side);
+        QCOMPARE(QProcess::execute(rsync, {"-a", "--update", "--modify-window=2", d + "/from/", d + "/theirs/"}), 0);
+        QStringList sources;
+        for (const QString &name : QDir(d + "/from").entryList(QDir::AllEntries | QDir::NoDotAndDotDot))
+            sources << d + "/from/" + name;
+        FileOperation op(FileOperation::Kind::Copy, sources, d + "/ours");
+        op.setUpdate({});
+        op.run();
+        QVERIFY(op.errors().isEmpty());
+        const auto tree = [&](const QString &side) {
+            QStringList lines;
+            QDirIterator it(d + '/' + side, QDir::Files, QDirIterator::Subdirectories);
+            while (it.hasNext()) {
+                const QString path = it.next();
+                lines << path.mid(d.size() + side.size() + 2) + ' ' + QString::fromUtf8(read(path)) + ' ' +
+                             QString::number(QFileInfo(path).lastModified().toSecsSinceEpoch());
+            }
+            lines.sort();
+            return lines;
+        };
+        QVERIFY(op.updated() > 50 && op.upToDate() > 50);
+        QCOMPARE(tree("ours"), tree("theirs"));
+    }
+
+    void updateCopyFromTheMenu()
+    {
+        const FakeHome home;
+        const QString d = home.path(), a = d + "/a", b = d + "/b";
+        const QDateTime then = QDateTime::fromSecsSinceEpoch(1700000000);
+        QDir().mkpath(a + "/sub");
+        QDir().mkpath(d + "/.local/share");
+        QDir().mkpath(b + "/sub");
+        write(a + "/one.txt", "new");
+        write(b + "/one.txt", "old");
+        setDate(b + "/one.txt", then);
+        write(a + "/sub/x.txt", "x");
+        write(a + "/sub/y.txt", "new");
+        write(b + "/sub/y.txt", "old");
+        setDate(a + "/sub/y.txt", then);
+        OperationLog::instance()->clear();
+        QSettings settings(d + "/c.conf", QSettings::IniFormat);
+        MainWindow w(a, &settings);
+        w.setDual(true);
+        w.show();
+        // The same folder on both sides: said, and no window opens.
+        w.display(1)->currentTab()->openPath(a);
+        QTRY_COMPARE(w.display(1)->currentTab()->currentPath(), a);
+        w.activateSide(0);
+        FolderTab *tab = w.display(0)->currentTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        QVERIFY(!w.updateCopy());
+        QVERIFY(tab->statusText().contains("already in that folder"));
+        w.display(1)->currentTab()->openPath(b);
+        QTRY_COMPARE(w.display(1)->currentTab()->currentPath(), b);
+        w.activateSide(0);
+
+        const auto act = [&](const std::function<void(UpdateCopyDialog *)> &with) {
+            bool seen = false;
+            QTimer::singleShot(0, &w, [&] {
+                auto *dialog = w.findChild<UpdateCopyDialog *>();
+                QVERIFY(dialog);
+                seen = true;
+                with(dialog);
+            });
+            OperationRunner *runner = w.updateCopy();
+            if (!seen || !runner)
+                return false;
+            runner->setQuiet(true);
+            QSignalSpy done(runner, &OperationRunner::finished);
+            return done.wait(5000);
+        };
+        // Cancel does nothing.
+        QVERIFY(!act([](UpdateCopyDialog *dialog) { dialog->reject(); }));
+        QCOMPARE(read(b + "/one.txt"), QByteArray("old"));
+        // Nothing selected: the whole folder. Nothing ticked: no Copy.
+        QVERIFY(act([](UpdateCopyDialog *dialog) {
+            QPushButton *ok = dialog->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+            QVERIFY(ok->isEnabled());
+            dialog->findChild<QCheckBox *>("updateMissing")->setChecked(false);
+            dialog->findChild<QCheckBox *>("updateNewer")->setChecked(false);
+            QVERIFY(!ok->isEnabled());
+            QVERIFY(!dialog->findChild<QSpinBox *>("updateSeconds")->isEnabled());
+            dialog->findChild<QCheckBox *>("updateNewer")->setChecked(true);
+            QVERIFY(ok->isEnabled());
+            ok->click();
+        }));
+        QCOMPARE(read(b + "/one.txt"), QByteArray("new"));
+        QCOMPARE(read(b + "/sub/y.txt"), QByteArray("old"));
+        QVERIFY(!QFileInfo::exists(b + "/sub/x.txt"));
+        QCOMPARE(w.statusBar()->currentMessage(), QString("1 files copied. 1 files were already up to date."));
+        // From Flat View, files keep their folders, and the choices are kept.
+        tab->setFlat(ViewFormat::Flat::Mixed);
+        QTRY_VERIFY(tab->model()->rowOf("sub/x.txt") >= 0);
+        QVERIFY(act([](UpdateCopyDialog *dialog) {
+            UpdateRule rule = dialog->rule();
+            QVERIFY(!rule.missing && rule.newer);
+            rule.missing = true;
+            dialog->setRule(rule);
+            dialog->accept();
+        }));
+        QCOMPARE(read(b + "/sub/x.txt"), QByteArray("x"));
+        QVERIFY(!QFileInfo::exists(b + "/x.txt"));
+        QCOMPARE(w.statusBar()->currentMessage(), QString("1 files copied. 2 files were already up to date."));
+        QVERIFY(w.undo());
+        QTRY_VERIFY(!QFileInfo::exists(b + "/sub/x.txt"));
+        QCOMPARE(read(b + "/one.txt"), QByteArray("new"));
+        QTRY_VERIFY(!MainWindow::isTurning());
+        // One file picked from its sub-folder goes into the same one there.
+        tab->selectNames({"sub/x.txt"});
+        QCOMPARE(tab->selectedCount(), 1);
+        QVERIFY(act([](UpdateCopyDialog *dialog) { dialog->accept(); }));
+        QCOMPARE(read(b + "/sub/x.txt"), QByteArray("x"));
+        QVERIFY(!QFileInfo::exists(b + "/x.txt"));
+        OperationLog::instance()->clear();
     }
 
     // --- The operations log and Undo (FCMD-15, FCMD-16) -------------------

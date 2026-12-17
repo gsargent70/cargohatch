@@ -188,6 +188,10 @@ public slots:
     OperationRunner *linkSelection(FileOperation::LinkType type, const QString &folder = {});
     void linkSelectionTo();
     void copySelectionTo(bool move, FolderTab *from = nullptr);
+    // COPY-04: copies what's new or newer (UpdateCopyDialog asks) from the
+    // selection, or the whole folder if nothing is selected, keeping the
+    // sub-folders. Without another side it asks where to as well.
+    OperationRunner *updateCopy();
     // FILT-07, COPY-12: the same for the files a filter picks out of the
     // selection, or of the whole folder if nothing is selected; it asks for
     // the filter, and shows what it found first. Without another side it
@@ -742,7 +746,7 @@ private:
     QMenu *m_aliasMenu;
     FolderPicker *folderPicker() const;
     void fillAliasMenu();
-    QAction *m_copyToOther, *m_moveToOther, *m_copyTo, *m_moveTo, *m_duplicate, *m_trash, *m_deleteForever;
+    QAction *m_copyToOther, *m_moveToOther, *m_copyTo, *m_moveTo, *m_updateCopy, *m_duplicate, *m_trash, *m_deleteForever;
     QAction *m_selectAll, *m_selectFiles, *m_selectFolders, *m_selectNone, *m_invertSelection;
     QAction *m_reselect, *m_selectMatching, *m_selectByFilter;
     QList<QAction *> m_selectExtremes, m_selectSimilar;

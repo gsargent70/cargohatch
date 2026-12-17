@@ -1812,6 +1812,31 @@ and a link is copied as a link.
 every time you use F5, F6, **Copy To** or **Move To** in this window, until
 you turn it off or close the window. Pasting and dragging aren't filtered.
 
+### Only what's new or changed
+
+**Edit → Update Copy…** brings an older copy up to date, such as a backup on
+a USB stick. It takes the selected items, or the whole folder if nothing is
+selected, to the other side, or with no other side, to a folder you choose.
+It goes into the folders and copies only the files that are, as you tick:
+
+- **Not there yet**, with any folders that are missing.
+- **Newer than the one there**.
+- **Larger** or **Smaller than the one there**, whichever is newer.
+
+Files there are replaced without asking (except read-only ones, if you've
+chosen to be asked about those). The rest are left alone, and nothing is
+deleted. The status bar says how many were copied, and how many were already
+up to date.
+
+Dates up to two seconds apart count as the same, as USB sticks don't keep
+them more closely; **Dates no further apart than** changes that. **Dates an
+hour apart are the same** is for drives that keep local time, which summer
+time moves. **Sizes no further apart than** does the same for sizes. The
+choices are kept for next time.
+
+To see what differs before copying, or to delete what's gone, use
+[Synchronise](#synchronising-folders) instead.
+
 ### When a name is taken
 
 When an item with the same name is already there, CargoHatch asks, showing

@@ -60,6 +60,7 @@
 #include "fileops.h"
 #include "filesortproxy.h"
 #include "filterdialogs.h"
+#include "updatecopydialog.h"
 #include "folderpicker.h"
 #include "operationrunner.h"
 #include "propertiesdialog.h"
@@ -331,6 +332,96 @@ QStringList filteredItems(FolderTab *tab) {
 }
 
 } // namespace
+
+OperationRunner *MainWindow::updateCopy() {
+    FolderTab *source = sourceTab();
+    if (source->isInArchive()) {
+        activeTab()->showError(tr("Update Copy can't copy out of an archive. Copy the items out first."));
+        return nullptr;
+    }
+    const bool fromCollection = Collections::isInside(source->currentPath());
+    const QStringList all = Collections::resolve(filteredItems(source));
+    // In Flat View a folder and what's in it are both in the list; the
+    // folder brings the rest along.
+    const QSet<QString> listed(all.cbegin(), all.cend());
+    QStringList items;
+    for (const QString &path : all) {
+        QString above = QFileInfo(path).path();
+        while (above.size() > 1 && !listed.contains(above))
+            above = QFileInfo(above).path();
+        if (!listed.contains(above))
+            items << path;
+    }
+    if (items.isEmpty()) {
+        activeTab()->showError(tr("There's nothing here to copy."));
+        return nullptr;
+    }
+    QString target;
+    if (FolderTab *destination = destinationTab()) {
+        if (destination->refusesChanges()) {
+            activeTab()->showError(destination->isInArchive() ? destination->whyRefused()
+                                                              : tr("The other side is read-only."));
+            return nullptr;
+        }
+        target = destination->currentPath();
+    } else {
+        ChooseFolderDialog dialog(tr("Update Copy"), source->currentPath(), source->currentPath(), folderPicker(),
+                                  this);
+        dialog.setPrompt(tr("Bring the copies up to date in:"), tr("Next"));
+        dialog.setCompletionOptions(m_options.completionOptions());
+        if (dialog.exec() != QDialog::Accepted)
+            return nullptr;
+        target = dialog.folder();
+    }
+    target = QDir::cleanPath(target);
+    if (Archives::isInside(target) || Collections::isInside(target)) {
+        activeTab()->showError(tr("Update Copy can only copy to a folder on the disk."));
+        return nullptr;
+    }
+    // Each goes into the sub-folder it's in here (Flat View, folders open in
+    // place); a collection's items are from anywhere, so they don't.
+    QStringList targets;
+    for (const QString &path : std::as_const(items)) {
+        const QString sub = fromCollection ? QStringLiteral(".")
+                                           : QDir(source->currentPath()).relativeFilePath(QFileInfo(path).path());
+        targets << (sub == QLatin1String(".") ? target : target + '/' + sub);
+        if (targets.last() == QFileInfo(path).path()) {
+            activeTab()->showError(tr("The items are already in that folder. Choose another to copy them to."));
+            return nullptr;
+        }
+    }
+    UpdateRule rule;
+    if (m_settings) {
+        m_settings->beginGroup("updateCopy");
+        rule = UpdateRule::load(*m_settings);
+        m_settings->endGroup();
+    }
+    UpdateCopyDialog dialog(itemsForPrompt(items), target, rule, this);
+    if (dialog.exec() != QDialog::Accepted)
+        return nullptr;
+    rule = dialog.rule();
+    if (m_settings) {
+        m_settings->beginGroup("updateCopy");
+        rule.save(*m_settings);
+        m_settings->endGroup();
+    }
+    auto *operation = new FileOperation(FileOperation::Kind::Copy, items, target);
+    if (std::any_of(targets.cbegin(), targets.cend(), [&](const QString &folder) { return folder != target; }))
+        operation->setTargets(targets);
+    operation->setUpdate(rule);
+    OperationRunner *runner = startOperation(operation, source);
+    connect(runner, &OperationRunner::finished, this, [this](FileOperation *op) {
+        if (op->isCancelled() || !op->errors().isEmpty())
+            return;
+        QStringList said;
+        if (op->updated() > 0)
+            said << tr("%n files copied.", "", op->updated());
+        if (op->upToDate() > 0)
+            said << tr("%n files were already up to date.", "", op->upToDate());
+        showBriefly(said.isEmpty() ? tr("There was nothing to copy.") : said.join(' '));
+    });
+    return runner;
+}
 
 OperationRunner *MainWindow::copyFiltered(bool move, const QString &folder, FolderTab *from) {
     FolderTab *source = from ? from : sourceTab();

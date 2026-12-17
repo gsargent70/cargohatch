@@ -73,6 +73,46 @@ QString FileOperation::freeName(const QString &folder, const QString &name) {
     }
 }
 
+namespace {
+
+// Whether an update copies `s`, an item on its way to where `t` is or isn't.
+// Folders that meet are gone into; a file that meets a folder is an error,
+// for resolve() to say so.
+bool updates(const UpdateRule &rule, const Stat &s, const Stat &t) {
+    if (!t.ok)
+        return rule.missing;
+    if (s.isDir() || t.isDir())
+        return true;
+    return rule.replaces({s.isFile(), s.st.st_size, modified(s)}, {t.isFile(), t.st.st_size, modified(t)});
+}
+
+} // namespace
+
+void FileOperation::tally(const QString &source, const QString &target, Tally *total) const {
+    const Stat s = statOf(source);
+    if (!s.ok || (m_update && !updates(*m_update, s, statOf(target))))
+        return;
+    if (!s.isDir()) {
+        ++total->files;
+        total->bytes += s.isFile() ? s.st.st_size : 0;
+        return;
+    }
+    for (const QString &name : entriesOf(source))
+        tally(source + '/' + name, target + '/' + name, total);
+}
+
+void FileOperation::passBy(const QString &source, const QString &target) {
+    Tally left;
+    tally(source, target, &left);
+    advance(left.bytes, QFileInfo(source).fileName());
+}
+
+QString FileOperation::targetOf(int i) const {
+    const QString name = m_targetNames.value(i);
+    return QDir::cleanPath(m_targets.isEmpty() ? m_destination : m_targets.value(i)) + '/' +
+           (name.isEmpty() ? QFileInfo(QDir::cleanPath(m_sources.at(i))).fileName() : name);
+}
+
 void FileOperation::fail(const QString &message) {
     m_errors << message;
 }
@@ -170,6 +210,8 @@ void FileOperation::run() {
     m_fileNumber = 0;
     m_files = 0;
     m_leftAlone = 0;
+    m_updated = 0;
+    m_upToDate = 0;
 
     if (m_kind == Kind::NewFolderInArchive || m_kind == Kind::DuplicateInArchive) {
         if (m_kind == Kind::NewFolderInArchive)
@@ -287,15 +329,14 @@ void FileOperation::run() {
         return;
     }
 
-    m_files = 0;
-    for (const QString &source : m_sources) {
-        if (m_kind == Kind::Link) {
-            ++m_total;
-            ++m_files;
-            continue;
-        }
-        m_total += sizeOf(source);
-        m_files += filesIn(source);
+    if (m_kind == Kind::Link) {
+        m_total = m_files = int(m_sources.size());
+    } else {
+        Tally total;
+        for (int i = 0; i < m_sources.size(); ++i)
+            tally(QDir::cleanPath(m_sources.at(i)), targetOf(i), &total);
+        m_total = total.bytes;
+        m_files = total.files;
     }
     emit progress(0, m_total, 0, 0, {});
 
@@ -307,6 +348,9 @@ void FileOperation::run() {
         for (QString &folder : folders) {
             folder = QDir::cleanPath(folder);
             const Stat d = statOf(folder);
+            // Nothing new is made when only what's there is updated.
+            if (!d.ok && m_update && !m_update->missing)
+                continue;
             // The topmost folder that's new stands for all of it when a
             // copy is undone, as for a folder copied whole. (A move puts
             // its files back, and leaves the empty folders.)
@@ -393,7 +437,7 @@ bool FileOperation::resolve(const Incoming &in, QString *target, bool *append) {
     const bool folders = c.sourceIsDir && c.targetIsDir;
     // COPY-10: the same file is there already, as far as size and date
     // can tell; nothing to do, and nothing to ask.
-    if (m_skipIdentical && !c.sourceIsDir && !c.targetIsDir && t.isFile() && c.sourceSize == c.targetSize &&
+    if (!m_update && m_skipIdentical && !c.sourceIsDir && !c.targetIsDir && t.isFile() && c.sourceSize == c.targetSize &&
         c.sourceModified.isValid() && qAbs(c.sourceModified.msecsTo(c.targetModified)) <= 2000)
         return false;
 
@@ -403,6 +447,9 @@ bool FileOperation::resolve(const Incoming &in, QString *target, bool *append) {
     // Two folders merge unless the user wants to be asked first.
     if (folders)
         action = m_askMerge && !m_mergeForAll ? WhenExists::Ask : m_mergeAction;
+    // An update has chosen its files already, so there's nothing to ask.
+    if (m_update)
+        action = WhenExists::Replace;
     if (action == WhenExists::Ask && (folders || !m_policyForAll)) {
         const Resolution r = ask(c);
         if (r.cancel)
@@ -529,20 +576,25 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         // Moving something to where it already is does nothing.
         if (m_kind == Kind::Copy)
             fail(tr("%1 is already in %2.").arg(name, folder));
-        advance(sizeOf(source), name);
+        passBy(source, target);
         return;
     }
     if (s.isDir() && isInside(target, source)) {
         fail(tr("Couldn't put the folder %1 inside itself.").arg(name));
-        advance(sizeOf(source), name);
+        passBy(source, target);
         return;
     }
 
     const Stat t = statOf(target);
+    if (m_update && !updates(*m_update, s, t)) {
+        if (t.ok)
+            ++m_upToDate;
+        return;
+    }
     bool append = false;
     if (t.ok && s.isDir() && t.isDir()) {
         if (!resolve(source, &target, &append)) {
-            advance(sizeOf(source), name);
+            passBy(source, target);
             return;
         }
         // Still taken: the answer was to merge (rather than a new name or
@@ -561,7 +613,7 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         append = false;
     } else if (t.ok) {
         if (!resolve(source, &target, &append)) {
-            advance(sizeOf(source), name);
+            passBy(source, target);
             return;
         }
     }
@@ -598,7 +650,7 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
             return;
         }
         if (!otherDrive) {
-            advance(sizeOf(source), name);
+            passBy(source, target);
             return;
         }
     }
@@ -618,7 +670,7 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
             return false;
         });
         if (!made) {
-            advance(sizeOf(source), name);
+            passBy(source, target);
             return;
         }
         if (fresh) {
@@ -649,6 +701,8 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         return;
     }
 
+    if (ok && m_update)
+        ++m_updated;
     if (ok && logged && (existed || append))
         m_steps << LoggedStep::replaced(target);
     if (ok && logged && m_kind == Kind::Copy && !existed && !append)
