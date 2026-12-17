@@ -290,5 +290,9 @@
   "%n files were already up to date.": {
     "one": "%n file was already up to date.",
     "other": "%n files were already up to date."
+  },
+  "Counting: %n items": {
+    "one": "Counting: %n item",
+    "other": "Counting: %n items"
   }
 }

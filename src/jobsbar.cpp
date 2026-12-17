@@ -93,13 +93,22 @@ void JobsBar::update() {
                                                  : tr("%1 to %2").arg(job->title(), QFileInfo(destination).fileName()));
         row.title->setToolTip(destination);
         const qint64 total = job->progressTotal();
-        row.bar->setValue(total > 0 ? int(job->progressDone() * 1000 / total) : 0);
         const bool paused = job->operation()->isPaused();
+        // COPY-09: how much there is isn't known while it counts, or when it
+        // doesn't.
+        const bool counting = job->isCounting();
+        const bool uncounted = !counting && total == 0 && !job->operation()->countsFirst();
+        row.bar->setRange(0, (counting || uncounted) && !paused && !job->isWaiting() ? 0 : 1000);
+        row.bar->setValue(total > 0 ? int(job->progressDone() * 1000 / total) : 0);
         QString status;
         if (job->isWaiting())
             status = tr("Waiting for the job before it going to the same drive");
         else if (paused)
             status = tr("Paused");
+        else if (counting)
+            status = tr("Counting: %n items", "", job->countedItems());
+        else if (uncounted && !job->currentPath().isEmpty())
+            status = QFileInfo(job->currentPath()).fileName();
         else if (total > 0)
             status = tr("%1% · %2").arg(job->progressDone() * 100 / total).arg(QFileInfo(job->currentPath()).fileName());
         else

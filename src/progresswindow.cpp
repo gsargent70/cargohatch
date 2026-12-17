@@ -215,12 +215,20 @@ QString ProgressWindow::timeLeft(qint64 seconds) {
 }
 
 void ProgressWindow::setProgress(qint64 done, qint64 total, qint64 fileDone, qint64 fileSize, const QString &name) {
+    m_counting = false;
     m_done = done;
     m_total = total;
     m_fileDone = fileDone;
     m_fileSize = fileSize;
     if (!name.isEmpty())
         m_name = name;
+    updateText();
+}
+
+void ProgressWindow::setCounting(int items, qint64 bytes) {
+    m_counting = true;
+    m_countedItems = items;
+    m_countedBytes = bytes;
     updateText();
 }
 
@@ -232,6 +240,9 @@ void ProgressWindow::setFile(int number, int count, const QString &path) {
 }
 
 void ProgressWindow::sample() {
+    // The speed is the work's, so it starts with the work.
+    if (m_counting)
+        return;
     const qint64 now = m_clock.elapsed();
     m_history << qMakePair(now, m_done);
     while (m_history.size() > 2 && now - m_history.first().first > kSpeedWindowMs)
@@ -246,22 +257,43 @@ void ProgressWindow::sample() {
 }
 
 void ProgressWindow::updateText() {
+    // Until it's counted, and all along when it isn't to be (COPY-09), how
+    // much there is isn't known: the bar only shows that it's busy.
+    const bool known = !m_counting && (m_total > 0 || m_operation->countsFirst());
     const int percent = m_total > 0 ? int(m_done * 100 / m_total) : 0;
-    setWindowTitle(tr("%1% · %2").arg(percent).arg(verb()));
-    m_totalBar->setValue(m_total > 0 ? int(m_done * 1000 / m_total) : 0);
+    setWindowTitle(m_counting ? tr("Counting · %1").arg(verb())
+                   : known    ? tr("%1% · %2").arg(percent).arg(verb())
+                              : verb());
+    m_totalBar->setRange(0, known || m_operation->isPaused() ? 1000 : 0);
+    m_totalBar->setValue(known && m_total > 0 ? int(m_done * 1000 / m_total) : 0);
+    // There's no file to leave out yet.
+    m_skip->setEnabled(!m_counting);
     m_fileBar->setValue(m_fileSize > 0 ? int(m_fileDone * 1000 / m_fileSize) : 0);
+    if (m_counting) {
+        m_action->setText(tr("Counting the files first"));
+        QStringList found{tr("%n items", "", m_countedItems)};
+        if (m_bytes)
+            found << bytes(m_countedBytes);
+        if (m_operation->isPaused())
+            found << tr("paused");
+        m_stats->setText(found.join(QStringLiteral("  ·  ")));
+        return;
+    }
     m_action->setText(fontMetrics().elidedText(tr("%1 %2").arg(verb(), m_name), Qt::ElideMiddle, m_action->width()));
 
     QStringList parts;
     if (m_bytes)
-        parts << tr("%1 of %2").arg(bytes(m_done), bytes(m_total));
-    if (m_count > 0)
+        parts << (known ? tr("%1 of %2").arg(bytes(m_done), bytes(m_total)) : bytes(m_done));
+    if (!known && m_number > 0)
+        parts << tr("item %1").arg(m_number);
+    else if (m_count > 0)
         parts << tr("item %1 of %2").arg(qMin(m_number, m_count)).arg(m_count);
     if (m_operation->isPaused()) {
         parts << tr("paused");
     } else if (m_bytes && m_speed > 0) {
         parts << tr("%1/s").arg(bytes(qint64(m_speed)));
-        parts << timeLeft(qint64(double(m_total - m_done) / m_speed));
+        if (known)
+            parts << timeLeft(qint64(double(m_total - m_done) / m_speed));
     }
     m_stats->setText(parts.join(QStringLiteral("  ·  ")));
 }

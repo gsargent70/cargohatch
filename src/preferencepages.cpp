@@ -117,6 +117,9 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("One job at a time on each drive"), &TabOptions::onePerDrive,
          tr("A copy or move waits for the one before it writing to the same drive, as two at once are slower"));
     d->addKeywords(QT_TR_NOOP("queue jobs serialise"));
+    flag(tr("Count the files first"), &TabOptions::countFirst,
+         tr("So the progress can say how much is left. Off, copies, moves and deletes start at once, and only show "
+            "what's done so far"));
     flag(tr("Open a progress window for each job"), &TabOptions::progressWindows,
          tr("Besides the jobs bar at the bottom of the window, whose Details button opens one any time"));
     d->addGroup(tr("Dragging and dropping"));

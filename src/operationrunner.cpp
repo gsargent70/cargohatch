@@ -192,8 +192,16 @@ OperationRunner::OperationRunner(FileOperation *operation, QWidget *window)
                 Qt::BlockingQueuedConnection);
         return known;
     });
+    connect(operation, &FileOperation::counting, this, [this](int items, qint64 bytes) {
+        m_counting = true;
+        m_countedItems = items;
+        m_countedBytes = bytes;
+        if (m_window)
+            m_window->setCounting(items, bytes);
+    });
     connect(operation, &FileOperation::progress, this,
             [this](qint64 done, qint64 total, qint64 fileDone, qint64 fileSize, const QString &name) {
+                m_counting = false;
                 m_done = done;
                 m_total = total;
                 m_fileDone = fileDone;
@@ -303,6 +311,8 @@ void OperationRunner::showProgress() {
     if (m_count > 0)
         window->setFile(m_number, m_count, m_path);
     window->setProgress(m_done, m_total, m_fileDone, m_fileSize, {});
+    if (m_counting)
+        window->setCounting(m_countedItems, m_countedBytes);
     m_window = window;
     window->show();
 }

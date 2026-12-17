@@ -1878,6 +1878,12 @@ says it's waiting, with **Start Now** to start it anyway. **Preferences →
 Copying and moving → Jobs** turns that off (**One job at a time on each
 drive**).
 
+A copy, move or delete counts its files before it starts, so it can say how
+much is left; the bar says **Counting** meanwhile, and stopping it then
+leaves everything as it was. With very many files, or over a slow network,
+that can take a while. Turn off **Count the files first**, in the same place,
+and jobs start at once, but show only what's done so far.
+
 **Details** opens a job's progress window, with a graph of the speed and
 the time left. **Open a progress window for each job**, in the same place,
 opens one by itself for any job that takes more than a moment. It can **Pause** and **Resume**,

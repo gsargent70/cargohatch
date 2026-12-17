@@ -100,6 +100,7 @@ OperationRunner *MainWindow::startOperation(FileOperation *operation, FolderTab 
     operation->setWhenExists(WhenExistsNames::fromId(m_options.whenExists));
     operation->setAskBeforeMerging(m_options.askBeforeMerging);
     operation->setSkipIdentical(m_options.skipIdentical);
+    operation->setCountFirst(m_options.countFirst);
     operation->setAskBeforeReplacingReadOnly(m_options.askBeforeReplacingReadOnly);
     FileOperation::DeleteConfirmation confirm;
     confirm.eachFile = m_options.confirmEachFile;

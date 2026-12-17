@@ -104,26 +104,6 @@ inline qint64 sizeOf(const QString &path) {
     return total;
 }
 
-// Everything but folders: the items "file 3 of 12" counts.
-inline int filesIn(const QString &path) {
-    const Stat s = statOf(path);
-    if (!s.isDir())
-        return s.ok ? 1 : 0;
-    int total = 0;
-    for (const QString &name : entriesOf(path))
-        total += filesIn(path + '/' + name);
-    return total;
-}
-
-inline qint64 countOf(const QString &path) {
-    const Stat s = statOf(path);
-    qint64 total = 1;
-    if (s.isDir())
-        for (const QString &name : entriesOf(path))
-            total += countOf(path + '/' + name);
-    return total;
-}
-
 inline bool isInside(const QString &path, const QString &folder) {
     return path == folder || path.startsWith(folder.endsWith('/') ? folder : folder + '/');
 }

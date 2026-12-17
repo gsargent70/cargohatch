@@ -133,6 +133,8 @@ struct TabOptions {
     // COPY-07: big jobs on one drive wait their turn; LST-13: their
     // progress windows open by themselves, besides the jobs bar.
     bool onePerDrive = true;
+    // COPY-09: copies, moves and deletes count their files first.
+    bool countFirst = true;
     // VIEW-10: thumbnails saved in the shared cache, and made by the
     // system's thumbnailers for videos, PDFs and documents.
     bool thumbnailCache = true;

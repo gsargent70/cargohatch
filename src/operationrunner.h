@@ -50,6 +50,9 @@ public:
     qint64 progressDone() const { return m_done; }
     qint64 progressTotal() const { return m_total; }
     QString currentPath() const { return m_path; }
+    // COPY-09: still counting, with this much found so far.
+    bool isCounting() const { return m_counting; }
+    int countedItems() const { return m_countedItems; }
 
     // How a permanent delete asks about one item (DEL-02).
     static FileOperation::DeleteAnswer askDelete(const FileOperation::DeleteQuestion &question, QWidget *parent);
@@ -87,5 +90,8 @@ private:
     // The latest progress, for a window that opens late.
     qint64 m_done = 0, m_total = 0, m_fileDone = 0, m_fileSize = 0;
     int m_number = 0, m_count = 0;
+    bool m_counting = false;
+    int m_countedItems = 0;
+    qint64 m_countedBytes = 0;
     QString m_path;
 };

@@ -229,6 +229,11 @@ public:
     // and left.
     int updated() const { return m_updated; }
     int upToDate() const { return m_upToDate; }
+    // COPY-09: whether a copy, move or delete counts its files before it
+    // starts, so the progress can say how much is left. Without, it starts
+    // at once, and progress() and fileStarted() give no total.
+    void setCountFirst(bool count) { m_countFirst = count; }
+    bool countsFirst() const { return m_countFirst; }
     // ARC-11: asked for an archive's password when extracting needs one;
     // true once it has been given. Without one, protected items fail.
     using PasswordResolver = std::function<bool(const QString &archive)>;
@@ -278,8 +283,12 @@ public:
     static QString freeName(const QString &folder, const QString &name);
 
 signals:
+    // COPY-09: it is still counting, and has found this much so far. Bytes
+    // are for copies and moves. progress() follows once it's done.
+    void counting(int items, qint64 bytes);
     // `done` and `total` are bytes for copies and moves, items otherwise;
-    // `fileDone` and `fileSize` are for the file being copied.
+    // `fileDone` and `fileSize` are for the file being copied. A `total` of 0
+    // isn't known.
     void progress(qint64 done, qint64 total, qint64 fileDone, qint64 fileSize, const QString &name);
     // Another file has started: `number` of `count`, counting from 1.
     void fileStarted(int number, int count, const QString &path);
@@ -331,11 +340,18 @@ private:
     // their bytes. For an update, only those it will copy.
     struct Tally {
         int files = 0;
+        // With the folders.
+        int items = 0;
         qint64 bytes = 0;
     };
-    void tally(const QString &source, const QString &target, Tally *tally) const;
+    // Stops short when cancelled, and waits while paused.
+    void tally(const QString &source, const QString &target, Tally *tally);
+    // The same for everything, before the work starts, saying how it gets on.
+    Tally countAll();
     // Counts `source` as done when it isn't going to `target` after all.
     void passBy(const QString &source, const QString &target);
+    // The same for what's left of a file that isn't copied.
+    void leaveOut(qint64 bytes, const QString &name);
     // Where the source at `i` goes: its own name in its folder there.
     QString targetOf(int i) const;
     void fail(const QString &message);
@@ -367,6 +383,9 @@ private:
     bool m_duplicate = false;
     std::optional<UpdateRule> m_update;
     int m_updated = 0;
+    bool m_countFirst = true;
+    bool m_counting = false;
+    QElapsedTimer m_countClock;
     int m_upToDate = 0;
     bool m_copyOntoItself = false;
     LinkType m_linkType = LinkType::Symbolic;

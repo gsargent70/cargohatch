@@ -38,6 +38,8 @@ public:
     ProgressWindow(FileOperation *operation, QWidget *parent = nullptr);
 
     void setProgress(qint64 done, qint64 total, qint64 fileDone, qint64 fileSize, const QString &name);
+    // COPY-09: it's still counting, and has found this much.
+    void setCounting(int items, qint64 bytes);
     void setFile(int number, int count, const QString &path);
     // "Copying" etc., for the title and the first line.
     QString verb() const;
@@ -68,6 +70,9 @@ private:
     int m_number = 0;
     int m_count = 0;
     QString m_name;
+    bool m_counting = false;
+    int m_countedItems = 0;
+    qint64 m_countedBytes = 0;
     // (time in ms, bytes done) over the last few seconds, for the speed.
     QList<QPair<qint64, qint64>> m_history;
     QElapsedTimer m_clock;

@@ -7,6 +7,7 @@
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QBuffer>
 #include <QScrollArea>
@@ -16345,6 +16346,160 @@ private slots:
         QCOMPARE(read(b + "/sub/x.txt"), QByteArray("x"));
         QVERIFY(!QFileInfo::exists(b + "/x.txt"));
         OperationLog::instance()->clear();
+    }
+
+    void filesAreCountedFirst()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir().mkpath(d + "/from/deep/void");
+        write(d + "/from/a.txt", "12345");
+        write(d + "/from/deep/b.txt", "678");
+        // Stopped while it counts, nothing is touched: not even the folder
+        // it was going to make.
+        for (const auto kind : {FileOperation::Kind::Copy, FileOperation::Kind::Move, FileOperation::Kind::Delete}) {
+            FileOperation op(kind, {d + "/from"}, kind == FileOperation::Kind::Delete ? QString() : d + "/new");
+            QSignalSpy progress(&op, &FileOperation::progress);
+            QSignalSpy files(&op, &FileOperation::fileStarted);
+            connect(&op, &FileOperation::counting, &op, [&] { op.cancel(); });
+            op.run();
+            QVERIFY(op.isCancelled());
+            QVERIFY(files.isEmpty() && op.errors().isEmpty() && op.steps().isEmpty());
+            // The count itself stopped.
+            QCOMPARE(progress.last().at(1).toLongLong(), qint64(0));
+            QVERIFY(!QFileInfo::exists(d + "/new"));
+            QCOMPARE(read(d + "/from/deep/b.txt"), QByteArray("678"));
+        }
+        const auto run = [&](FileOperation &op, qint64 total, int count, qint64 done) {
+            QSignalSpy counting(&op, &FileOperation::counting);
+            QSignalSpy progress(&op, &FileOperation::progress);
+            QSignalSpy files(&op, &FileOperation::fileStarted);
+            op.run();
+            QVERIFY(op.errors().isEmpty());
+            QCOMPARE(counting.isEmpty(), total == 0);
+            for (const auto &signal : std::as_const(progress))
+                QCOMPARE(signal.at(1).toLongLong(), total);
+            QCOMPARE(progress.last().at(0).toLongLong(), done);
+            QCOMPARE(files.first().at(0).toInt(), 1);
+            QCOMPARE(files.first().at(1).toInt(), count);
+        };
+        for (const bool first : {true, false}) {
+            FileOperation copy(FileOperation::Kind::Copy, {d + "/from"}, d + "/to");
+            copy.setCountFirst(first);
+            run(copy, first ? 8 : 0, first ? 2 : 0, 8);
+            QCOMPARE(read(d + "/to/from/deep/b.txt"), QByteArray("678"));
+            // Files left alone aren't work done when nothing was counted.
+            FileOperation again(FileOperation::Kind::Copy, {d + "/from"}, d + "/to");
+            again.setCountFirst(first);
+            again.setWhenExists(WhenExists::Skip);
+            QSignalSpy progress(&again, &FileOperation::progress);
+            again.run();
+            QCOMPARE(progress.last().at(0).toLongLong(), qint64(first ? 8 : 0));
+            // Moved whole within the drive.
+            FileOperation move(FileOperation::Kind::Move, {d + "/to/from/deep", d + "/to/from/a.txt"}, d + "/moved");
+            move.setCountFirst(first);
+            QSignalSpy moved(&move, &FileOperation::progress);
+            move.run();
+            QCOMPARE(moved.last().at(0).toLongLong(), qint64(first ? 8 : 5));
+            QCOMPARE(read(d + "/moved/deep/b.txt"), QByteArray("678"));
+            // Folders are things to delete too: deep, void, b.txt and a.txt.
+            FileOperation remove(FileOperation::Kind::Delete, {d + "/moved/deep", d + "/moved/a.txt"});
+            remove.setCountFirst(first);
+            run(remove, first ? 4 : 0, first ? 4 : 0, 4);
+            QVERIFY(QDir(d + "/moved").isEmpty());
+            QDir(d + "/to").removeRecursively();
+        }
+    }
+
+    void countingShowsAndCanBeStopped()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir().mkpath(d + "/from");
+        write(d + "/from/a.txt", "a");
+        const auto said = [](ProgressWindow *window) {
+            QStringList texts;
+            for (QLabel *label : window->findChildren<QLabel *>())
+                texts << label->text();
+            return texts.join('|');
+        };
+        const auto button = [](ProgressWindow *window, const char *text) {
+            for (QPushButton *b : window->findChildren<QPushButton *>())
+                if (b->text().remove('&') == QLatin1String(text))
+                    return b;
+            return static_cast<QPushButton *>(nullptr);
+        };
+        {
+            FileOperation op(FileOperation::Kind::Copy, {d + "/from"}, d + "/to");
+            ProgressWindow window(&op);
+            window.setCounting(1200, 3000000);
+            QCOMPARE(window.windowTitle(), QString("Counting · Copying"));
+            QVERIFY(said(&window).contains("1200 items  ·  " + FileModel::sizeText(3000000)));
+            QVERIFY(!button(&window, "Skip File")->isEnabled());
+            int busy = 0;
+            for (QProgressBar *bar : window.findChildren<QProgressBar *>())
+                busy += bar->maximum() == 0;
+            QCOMPARE(busy, 1);
+            window.setProgress(250, 1000, 10, 20, "a.txt");
+            QCOMPARE(window.windowTitle(), QString("25% · Copying"));
+            QVERIFY(button(&window, "Skip File")->isEnabled());
+            for (QProgressBar *bar : window.findChildren<QProgressBar *>())
+                QCOMPARE(bar->maximum(), 1000);
+        }
+        // Not counted: what's done, and no share of anything.
+        {
+            FileOperation op(FileOperation::Kind::Copy, {d + "/from"}, d + "/to");
+            op.setCountFirst(false);
+            ProgressWindow window(&op);
+            window.setFile(7, 0, "/x/a.txt");
+            window.setProgress(250, 0, 10, 20, "a.txt");
+            QCOMPARE(window.windowTitle(), QString("Copying"));
+            QVERIFY(said(&window).contains(FileModel::sizeText(250) + "  ·  item 7"));
+            QVERIFY(!said(&window).contains(" of "));
+        }
+        // In the jobs bar, held while it counts and then stopped there.
+        QSettings settings(d + "/c.conf", QSettings::IniFormat);
+        MainWindow w(d, &settings);
+        QVERIFY(w.tabOptions().countFirst);
+        // It waits its turn behind another, so the hold goes on after the
+        // runner is listening.
+        auto *first = new FileOperation(FileOperation::Kind::Copy, {d + "/from/a.txt"}, d + "/other");
+        first->setPaused(true);
+        OperationRunner *ahead = OperationRunner::start(first, &w);
+        ahead->setQuiet(true);
+        QSignalSpy aheadDone(ahead, &OperationRunner::finished);
+        auto *op = new FileOperation(FileOperation::Kind::Copy, {d + "/from"}, d + "/to");
+        OperationRunner *runner = OperationRunner::start(op, &w);
+        runner->setQuiet(true);
+        QSignalSpy done(runner, &OperationRunner::finished);
+        std::atomic<bool> hold{true};
+        QPointer<FileOperation> guard = first;
+        auto release = qScopeGuard([&] {
+            hold = false;
+            if (guard)
+                guard->setPaused(false);
+        });
+        QVERIFY(runner->isWaiting());
+        connect(op, &FileOperation::counting, op, [&hold] {
+            while (hold)
+                QThread::msleep(5);
+        }, Qt::DirectConnection);
+        runner->startNow();
+        QTRY_VERIFY(runner->isCounting());
+        QTRY_VERIFY(w.jobsBar()->status(1).startsWith("Counting"));
+        runner->showProgress();
+        QCOMPARE(runner->progressWindow()->windowTitle(), QString("Counting · Copying"));
+        button(runner->progressWindow(), "Abort")->click();
+        hold = false;
+        QVERIFY(done.wait(5000));
+        QVERIFY(!QFileInfo::exists(d + "/to"));
+        first->setPaused(false);
+        QVERIFY(aheadDone.wait(5000));
+        // The choice is kept.
+        TabOptions options = w.tabOptions();
+        options.countFirst = false;
+        options.save(settings);
+        QVERIFY(!TabOptions::load(settings).countFirst);
     }
 
     // --- The operations log and Undo (FCMD-15, FCMD-16) -------------------

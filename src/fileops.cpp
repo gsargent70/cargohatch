@@ -88,23 +88,49 @@ bool updates(const UpdateRule &rule, const Stat &s, const Stat &t) {
 
 } // namespace
 
-void FileOperation::tally(const QString &source, const QString &target, Tally *total) const {
+void FileOperation::tally(const QString &source, const QString &target, Tally *total) {
+    if (!waitWhilePaused())
+        return;
     const Stat s = statOf(source);
     if (!s.ok || (m_update && !updates(*m_update, s, statOf(target))))
         return;
+    ++total->items;
     if (!s.isDir()) {
         ++total->files;
         total->bytes += s.isFile() ? s.st.st_size : 0;
-        return;
     }
-    for (const QString &name : entriesOf(source))
-        tally(source + '/' + name, target + '/' + name, total);
+    if (m_counting && m_countClock.elapsed() > 100) {
+        m_countClock.start();
+        emit counting(m_kind == Kind::Delete ? total->items : total->files, total->bytes);
+    }
+    if (s.isDir())
+        for (const QString &name : entriesOf(source))
+            tally(source + '/' + name, target + '/' + name, total);
+}
+
+FileOperation::Tally FileOperation::countAll() {
+    Tally total;
+    m_counting = true;
+    m_countClock.start();
+    emit counting(0, 0);
+    for (int i = 0; i < m_sources.size(); ++i)
+        tally(QDir::cleanPath(m_sources.at(i)), targetOf(i), &total);
+    m_counting = false;
+    return total;
 }
 
 void FileOperation::passBy(const QString &source, const QString &target) {
+    // With no total there's nothing to keep in step with.
+    if (!m_countFirst)
+        return;
     Tally left;
     tally(source, target, &left);
     advance(left.bytes, QFileInfo(source).fileName());
+}
+
+void FileOperation::leaveOut(qint64 bytes, const QString &name) {
+    if (m_countFirst)
+        advance(bytes, name);
 }
 
 QString FileOperation::targetOf(int i) const {
@@ -155,7 +181,7 @@ bool FileOperation::attempt(Step step) {
 void FileOperation::advance(qint64 amount, const QString &name) {
     m_done += amount;
     // A progress signal for every small file would flood the GUI.
-    if (!m_clock.isValid() || m_clock.elapsed() > 50 || m_done >= m_total) {
+    if (!m_clock.isValid() || m_clock.elapsed() > 50 || (m_total > 0 && m_done >= m_total)) {
         m_clock.start();
         emit progress(m_done, m_total, m_fileDone, m_fileSize, name);
     }
@@ -165,7 +191,8 @@ void FileOperation::startFile(const QString &path, qint64 size) {
     ++m_fileNumber;
     m_fileDone = 0;
     m_fileSize = size;
-    if (!m_fileClock.isValid() || m_fileClock.elapsed() > 50 || m_fileNumber == 1 || m_fileNumber >= m_files) {
+    if (!m_fileClock.isValid() || m_fileClock.elapsed() > 50 || m_fileNumber == 1 ||
+        (m_files > 0 && m_fileNumber >= m_files)) {
         m_fileClock.start();
         emit fileStarted(m_fileNumber, m_files, path);
     }
@@ -271,9 +298,12 @@ void FileOperation::run() {
     }
 
     if (m_kind == Kind::Trash || m_kind == Kind::Delete) {
-        for (const QString &source : m_sources)
-            m_total += m_kind == Kind::Trash ? 1 : countOf(source);
-        m_files = m_kind == Kind::Trash ? int(m_sources.size()) : int(m_total);
+        // Going to the trash, each is one thing to do, whatever is in it.
+        if (m_kind == Kind::Trash)
+            m_files = int(m_sources.size());
+        else if (m_countFirst)
+            m_files = countAll().items;
+        m_total = m_files;
         emit progress(0, m_total, 0, 0, {});
         for (const QString &source : m_sources) {
             if (!waitWhilePaused())
@@ -288,7 +318,11 @@ void FileOperation::run() {
                 const bool folder = s.isDir();
                 if ((folder ? m_deleteConfirm.eachFolder : m_deleteConfirm.eachFile) &&
                     !confirmDelete(source, folder ? DeleteQuestion::Reason::Folder : DeleteQuestion::Reason::File)) {
-                    advance(countOf(source), name);
+                    if (m_countFirst) {
+                        Tally kept;
+                        tally(source, {}, &kept);
+                        advance(kept.items, name);
+                    }
                     continue;
                 }
             }
@@ -331,14 +365,15 @@ void FileOperation::run() {
 
     if (m_kind == Kind::Link) {
         m_total = m_files = int(m_sources.size());
-    } else {
-        Tally total;
-        for (int i = 0; i < m_sources.size(); ++i)
-            tally(QDir::cleanPath(m_sources.at(i)), targetOf(i), &total);
+    } else if (m_countFirst) {
+        const Tally total = countAll();
         m_total = total.bytes;
         m_files = total.files;
     }
     emit progress(0, m_total, 0, 0, {});
+    // Stopped while counting: nothing has been touched.
+    if (m_cancelled)
+        return;
 
     // Each source's own folder (FIND-09), or the one destination.
     const bool targeted = !m_targets.isEmpty() && (m_kind == Kind::Copy || m_kind == Kind::Move);
@@ -642,9 +677,15 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
                 m_steps << LoggedStep::moved(source, target);
             }
             // A whole folder moves at once; count its files as done.
-            if (s.isDir())
-                m_fileNumber += filesIn(target);
-            advance(sizeOf(target), name);
+            if (s.isDir() && m_countFirst) {
+                Tally moved;
+                tally(target, {}, &moved);
+                m_fileNumber += moved.files;
+                advance(moved.bytes, name);
+            } else {
+                m_fileNumber += s.isDir() ? 1 : 0;
+                advance(size, name);
+            }
             if (topLevel)
                 m_created << target;
             return;
@@ -697,7 +738,7 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         ok = attempt([&] { return copyFile(source, target, append); });
     } else {
         fail(tr("%1 is not a regular file, so it wasn't copied.").arg(source));
-        advance(size, name);
+        leaveOut(size, name);
         return;
     }
 
@@ -727,7 +768,7 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
     QFile in(source);
     if (!in.open(QIODevice::ReadOnly)) {
         fail(tr("Couldn't read %1: %2").arg(source, in.errorString()));
-        advance(s.st.st_size, name);
+        leaveOut(s.st.st_size, name);
         return false;
     }
 
@@ -742,7 +783,7 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
         out = &appendFile;
         if (!appendFile.open(QIODevice::WriteOnly | QIODevice::Append)) {
             fail(tr("Couldn't write %1: %2").arg(target, writeError(appendFile, target)));
-            advance(s.st.st_size, name);
+            leaveOut(s.st.st_size, name);
             return false;
         }
         skipped = appendFile.size();
@@ -758,7 +799,7 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
     }
     if (!append && !save.open(QIODevice::WriteOnly)) {
         fail(tr("Couldn't write %1: %2").arg(target, writeError(save, target)));
-        advance(s.st.st_size, name);
+        leaveOut(s.st.st_size, name);
         return false;
     }
 
@@ -771,13 +812,13 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
             if (!append)
                 save.cancelWriting();
             m_skipped << tr("%1 was skipped part way through.").arg(source);
-            advance(s.st.st_size - copied, name);
+            leaveOut(s.st.st_size - copied, name);
             return false;
         }
         if (m_cancelled) {
             if (!append)
                 save.cancelWriting();
-            advance(s.st.st_size - copied, name);
+            leaveOut(s.st.st_size - copied, name);
             return false;
         }
         buffer = in.read(kChunk);
@@ -785,14 +826,14 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
             fail(tr("Couldn't read %1: %2").arg(source, in.errorString()));
             if (!append)
                 save.cancelWriting();
-            advance(s.st.st_size - copied, name);
+            leaveOut(s.st.st_size - copied, name);
             return false;
         }
         if (out->write(buffer) != buffer.size()) {
             fail(tr("Couldn't write %1: %2").arg(target, writeError(*out, target)));
             if (!append)
                 save.cancelWriting();
-            advance(s.st.st_size - copied, name);
+            leaveOut(s.st.st_size - copied, name);
             return false;
         }
         copied += buffer.size();

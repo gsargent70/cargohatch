@@ -1101,6 +1101,7 @@ void MainWindow::runSync(const QStringList &sources, const QStringList &targets,
     op->setWhenExists(WhenExists::Replace);
     op->setAskBeforeMerging(false);
     op->setSkipIdentical(m_options.skipIdentical);
+    op->setCountFirst(m_options.countFirst);
     op->setAskBeforeReplacingReadOnly(m_options.askBeforeReplacingReadOnly);
     OperationRunner *runner = OperationRunner::start(op, this);
     m_lastSync = runner;

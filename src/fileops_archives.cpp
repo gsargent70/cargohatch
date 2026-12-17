@@ -54,11 +54,9 @@ QString FileOperation::freeArchiveName(const QString &folder, const QString &nam
 }
 
 void FileOperation::createArchives(const QString &destination) {
-    m_files = 0;
-    for (const QString &source : m_sources) {
-        m_total += sizeOf(source);
-        m_files += filesIn(source);
-    }
+    const Tally total = countAll();
+    m_total = total.bytes;
+    m_files = total.files;
     emit progress(0, m_total, 0, 0, {});
     if (!statOf(destination).isDir()) {
         fail(tr("The folder %1 is no longer there.").arg(destination));
