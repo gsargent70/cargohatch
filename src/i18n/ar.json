@@ -2883,5 +2883,12 @@
  "Two Sides": "جانبان",
  "Tree and Files": "الشجرة والملفات",
  "Tree, Files and Viewer": "الشجرة والملفات والعرض",
- "Window Styles": "أنماط النافذة"
+ "Window Styles": "أنماط النافذة",
+ "%1 isn't empty, so nothing was deleted.": "المجلد %1 ليس فارغًا، لذا لم يُحذف شيء.",
+ "Folders that aren't empty:": "المجلدات غير الفارغة:",
+ "Delete them with what's in them": "حذفها مع ما فيها",
+ "Leave them, and delete the rest": "تركها وحذف الباقي",
+ "Delete nothing, and say which": "عدم حذف أي شيء، مع ذكر المجلد",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "ينطبق على سلة المهملات أيضًا. المجلد الذي لا يحوي إلا مجلدات فارغة يُعد فارغًا، أما الذي فيه ملف مخفي فلا",
+ "contents full skip non-empty": "محتويات ممتلئ تخطي غير فارغ"
 }

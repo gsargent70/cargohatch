@@ -2443,5 +2443,12 @@
  "Two Sides": "Dua sisi",
  "Tree and Files": "Pepohon dan Fail",
  "Tree, Files and Viewer": "Pepohon, Fail dan Pemapar",
- "Window Styles": "Gaya Tetingkap"
+ "Window Styles": "Gaya Tetingkap",
+ "%1 isn't empty, so nothing was deleted.": "%1 tidak kosong, jadi tiada apa-apa dipadam.",
+ "Folders that aren't empty:": "Folder yang tidak kosong:",
+ "Delete them with what's in them": "Padam bersama kandungannya",
+ "Leave them, and delete the rest": "Biarkan, dan padam yang lain",
+ "Delete nothing, and say which": "Jangan padam apa-apa, dan nyatakan yang mana",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Untuk tong sampah juga. Folder yang hanya mengandungi folder kosong dikira kosong; yang ada fail tersembunyi tidak",
+ "contents full skip non-empty": "kandungan penuh langkau tidak kosong"
 }

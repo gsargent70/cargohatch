@@ -2443,5 +2443,12 @@
  "Two Sides": "双侧",
  "Tree and Files": "树和文件",
  "Tree, Files and Viewer": "树、文件和查看器",
- "Window Styles": "窗口样式列表"
+ "Window Styles": "窗口样式列表",
+ "%1 isn't empty, so nothing was deleted.": "%1 不为空，因此未删除任何内容。",
+ "Folders that aren't empty:": "非空文件夹：",
+ "Delete them with what's in them": "连同其中的内容一起删除",
+ "Leave them, and delete the rest": "保留，并删除其余项目",
+ "Delete nothing, and say which": "什么都不删除，并指出是哪个",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "移到回收站时也适用。只含空文件夹的文件夹视为空；含有隐藏文件的则不是",
+ "contents full skip non-empty": "内容 已满 跳过 非空"
 }

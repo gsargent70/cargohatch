@@ -2531,5 +2531,12 @@
  "Two Sides": "இரண்டு பக்கங்கள்",
  "Tree and Files": "மரமும் கோப்புகளும்",
  "Tree, Files and Viewer": "மரம், கோப்புகள், பார்வையாளர்",
- "Window Styles": "சாளரப் பாணிகள்"
+ "Window Styles": "சாளரப் பாணிகள்",
+ "%1 isn't empty, so nothing was deleted.": "%1 காலியாக இல்லை, எனவே எதுவும் நீக்கப்படவில்லை.",
+ "Folders that aren't empty:": "காலியாக இல்லாத கோப்புறைகள்:",
+ "Delete them with what's in them": "உள்ளடக்கத்துடன் நீக்கு",
+ "Leave them, and delete the rest": "அவற்றை விட்டு மற்றவற்றை நீக்கு",
+ "Delete nothing, and say which": "எதையும் நீக்காமல் எது எனக் கூறு",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "குப்பைத்தொட்டிக்கும் பொருந்தும். வெற்றுக் கோப்புறைகள் மட்டுமே உள்ள கோப்புறை காலியாகக் கருதப்படும்; மறைந்த கோப்பு உள்ளது அல்ல",
+ "contents full skip non-empty": "உள்ளடக்கம் நிறைந்த தவிர் காலியல்லாத"
 }

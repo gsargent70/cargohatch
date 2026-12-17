@@ -1314,6 +1314,8 @@ void FileOperation::addIntoArchive(const QString &archive, const QString &inner)
 void FileOperation::removeFromArchives() {
     QMap<QString, Rewrite> rewrites;
     for (const QString &source : m_sources) {
+        if (m_leftFull.contains(source))
+            continue;
         QString archive, inner;
         if (!Archives::split(source, &archive, &inner) || inner.isEmpty()) {
             fail(tr("%1 isn't inside an archive.").arg(source));

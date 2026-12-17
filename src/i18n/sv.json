@@ -2531,5 +2531,12 @@
  "Two Sides": "Två sidor",
  "Tree and Files": "Träd och filer",
  "Tree, Files and Viewer": "Träd, filer och visning",
- "Window Styles": "Fönsterstilar"
+ "Window Styles": "Fönsterstilar",
+ "%1 isn't empty, so nothing was deleted.": "%1 är inte tom, så ingenting togs bort.",
+ "Folders that aren't empty:": "Mappar som inte är tomma:",
+ "Delete them with what's in them": "Ta bort dem med innehållet",
+ "Leave them, and delete the rest": "Lämna dem och ta bort resten",
+ "Delete nothing, and say which": "Ta inte bort något, och säg vilken",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Gäller även papperskorgen. En mapp med bara tomma mappar räknas som tom; en med en dold fil gör det inte",
+ "contents full skip non-empty": "innehåll full hoppa över inte tom"
 }

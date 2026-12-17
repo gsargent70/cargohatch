@@ -2619,5 +2619,12 @@
  "Two Sides": "Dois lados",
  "Tree and Files": "Árvore e arquivos",
  "Tree, Files and Viewer": "Árvore, arquivos e visualização",
- "Window Styles": "Estilos da janela"
+ "Window Styles": "Estilos da janela",
+ "%1 isn't empty, so nothing was deleted.": "%1 não está vazia, por isso nada foi excluído.",
+ "Folders that aren't empty:": "Pastas que não estão vazias:",
+ "Delete them with what's in them": "Excluir com o que há nelas",
+ "Leave them, and delete the rest": "Manter e excluir o resto",
+ "Delete nothing, and say which": "Não excluir nada e dizer qual é",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Também para a Lixeira. Uma pasta só com pastas vazias conta como vazia; uma com um arquivo oculto, não",
+ "contents full skip non-empty": "conteúdo cheia ignorar não vazia"
 }

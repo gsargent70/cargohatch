@@ -2619,5 +2619,12 @@
  "Two Sides": "Dve strany",
  "Tree and Files": "Strom a súbory",
  "Tree, Files and Viewer": "Strom, súbory a zobrazovač",
- "Window Styles": "Štýly okna"
+ "Window Styles": "Štýly okna",
+ "%1 isn't empty, so nothing was deleted.": "Priečinok %1 nie je prázdny, preto sa nič neodstránilo.",
+ "Folders that aren't empty:": "Priečinky, ktoré nie sú prázdne:",
+ "Delete them with what's in them": "Odstrániť aj s obsahom",
+ "Leave them, and delete the rest": "Ponechať a odstrániť ostatné",
+ "Delete nothing, and say which": "Neodstrániť nič a povedať, ktorý to je",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Platí aj pre kôš. Priečinok len s prázdnymi priečinkami sa počíta ako prázdny, priečinok so skrytým súborom nie",
+ "contents full skip non-empty": "obsah plný preskočiť neprázdny"
 }

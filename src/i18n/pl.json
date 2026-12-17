@@ -2707,5 +2707,12 @@
  "Two Sides": "Dwa panele",
  "Tree and Files": "Drzewo i pliki",
  "Tree, Files and Viewer": "Drzewo, pliki i podgląd",
- "Window Styles": "Style okna"
+ "Window Styles": "Style okna",
+ "%1 isn't empty, so nothing was deleted.": "Element %1 nie jest pusty, więc nic nie usunięto.",
+ "Folders that aren't empty:": "Foldery, które nie są puste:",
+ "Delete them with what's in them": "Usuń je z zawartością",
+ "Leave them, and delete the rest": "Zostaw je i usuń resztę",
+ "Delete nothing, and say which": "Nie usuwaj niczego i podaj, który to",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Dotyczy też kosza. Folder zawierający tylko puste foldery uchodzi za pusty, a z ukrytym plikiem już nie",
+ "contents full skip non-empty": "zawartość pełny pomiń niepusty"
 }

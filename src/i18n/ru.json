@@ -2707,5 +2707,12 @@
  "Two Sides": "Две панели",
  "Tree and Files": "Дерево и файлы",
  "Tree, Files and Viewer": "Дерево, файлы и просмотр",
- "Window Styles": "Стили окна"
+ "Window Styles": "Стили окна",
+ "%1 isn't empty, so nothing was deleted.": "Папка %1 не пуста, поэтому ничего не удалено.",
+ "Folders that aren't empty:": "Непустые папки:",
+ "Delete them with what's in them": "Удалять вместе с содержимым",
+ "Leave them, and delete the rest": "Оставлять и удалять остальное",
+ "Delete nothing, and say which": "Не удалять ничего и сообщать, какая",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Относится и к корзине. Папка, в которой только пустые папки, считается пустой, а со скрытым файлом — нет",
+ "contents full skip non-empty": "содержимое полная пропустить непустая"
 }

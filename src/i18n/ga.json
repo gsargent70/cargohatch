@@ -2795,5 +2795,12 @@
  "Two Sides": "Dhá thaobh",
  "Tree and Files": "Crann agus Comhaid",
  "Tree, Files and Viewer": "Crann, Comhaid agus Amharcóir",
- "Window Styles": "Stíleanna Fuinneoige"
+ "Window Styles": "Stíleanna Fuinneoige",
+ "%1 isn't empty, so nothing was deleted.": "Níl %1 folamh, mar sin níor scriosadh aon rud.",
+ "Folders that aren't empty:": "Fillteáin nach bhfuil folamh:",
+ "Delete them with what's in them": "Scrios iad lena bhfuil iontu",
+ "Leave them, and delete the rest": "Fág iad agus scrios an chuid eile",
+ "Delete nothing, and say which": "Ná scrios aon rud, agus abair cé acu",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Don bhruscar freisin. Áirítear fillteán nach bhfuil ann ach fillteáin fholmha mar cheann folamh; ní áirítear ceann a bhfuil comhad folaithe ann",
+ "contents full skip non-empty": "ábhar lán scipeáil neamhfholamh"
 }

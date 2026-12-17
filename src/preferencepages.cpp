@@ -178,6 +178,13 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Delete moves to the trash"), &TabOptions::useTrash,
          tr("Off, Delete deletes permanently and Shift+Delete moves to the trash"));
     flag(tr("Ask before moving to the trash"), &TabOptions::confirmTrash);
+    d->addGroup(tr("Folders"));
+    pick(tr("Folders that aren't empty:"), &TabOptions::fullFolders,
+         {{tr("Delete them with what's in them"), QStringLiteral("delete")},
+          {tr("Leave them, and delete the rest"), QStringLiteral("leave")},
+          {tr("Delete nothing, and say which"), QStringLiteral("stop")}},
+         tr("For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't"));
+    d->addKeywords(QT_TR_NOOP("contents full skip non-empty"));
     d->addGroup(tr("Deleting permanently"));
     flag(tr("Ask before deleting permanently"), &TabOptions::confirmDelete);
     flag(tr("Ask about each file"), &TabOptions::confirmEachFile);

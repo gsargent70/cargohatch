@@ -2531,5 +2531,12 @@
  "Two Sides": "دو سمت",
  "Tree and Files": "درخت و فایل‌ها",
  "Tree, Files and Viewer": "درخت، فایل‌ها و نمایشگر",
- "Window Styles": "سبک‌های پنجره"
+ "Window Styles": "سبک‌های پنجره",
+ "%1 isn't empty, so nothing was deleted.": "پوشهٔ %1 خالی نیست، بنابراین چیزی حذف نشد.",
+ "Folders that aren't empty:": "پوشه‌هایی که خالی نیستند:",
+ "Delete them with what's in them": "حذف همراه با محتوا",
+ "Leave them, and delete the rest": "نگه داشتن و حذف بقیه",
+ "Delete nothing, and say which": "حذف نکردن هیچ چیز و گفتن نام پوشه",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "برای زباله‌دان هم هست. پوشه‌ای که فقط پوشه‌های خالی دارد خالی به شمار می‌آید، اما پوشهٔ دارای فایل پنهان نه",
+ "contents full skip non-empty": "محتوا پر رد شدن غیرخالی"
 }

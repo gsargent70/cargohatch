@@ -2531,5 +2531,12 @@
  "Two Sides": "Две страни",
  "Tree and Files": "Дърво и файлове",
  "Tree, Files and Viewer": "Дърво, файлове и преглед",
- "Window Styles": "Стилове на прозореца"
+ "Window Styles": "Стилове на прозореца",
+ "%1 isn't empty, so nothing was deleted.": "Папката %1 не е празна, затова нищо не е изтрито.",
+ "Folders that aren't empty:": "Папки, които не са празни:",
+ "Delete them with what's in them": "Изтрий ги със съдържанието им",
+ "Leave them, and delete the rest": "Остави ги и изтрий останалото",
+ "Delete nothing, and say which": "Не изтривай нищо и кажи коя е",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Важи и за кошчето. Папка само с празни папки се смята за празна, а такава със скрит файл – не",
+ "contents full skip non-empty": "съдържание пълна пропускане непразна"
 }

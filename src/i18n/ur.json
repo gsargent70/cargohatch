@@ -2531,5 +2531,12 @@
  "Two Sides": "دو طرفیں",
  "Tree and Files": "ٹری اور فائلیں",
  "Tree, Files and Viewer": "ٹری، فائلیں اور ویوور",
- "Window Styles": "ونڈو کے انداز"
+ "Window Styles": "ونڈو کے انداز",
+ "%1 isn't empty, so nothing was deleted.": "فولڈر %1 خالی نہیں ہے، اس لیے کچھ حذف نہیں ہوا۔",
+ "Folders that aren't empty:": "فولڈر جو خالی نہیں ہیں:",
+ "Delete them with what's in them": "مواد سمیت حذف کریں",
+ "Leave them, and delete the rest": "چھوڑ دیں اور باقی حذف کریں",
+ "Delete nothing, and say which": "کچھ حذف نہ کریں اور بتائیں کون سا ہے",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "ردی کی ٹوکری کے لیے بھی۔ صرف خالی فولڈروں والا فولڈر خالی شمار ہوتا ہے؛ چھپی فائل والا نہیں",
+ "contents full skip non-empty": "مواد بھرا چھوڑیں غیر خالی"
 }

@@ -2619,5 +2619,12 @@
  "Two Sides": "Две стране",
  "Tree and Files": "Стабло и датотеке",
  "Tree, Files and Viewer": "Стабло, датотеке и преглед",
- "Window Styles": "Стилови прозора"
+ "Window Styles": "Стилови прозора",
+ "%1 isn't empty, so nothing was deleted.": "Фасцикла %1 није празна, па ништа није избрисано.",
+ "Folders that aren't empty:": "Фасцикле које нису празне:",
+ "Delete them with what's in them": "Избриши их са садржајем",
+ "Leave them, and delete the rest": "Остави их и избриши остало",
+ "Delete nothing, and say which": "Не бриши ништа и реци која је",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Важи и за смеће. Фасцикла само са празним фасциклама сматра се празном, а она са скривеном датотеком не",
+ "contents full skip non-empty": "садржај пуна прескочи непразна"
 }

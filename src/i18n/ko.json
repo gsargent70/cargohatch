@@ -2443,5 +2443,12 @@
  "Two Sides": "양쪽",
  "Tree and Files": "트리와 파일",
  "Tree, Files and Viewer": "트리, 파일, 뷰어",
- "Window Styles": "창 스타일 목록"
+ "Window Styles": "창 스타일 목록",
+ "%1 isn't empty, so nothing was deleted.": "%1이(가) 비어 있지 않아 아무것도 삭제하지 않았습니다.",
+ "Folders that aren't empty:": "비어 있지 않은 폴더:",
+ "Delete them with what's in them": "내용까지 함께 삭제",
+ "Leave them, and delete the rest": "그대로 두고 나머지 삭제",
+ "Delete nothing, and say which": "아무것도 삭제하지 않고 어느 폴더인지 알리기",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "휴지통으로 옮길 때도 적용됩니다. 빈 폴더만 든 폴더는 빈 것으로 보고, 숨긴 파일이 있으면 그렇지 않습니다",
+ "contents full skip non-empty": "내용 가득 건너뛰기 비어 있지 않음"
 }

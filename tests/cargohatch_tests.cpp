@@ -8159,6 +8159,149 @@ private slots:
         QVERIFY(!QFileInfo::exists(dir.path() + "/folder"));
     }
 
+    // DEL-03.
+    void foldersThatArentEmptyCanStay()
+    {
+        using Full = FileOperation::FullFolders;
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        auto setUp = [&] {
+            QDir(d + "/x").removeRecursively();
+            QDir().mkpath(d + "/x/bare");
+            QDir().mkpath(d + "/x/hollow/inner/deep");
+            QDir().mkpath(d + "/x/full/sub");
+            write(d + "/x/full/sub/.hidden", "h");
+            write(d + "/x/a.txt", "a");
+            QFile::link(d + "/x/full", d + "/x/link");
+            return QStringList{d + "/x/a.txt", d + "/x/bare", d + "/x/full", d + "/x/hollow", d + "/x/link"};
+        };
+        auto there = [&] { return QDir(d + "/x").entryList(QDir::AllEntries | QDir::System | QDir::NoDotAndDotDot); };
+        for (bool count : {true, false}) {
+            FileOperation leave(FileOperation::Kind::Delete, setUp());
+            leave.setCountFirst(count);
+            leave.setFullFolders(Full::Leave);
+            QSignalSpy progress(&leave, &FileOperation::progress);
+            leave.run();
+            QCOMPARE(leave.errors(), QStringList());
+            QCOMPARE(leave.skipped(), QStringList{"full isn't empty, so it was left."});
+            QCOMPARE(there(), QStringList{"full"});
+            QCOMPARE(read(d + "/x/full/sub/.hidden"), QByteArray("h"));
+            QVERIFY(!leave.leftEverything());
+            // What stays isn't in the total: a.txt, bare, hollow and two in it, link.
+            if (count) {
+                QCOMPARE(progress.last().at(1).toLongLong(), 6);
+                QCOMPARE(progress.last().at(0).toLongLong(), 6);
+            }
+            // The only one chosen.
+            FileOperation alone(FileOperation::Kind::Delete, {d + "/x/full"});
+            alone.setFullFolders(Full::Leave);
+            alone.run();
+            QVERIFY(alone.leftEverything());
+            QCOMPARE(there(), QStringList{"full"});
+
+            // Nothing goes, not even what came before it.
+            const QStringList all = setUp();
+            FileOperation stop(FileOperation::Kind::Delete, all);
+            stop.setCountFirst(count);
+            stop.setFullFolders(Full::Stop);
+            stop.run();
+            QCOMPARE(stop.errors(), QStringList{"full isn't empty, so nothing was deleted."});
+            QCOMPARE(there().size(), all.size());
+            QVERIFY(stop.leftEverything());
+            QVERIFY(stop.steps().isEmpty());
+        }
+        // One that can't be looked into may have something in it.
+        const QStringList all = setUp();
+        QFile::setPermissions(d + "/x/bare", QFile::Permissions());
+        FileOperation unsure(FileOperation::Kind::Delete, {d + "/x/bare", d + "/x/a.txt"});
+        unsure.setFullFolders(Full::Leave);
+        unsure.run();
+        QFile::setPermissions(d + "/x/bare", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        QCOMPARE(unsure.errors().size(), 1);
+        QVERIFY(unsure.errors().first().contains("Couldn't read"));
+        QVERIFY(QFileInfo::exists(d + "/x/bare"));
+        QVERIFY(!QFileInfo::exists(d + "/x/a.txt"));
+        // Unless asked, they go as ever.
+        FileOperation usual(FileOperation::Kind::Delete, {d + "/x/full", d + "/x/hollow"});
+        usual.run();
+        QCOMPARE(there(), QStringList({"bare", "link"}));
+    }
+
+    void foldersThatArentEmptyCanStayInAnArchive()
+    {
+        QTemporaryDir dir;
+        const QString zip = dir.path() + "/box.zip";
+        QVERIFY(makeArchive(zip, "zip", {{"full/sub/a.txt", "a"}, {"b.txt", "b"}, {"c.txt", "c"}}));
+        FileOperation make(FileOperation::Kind::NewFolderInArchive, {zip + "/bare"});
+        make.run();
+        QCOMPARE(make.errors(), QStringList());
+        auto names = [&] {
+            QStringList list;
+            for (const FileEntry &e : Archives::list(zip, {}).entries)
+                list << e.name;
+            list.sort();
+            return list;
+        };
+        QCOMPARE(names(), QStringList({"b.txt", "bare", "c.txt", "full"}));
+        FileOperation stop(FileOperation::Kind::Delete, {zip + "/b.txt", zip + "/full"});
+        stop.setFullFolders(FileOperation::FullFolders::Stop);
+        stop.run();
+        QCOMPARE(stop.errors(), QStringList{"full isn't empty, so nothing was deleted."});
+        QCOMPARE(names().size(), 4);
+        FileOperation leave(FileOperation::Kind::Delete, {zip + "/b.txt", zip + "/full", zip + "/bare"});
+        leave.setFullFolders(FileOperation::FullFolders::Leave);
+        leave.run();
+        QCOMPARE(leave.errors(), QStringList());
+        QCOMPARE(leave.skipped().size(), 1);
+        QCOMPARE(names(), QStringList({"c.txt", "full"}));
+    }
+
+    void deletingHeedsTheChoiceAboutFullFolders()
+    {
+        const FakeHome home;
+        QDir().mkpath(home.path() + "/.local/share");
+        const QString d = home.path() + "/work";
+        QDir().mkpath(d + "/full");
+        QDir().mkpath(d + "/other");
+        write(d + "/full/a.txt", "a");
+        write(d + "/z.txt", "z");
+        QSettings settings(home.path() + "/c.conf", QSettings::IniFormat);
+        MainWindow w(d, &settings);
+        TabOptions o = w.tabOptions();
+        QCOMPARE(o.fullFolders, QString("delete"));
+        o.fullFolders = "leave";
+        w.setTabOptions(o);
+        settings.sync();
+        QCOMPARE(TabOptions::load(settings).fullFolders, QString("leave"));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+        auto finish = [](OperationRunner *runner) {
+            if (!runner)
+                return false;
+            runner->setQuiet(true);
+            QSignalSpy finished(runner, &OperationRunner::finished);
+            return finished.wait(5000);
+        };
+        // Delete: left, and still the one selected.
+        tab->selectNames({"full"});
+        QVERIFY(finish(w.deleteSelection(false)));
+        QVERIFY(QFileInfo::exists(d + "/full/a.txt"));
+        QCOMPARE(tab->selectedPaths(), QStringList{d + "/full"});
+        // From the folder tree or a list of finds.
+        QVERIFY(finish(w.deletePaths({d + "/full", d + "/other"}, false)));
+        QVERIFY(QFileInfo::exists(d + "/full/a.txt"));
+        QVERIFY(!QFileInfo::exists(d + "/other"));
+        // Dropped on the trash.
+        FileDrag::Drop drop;
+        drop.paths = {d + "/full"};
+        drop.action = FileDrag::Action::Trash;
+        QVERIFY(finish(w.performDrop(drop)));
+        QVERIFY(QFileInfo::exists(d + "/full/a.txt"));
+        // What Synchronise worked out goes whatever is chosen.
+        QVERIFY(finish(w.deletePaths({d + "/full"}, false, nullptr, true)));
+        QVERIFY(!QFileInfo::exists(d + "/full"));
+    }
+
     void renameSelectsThePartAsked()
     {
         QCOMPARE(RenameDelegate::extensionStart("photo.jpg"), 5);
@@ -16163,8 +16306,20 @@ private slots:
         write(l + "/photos/p.jpg", "p");
         write(r + "/stale.txt", "s");
         write(r + "/keep.txt", "k");
+        QDir().mkpath(r + "/old");
+        write(r + "/old/o.txt", "o");
         QSettings settings(home.path() + "/c.conf", QSettings::IniFormat);
         MainWindow w(l, &settings);
+        TabOptions options = w.tabOptions();
+        options.fullFolders = "leave"; // for Delete, not for this (DEL-03)
+        w.setTabOptions(options);
+        // If it were, the box saying so would wait for an answer for ever.
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, &w, [] {
+            if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+                box->reject();
+        });
+        answer.start(200);
         w.setDual(true);
         w.display(1)->currentTab()->openPath(r);
         QTRY_COMPARE(w.display(1)->currentTab()->currentPath(), r);
@@ -16180,7 +16335,7 @@ private slots:
         QSignalSpy compared(panel, &SyncPanel::comparisonFinished);
         QVERIFY(panel->compare());
         QTRY_COMPARE(compared.size(), 1);
-        QCOMPARE(panel->listed(), QStringList({"a.txt: copy right", "keep.txt: delete right", "photos: copy right",
+        QCOMPARE(panel->listed(), QStringList({"a.txt: copy right", "keep.txt: delete right", "old: delete right", "photos: copy right",
                                               "stale.txt: delete right"}));
         // Left alone, and changed.
         panel->setIncluded("keep.txt", false);
@@ -16195,6 +16350,7 @@ private slots:
         QCOMPARE(read(r + "/photos/p.jpg"), QByteArray("p"));
         QCOMPARE(read(l + "/keep.txt"), QByteArray("k"));
         QVERIFY(!QFileInfo::exists(r + "/stale.txt"));
+        QVERIFY(!QFileInfo::exists(r + "/old"));
         QVERIFY(QFileInfo::exists(home.path() + "/.local/share/Trash/files/stale.txt"));
         // Compared again, the folders are in line.
         QCOMPARE(panel->listed(), QStringList());

@@ -2443,5 +2443,12 @@
  "Two Sides": "雙側",
  "Tree and Files": "樹和檔案",
  "Tree, Files and Viewer": "樹、檔案和檢視器",
- "Window Styles": "視窗樣式清單"
+ "Window Styles": "視窗樣式清單",
+ "%1 isn't empty, so nothing was deleted.": "%1 不是空的，因此未刪除任何內容。",
+ "Folders that aren't empty:": "非空資料夾：",
+ "Delete them with what's in them": "連同其中的內容一起刪除",
+ "Leave them, and delete the rest": "保留，並刪除其餘項目",
+ "Delete nothing, and say which": "什麼都不刪除，並指出是哪個",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "移到資源回收筒時也適用。只含空資料夾的資料夾視為空；含有隱藏檔案的則不是",
+ "contents full skip non-empty": "內容 已滿 略過 非空"
 }

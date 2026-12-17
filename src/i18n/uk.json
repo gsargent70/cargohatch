@@ -2707,5 +2707,12 @@
  "Two Sides": "Дві панелі",
  "Tree and Files": "Дерево й файли",
  "Tree, Files and Viewer": "Дерево, файли й перегляд",
- "Window Styles": "Стилі вікна"
+ "Window Styles": "Стилі вікна",
+ "%1 isn't empty, so nothing was deleted.": "Тека %1 не порожня, тому нічого не видалено.",
+ "Folders that aren't empty:": "Непорожні теки:",
+ "Delete them with what's in them": "Видаляти разом із вмістом",
+ "Leave them, and delete the rest": "Залишати й видаляти решту",
+ "Delete nothing, and say which": "Нічого не видаляти й повідомляти, яка це",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Стосується й смітника. Тека, у якій лише порожні теки, вважається порожньою, а з прихованим файлом — ні",
+ "contents full skip non-empty": "вміст повна пропустити непорожня"
 }

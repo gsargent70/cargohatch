@@ -658,7 +658,7 @@ bool MainWindow::confirmRemoval(const QStringList &paths, bool permanently) {
     return true;
 }
 
-OperationRunner *MainWindow::deletePaths(const QStringList &paths, bool reverse, FolderTab *tab) {
+OperationRunner *MainWindow::deletePaths(const QStringList &paths, bool reverse, FolderTab *tab, bool planned) {
     if (paths.isEmpty())
         return nullptr;
     // Drives, the home folder and / stay, whatever the tree offers.
@@ -676,7 +676,10 @@ OperationRunner *MainWindow::deletePaths(const QStringList &paths, bool reverse,
     if (!confirmRemoval(paths, permanently))
         return nullptr;
     const auto kind = permanently ? FileOperation::Kind::Delete : FileOperation::Kind::Trash;
-    return startOperation(new FileOperation(kind, paths), tab ? tab : activeTab());
+    auto *operation = new FileOperation(kind, paths);
+    if (!planned)
+        operation->setFullFolders(FileOperation::fullFoldersFromId(m_options.fullFolders));
+    return startOperation(operation, tab ? tab : activeTab());
 }
 
 OperationRunner *MainWindow::deleteSelection(bool reverse) {
@@ -697,13 +700,15 @@ OperationRunner *MainWindow::deleteSelection(bool reverse) {
         return nullptr;
     const auto kind = permanently ? FileOperation::Kind::Delete : FileOperation::Kind::Trash;
     const QString next = m_options.selectNextAfterDelete ? tab->nameAfterSelection() : QString();
-    OperationRunner *runner = startOperation(new FileOperation(kind, paths), tab);
+    auto *operation = new FileOperation(kind, paths);
+    operation->setFullFolders(FileOperation::fullFoldersFromId(m_options.fullFolders));
+    OperationRunner *runner = startOperation(operation, tab);
     // Land on the item after the deleted ones, so the keyboard carries on.
     if (!next.isEmpty()) {
         QPointer<FolderTab> guard = tab;
         const QString folder = tab->currentPath();
-        connect(runner, &OperationRunner::finished, tab, [guard, folder, next] {
-            if (guard && guard->currentPath() == folder)
+        connect(runner, &OperationRunner::finished, tab, [guard, folder, next](FileOperation *op) {
+            if (guard && guard->currentPath() == folder && !op->leftEverything())
                 guard->focusName(next);
         });
     }
@@ -1063,7 +1068,9 @@ OperationRunner *MainWindow::performDrop(const FileDrag::Drop &drop) {
     if (drop.action == FileDrag::Action::Trash) {
         if (!confirmRemoval(drop.paths, false))
             return nullptr;
-        return startOperation(new FileOperation(FileOperation::Kind::Trash, drop.paths), source);
+        auto *operation = new FileOperation(FileOperation::Kind::Trash, drop.paths);
+        operation->setFullFolders(FileOperation::fullFoldersFromId(m_options.fullFolders));
+        return startOperation(operation, source);
     }
     // COPY-16: dropped on a collection, they join it.
     if (Collections::isInside(drop.folder)) {

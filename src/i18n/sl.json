@@ -2707,5 +2707,12 @@
  "Two Sides": "Dve strani",
  "Tree and Files": "Drevo in datoteke",
  "Tree, Files and Viewer": "Drevo, datoteke in ogled",
- "Window Styles": "Slogi okna"
+ "Window Styles": "Slogi okna",
+ "%1 isn't empty, so nothing was deleted.": "Mapa %1 ni prazna, zato ni bilo nič izbrisano.",
+ "Folders that aren't empty:": "Mape, ki niso prazne:",
+ "Delete them with what's in them": "Izbriši jih z vsebino",
+ "Leave them, and delete the rest": "Pusti jih in izbriši ostalo",
+ "Delete nothing, and say which": "Ne izbriši ničesar in povej, katera je",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Velja tudi za smeti. Mapa, v kateri so le prazne mape, velja za prazno, mapa s skrito datoteko pa ne",
+ "contents full skip non-empty": "vsebina polna preskoči neprazna"
 }

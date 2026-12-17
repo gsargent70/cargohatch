@@ -2531,5 +2531,12 @@
  "Two Sides": "To sider",
  "Tree and Files": "Tre og filer",
  "Tree, Files and Viewer": "Tre, filer og visning",
- "Window Styles": "Vindusstiler"
+ "Window Styles": "Vindusstiler",
+ "%1 isn't empty, so nothing was deleted.": "%1 er ikke tom, så ingenting ble slettet.",
+ "Folders that aren't empty:": "Mapper som ikke er tomme:",
+ "Delete them with what's in them": "Slett dem med innholdet",
+ "Leave them, and delete the rest": "La dem stå, og slett resten",
+ "Delete nothing, and say which": "Slett ingenting, og si hvilken",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Gjelder også papirkurven. En mappe med bare tomme mapper regnes som tom; en med en skjult fil gjør ikke det",
+ "contents full skip non-empty": "innhold full hopp over ikke tom"
 }

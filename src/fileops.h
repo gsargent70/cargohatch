@@ -233,6 +233,15 @@ public:
     // says to replace.
     void setAskBeforeReplacingReadOnly(bool ask) { m_askReadOnly = ask; }
     void setDeleteConfirmation(const DeleteConfirmation &confirm) { m_deleteConfirm = confirm; }
+    // DEL-03: what a delete, or a move to the trash, does with a folder
+    // that has something in it: it goes too, it's left (and listed in
+    // skipped()), or nothing at all is deleted. A folder holding nothing
+    // but empty folders is empty.
+    enum class FullFolders { Delete, Leave, Stop };
+    void setFullFolders(FullFolders choice) { m_fullFolders = choice; }
+    static FullFolders fullFoldersFromId(const QString &id);
+    // Whether nothing was deleted, as every item was a folder to leave.
+    bool leftEverything() const { return m_leftEverything; }
     void setDeleteResolver(DeleteResolver resolver) { m_deleteResolver = std::move(resolver); }
     // Without one, a failure is noted and the work goes on, as before.
     void setErrorResolver(ErrorResolver resolver) { m_errorResolver = std::move(resolver); }
@@ -336,6 +345,12 @@ private:
     // there and resolving taken names; false if any of it was left out.
     bool planAdd(const QString &archive, const QString &source, const QString &inner, Rewrite &rewrite);
     void removeFromArchives();
+    // DEL-03: sorts out the folders that have something in them; false if
+    // nothing is to be deleted.
+    bool sortOutFullFolders();
+    // Whether the folder `path`, on the disk or in an archive, holds
+    // anything but empty folders; `error` says why it can't be told.
+    bool isFullFolder(const QString &path, QString *error) const;
     void renameInArchive();
     void createArchives(const QString &destination);
     void writeArchive(const QStringList &items, const QString &target);
@@ -448,6 +463,10 @@ private:
     bool m_mergeForAll = false;
     DeleteConfirmation m_deleteConfirm;
     DeleteResolver m_deleteResolver;
+    FullFolders m_fullFolders = FullFolders::Delete;
+    // The sources that stay because of it.
+    QSet<QString> m_leftFull;
+    bool m_leftEverything = false;
     PasswordResolver m_passwordResolver;
     bool m_deleteAll[3] = {false, false, false};
     std::atomic<bool> m_paused{false};

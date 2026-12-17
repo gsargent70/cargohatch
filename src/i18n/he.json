@@ -2619,5 +2619,12 @@
  "Two Sides": "שני צדדים",
  "Tree and Files": "עץ וקבצים",
  "Tree, Files and Viewer": "עץ, קבצים ותצוגה",
- "Window Styles": "סגנונות חלון"
+ "Window Styles": "סגנונות חלון",
+ "%1 isn't empty, so nothing was deleted.": "התיקייה %1 אינה ריקה, ולכן שום דבר לא נמחק.",
+ "Folders that aren't empty:": "תיקיות שאינן ריקות:",
+ "Delete them with what's in them": "מחיקתן עם תוכנן",
+ "Leave them, and delete the rest": "השארתן ומחיקת השאר",
+ "Delete nothing, and say which": "לא למחוק דבר, ולומר איזו",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "גם לגבי האשפה. תיקייה שיש בה רק תיקיות ריקות נחשבת ריקה; תיקייה עם קובץ מוסתר אינה נחשבת",
+ "contents full skip non-empty": "תוכן מלאה דילוג לא ריקה"
 }

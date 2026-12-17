@@ -2443,5 +2443,12 @@
  "Two Sides": "Hai bên",
  "Tree and Files": "Cây và tệp",
  "Tree, Files and Viewer": "Cây, tệp và khung xem",
- "Window Styles": "Các kiểu cửa sổ"
+ "Window Styles": "Các kiểu cửa sổ",
+ "%1 isn't empty, so nothing was deleted.": "%1 không trống nên không có gì bị xóa.",
+ "Folders that aren't empty:": "Thư mục không trống:",
+ "Delete them with what's in them": "Xóa cùng những gì bên trong",
+ "Leave them, and delete the rest": "Giữ lại và xóa phần còn lại",
+ "Delete nothing, and say which": "Không xóa gì và cho biết thư mục nào",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Áp dụng cả với thùng rác. Thư mục chỉ chứa thư mục trống được coi là trống; có tệp ẩn thì không",
+ "contents full skip non-empty": "nội dung đầy bỏ qua không trống"
 }

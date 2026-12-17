@@ -92,6 +92,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.confirmEachFile = settings.value("delete/eachFile", o.confirmEachFile).toBool();
     o.confirmEachFolder = settings.value("delete/eachFolder", o.confirmEachFolder).toBool();
     o.deleteReadOnlyWithoutAsking = settings.value("delete/readOnlyWithoutAsking", o.deleteReadOnlyWithoutAsking).toBool();
+    o.fullFolders = settings.value("delete/fullFolders", o.fullFolders).toString();
     o.selectNextAfterDelete = settings.value("delete/selectNext", o.selectNextAfterDelete).toBool();
     o.renameSelect = settings.value("rename/select", o.renameSelect).toString();
     if (settings.contains("rename/rules")) {
@@ -288,6 +289,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("delete/eachFile", confirmEachFile);
     settings.setValue("delete/eachFolder", confirmEachFolder);
     settings.setValue("delete/readOnlyWithoutAsking", deleteReadOnlyWithoutAsking);
+    settings.setValue("delete/fullFolders", fullFolders);
     settings.setValue("delete/selectNext", selectNextAfterDelete);
     settings.setValue("rename/select", renameSelect);
     for (const char *key : {"mode", "script", "matchCase", "ignoreExtension", "applyWithoutMatch", "case", "extensionCase"})

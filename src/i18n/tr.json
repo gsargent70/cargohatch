@@ -2531,5 +2531,12 @@
  "Two Sides": "İki taraf",
  "Tree and Files": "Ağaç ve Dosyalar",
  "Tree, Files and Viewer": "Ağaç, Dosyalar ve Görüntüleyici",
- "Window Styles": "Pencere Stilleri"
+ "Window Styles": "Pencere Stilleri",
+ "%1 isn't empty, so nothing was deleted.": "%1 boş olmadığı için hiçbir şey silinmedi.",
+ "Folders that aren't empty:": "Boş olmayan klasörler:",
+ "Delete them with what's in them": "İçindekilerle birlikte sil",
+ "Leave them, and delete the rest": "Bırak ve kalanını sil",
+ "Delete nothing, and say which": "Hiçbir şey silme ve hangisi olduğunu söyle",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Çöp kutusu için de geçerlidir. Yalnızca boş klasörler içeren klasör boş sayılır; gizli dosya içeren sayılmaz",
+ "contents full skip non-empty": "içerik dolu atla boş olmayan"
 }

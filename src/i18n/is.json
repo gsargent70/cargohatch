@@ -2531,5 +2531,12 @@
  "Two Sides": "Tvær hliðar",
  "Tree and Files": "Tré og skrár",
  "Tree, Files and Viewer": "Tré, skrár og skoðun",
- "Window Styles": "Gluggastílar"
+ "Window Styles": "Gluggastílar",
+ "%1 isn't empty, so nothing was deleted.": "%1 er ekki tóm, svo engu var eytt.",
+ "Folders that aren't empty:": "Möppur sem eru ekki tómar:",
+ "Delete them with what's in them": "Eyða þeim með innihaldi",
+ "Leave them, and delete the rest": "Láta þær vera og eyða hinu",
+ "Delete nothing, and say which": "Eyða engu og segja hver hún er",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Gildir líka um ruslið. Mappa með aðeins tómum möppum telst tóm; mappa með falinni skrá ekki",
+ "contents full skip non-empty": "innihald full sleppa ekki tóm"
 }

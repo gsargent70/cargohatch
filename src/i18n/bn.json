@@ -2531,5 +2531,12 @@
  "Two Sides": "দুই পাশ",
  "Tree and Files": "ট্রি ও ফাইল",
  "Tree, Files and Viewer": "ট্রি, ফাইল ও ভিউয়ার",
- "Window Styles": "উইন্ডোর শৈলীসমূহ"
+ "Window Styles": "উইন্ডোর শৈলীসমূহ",
+ "%1 isn't empty, so nothing was deleted.": "%1 খালি নয়, তাই কিছুই মোছা হয়নি।",
+ "Folders that aren't empty:": "যেসব ফোল্ডার খালি নয়:",
+ "Delete them with what's in them": "ভেতরের সবকিছুসহ মুছুন",
+ "Leave them, and delete the rest": "রেখে দিন, বাকিগুলো মুছুন",
+ "Delete nothing, and say which": "কিছুই মুছবেন না, কোনটি তা জানান",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "ট্র্যাশের ক্ষেত্রেও। শুধু খালি ফোল্ডার থাকা ফোল্ডার খালি ধরা হয়; লুকানো ফাইল থাকলে নয়",
+ "contents full skip non-empty": "বিষয়বস্তু ভরা এড়ানো খালি নয়"
 }

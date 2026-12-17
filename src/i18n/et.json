@@ -2531,5 +2531,12 @@
  "Two Sides": "Kaks poolt",
  "Tree and Files": "Puu ja failid",
  "Tree, Files and Viewer": "Puu, failid ja eelvaade",
- "Window Styles": "Akna stiilid"
+ "Window Styles": "Akna stiilid",
+ "%1 isn't empty, so nothing was deleted.": "%1 pole tühi, seega ei kustutatud midagi.",
+ "Folders that aren't empty:": "Kaustad, mis pole tühjad:",
+ "Delete them with what's in them": "Kustuta koos sisuga",
+ "Leave them, and delete the rest": "Jäta alles ja kustuta ülejäänu",
+ "Delete nothing, and say which": "Ära kustuta midagi ja ütle, milline",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Kehtib ka prügikasti kohta. Ainult tühjade kaustadega kaust loetakse tühjaks, peidetud failiga kaust mitte",
+ "contents full skip non-empty": "sisu täis jäta vahele mittetühi"
 }

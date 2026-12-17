@@ -2619,5 +2619,12 @@
  "Two Sides": "Dvě strany",
  "Tree and Files": "Strom a soubory",
  "Tree, Files and Viewer": "Strom, soubory a prohlížeč",
- "Window Styles": "Styly okna"
+ "Window Styles": "Styly okna",
+ "%1 isn't empty, so nothing was deleted.": "Složka %1 není prázdná, proto nebylo nic smazáno.",
+ "Folders that aren't empty:": "Složky, které nejsou prázdné:",
+ "Delete them with what's in them": "Smazat i s obsahem",
+ "Leave them, and delete the rest": "Ponechat a smazat ostatní",
+ "Delete nothing, and say which": "Nemazat nic a říct, která to je",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Platí i pro koš. Složka jen s prázdnými složkami se počítá jako prázdná, složka se skrytým souborem ne",
+ "contents full skip non-empty": "obsah plná přeskočit neprázdná"
 }

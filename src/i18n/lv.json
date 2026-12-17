@@ -2619,5 +2619,12 @@
  "Two Sides": "Divas puses",
  "Tree and Files": "Koks un datnes",
  "Tree, Files and Viewer": "Koks, datnes un skatītājs",
- "Window Styles": "Loga stili"
+ "Window Styles": "Loga stili",
+ "%1 isn't empty, so nothing was deleted.": "Mape %1 nav tukša, tāpēc nekas netika dzēsts.",
+ "Folders that aren't empty:": "Mapes, kas nav tukšas:",
+ "Delete them with what's in them": "Dzēst ar visu saturu",
+ "Leave them, and delete the rest": "Atstāt un dzēst pārējo",
+ "Delete nothing, and say which": "Neko nedzēst un pateikt, kura tā ir",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Attiecas arī uz miskasti. Mapi, kurā ir tikai tukšas mapes, uzskata par tukšu, bet mapi ar slēptu datni ne",
+ "contents full skip non-empty": "saturs pilna izlaist nav tukša"
 }

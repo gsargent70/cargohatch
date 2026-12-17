@@ -2619,5 +2619,12 @@
  "Two Sides": "Două părți",
  "Tree and Files": "Arbore și fișiere",
  "Tree, Files and Viewer": "Arbore, fișiere și vizualizare",
- "Window Styles": "Stiluri de fereastră"
+ "Window Styles": "Stiluri de fereastră",
+ "%1 isn't empty, so nothing was deleted.": "%1 nu este gol, așa că nu s-a șters nimic.",
+ "Folders that aren't empty:": "Dosare care nu sunt goale:",
+ "Delete them with what's in them": "Șterge-le cu tot ce conțin",
+ "Leave them, and delete the rest": "Lasă-le și șterge restul",
+ "Delete nothing, and say which": "Nu șterge nimic și spune care este",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Și pentru coșul de gunoi. Un dosar care conține doar dosare goale este considerat gol; unul cu un fișier ascuns, nu",
+ "contents full skip non-empty": "conținut plin omite nevid"
 }

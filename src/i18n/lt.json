@@ -2619,5 +2619,12 @@
  "Two Sides": "Dvi pusės",
  "Tree and Files": "Medis ir failai",
  "Tree, Files and Viewer": "Medis, failai ir peržiūra",
- "Window Styles": "Lango stiliai"
+ "Window Styles": "Lango stiliai",
+ "%1 isn't empty, so nothing was deleted.": "Aplankas %1 nėra tuščias, todėl niekas neištrinta.",
+ "Folders that aren't empty:": "Netušti aplankai:",
+ "Delete them with what's in them": "Ištrinti su turiniu",
+ "Leave them, and delete the rest": "Palikti ir ištrinti kitus",
+ "Delete nothing, and say which": "Nieko netrinti ir pasakyti, kuris",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Galioja ir šiukšlinei. Aplankas, kuriame tik tušti aplankai, laikomas tuščiu, o su paslėptu failu – ne",
+ "contents full skip non-empty": "turinys pilnas praleisti netuščias"
 }

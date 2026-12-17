@@ -2531,5 +2531,12 @@
  "Two Sides": "Pande mbili",
  "Tree and Files": "Mti na Faili",
  "Tree, Files and Viewer": "Mti, Faili na Kitazamaji",
- "Window Styles": "Mitindo ya Dirisha"
+ "Window Styles": "Mitindo ya Dirisha",
+ "%1 isn't empty, so nothing was deleted.": "%1 si tupu, kwa hiyo hakuna kilichofutwa.",
+ "Folders that aren't empty:": "Folda ambazo si tupu:",
+ "Delete them with what's in them": "Zifute pamoja na vilivyomo",
+ "Leave them, and delete the rest": "Ziache, na ufute nyingine",
+ "Delete nothing, and say which": "Usifute chochote, na useme ni ipi",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Pia kwa tupio. Folda yenye folda tupu pekee huhesabiwa kuwa tupu; yenye faili iliyofichwa haihesabiwi",
+ "contents full skip non-empty": "yaliyomo imejaa ruka si tupu"
 }

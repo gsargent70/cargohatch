@@ -2443,5 +2443,12 @@
  "Two Sides": "両側",
  "Tree and Files": "ツリーとファイル",
  "Tree, Files and Viewer": "ツリー、ファイル、ビューアー",
- "Window Styles": "ウィンドウスタイルの一覧"
+ "Window Styles": "ウィンドウスタイルの一覧",
+ "%1 isn't empty, so nothing was deleted.": "%1 は空ではないため、何も削除しませんでした。",
+ "Folders that aren't empty:": "空ではないフォルダー:",
+ "Delete them with what's in them": "中身ごと削除する",
+ "Leave them, and delete the rest": "残して、ほかを削除する",
+ "Delete nothing, and say which": "何も削除せず、どれかを知らせる",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "ごみ箱への移動にも使われます。空のフォルダーだけが入ったフォルダーは空とみなし、隠しファイルがあれば空とみなしません",
+ "contents full skip non-empty": "中身 内容 スキップ 空でない"
 }

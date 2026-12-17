@@ -308,7 +308,9 @@ public slots:
     bool renameFolder(const QString &path, const QString *newName = nullptr);
     // TREE-10: deletes `paths`, to the trash unless `reverse` turns the
     // setting around, as Delete and Shift+Delete do for the selection.
-    OperationRunner *deletePaths(const QStringList &paths, bool reverse, FolderTab *tab = nullptr);
+    // `planned`: what goes was worked out already, as by Synchronise, so
+    // the choice about folders that aren't empty (DEL-03) isn't for it.
+    OperationRunner *deletePaths(const QStringList &paths, bool reverse, FolderTab *tab = nullptr, bool planned = false);
     // Tabs in a folder that has been renamed follow it.
     void followRename(const QString &oldPath, const QString &newPath);
     // FCMD-02: makes a new file here, empty or a copy of `templateFile`,

@@ -2531,5 +2531,12 @@
  "Two Sides": "Két oldal",
  "Tree and Files": "Fa és fájlok",
  "Tree, Files and Viewer": "Fa, fájlok és betekintő",
- "Window Styles": "Ablakstílusok"
+ "Window Styles": "Ablakstílusok",
+ "%1 isn't empty, so nothing was deleted.": "%1 nem üres, ezért semmi sem törlődött.",
+ "Folders that aren't empty:": "Nem üres mappák:",
+ "Delete them with what's in them": "Törlés a tartalmukkal együtt",
+ "Leave them, and delete the rest": "Maradjanak, a többi törlődjön",
+ "Delete nothing, and say which": "Semmi se törlődjön, és derüljön ki, melyik az",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "A Kukára is vonatkozik. A csak üres mappákat tartalmazó mappa üresnek számít, a rejtett fájlt tartalmazó nem",
+ "contents full skip non-empty": "tartalom teli kihagyás nem üres"
 }

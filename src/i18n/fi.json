@@ -2531,5 +2531,12 @@
  "Two Sides": "Kaksi puolta",
  "Tree and Files": "Puu ja tiedostot",
  "Tree, Files and Viewer": "Puu, tiedostot ja katselu",
- "Window Styles": "Ikkunan tyylit"
+ "Window Styles": "Ikkunan tyylit",
+ "%1 isn't empty, so nothing was deleted.": "%1 ei ole tyhjä, joten mitään ei poistettu.",
+ "Folders that aren't empty:": "Kansiot, jotka eivät ole tyhjiä:",
+ "Delete them with what's in them": "Poista sisältöineen",
+ "Leave them, and delete the rest": "Jätä ne ja poista muut",
+ "Delete nothing, and say which": "Älä poista mitään ja kerro, mikä se on",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Koskee myös roskakoria. Vain tyhjiä kansioita sisältävä kansio lasketaan tyhjäksi, piilotiedoston sisältävä ei",
+ "contents full skip non-empty": "sisältö täysi ohita ei tyhjä"
 }

@@ -1081,7 +1081,7 @@ void MainWindow::runSync(const QStringList &sources, const QStringList &targets,
             return;
         }
         // Extras go to the trash, never for good, whatever Delete does.
-        OperationRunner *runner = deletePaths(trash, !m_options.useTrash);
+        OperationRunner *runner = deletePaths(trash, !m_options.useTrash, nullptr, true);
         if (!runner) {
             if (panel)
                 panel->synchronised(errors);

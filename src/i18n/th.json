@@ -2443,5 +2443,12 @@
  "Two Sides": "สองฝั่ง",
  "Tree and Files": "แผนผังและไฟล์",
  "Tree, Files and Viewer": "แผนผัง ไฟล์ และตัวแสดงผล",
- "Window Styles": "รูปแบบหน้าต่างทั้งหมด"
+ "Window Styles": "รูปแบบหน้าต่างทั้งหมด",
+ "%1 isn't empty, so nothing was deleted.": "%1 ไม่ว่าง จึงไม่มีการลบอะไร",
+ "Folders that aren't empty:": "โฟลเดอร์ที่ไม่ว่าง:",
+ "Delete them with what's in them": "ลบพร้อมสิ่งที่อยู่ข้างใน",
+ "Leave them, and delete the rest": "คงไว้ แล้วลบรายการอื่น",
+ "Delete nothing, and say which": "ไม่ลบอะไรเลย และบอกว่าโฟลเดอร์ใด",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "ใช้กับถังขยะด้วย โฟลเดอร์ที่มีแต่โฟลเดอร์ว่างถือว่าว่าง แต่ถ้ามีไฟล์ซ่อนอยู่จะไม่ถือว่าว่าง",
+ "contents full skip non-empty": "เนื้อหา เต็ม ข้าม ไม่ว่าง"
 }

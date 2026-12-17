@@ -2078,6 +2078,13 @@ of where each item came from in step.
   while Shift+Delete moves to the trash.
 - **Ask before moving to the trash** and **Ask before deleting
   permanently**.
+- **Folders that aren't empty**: delete them with what's in them (as it is
+  unless you change it), leave them and delete the rest, or delete nothing
+  at all if there's one among the items. Either way it says which folders
+  they were. This goes for the trash and for deleting permanently, inside
+  archives too. A folder holding only empty folders counts as empty; one with
+  a hidden file doesn't, and nor does one you aren't allowed to look into.
+  Synchronise lists what it will delete beforehand, so it doesn't use this.
 - **Ask about each file** and **Ask about each folder**, when deleting
   permanently.
 - **Delete read-only files without asking**.

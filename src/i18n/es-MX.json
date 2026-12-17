@@ -2619,5 +2619,12 @@
  "Two Sides": "Dos lados",
  "Tree and Files": "Árbol y archivos",
  "Tree, Files and Viewer": "Árbol, archivos y visor",
- "Window Styles": "Estilos de ventana"
+ "Window Styles": "Estilos de ventana",
+ "%1 isn't empty, so nothing was deleted.": "%1 no está vacía, así que no se eliminó nada.",
+ "Folders that aren't empty:": "Carpetas que no están vacías:",
+ "Delete them with what's in them": "Eliminarlas con lo que contienen",
+ "Leave them, and delete the rest": "Dejarlas y eliminar lo demás",
+ "Delete nothing, and say which": "No eliminar nada y decir cuál es",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "También para la papelera. Una carpeta que solo contiene carpetas vacías cuenta como vacía; una con un archivo oculto, no",
+ "contents full skip non-empty": "contenido llena omitir no vacía"
 }

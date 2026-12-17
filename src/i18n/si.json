@@ -2531,5 +2531,12 @@
  "Two Sides": "පැති දෙකක්",
  "Tree and Files": "රුක සහ ගොනු",
  "Tree, Files and Viewer": "රුක, ගොනු සහ දර්ශකය",
- "Window Styles": "කවුළු විලාස"
+ "Window Styles": "කවුළු විලාස",
+ "%1 isn't empty, so nothing was deleted.": "%1 හිස් නැත, එබැවින් කිසිවක් මැකුවේ නැත.",
+ "Folders that aren't empty:": "හිස් නොවන ෆෝල්ඩර:",
+ "Delete them with what's in them": "අඩංගු දේ සමඟ මකන්න",
+ "Leave them, and delete the rest": "ඒවා තබා ඉතිරිය මකන්න",
+ "Delete nothing, and say which": "කිසිවක් නොමකා කුමක්දැයි පවසන්න",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "කුණු බඳුනටත් අදාළ වේ. හිස් ෆෝල්ඩර පමණක් ඇති ෆෝල්ඩරයක් හිස් ලෙස සැලකේ; සැඟවුණු ගොනුවක් ඇති එකක් නොවේ",
+ "contents full skip non-empty": "අන්තර්ගතය පිරුණු මඟ හරින්න හිස් නොවන"
 }

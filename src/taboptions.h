@@ -161,6 +161,9 @@ struct TabOptions {
     bool confirmEachFile = false;
     bool confirmEachFolder = false;
     bool deleteReadOnlyWithoutAsking = false;
+    // DEL-03: folders that aren't empty: "delete", "leave" or "stop", as
+    // FileOperation::fullFoldersFromId().
+    QString fullFolders = QStringLiteral("delete");
     bool selectNextAfterDelete = true;
     // REN-01: "stem", "whole", "extension", "start" or "end".
     QString renameSelect = QStringLiteral("stem");

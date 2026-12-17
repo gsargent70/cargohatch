@@ -2531,5 +2531,12 @@
  "Two Sides": "Δύο πλευρές",
  "Tree and Files": "Δέντρο και αρχεία",
  "Tree, Files and Viewer": "Δέντρο, αρχεία και προβολή",
- "Window Styles": "Στιλ παραθύρου"
+ "Window Styles": "Στιλ παραθύρου",
+ "%1 isn't empty, so nothing was deleted.": "Ο φάκελος %1 δεν είναι κενός, γι' αυτό δεν διαγράφηκε τίποτα.",
+ "Folders that aren't empty:": "Φάκελοι που δεν είναι κενοί:",
+ "Delete them with what's in them": "Διαγραφή με τα περιεχόμενά τους",
+ "Leave them, and delete the rest": "Να μείνουν και να διαγραφούν τα υπόλοιπα",
+ "Delete nothing, and say which": "Να μη διαγραφεί τίποτα και να αναφερθεί ποιος",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Ισχύει και για τον κάδο. Ένας φάκελος μόνο με κενούς φακέλους θεωρείται κενός· ένας με κρυφό αρχείο όχι",
+ "contents full skip non-empty": "περιεχόμενα γεμάτος παράλειψη μη κενός"
 }

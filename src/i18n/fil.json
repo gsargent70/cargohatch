@@ -2531,5 +2531,12 @@
  "Two Sides": "Dalawang panig",
  "Tree and Files": "Puno at mga File",
  "Tree, Files and Viewer": "Puno, mga File at Viewer",
- "Window Styles": "Mga Estilo ng Window"
+ "Window Styles": "Mga Estilo ng Window",
+ "%1 isn't empty, so nothing was deleted.": "May laman ang %1, kaya walang binura.",
+ "Folders that aren't empty:": "Mga folder na may laman:",
+ "Delete them with what's in them": "Burahin kasama ang laman",
+ "Leave them, and delete the rest": "Iwanan, at burahin ang iba",
+ "Delete nothing, and say which": "Walang buburahin, at sabihin kung alin",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Pati sa basurahan. Itinuturing na walang laman ang folder na puro walang-lamang folder; hindi ang may nakatagong file",
+ "contents full skip non-empty": "nilalaman puno laktawan may laman"
 }

@@ -25,6 +25,7 @@
 
 #include <cerrno>
 #include <cstring>
+#include <dirent.h>
 #include <fcntl.h>
 #include <linux/fs.h>
 #include <signal.h>
@@ -299,7 +300,8 @@ FileOperation::Tally FileOperation::countAll() {
     m_countClock.start();
     emit counting(0, 0);
     for (int i = 0; i < m_sources.size(); ++i)
-        tally(QDir::cleanPath(m_sources.at(i)), targetOf(i), &total);
+        if (!m_leftFull.contains(m_sources.at(i)))
+            tally(QDir::cleanPath(m_sources.at(i)), targetOf(i), &total);
     m_counting = false;
     return total;
 }
@@ -411,6 +413,79 @@ bool FileOperation::confirmDelete(const QString &path, DeleteQuestion::Reason re
     return false;
 }
 
+FileOperation::FullFolders FileOperation::fullFoldersFromId(const QString &id) {
+    return id == QLatin1String("leave")  ? FullFolders::Leave
+           : id == QLatin1String("stop") ? FullFolders::Stop
+                                         : FullFolders::Delete;
+}
+
+bool FileOperation::isFullFolder(const QString &path, QString *error) const {
+    if (m_cancelled)
+        return false;
+    QString archive, inner;
+    if (Archives::split(path, &archive, &inner) && !inner.isEmpty()) {
+        bool found = false;
+        const FileEntry entry = Archives::entry(archive, inner, &found);
+        if (!found || !entry.isDir || entry.isLink)
+            return false;
+        const Archives::Listing listing = Archives::list(archive, inner);
+        if (!listing.error.isEmpty())
+            *error = listing.error;
+        return std::any_of(listing.entries.cbegin(), listing.entries.cend(), [&](const FileEntry &e) {
+            return !e.isDir || e.isLink || isFullFolder(path + '/' + e.name, error);
+        });
+    }
+    if (!statOf(path).isDir())
+        return false;
+    // One at a time, as the first file settles it.
+    DIR *folder = ::opendir(QFile::encodeName(path).constData());
+    if (!folder) {
+        *error = systemError();
+        return false;
+    }
+    QStringList folders;
+    bool full = false;
+    while (const dirent *entry = ::readdir(folder)) {
+        const QByteArray name = entry->d_name;
+        if (name == "." || name == "..")
+            continue;
+        const QString child = path + '/' + QFile::decodeName(name);
+        full = !statOf(child).isDir();
+        if (full)
+            break;
+        folders << child;
+    }
+    ::closedir(folder);
+    return full || std::any_of(folders.cbegin(), folders.cend(),
+                               [&](const QString &child) { return isFullFolder(child, error); });
+}
+
+bool FileOperation::sortOutFullFolders() {
+    if (m_fullFolders == FullFolders::Delete)
+        return true;
+    for (const QString &source : m_sources) {
+        QString error;
+        const bool full = isFullFolder(QDir::cleanPath(source), &error);
+        if (m_cancelled)
+            return false;
+        if (!full && error.isEmpty())
+            continue;
+        const QString name = QFileInfo(source).fileName();
+        if (!full) // it may have something in it, so it stays
+            fail(tr("Couldn't read %1: %2").arg(source, error));
+        else if (m_fullFolders == FullFolders::Stop)
+            fail(tr("%1 isn't empty, so nothing was deleted.").arg(name));
+        else
+            m_skipped << tr("%1 isn't empty, so it was left.").arg(name);
+        m_leftFull.insert(source);
+        if (m_fullFolders == FullFolders::Stop)
+            break;
+    }
+    m_leftEverything = !m_leftFull.isEmpty() &&
+                       (m_fullFolders == FullFolders::Stop || m_leftFull.size() == m_sources.size());
+    return !m_leftEverything;
+}
+
 void FileOperation::run() {
     m_settling.clear();
     m_unsettled.clear();
@@ -471,6 +546,8 @@ void FileOperation::work() {
     m_leftAlone = 0;
     m_updated = 0;
     m_upToDate = 0;
+    m_leftFull.clear();
+    m_leftEverything = false;
 
     if (m_kind == Kind::NewFolderInArchive || m_kind == Kind::DuplicateInArchive) {
         if (m_kind == Kind::NewFolderInArchive)
@@ -487,6 +564,8 @@ void FileOperation::work() {
     }
     // ARC-03: into an archive, or out of one.
     if (m_kind == Kind::Trash || m_kind == Kind::Delete) {
+        if (!sortOutFullFolders())
+            return;
         bool inside = false;
         for (const QString &source : m_sources)
             if (QString inner; Archives::split(source, nullptr, &inner) && !inner.isEmpty())
@@ -532,7 +611,7 @@ void FileOperation::work() {
     if (m_kind == Kind::Trash || m_kind == Kind::Delete) {
         // Going to the trash, each is one thing to do, whatever is in it.
         if (m_kind == Kind::Trash)
-            m_files = int(m_sources.size());
+            m_files = int(m_sources.size() - m_leftFull.size());
         else if (m_countFirst)
             m_files = countAll().items;
         m_total = m_files;
@@ -540,6 +619,8 @@ void FileOperation::work() {
         for (const QString &source : m_sources) {
             if (!waitWhilePaused())
                 break;
+            if (m_leftFull.contains(source))
+                continue;
             const QString name = QFileInfo(source).fileName();
             const Stat s = statOf(source);
             if (!s.ok) {

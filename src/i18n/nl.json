@@ -2531,5 +2531,12 @@
  "Two Sides": "Twee kanten",
  "Tree and Files": "Boom en bestanden",
  "Tree, Files and Viewer": "Boom, bestanden en voorbeeld",
- "Window Styles": "Vensterstijlen"
+ "Window Styles": "Vensterstijlen",
+ "%1 isn't empty, so nothing was deleted.": "%1 is niet leeg, dus er is niets verwijderd.",
+ "Folders that aren't empty:": "Mappen die niet leeg zijn:",
+ "Delete them with what's in them": "Met inhoud verwijderen",
+ "Leave them, and delete the rest": "Laten staan en de rest verwijderen",
+ "Delete nothing, and say which": "Niets verwijderen en zeggen welke",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Ook voor de prullenbak. Een map met alleen lege mappen telt als leeg; een met een verborgen bestand niet",
+ "contents full skip non-empty": "inhoud vol overslaan niet leeg"
 }

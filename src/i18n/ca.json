@@ -2619,5 +2619,12 @@
  "Two Sides": "Dos costats",
  "Tree and Files": "Arbre i fitxers",
  "Tree, Files and Viewer": "Arbre, fitxers i visualització",
- "Window Styles": "Estils de finestra"
+ "Window Styles": "Estils de finestra",
+ "%1 isn't empty, so nothing was deleted.": "%1 no és buida, i per això no s'ha eliminat res.",
+ "Folders that aren't empty:": "Carpetes que no són buides:",
+ "Delete them with what's in them": "Elimina-les amb el que contenen",
+ "Leave them, and delete the rest": "Deixa-les i elimina la resta",
+ "Delete nothing, and say which": "No eliminis res i digues quina és",
+ "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "També per a la paperera. Una carpeta que només conté carpetes buides compta com a buida; una amb un fitxer ocult, no",
+ "contents full skip non-empty": "contingut plena omet no buida"
 }
