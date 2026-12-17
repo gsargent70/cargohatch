@@ -423,6 +423,15 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
                     countItems();
             });
     connect(m_model, &FileModel::settled, this, &FolderTab::selectPending);
+    connect(m_model, &FileModel::settled, this, &FolderTab::restoreSpringView);
+    // COPY-20: files going from the list to the location bar leave one
+    // before they come to the other.
+    m_springTimer.setSingleShot(true);
+    m_springTimer.setInterval(400);
+    connect(&m_springTimer, &QTimer::timeout, this, &FolderTab::springBack);
+    addDropTarget(m_breadcrumb->dropTarget());
+    // Between those, so that only leaving the tab is leaving.
+    addDropTarget(new FileDropTarget(this, [](const QPoint &) { return FileDropTarget::Place(); }));
     connect(m_model, &FileModel::factsRead, this, &FolderTab::updateTip);
     // After every read, the panel shows whether the folder could be read.
     connect(m_model, &FileModel::settled, this, [this] {
@@ -565,6 +574,10 @@ bool FolderTab::navigate(const QString &rawPath, bool record) {
         return false;
     }
 
+    // COPY-20: gone somewhere by any other way, there's no going back.
+    if (!m_springMoving)
+        m_springFrom.clear();
+    m_springRestore.reset();
     // FMT-05: before it's another folder's.
     rememberFormat();
     if (m_home.isEmpty())

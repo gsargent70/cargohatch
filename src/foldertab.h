@@ -269,6 +269,12 @@ public:
     // Locking remembers the current folder as the one to go back to.
     void setLock(Lock lock, const QString &lockedPath = {});
     bool isLocked() const { return m_lock != Lock::None; }
+    // COPY-20: how long files are held over a folder before it opens (0
+    // never), and whether those dropped on one go into it.
+    void setDropOptions(int openMs, bool intoFolders);
+    // The tab shows a folder only while files are held over it: it goes
+    // back to where it was unless they are dropped here.
+    bool isSprung() const { return !m_springFrom.isEmpty(); }
     // LST-23: a read-only tab changes nothing in the folders it shows: no
     // renaming, deleting, creating, moving out or putting files in. The
     // same folder in another tab is not affected.
@@ -542,6 +548,34 @@ private:
     // A box was ticked by the press now held.
     bool m_ticked = false;
     void acceptDrops(QAbstractItemView *view);
+    FileDropTarget::Place dropPlace(QAbstractItemView *view, const QPoint &pos) const;
+    // COPY-20: every place in the tab files can be dropped or dragged over.
+    void addDropTarget(FileDropTarget *target);
+    QList<FileDropTarget *> m_dropTargets;
+    bool m_dropIntoFolders = true;
+    // What opens when files are held over the folder at `index`.
+    QString springsTo(const QModelIndex &index) const;
+    void springTo(FileDropTarget *target, const QPoint &pos);
+    void springBack();
+    void springStays();
+    // Where the tab was, and how it looked there.
+    struct SpringView {
+        QStringList selected;
+        QString current;
+        int scroll = 0;
+        QStringList expanded;
+        QSet<QString> hidden;
+        QStringList types;
+        QuickFilter filter;
+        QString ghost;
+    };
+    QString m_springFrom;
+    SpringView m_springView;
+    // Back there, what's still to be put as it was once the list is read.
+    std::optional<SpringView> m_springRestore;
+    void restoreSpringView();
+    bool m_springMoving = false;
+    QTimer m_springTimer;
     QList<int> matchingRows(const FindMatcher &matcher, bool *anyStarts) const;
     void applyQuickFilter(const QuickFilter &filter);
     void selectPending();

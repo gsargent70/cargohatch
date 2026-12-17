@@ -9,6 +9,7 @@
 #include <QTimer>
 
 #include <functional>
+#include <optional>
 
 class QDropEvent;
 class QIcon;
@@ -119,10 +120,15 @@ public:
         // items dragged from that list go just before (or after) this one,
         // which is empty for the end, and `line` shows where.
         bool between = false;
-        QString target;
+        QString target = {};
         bool after = false;
-        QRect line;
+        QRect line = {};
+        // COPY-20: what holding files here opens, if anything.
+        QString opens = {};
     };
+    // COPY-20: the files came over the area, left it without being dropped,
+    // or were dropped in `folder`.
+    enum class Phase { Entered, Left, Dropped };
     using Reorder = std::function<void(const QStringList &paths, const QString &target, bool after)>;
     using Finder = std::function<Place(const QPoint &)>;
 
@@ -131,6 +137,16 @@ public:
     void setHover(std::function<void(const QPoint &)> hover) { m_hover = std::move(hover); }
     // How long "a moment" is, in milliseconds; 0 never calls it.
     void setHoverDelay(int ms);
+    void setPhases(std::function<void(Phase phase, const QString &folder)> phases) { m_phases = std::move(phases); }
+    // Where the files are held now.
+    const Place &place() const { return m_place; }
+    // Whether `folder` is one of the files being dragged, or inside one.
+    bool carries(const QString &folder) const;
+    // COPY-20: what's under the pointer has just changed by itself, so
+    // until the pointer moves from `at` (on the screen), files go to
+    // `place` rather than to whatever came up there.
+    void hold(const Place &place, const QPoint &at);
+    void release() { m_held.reset(); }
     // SORT-05: what a drop between items does with items from the same list.
     void setReorder(Reorder reorder) { m_reorder = std::move(reorder); }
     // For tests, whose made-up drags come from no widget: drags are taken
@@ -150,6 +166,9 @@ private:
     QString description(FileDrag::Action action, const QString &folder) const;
     void scrollNear(const QPoint &pos);
     void mark(const QRect &rect);
+    Place placeNow();
+    // Looks again at what's under the pointer, which hasn't moved.
+    void refresh();
 
     QWidget *m_area;
     Finder m_placeAt;
@@ -162,7 +181,14 @@ private:
     QTimer m_hoverTimer;
     int m_hoverDelay;
     QTimer m_scrollTimer;
+    // The list has scrolled since the place was found.
+    bool m_scrolled = false;
+    std::function<void(Phase, const QString &)> m_phases;
+    std::optional<Place> m_held;
+    QPoint m_heldAt;
     QPoint m_pos;
+    Qt::DropActions m_possible;
+    Qt::KeyboardModifiers m_modifiers;
     QStringList m_paths;
     QSet<QString> m_parents;
     QSet<quint64> m_devices;

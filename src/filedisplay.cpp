@@ -351,6 +351,7 @@ void FileDisplay::applySortOptions(FolderTab *tab) const {
     root.systemFolders = m_options.rootMenuSystem;
     tab->breadcrumb()->setRootMenu(root, m_options.favorites.bar + m_options.favorites.items);
     tab->setFindOptions(m_options.findOptions());
+    tab->setDropOptions(m_options.folderDragOpenMs, m_options.dropIntoFolders);
     tab->setLocationButtons(m_options.locationButtons);
     tab->setFilterOptions(m_options.filterMode, {m_options.filterRealTime, m_options.filterClearOnNavigate,
                                                  m_options.filterSelectFirst});

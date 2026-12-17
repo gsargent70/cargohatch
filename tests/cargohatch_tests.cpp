@@ -19830,6 +19830,338 @@ private slots:
 
     // --- Drag and drop (IDEA-18) ----------------------------------------
 
+    // COPY-20: files held over a folder open it, and it's left again unless
+    // they are dropped there.
+    void holdingFilesOverAFolderOpensIt()
+    {
+        QTemporaryDir dir;
+        const QString root = canonical(dir.path());
+        QDir(root).mkpath("here/a/deep");
+        // Below the list's edge, where it would scroll.
+        for (const char *n : {"b", "c", "d", "e"})
+            QDir(root + "/here").mkdir(n);
+        for (int i = 0; i < 60; ++i)
+            write(root + QString("/here/f%1.txt").arg(i, 2, 10, QChar('0')), "x");
+        write(root + "/new.txt", "n");
+        MainWindow w(root + "/here");
+        w.resize(900, 500);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        TabOptions options = w.tabOptions();
+        QCOMPARE(options.folderDragOpenMs, 700);
+        QVERIFY(options.dropIntoFolders);
+        options.folderDragOpenMs = 100;
+        w.setTabOptions(options);
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 65);
+        QWidget *area = tab->detailsView()->viewport();
+        const auto at = [&](const QString &name) {
+            const int row = int(shownRows(*tab).indexOf(name));
+            return tab->detailsView()->visualRect(tab->proxy()->index(row, 0)).center();
+        };
+        HeldFiles held({root + "/new.txt"});
+
+        // Looked into, and back as it was: selection, place and history.
+        tab->selectNames({"f03.txt", "f05.txt"});
+        tab->detailsView()->verticalScrollBar()->setValue(1);
+        const int scrolled = tab->detailsView()->verticalScrollBar()->value();
+        const QStringList history = tab->history().entries();
+        held.over(area, at("e"));
+        QTRY_COMPARE(tab->currentPath(), root + "/here/e");
+        QVERIFY(tab->isSprung());
+        QCOMPARE(tab->history().entries(), history);
+        held.leave();
+        QTRY_COMPARE(tab->currentPath(), root + "/here");
+        QVERIFY(!tab->isSprung());
+        QTRY_COMPARE(tab->selectedPaths().size(), 2);
+        QCOMPARE(tab->detailsView()->verticalScrollBar()->value(), scrolled);
+        QCOMPARE(tab->history().entries(), history);
+        tab->detailsView()->verticalScrollBar()->setValue(0);
+
+        // Only passing over it does nothing.
+        held.over(area, at("e"));
+        held.over(area, at("f01.txt"));
+        QTest::qWait(250);
+        QCOMPARE(tab->currentPath(), root + "/here");
+
+        // What came up under the pointer isn't where they go, nor does it
+        // open in its turn, until the pointer moves.
+        const QPoint first = at("a");
+        held.over(area, first);
+        QTRY_COMPARE(tab->currentPath(), root + "/here/a");
+        QTRY_COMPARE(tab->itemCount(), 1);
+        QCOMPARE(at("deep"), first);
+        held.over(area, first + QPoint(1, 0));
+        QTest::qWait(300);
+        QCOMPARE(tab->currentPath(), root + "/here/a");
+        QVERIFY(held.drop(area, first));
+        QTRY_VERIFY(QFile::exists(root + "/here/a/new.txt"));
+        QVERIFY(!QFile::exists(root + "/here/a/deep/new.txt"));
+        // It stays there, which Back leaves; what arrived is selected.
+        QTest::qWait(500);
+        QCOMPARE(tab->currentPath(), root + "/here/a");
+        QVERIFY(!tab->isSprung());
+        QCOMPARE(tab->history().entries(), history + QStringList{root + "/here/a"});
+        QTRY_COMPARE(tab->selectedPaths(), QStringList{root + "/here/a/new.txt"});
+        QVERIFY(tab->goBack());
+        QCOMPARE(tab->currentPath(), root + "/here");
+        QTRY_COMPARE(tab->itemCount(), 65);
+
+        // Moved on, the next one opens; and up again by the location bar,
+        // without the tab going back on the way there.
+        held.over(area, at("a"));
+        QTRY_COMPARE(tab->currentPath(), root + "/here/a");
+        QTRY_COMPARE(tab->itemCount(), 2);
+        held.over(area, at("deep") + QPoint(40, 0));
+        QTRY_COMPARE(tab->currentPath(), root + "/here/a/deep");
+        auto *crumbs = static_cast<QWidget *>(tab->breadcrumb()->dropTarget()->parent());
+        QPoint up;
+        for (QWidget *child : crumbs->findChildren<QWidget *>(Qt::FindDirectChildrenOnly))
+            if (auto *button = qobject_cast<QAbstractButton *>(child); button && button->isVisible() && button->text() == "a")
+                up = button->geometry().center();
+        QVERIFY(!up.isNull());
+        held.over(crumbs, up);
+        QTRY_COMPARE(tab->currentPath(), root + "/here/a");
+        QTest::qWait(500);
+        QCOMPARE(tab->currentPath(), root + "/here/a");
+        held.leave();
+        QTRY_COMPARE(tab->currentPath(), root + "/here");
+    }
+
+    void foldersThatDontOpenUnderFiles()
+    {
+        QTemporaryDir dir;
+        const QString root = canonical(dir.path());
+        QDir(root).mkpath("here/a");
+        QDir(root).mkpath("here/b");
+        write(root + "/new.txt", "n");
+        MainWindow w(root + "/here");
+        w.resize(900, 500);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        TabOptions options = w.tabOptions();
+        options.folderDragOpenMs = 100;
+        w.setTabOptions(options);
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        QWidget *area = tab->detailsView()->viewport();
+        const auto at = [&](const QString &name) {
+            const int row = int(shownRows(*tab).indexOf(name));
+            return tab->detailsView()->visualRect(tab->proxy()->index(row, 0)).center();
+        };
+        const auto opens = [&](const QStringList &files, const QString &name) {
+            HeldFiles held(files);
+            held.over(area, at(name));
+            QTest::qWait(250);
+            const bool opened = tab->currentPath() != root + "/here";
+            held.leave();
+            // Time to go back.
+            for (int i = 0; i < 100 && tab->isSprung(); ++i)
+                QTest::qWait(20);
+            QTest::qWait(50);
+            return opened;
+        };
+        const QStringList file{root + "/new.txt"};
+        QVERIFY(opens(file, "a"));
+        // The folder being dragged.
+        QVERIFY(!opens({root + "/here/a"}, "a"));
+        QVERIFY(opens({root + "/here/a"}, "b"));
+        // A locked tab, a read-only one, and one kept inside a folder.
+        tab->setLock(FolderTab::Lock::Locked);
+        QVERIFY(!opens(file, "a"));
+        tab->setLock(FolderTab::Lock::None);
+        tab->setReadOnly(true);
+        QVERIFY(!opens(file, "a"));
+        tab->setReadOnly(false);
+        tab->setLimit(root + "/here");
+        QVERIFY(opens(file, "a"));
+        tab->setLimit({});
+        // Turned off.
+        options.folderDragOpenMs = 0;
+        w.setTabOptions(options);
+        QVERIFY(!opens(file, "a"));
+
+        // Not dropping into folders in the list, they still open.
+        options.folderDragOpenMs = 100;
+        options.dropIntoFolders = false;
+        w.setTabOptions(options);
+        QVERIFY(opens(file, "a"));
+        QVERIFY(opens(file, "b"));
+        // From beside them, too, where the drop goes to the same place.
+        {
+            HeldFiles held(file);
+            held.over(area, QPoint(at("a").x(), area->height() - 30));
+            QTest::qWait(250);
+            QCOMPARE(tab->currentPath(), root + "/here");
+            held.over(area, at("a"));
+            QTRY_COMPARE(tab->currentPath(), root + "/here/a");
+            held.leave();
+            QTRY_COMPARE(tab->currentPath(), root + "/here");
+            QTRY_COMPARE(tab->itemCount(), 2);
+        }
+        QVERIFY(drop(area, at("a"), file));
+        QTRY_VERIFY(QFile::exists(root + "/here/new.txt"));
+        QVERIFY(!QFile::exists(root + "/here/a/new.txt"));
+
+        QTemporaryDir conf;
+        QSettings settings(conf.path() + "/c.conf", QSettings::IniFormat);
+        options.save(settings);
+        QCOMPARE(TabOptions::load(settings).folderDragOpenMs, 100);
+        QVERIFY(!TabOptions::load(settings).dropIntoFolders);
+    }
+
+    // Back from a folder only looked into, the list is as it was: filtered,
+    // and with the folders open in place. And a list that scrolls under the
+    // files opens what they're over once it stops.
+    void theListIsAsItWasAfterLooking()
+    {
+        QTemporaryDir dir;
+        const QString root = canonical(dir.path());
+        QDir(root).mkpath("here/a/in/side");
+        for (int i = 0; i < 40; ++i)
+            QDir(root + "/here").mkdir(QString("m%1").arg(i, 2, 10, QChar('0')));
+        write(root + "/new.txt", "n");
+        ListLook look = ListLook::current();
+        const auto restore = qScopeGuard([look] { ListLook::setCurrent(look); });
+        ListLook arrows = look;
+        arrows.folderArrows = true;
+        ListLook::setCurrent(arrows);
+        FolderTab tab(root + "/here");
+        tab.resize(800, 400);
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        tab.setDropOptions(100, true);
+        QTRY_COMPARE(tab.itemCount(), 41);
+        tab.openInPlace("a");
+        QTRY_VERIFY(shownRows(tab).contains("a/in"));
+        tab.openInPlace("a/in");
+        QTRY_VERIFY(shownRows(tab).contains("a/in/side"));
+        tab.hideNames({"m01"});
+        tab.selectNames({"a/in/side", "m05"});
+        const QStringList before = shownRows(tab);
+        QWidget *area = tab.detailsView()->viewport();
+        const auto rect = [&](const QString &name) {
+            return tab.detailsView()->visualRect(tab.proxy()->index(int(shownRows(tab).indexOf(name)), 0));
+        };
+        HeldFiles held({root + "/new.txt"});
+        held.over(area, rect("m03").center());
+        QTRY_COMPARE(tab.currentPath(), root + "/here/m03");
+        held.leave();
+        QTRY_COMPARE(tab.currentPath(), root + "/here");
+        QTRY_COMPARE(shownRows(tab), before);
+        QTRY_COMPARE(toSet(tab.selectedPaths()), toSet({root + "/here/a/in/side", root + "/here/m05"}));
+
+        // At the top edge it scrolls up to the first one, which opens.
+        tab.detailsView()->verticalScrollBar()->setValue(tab.detailsView()->verticalScrollBar()->maximum());
+        QVERIFY(tab.detailsView()->indexAt(QPoint(60, 8)).row() > 5);
+        held.over(area, QPoint(60, 8));
+        QTRY_VERIFY_WITH_TIMEOUT(tab.currentPath() != root + "/here", 10000);
+        QCOMPARE(tab.currentPath(), root + "/here/a");
+        held.leave();
+        QTRY_COMPARE(tab.currentPath(), root + "/here");
+    }
+
+    // The other side, under Navigation Lock, only follows once files are
+    // dropped.
+    void theOtherSideWaitsForTheDrop()
+    {
+        QTemporaryDir dir;
+        const QString root = canonical(dir.path());
+        for (const char *n : {"one/sub", "two/sub"})
+            QDir(root).mkpath(n);
+        write(root + "/new.txt", "n");
+        MainWindow w(root + "/one");
+        w.resize(1100, 500);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        TabOptions options = w.tabOptions();
+        options.folderDragOpenMs = 100;
+        w.setTabOptions(options);
+        w.setDual(true);
+        FolderTab *left = w.display(0)->currentTab();
+        FolderTab *right = w.display(1)->currentTab();
+        QVERIFY(right->openPath(root + "/two"));
+        w.setNavigationLock(true);
+        QTRY_COMPARE(left->itemCount(), 1);
+        QWidget *area = left->detailsView()->viewport();
+        const QPoint sub = left->detailsView()->visualRect(left->proxy()->index(
+            int(shownRows(*left).indexOf("sub")), 0)).center();
+        HeldFiles held({root + "/new.txt"});
+        held.over(area, sub);
+        QTRY_COMPARE(left->currentPath(), root + "/one/sub");
+        QCOMPARE(right->currentPath(), root + "/two");
+        QVERIFY(held.drop(area, sub));
+        QTRY_COMPARE(right->currentPath(), root + "/two/sub");
+        QTRY_VERIFY(QFile::exists(root + "/one/sub/new.txt"));
+    }
+
+    // TREE-06.
+    void holdingFilesOverABranchOpensIt()
+    {
+        const FakeHome home;
+        const QString h = home.path();
+        QDir().mkpath(h + "/a/b/c");
+        QDir().mkpath(h + "/z");
+        write(h + "/z/new.txt", "n");
+        MainWindow w(h + "/z");
+        w.resize(900, 600);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        TabOptions options = w.tabOptions();
+        options.folderDragOpenMs = 100;
+        w.setTabOptions(options);
+        w.focusTree();
+        FolderTree *tree = w.windowTree();
+        FolderTreeView *view = tree->view();
+        QTRY_COMPARE(tree->currentPath(), h + "/z");
+        const auto place = [&](const QString &path) {
+            QModelIndex at = tree->model()->rootFor(h);
+            while (at.isValid() && tree->model()->path(at) != path)
+                at = tree->model()->childTowards(at, path);
+            return at;
+        };
+        const auto at = [&](const QString &path) {
+            QCoreApplication::processEvents();
+            return view->visualRect(place(path)).center();
+        };
+        QVERIFY(!view->isExpanded(place(h + "/a")));
+        HeldFiles held({h + "/z/new.txt"});
+        // Opened on the way, and closed when the files go elsewhere.
+        held.over(view->viewport(), at(h + "/a"));
+        QTRY_VERIFY(view->isExpanded(place(h + "/a")));
+        QTRY_VERIFY(place(h + "/a/b").isValid());
+        held.over(view->viewport(), at(h + "/a/b"));
+        QTRY_VERIFY(view->isExpanded(place(h + "/a/b")));
+        held.leave();
+        QTRY_VERIFY(!view->isExpanded(place(h + "/a")));
+        QVERIFY(!view->isExpanded(place(h + "/a/b")));
+        // One that was open stays so.
+        view->expand(place(h + "/a"));
+        held.over(view->viewport(), at(h + "/a/b"));
+        QTRY_VERIFY(view->isExpanded(place(h + "/a/b")));
+        held.leave();
+        QTRY_VERIFY(!view->isExpanded(place(h + "/a/b")));
+        QVERIFY(view->isExpanded(place(h + "/a")));
+        view->collapse(place(h + "/a"));
+        // Not the folder being dragged.
+        HeldFiles folder({h + "/a"});
+        folder.over(view->viewport(), at(h + "/a"));
+        QTest::qWait(250);
+        QVERIFY(!view->isExpanded(place(h + "/a")));
+        folder.leave();
+        // Dropped, the way there stays open, and no more.
+        held.over(view->viewport(), at(h + "/a"));
+        QTRY_VERIFY(view->isExpanded(place(h + "/a")));
+        QTRY_VERIFY(place(h + "/a/b").isValid());
+        held.over(view->viewport(), at(h + "/a/b"));
+        QTRY_VERIFY(view->isExpanded(place(h + "/a/b")));
+        QVERIFY(held.drop(view->viewport(), at(h + "/a/b")));
+        QTRY_VERIFY(QFile::exists(h + "/a/b/new.txt"));
+        QVERIFY(view->isExpanded(place(h + "/a")));
+        QVERIFY(!view->isExpanded(place(h + "/a/b")));
+        QCOMPARE(w.activeTab()->currentPath(), h + "/z");
+    }
+
     void dropsChooseWhatToDo()
     {
         using FileDrag::Action;
@@ -20128,6 +20460,51 @@ private:
 
     static QString canonical(const QString &path) { return QFileInfo(path).canonicalFilePath(); }
     static QSet<QString> toSet(const QStringList &list) { return QSet<QString>(list.begin(), list.end()); }
+
+    // Files from another program held over one part of a window after
+    // another, as the pointer takes them.
+    class HeldFiles {
+    public:
+        explicit HeldFiles(const QStringList &paths)
+        {
+            QList<QUrl> urls;
+            for (const QString &path : paths)
+                urls << QUrl::fromLocalFile(path);
+            m_mime.setUrls(urls);
+        }
+        void over(QWidget *area, const QPoint &pos)
+        {
+            if (area != m_area) {
+                leave();
+                m_area = area;
+                QDragEnterEvent enter(pos, kActions, &m_mime, Qt::LeftButton, {});
+                QApplication::sendEvent(area, &enter);
+            }
+            QDragMoveEvent move(pos, kActions, &m_mime, Qt::LeftButton, {});
+            QApplication::sendEvent(area, &move);
+        }
+        void leave()
+        {
+            if (!m_area)
+                return;
+            QDragLeaveEvent leave;
+            QApplication::sendEvent(std::exchange(m_area, nullptr), &leave);
+        }
+        // True if the drop was taken.
+        bool drop(QWidget *area, const QPoint &pos)
+        {
+            over(area, pos);
+            m_area = nullptr;
+            QDropEvent dropped(pos, kActions, &m_mime, Qt::LeftButton, {});
+            QApplication::sendEvent(area, &dropped);
+            return dropped.isAccepted();
+        }
+
+    private:
+        static constexpr Qt::DropActions kActions = Qt::CopyAction | Qt::MoveAction | Qt::LinkAction;
+        QMimeData m_mime;
+        QWidget *m_area = nullptr;
+    };
 
     // Drags `paths` from another program over `area` to `pos` and lets go.
     // True if the drop was taken.

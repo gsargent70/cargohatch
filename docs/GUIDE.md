@@ -1921,6 +1921,34 @@ With no key held, **Settings → When Dropping Files** decides: **Move on the
 Same Drive, Copy Between Drives**, which is the usual way, or always
 **Copy**, always **Move**, or **Ask**. Files from other programs are copied.
 
+**To reach a folder further in**, hold the files over a folder in the list
+for a moment. It opens, and you can go on to one inside it in the same way.
+Hold them over `..` or a folder in the location bar to go up. Drop them
+anywhere in the tab and it stays there, with the way back under **Back**. Take
+them out of the tab, and the list goes back to where it was, with the same
+items selected. Just after a folder opens, letting go drops the
+files into that folder, whatever has come up under the pointer; move the
+pointer to choose something inside. Locked tabs stay where they are. With the
+[Navigation Lock](#moving-in-step-the-navigation-lock) on, the other side
+follows once you drop the files.
+
+In the folder tree, holding files over a closed branch opens it. It closes
+again when the files go elsewhere; if you drop them inside it, the way there
+stays open.
+
+Two settings under **Preferences → Copying and moving → Dragging and
+dropping**:
+
+- **Open a folder when dragging over it**: how long you hold first, **After
+  0.4 seconds**, **After 0.7 seconds** (as it starts) or **After 1.5
+  seconds**, or **Never**. It goes for the list, the location bar and the
+  tree.
+- **Drop files into the folder they're let go on**: on, as it starts, files
+  dropped on a folder in the list go into it. Turn it off and files dropped
+  anywhere in the list go into the folder it shows, so a drop that lands on a
+  folder by accident does no harm. Folders still open when you hold files
+  over them.
+
 ## The clipboard
 
 - **Edit → Cut** (Ctrl+X), **Copy** (Ctrl+C) and **Paste** (Ctrl+V) work

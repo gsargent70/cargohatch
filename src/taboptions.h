@@ -59,6 +59,12 @@ struct TabOptions {
     // Holding dragged files over a tab switches to it after this long, in
     // milliseconds; 0 never does (TAB-17).
     int tabDragSwitchMs = 700;
+    // COPY-20, TREE-06: the same for opening a folder, in the list, the
+    // location bar or the folder tree.
+    int folderDragOpenMs = 700;
+    // COPY-20: files dropped on a folder in the list go into it, rather than
+    // into the folder the list shows.
+    bool dropIntoFolders = true;
     bool newTabButton = true;
     // New tabs open beside the current one rather than at the end.
     bool openNextToCurrent = false;

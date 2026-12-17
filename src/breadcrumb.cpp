@@ -127,10 +127,11 @@ Breadcrumb::Breadcrumb(QWidget *parent)
     m_crumbArea->setMinimumWidth(60);
     m_crumbArea->installEventFilter(this);
     m_crumbArea->setCursor(Qt::IBeamCursor);
-    new FileDropTarget(m_crumbArea, [this](const QPoint &pos) -> FileDropTarget::Place {
+    m_drops = new FileDropTarget(m_crumbArea, [this](const QPoint &pos) -> FileDropTarget::Place {
         for (const CrumbWidgets &w : std::as_const(m_widgets))
             if (w.name->isVisible() && w.name->geometry().contains(pos))
-                return {w.crumb.path, w.name->geometry()};
+                return {w.crumb.path, w.name->geometry(), false, {}, false, {},
+                        w.crumb.path == m_path ? QString() : w.crumb.path};
         return {};
     });
     m_edit->installEventFilter(this);

@@ -105,6 +105,9 @@ public:
     QStringList expanded() const;
     void setExpanded(const QStringList &branches);
     void collapseAll();
+    // TREE-06: how long files are held over a branch before it opens; 0
+    // never. It closes again unless they are dropped inside it.
+    void setDragOpenDelay(int ms);
     // Scrolls to the current folder.
     void showCurrent();
 
@@ -170,5 +173,12 @@ private:
     QPersistentModelIndex m_current;
     // Branches still to be expanded as they are read.
     QSet<QString> m_toExpand;
+    // TREE-06: the branches opened by files held over them, and what closes
+    // them once the files have gone elsewhere.
+    class FileDropTarget *m_drops;
+    QList<QPersistentModelIndex> m_sprung;
+    QTimer m_springTimer;
+    // Except the way to `folder`, where they were dropped.
+    void closeSprung(const QString &folder = {});
     int m_preferredWidth = 240;
 };

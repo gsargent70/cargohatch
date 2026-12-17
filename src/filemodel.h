@@ -267,6 +267,7 @@ public:
     void collapse(const QString &name);
     void collapseAll();
     bool isExpanded(const QString &name) const { return m_expanded.contains(name); }
+    QStringList expandedNames() const { return {m_expanded.cbegin(), m_expanded.cend()}; }
     bool hasExpanded() const { return !m_expanded.isEmpty(); }
     bool isInArchive() const { return m_inArchive; }
 

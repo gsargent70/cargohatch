@@ -74,6 +74,8 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.selectPatterns = settings.value("select/patterns").toStringList();
     o.askBeforeMerging = settings.value("files/askMerge", o.askBeforeMerging).toBool();
     o.skipIdentical = settings.value("files/skipIdentical", o.skipIdentical).toBool();
+    o.folderDragOpenMs = qBound(0, settings.value("files/dragOpenMs", o.folderDragOpenMs).toInt(), 5000);
+    o.dropIntoFolders = settings.value("files/dropIntoFolders", o.dropIntoFolders).toBool();
     o.countFirst = settings.value("files/countFirst", o.countFirst).toBool();
     o.onePerDrive = settings.value("files/onePerDrive", o.onePerDrive).toBool();
     o.thumbnailCache = settings.value("thumbnails/cache", o.thumbnailCache).toBool();
@@ -265,6 +267,8 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("files/askMerge", askBeforeMerging);
     settings.setValue("files/skipIdentical", skipIdentical);
     settings.setValue("files/onePerDrive", onePerDrive);
+    settings.setValue("files/dragOpenMs", folderDragOpenMs);
+    settings.setValue("files/dropIntoFolders", dropIntoFolders);
     settings.setValue("files/countFirst", countFirst);
     settings.setValue("thumbnails/cache", thumbnailCache);
     settings.setValue("network/recent", recentServers);

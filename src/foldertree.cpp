@@ -12,6 +12,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <utility>
 
 #include "filedrag.h"
 #include "icons.h"
@@ -336,10 +337,36 @@ FolderTree::FolderTree(QWidget *parent)
     layout->addWidget(m_view, 1);
     setFocusProxy(m_view);
     setMinimumWidth(90);
-    new FileDropTarget(m_view->viewport(), [this](const QPoint &pos) -> FileDropTarget::Place {
+    m_drops = new FileDropTarget(m_view->viewport(), [this](const QPoint &pos) -> FileDropTarget::Place {
         const QModelIndex index = m_view->indexAt(pos);
-        return {m_model->path(index), m_view->visualRect(index)};
+        FileDropTarget::Place place{m_model->path(index), m_view->visualRect(index)};
+        // Favourites and its branches take no files, but open too.
+        if (index.isValid() && m_model->hasChildren(index) && !m_view->isExpanded(index))
+            place.opens = key(index);
+        return place;
     });
+    // TREE-06.
+    m_drops->setHover([this](const QPoint &pos) {
+        const QModelIndex index = m_view->indexAt(pos);
+        if (!index.isValid() || m_view->isExpanded(index) || !m_model->hasChildren(index))
+            return;
+        const QString path = m_model->path(index);
+        if (!path.isEmpty() && m_drops->carries(path))
+            return;
+        m_sprung << index;
+        m_view->expand(index);
+    });
+    m_drops->setPhases([this](FileDropTarget::Phase phase, const QString &folder) {
+        if (phase == FileDropTarget::Phase::Entered)
+            m_springTimer.stop();
+        else if (phase == FileDropTarget::Phase::Dropped)
+            closeSprung(folder);
+        else if (!m_sprung.isEmpty())
+            m_springTimer.start();
+    });
+    m_springTimer.setSingleShot(true);
+    m_springTimer.setInterval(400);
+    connect(&m_springTimer, &QTimer::timeout, this, [this] { closeSprung(); });
 
     connect(m_view, &QTreeView::clicked, this, &FolderTree::open);
     connect(m_view, &FolderTreeView::keyOpened, this, &FolderTree::open);
@@ -679,6 +706,32 @@ void FolderTree::openPinned(const QString &root) {
             if (m_model->rowCount(child) > 0)
                 branches << child;
         }
+    }
+}
+
+void FolderTree::setDragOpenDelay(int ms) {
+    m_drops->setHoverDelay(ms);
+}
+
+void FolderTree::closeSprung(const QString &folder) {
+    m_springTimer.stop();
+    // The innermost first.
+    const QList<QPersistentModelIndex> sprung = std::exchange(m_sprung, {});
+    QList<QModelIndex> kept;
+    for (auto it = sprung.crbegin(); it != sprung.crend(); ++it) {
+        if (!it->isValid())
+            continue;
+        const QModelIndex index = *it;
+        const QString path = m_model->path(index);
+        bool keep = !folder.isEmpty() && !path.isEmpty() && path != folder && isUnder(folder, path);
+        // Favourites, by what's kept open in it.
+        for (QModelIndex at : std::as_const(kept))
+            for (; at.isValid() && !keep; at = at.parent())
+                keep = at == index;
+        if (keep)
+            kept << index;
+        else
+            m_view->collapse(index);
     }
 }
 

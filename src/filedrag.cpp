@@ -219,6 +219,8 @@ bool FileDropTarget::eventFilter(QObject *watched, QEvent *event) {
         consider(e);
         // Even where nothing can be dropped, to hear about the rest.
         e->accept();
+        if (m_phases)
+            m_phases(Phase::Entered, {});
         return true;
     }
     case QEvent::DragMove: {
@@ -232,6 +234,8 @@ bool FileDropTarget::eventFilter(QObject *watched, QEvent *event) {
     }
     case QEvent::DragLeave:
         leave();
+        if (m_phases)
+            m_phases(Phase::Left, {});
         return true;
     case QEvent::Drop: {
         auto *e = static_cast<QDropEvent *>(event);
@@ -246,6 +250,8 @@ bool FileDropTarget::eventFilter(QObject *watched, QEvent *event) {
             const QStringList paths = m_paths;
             const Place place = m_place;
             leave();
+            if (m_phases)
+                m_phases(Phase::Dropped, place.folder);
             FileDrag::afterDrag(m_area, [reorder = m_reorder, paths, place] {
                 reorder(paths, place.target, place.after);
             });
@@ -257,6 +263,8 @@ bool FileDropTarget::eventFilter(QObject *watched, QEvent *event) {
         if (drop.action == FileDrag::Action::None || !receiver) {
             e->ignore();
             leave();
+            if (m_phases)
+                m_phases(Phase::Left, {});
             return true;
         }
         drop.paths = m_paths;
@@ -272,7 +280,10 @@ bool FileDropTarget::eventFilter(QObject *watched, QEvent *event) {
         if (m_question.foreign && m_question.possible & Qt::CopyAction)
             e->setDropAction(Qt::CopyAction);
         e->accept();
+        const QString shown = m_place.folder;
         leave();
+        if (m_phases)
+            m_phases(Phase::Dropped, shown);
         FileDrag::afterDrag(m_area->window(), [receiver, drop] { receiver->receiveDrop(drop); });
         return true;
     }
@@ -300,6 +311,7 @@ void FileDropTarget::enter(QDropEvent *event) {
 void FileDropTarget::leave() {
     m_paths.clear();
     m_place = {};
+    m_scrolled = false;
     m_hoverTimer.stop();
     m_scrollTimer.stop();
     if (m_marker)
@@ -341,9 +353,40 @@ bool FileDropTarget::reorders(QDropEvent *event) const {
     return QFileInfo(*m_parents.cbegin()).canonicalFilePath() == folder;
 }
 
+bool FileDropTarget::carries(const QString &folder) const {
+    const QString real = QFileInfo(folder).canonicalFilePath();
+    return std::any_of(m_paths.cbegin(), m_paths.cend(), [&](const QString &path) {
+        return isUnder(folder, path) || (!real.isEmpty() && isUnder(real, path));
+    });
+}
+
+void FileDropTarget::hold(const Place &place, const QPoint &at) {
+    m_held = place;
+    m_heldAt = at;
+    refresh();
+}
+
+FileDropTarget::Place FileDropTarget::placeNow() {
+    if (m_held) {
+        if ((m_area->mapToGlobal(m_pos) - m_heldAt).manhattanLength() < QApplication::startDragDistance())
+            return *m_held;
+        m_held.reset();
+    }
+    return m_placeAt(m_pos);
+}
+
+void FileDropTarget::refresh() {
+    if (m_paths.isEmpty())
+        return;
+    QDragMoveEvent again(QPointF(m_pos), m_possible, nullptr, Qt::LeftButton, m_modifiers);
+    consider(&again);
+}
+
 FileDrag::Action FileDropTarget::consider(QDropEvent *event) {
     m_pos = event->position().toPoint();
-    const Place place = m_paths.isEmpty() ? Place{} : m_placeAt(m_pos);
+    m_possible = event->possibleActions();
+    m_modifiers = event->modifiers();
+    const Place place = m_paths.isEmpty() ? Place{} : placeNow();
     if (place.folder != m_place.folder) {
         QString archive;
         QString inner;
@@ -369,9 +412,9 @@ FileDrag::Action FileDropTarget::consider(QDropEvent *event) {
         if (!m_question.toTrash && !trash.isEmpty() && isUnder(m_folder, trash))
             m_allowed = false;
     }
-    if (place.folder != m_place.folder || place.rect != m_place.rect) {
+    if (place.folder != m_place.folder || place.rect != m_place.rect || place.opens != m_place.opens) {
         m_hoverTimer.stop();
-        if (m_hover && m_hoverDelay > 0 && !place.folder.isEmpty())
+        if (m_hover && m_hoverDelay > 0 && !(place.folder.isEmpty() && place.opens.isEmpty()))
             m_hoverTimer.start();
     }
     m_place = place;
@@ -448,7 +491,16 @@ void FileDropTarget::scrollNear(const QPoint &pos) {
     };
     const bool down = nudge(scroll->verticalScrollBar(), pos.y(), m_area->height());
     const bool across = nudge(scroll->horizontalScrollBar(), pos.x(), m_area->width());
-    // Marked again with the next movement, where the items are by then.
-    if ((down || across) && m_marker)
-        m_marker->hide();
+    // Marked again with the next movement, or once the list stands still,
+    // where the items are by then. Nor does one that has gone by open.
+    if (down || across) {
+        m_scrolled = true;
+        m_hoverTimer.stop();
+        if (m_marker)
+            m_marker->hide();
+    } else if (m_scrolled) {
+        m_scrolled = false;
+        m_place = {};
+        refresh();
+    }
 }

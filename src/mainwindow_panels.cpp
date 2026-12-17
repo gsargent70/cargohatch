@@ -565,7 +565,8 @@ void MainWindow::syncTrees() {
     for (int t = 0; t < 3; ++t) {
         FolderTab *tab = treeTab(t);
         // A locked tree keeps its branches too, whichever tab shows.
-        if (m_trees[t]->isHidden() || !tab || m_trees[t]->isHolding())
+        // Nor does one move about under files being dragged (COPY-20).
+        if (m_trees[t]->isHidden() || !tab || m_trees[t]->isHolding() || tab->isSprung())
             continue;
         if (m_options.tree.rememberTabs && m_treeTabs[t] != tab) {
             if (m_treeTabs[t]) {

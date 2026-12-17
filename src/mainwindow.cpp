@@ -252,7 +252,10 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
                 [this, side](FolderTab *tab) { sidePathChanged(side, tab); });
         connect(display, &FileDisplay::tabPathChanged, this, &MainWindow::updateChrome);
         connect(display, &FileDisplay::tabPathChanged, this,
-                [](FolderTab *tab) { FolderHistory::instance()->visit(tab, tab->currentPath()); });
+                [](FolderTab *tab) {
+                    if (!tab->isSprung())
+                        FolderHistory::instance()->visit(tab, tab->currentPath());
+                });
         connect(display, &FileDisplay::tabStatusChanged, this, &MainWindow::updateChrome);
         connect(display, &FileDisplay::tabRenamed, this,
                 [this](const QString &folder, const QList<QPair<QString, QString>> &moves) {
@@ -582,8 +585,10 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     // Archives show in the tree only while they open as folders (TREE-09).
     TreeOptions tree = options.tree;
     tree.archives = tree.archives && options.browseArchives;
-    for (FolderTree *t : m_trees)
+    for (FolderTree *t : m_trees) {
         t->setOptions(tree, options.filter, inTree);
+        t->setDragOpenDelay(options.folderDragOpenMs);
+    }
     m_favoritesBar->setFavorites(options.favorites.bar);
     m_favoritesBar->setVisible(options.favoritesBar);
     m_viewer->setWrapText(options.viewerWrap);
@@ -1543,7 +1548,9 @@ QString MainWindow::lockedPath(QString *movedBase, QString *otherBase, const QSt
 }
 
 void MainWindow::sidePathChanged(int side, FolderTab *tab) {
-    if (tab != m_displays[side]->currentTab())
+    // COPY-20: only looking, with files held; it comes round again if they
+    // are dropped there.
+    if (tab != m_displays[side]->currentTab() || tab->isSprung())
         return;
     const QString previous = m_lastPath[side];
     m_lastPath[side] = tab->currentPath();

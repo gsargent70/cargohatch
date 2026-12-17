@@ -31,7 +31,15 @@ namespace {
 // One preferences window for the whole program.
 QPointer<PreferencesDialog> s_preferences;
 
-const int kDragSwitchChoices[] = {0, 400, 700, 1500};
+// How long files are held over a tab or a folder before it opens.
+PreferencesDialog::Items dragDelays() {
+    PreferencesDialog::Items items;
+    for (int ms : {0, 400, 700, 1500})
+        items.append({ms == 0 ? MainWindow::tr("Never")
+                              : MainWindow::tr("After %1 seconds").arg(QLocale().toString(ms / 1000.0, 'g', 2)),
+                      ms});
+    return items;
+}
 
 } // namespace
 
@@ -128,6 +136,13 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         drops.append({FileDrag::behaviourTitle(id), id});
     pick(tr("Dropping files with no key held:"), &TabOptions::dropAction, drops);
     d->addKeywords(QT_TR_NOOP("drag drop move copy"));
+    flag(tr("Drop files into the folder they're let go on"), &TabOptions::dropIntoFolders,
+         tr("Off, files dropped anywhere in a list go into the folder it shows"));
+    d->addChoice(
+        tr("Open a folder when dragging over it:"), [] { return dragDelays(); },
+        [this] { return m_options.folderDragOpenMs; },
+        [change](const QVariant &v) { change([&](TabOptions &o) { o.folderDragOpenMs = v.toInt(); }); });
+    d->addKeywords(QT_TR_NOOP("spring-loaded hover hold"));
     d->addGroup(tr("Afterwards"));
     flag(tr("Select items copied or moved into a folder"), &TabOptions::selectArrivals,
          tr("In tabs showing the folder they went to"));
@@ -377,13 +392,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
          tr("Off, tabs you can't see catch up when you switch to them"));
     d->addChoice(
         tr("Switch to a tab when dragging over it:"),
-        [] {
-            PreferencesDialog::Items items;
-            for (int ms : kDragSwitchChoices)
-                items.append({ms == 0 ? tr("Never") : tr("After %1 seconds").arg(QLocale().toString(ms / 1000.0, 'g', 2)),
-                              ms});
-            return items;
-        },
+        [] { return dragDelays(); },
         [this] { return m_options.tabDragSwitchMs; },
         [change](const QVariant &v) { change([&](TabOptions &o) { o.tabDragSwitchMs = v.toInt(); }); });
 

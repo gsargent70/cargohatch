@@ -1687,30 +1687,175 @@ void FolderTab::startDrag() {
 }
 
 void FolderTab::acceptDrops(QAbstractItemView *view) {
-    auto *target = new FileDropTarget(view->viewport(), [this, view](const QPoint &pos) -> FileDropTarget::Place {
-        const QModelIndex index = view->indexAt(pos);
-        // SORT-05: in an order of one's own, the edges of an item are
-        // between it and the next, and only the middle of a folder's name
-        // is the folder.
-        FileDropTarget::Place between;
-        if (m_format.ownOrder && !m_inArchive)
-            between = placeBetween(view, index, pos);
-        // On a folder, into it; in Details, only on its name, so there is
-        // somewhere left that means the folder being shown.
-        if (refusesChanges())
-            return {};
-        if (isFolderAt(index) && (view != m_details || index.column() == int(Column::Name)) && !between.between)
-            return {pathAt(index), view->visualRect(index)};
-        FileDropTarget::Place place{m_path, view->viewport()->rect()};
+    auto *target = new FileDropTarget(view->viewport(), [this, view](const QPoint &pos) { return dropPlace(view, pos); });
+    target->setReorder([this](const QStringList &paths, const QString &item, bool after) {
+        putInOrder(paths, item, after);
+    });
+    addDropTarget(target);
+}
+
+FileDropTarget::Place FolderTab::dropPlace(QAbstractItemView *view, const QPoint &pos) const {
+    if (refusesChanges())
+        return {};
+    const QModelIndex index = view->indexAt(pos);
+    FileDropTarget::Place place{m_path, view->viewport()->rect()};
+    // SORT-05: in an order of one's own, the edges of an item are between it
+    // and the next, and only the middle of a folder's name is the folder.
+    if (m_format.ownOrder && !m_inArchive) {
+        const FileDropTarget::Place between = placeBetween(view, index, pos);
         place.between = between.between;
         place.target = between.target;
         place.after = between.after;
         place.line = between.line;
+    }
+    // On a folder, into it; in Details, only on its name, so there is
+    // somewhere left that means the folder being shown.
+    if (place.between || !isFolderAt(index) || (view == m_details && index.column() != int(Column::Name)))
         return place;
+    if (m_dropIntoFolders) {
+        place.folder = pathAt(index);
+        place.rect = view->visualRect(index);
+    }
+    place.opens = springsTo(index);
+    return place;
+}
+
+void FolderTab::addDropTarget(FileDropTarget *target) {
+    m_dropTargets << target;
+    target->setHover([this, target](const QPoint &pos) { springTo(target, pos); });
+    target->setPhases([this](FileDropTarget::Phase phase, const QString &) {
+        switch (phase) {
+        case FileDropTarget::Phase::Entered:
+            m_springTimer.stop();
+            break;
+        case FileDropTarget::Phase::Left:
+            if (isSprung())
+                m_springTimer.start();
+            break;
+        case FileDropTarget::Phase::Dropped:
+            springStays();
+            break;
+        }
     });
-    target->setReorder([this](const QStringList &paths, const QString &item, bool after) {
-        putInOrder(paths, item, after);
-    });
+}
+
+void FolderTab::setDropOptions(int openMs, bool intoFolders) {
+    m_dropIntoFolders = intoFolders;
+    for (FileDropTarget *target : std::as_const(m_dropTargets))
+        target->setHoverDelay(openMs);
+}
+
+QString FolderTab::springsTo(const QModelIndex &index) const {
+    if (m_model->entry(m_proxy->mapToSource(index).row()).isParent)
+        return m_path.left(qMax(1, m_path.lastIndexOf('/')));
+    return pathAt(index);
+}
+
+void FolderTab::springTo(FileDropTarget *target, const QPoint &pos) {
+    const QString path = target->place().opens;
+    // Not where the tab is kept from going, nor into what's being dragged.
+    if (path.isEmpty() || m_lock == Lock::Locked || m_lock == Lock::Reuse || refusesChanges() ||
+        target->carries(path) || !isInsideLimit(checkFolder(path, nullptr)))
+        return;
+    if (!isSprung()) {
+        m_springView = {};
+        for (const QString &selected : selectedPaths())
+            m_springView.selected << itemName(selected);
+        const QModelIndex current = fileView()->currentIndex();
+        if (current.isValid())
+            m_springView.current = m_model->entry(m_proxy->mapToSource(current).row()).name;
+        m_springView.scroll = fileView()->verticalScrollBar()->value();
+        m_springView.expanded = m_model->expandedNames();
+        m_springView.hidden = m_proxy->hiddenNames();
+        m_springView.types = m_proxy->typeFilter();
+        m_springView.filter = m_proxy->quickFilter();
+        m_springView.ghost = m_ghost;
+    }
+    const QString before = m_springFrom;
+    if (before.isEmpty())
+        m_springFrom = m_path;
+    m_springMoving = true;
+    // Not in the history until something is dropped there.
+    const bool opened = navigate(path, false);
+    m_springMoving = false;
+    if (!opened) {
+        m_springFrom = before;
+        return;
+    }
+    // Whatever came up under the pointer wasn't aimed at.
+    const QPoint at = static_cast<QWidget *>(target->parent())->mapToGlobal(pos);
+    for (FileDropTarget *other : std::as_const(m_dropTargets)) {
+        auto *area = static_cast<QWidget *>(other->parent());
+        const bool list = area == m_details->viewport() || area == m_icons->viewport();
+        other->hold({m_path, list ? area->rect() : QRect()}, at);
+    }
+}
+
+void FolderTab::springStays() {
+    m_springTimer.stop();
+    for (FileDropTarget *target : std::as_const(m_dropTargets))
+        target->release();
+    const QString from = std::exchange(m_springFrom, {});
+    if (from.isEmpty() || from == m_path)
+        return;
+    m_history.visit(m_path);
+    updateButtons();
+    // For those that don't follow while files are only held.
+    emit pathChanged(m_path);
+}
+
+void FolderTab::springBack() {
+    m_springTimer.stop();
+    for (FileDropTarget *target : std::as_const(m_dropTargets))
+        target->release();
+    if (!isSprung())
+        return;
+    m_springMoving = true;
+    const bool back = m_path != m_springFrom && navigate(m_springFrom, false);
+    m_springMoving = false;
+    if (!back) {
+        // It's gone, or the tab is there already.
+        springStays();
+        return;
+    }
+    m_springFrom.clear();
+    m_ghost = m_springView.ghost;
+    m_breadcrumb->setPath(m_path, m_ghost);
+    m_proxy->setHiddenNames(m_springView.hidden);
+    if (m_springView.types != m_proxy->typeFilter())
+        setTypeFilter(m_springView.types);
+    if (m_springView.filter.isActive() && !(m_springView.filter == m_proxy->quickFilter()))
+        m_filterBar->showFilter(m_springView.filter);
+    updateBanner();
+    m_springRestore = m_springView;
+    emit statusChanged();
+}
+
+void FolderTab::restoreSpringView() {
+    if (!m_springRestore)
+        return;
+    // Folders open in place, from the top down: each is read before what's
+    // in it can open.
+    QStringList &expanded = m_springRestore->expanded;
+    QStringList ready;
+    for (const QString &name : std::as_const(expanded))
+        if (m_model->rowOf(name) >= 0)
+            ready << name;
+    if (!ready.isEmpty()) {
+        for (const QString &name : std::as_const(ready))
+            expanded.removeAll(name);
+        for (const QString &name : std::as_const(ready))
+            openInPlace(name);
+        return; // round again as each is read
+    }
+    const SpringView view = *std::exchange(m_springRestore, std::nullopt);
+    selectNames(view.selected);
+    const int row = m_model->rowOf(view.current);
+    const QModelIndex current = row < 0 ? QModelIndex() : m_proxy->mapFromSource(m_model->index(row, 0));
+    if (current.isValid())
+        fileView()->selectionModel()->setCurrentIndex(current, QItemSelectionModel::NoUpdate);
+    fileView()->doItemsLayout();
+    fileView()->verticalScrollBar()->setValue(view.scroll);
 }
 
 FileDropTarget::Place FolderTab::placeBetween(QAbstractItemView *view, const QModelIndex &index, const QPoint &pos) const {

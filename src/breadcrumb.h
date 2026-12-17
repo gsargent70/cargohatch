@@ -46,6 +46,7 @@ public:
 
     void setPath(const QString &path, const QString &ghost = {});
     QString path() const { return m_path; }
+    class FileDropTarget *dropTarget() const { return m_drops; }
 
     // Leaves hidden folders out of the sub-folder menus (FILT-03).
     void setGlobalFilter(const GlobalFilter &filter);
@@ -119,6 +120,7 @@ private:
 
     QStackedLayout *m_stack;
     QWidget *m_crumbArea;
+    FileDropTarget *m_drops;
     QHBoxLayout *m_crumbLayout;
     QToolButton *m_overflow;
     QLineEdit *m_edit;
