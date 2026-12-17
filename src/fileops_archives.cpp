@@ -4,6 +4,7 @@
 #include "fileops.h"
 
 #include "archives.h"
+#include "copynames.h"
 #include "filemodel.h"
 
 #include <QCoreApplication>
@@ -1404,12 +1405,17 @@ void FileOperation::duplicateInArchive() {
         }
         r.archive = archive;
         bool found = false;
-        Archives::entry(archive, inner, &found);
+        const FileEntry entry = Archives::entry(archive, inner, &found);
         if (!found) {
             fail(tr("%1 is no longer there.").arg(source));
             continue;
         }
-        const QString copy = freeIn(archive, parentIn(inner), nameIn(inner), r);
+        const QString folder = parentIn(inner);
+        const QString copy =
+            joinIn(folder, CopyNames::duplicate(m_duplicateNames, nameIn(inner), entry.isDir, m_started,
+                                                [&](const QString &name) {
+                                                    return takenIn(archive, joinIn(folder, name), r, nullptr);
+                                                }));
         r.copies.insert(inner, copy);
         m_created << archive + '/' + copy;
     }

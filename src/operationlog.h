@@ -27,6 +27,9 @@ struct LoggedStep {
     QList<QPair<QString, QString>> names;
     qint64 size = -1;
     QDateTime modified;
+    // COPY-19: a folder made to move things into: undone only once they're
+    // all out of it again.
+    bool onlyIfEmpty = false;
 
     bool canBeUndone() const { return kind != Kind::Replaced && kind != Kind::Deleted; }
     // A line saying what it was.

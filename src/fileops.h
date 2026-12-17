@@ -167,6 +167,13 @@ public:
     void setResolver(Resolver resolver) { m_resolver = std::move(resolver); }
     // Copies into the items' own folder under free names (COPY-01 "here").
     void setDuplicate(bool duplicate) { m_duplicate = duplicate; }
+    // COPY-19: what those are called, as CopyNames::duplicate(); the usual
+    // "name (2)" if empty.
+    void setDuplicateNames(const QString &pattern) { m_duplicateNames = pattern; }
+    QString duplicateNames() const { return m_duplicateNames; }
+    // COPY-19: the destination is a new folder for what's moved: undoing the
+    // move removes it again, and so does moving nothing after all.
+    void setIntoNewFolder(bool on) { m_intoNewFolder = on; }
     // Copying an item into the folder it is already in makes a copy under a
     // free name, instead of being an error. For pasting (CLIP-01).
     void setCopyOntoItself(bool copy) { m_copyOntoItself = copy; }
@@ -398,6 +405,11 @@ private:
     bool m_policyForAll = false;
     Resolver m_resolver;
     bool m_duplicate = false;
+    QString m_duplicateNames;
+    bool m_intoNewFolder = false;
+    // One time for everything an operation names.
+    QDateTime m_started;
+    QString duplicateName(const QString &folder, const QString &name, bool isFolder) const;
     std::optional<UpdateRule> m_update;
     int m_updated = 0;
     Keep m_keep;

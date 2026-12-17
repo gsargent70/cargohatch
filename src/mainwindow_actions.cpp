@@ -165,6 +165,7 @@ void MainWindow::createActions() {
     m_rename = action(m_fileMenu, {QKeySequence(Qt::Key_F2)}, [this] { activeTab()->startRename(); });
     m_renameSeveral = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F2)}, [this] { renameSeveral(); });
     m_duplicate = action(m_fileMenu, {QKeySequence(Qt::CTRL | Qt::Key_D)}, [this] { duplicateSelection(); });
+    m_duplicateDated = action(m_fileMenu, {}, [this] { duplicateSelection(true); });
     m_extractMenu = m_fileMenu->addMenu(QString());
     m_extractHere = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::Here); });
     m_extractToFolder = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::NewFolder); });
@@ -232,10 +233,17 @@ void MainWindow::createActions() {
     m_copyCsv = action(m_copyNamesMenu, {}, [this] { copyColumns(activeTab(), true); });
     choice(m_copyNamesMenu, &TabOptions::copyHeadings, QT_TR_NOOP("With Column Headings"));
     m_editMenu->addSeparator();
-    m_copyToOther = action(m_editMenu, {QKeySequence(Qt::Key_F5)}, [this] { m_filterCopies ? copyFiltered(false) : copySelection(false); });
+    m_copyToOther = action(m_editMenu, {QKeySequence(Qt::Key_F5)}, [this] {
+        const bool move = std::exchange(m_shiftInMenu, false);
+        m_filterCopies ? copyFiltered(move) : copySelection(move);
+    });
     m_moveToOther = action(m_editMenu, {QKeySequence(Qt::Key_F6)}, [this] { m_filterCopies ? copyFiltered(true) : copySelection(true); });
-    m_copyTo = action(m_editMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F5)}, [this] { copySelectionTo(false); });
+    m_moveOrCopy = action(m_editMenu, {QKeySequence(Qt::CTRL | Qt::Key_F5)}, [this] { moveOrCopySelection(); });
+    m_copyTo = action(m_editMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F5)},
+                      [this] { copySelectionTo(std::exchange(m_shiftInMenu, false)); });
     m_moveTo = action(m_editMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F6)}, [this] { copySelectionTo(true); });
+    m_moveIntoNew = action(m_editMenu, {}, [this] { moveIntoNewFolder(); });
+    m_moveIntoDated = action(m_editMenu, {}, [this] { moveIntoDatedFolder(); });
     m_updateCopy = action(m_editMenu, {}, [this] { updateCopy(); });
     m_filteredMenu = m_editMenu->addMenu(QString());
     m_copyFiltered = action(m_filteredMenu, {}, [this] { copyFiltered(false); });
@@ -739,6 +747,7 @@ void MainWindow::retranslate() {
     m_rename->setText(tr("Rename"));
     m_renameSeveral->setText(tr("Rename Several…"));
     m_duplicate->setText(tr("Duplicate"));
+    m_duplicateDated->setText(tr("Duplicate with Date and Time"));
     m_extractMenu->setTitle(tr("Extract"));
     m_extractHere->setText(tr("Here"));
     m_extractToFolder->setText(tr("To a New Folder"));
@@ -766,6 +775,8 @@ void MainWindow::retranslate() {
     m_linkHard->setText(tr("Hard Links on the Other Side"));
     m_linkTo->setText(tr("Symbolic Links To…"));
     m_updateCopy->setText(tr("Update Copy…"));
+    m_moveIntoNew->setText(tr("Move into New Folder…"));
+    m_moveIntoDated->setText(tr("Move into Dated Folder"));
     m_filteredMenu->setTitle(tr("Filtered"));
     m_copyFiltered->setText(tr("Copy Filtered…"));
     m_moveFiltered->setText(tr("Move Filtered…"));

@@ -1779,8 +1779,19 @@ so anything left shows.
 - **Edit → Copy To** (Shift+F5) and **Move To** (Shift+F6) ask where, with a
   field to type a path (aliases work) or the desktop's folder chooser. A
   folder that doesn't exist yet is created.
+- **Edit → Move or Copy to Other Side** (Ctrl+F5) moves the items if
+  they're on the same drive as the other side, and copies them if not, as
+  dragging them there does.
+- Hold **Shift** while picking **Copy to Other Side** or **Copy To** from a
+  menu to move instead.
 - **File → Duplicate** (Ctrl+D) copies the selected items in the same
-  folder, with "(2)" and so on added to their names.
+  folder, with "(2)" and so on added to their names. **Duplicate with Date
+  and Time** adds those instead, as in "Report 2026-12-17 14.30.05.txt".
+- **Edit → Move into New Folder…** asks for a name, makes that folder here
+  and moves the selected items into it. A folder already there is used as it
+  is. **Move into Dated Folder** does it without asking, with the date and
+  time as the name. Undo moves the items back and removes the new folder,
+  unless something else has been put in it.
 - **Edit → Make Links** makes links to the selected items instead of
   copies: **Symbolic Links on the Other Side**, **Relative Symbolic Links
   on the Other Side** (which keep working when both folders move together,
@@ -1882,6 +1893,23 @@ shares, and what can't be kept is left out without a message.
 
 Sparse files, such as disk images that are mostly empty, take no more room
 as copies than they did, if the drive allows it.
+
+### What duplicates and dated folders are called
+
+**Preferences → Copying and moving → Names of duplicates and dated folders**
+has a pattern for each. In them, `{name}` is the original's name, `{n}` a
+number from 2 up, `{date}` the date and `{time}` the time. Anything else is
+used as you type it, and the extension stays at the end.
+
+| Pattern | "Report.txt" becomes |
+|---|---|
+| `{name} ({n})`, the usual | Report (2).txt |
+| `Copy of {name}` | Copy of Report.txt, then Copy of Report (2).txt |
+| `{name} {date}` | Report 2026-12-17.txt |
+
+Pasting into the folder the items came from names them the same way. Dated
+folders use `{date} {time}`; with `{date}` alone, everything you move on one
+day goes into one folder. Clear a field to go back to the usual.
 
 ### When a copy is done
 

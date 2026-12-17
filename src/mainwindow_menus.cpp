@@ -943,11 +943,16 @@ QMenu *MainWindow::contextMenu(bool onItems) {
             });
     };
     if (partnerTab()) {
-        transfer(tr("Copy to Other Side"), m_copyToOther, [this](FolderTab *t) { m_filterCopies ? copyFiltered(false, {}, t) : copySelection(false, {}, t); });
+        transfer(tr("Copy to Other Side"), m_copyToOther, [this](FolderTab *t) {
+            const bool move = std::exchange(m_shiftInMenu, false);
+            m_filterCopies ? copyFiltered(move, {}, t) : copySelection(move, {}, t);
+        });
         transfer(tr("Move to Other Side"), m_moveToOther, [this](FolderTab *t) { m_filterCopies ? copyFiltered(true, {}, t) : copySelection(true, {}, t); });
     }
-    transfer(tr("Copy To…"), m_copyTo, [this](FolderTab *t) { copySelectionTo(false, t); });
+    transfer(tr("Copy To…"), m_copyTo, [this](FolderTab *t) { copySelectionTo(std::exchange(m_shiftInMenu, false), t); });
     transfer(tr("Move To…"), m_moveTo, [this](FolderTab *t) { copySelectionTo(true, t); });
+    if (!tab->isInArchive() && !Collections::isInside(tab->currentPath()))
+        menu->addAction(m_moveIntoNew);
     menu->addAction(m_duplicate);
     addArchiveMenu(menu, tab, paths);
     // Files as they are; folders go through Archive and Email.

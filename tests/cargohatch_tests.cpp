@@ -39,6 +39,7 @@
 #include "filedisplay.h"
 #include "filemodel.h"
 #include "fileops.h"
+#include "copynames.h"
 #include "createfolder.h"
 #include "fileclipboard.h"
 #include "filedrag.h"
@@ -12729,6 +12730,19 @@ private slots:
         QVERIFY(duplicated.wait(5000));
         QCOMPARE(inside(root + "/box.zip", "a (2).txt"), QByteArray("bbb"));
         QTRY_COMPARE(tab->selectedPaths(), QStringList{root + "/box.zip/a (2).txt"});
+        // COPY-19: named as Preferences say there too.
+        TabOptions named = w.tabOptions();
+        named.duplicateNames = "Copy of {name}";
+        w.setTabOptions(named);
+        tab->selectNames({"a.txt"});
+        runner = w.duplicateSelection();
+        QVERIFY(runner);
+        runner->setQuiet(true);
+        QSignalSpy again(runner, &OperationRunner::finished);
+        QVERIFY(again.wait(5000));
+        QCOMPARE(inside(root + "/box.zip", "Copy of a.txt"), QByteArray("bbb"));
+        QVERIFY(!w.moveIntoFolder("x"));
+        QVERIFY(tab->statusText().contains("from a folder on the disk"));
 
         // A kind that can only be read says so.
         QVERIFY(tab->openPath(root + "/old.cpio"));
@@ -16826,6 +16840,292 @@ private slots:
         options.countFirst = false;
         options.save(settings);
         QVERIFY(!TabOptions::load(settings).countFirst);
+    }
+
+    // --- Moving within a drive, and names for copies (COPY-13, COPY-19) ---
+
+    void duplicatesAreNamedByTemplate()
+    {
+        const QDateTime when(QDate(2026, 12, 17), QTime(14, 30, 5));
+        QSet<QString> there;
+        auto named = [&](const QString &pattern, const QString &name, bool folder = false) {
+            return CopyNames::duplicate(pattern, name, folder, when, [&](const QString &n) { return there.contains(n); });
+        };
+        // The usual, as it has always been.
+        QCOMPARE(named({}, "a.txt"), QString("a (2).txt"));
+        QCOMPARE(named({}, "archive.tar.gz"), QString("archive.tar (2).gz"));
+        QCOMPARE(named({}, ".bashrc"), QString(".bashrc (2)"));
+        // A folder has no extension.
+        QCOMPARE(named({}, "v1.2", true), QString("v1.2 (2)"));
+        there = {"a (2).txt", "a (3).txt", "Copy of a.txt"};
+        QCOMPARE(named({}, "a.txt"), QString("a (4).txt"));
+        QCOMPARE(named("Copy of {name}", "b.txt"), QString("Copy of b.txt"));
+        QCOMPARE(named("Copy of {name}", "a.txt"), QString("Copy of a (2).txt"));
+        QCOMPARE(named("{name} copy {n}", "a.txt"), QString("a copy 2.txt"));
+        QCOMPARE(named(CopyNames::datedDuplicate(), "a.txt"), QString("a 2026-12-17 14.30.05.txt"));
+        // What's in the original's name isn't a code; unknown ones stay.
+        QCOMPARE(named("{name}-{date}-{what}", "{n}{date}.txt"), QString("{n}{date}-2026-12-17-{what}.txt"));
+        // Never another folder, nor nothing at all.
+        QCOMPARE(named("x/{name}", "a.txt"), QString("x-a.txt"));
+        QCOMPARE(named("..", "a.txt"), QString("a (4).txt"));
+        QCOMPARE(named("   ", "c.txt"), QString("c (2).txt"));
+        // Too long with the date: the original's name gives way.
+        const QString longName = QString(248, 'x') + ".txt";
+        const QString dated = named(CopyNames::datedDuplicate(), longName);
+        QCOMPARE(dated.size(), 255);
+        QVERIFY(dated.endsWith("x 2026-12-17 14.30.05.txt"));
+        QVERIFY(QFile::encodeName(named({}, QString(125, QChar(0xe9)) + ".txt")).size() <= 255);
+
+        // On the disk, from the window, as Preferences say.
+        const FakeHome home;
+        const QString d = home.path() + "/d";
+        QDir().mkpath(d + "/v1.2");
+        write(d + "/a.txt", "a");
+        QSettings settings(home.path() + "/c.conf", QSettings::IniFormat);
+        MainWindow w(d, &settings);
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        auto run = [&](OperationRunner *runner) {
+            QVERIFY(runner);
+            runner->setQuiet(true);
+            QSignalSpy done(runner, &OperationRunner::finished);
+            QVERIFY(done.wait(5000));
+        };
+        tab->selectNames({"a.txt", "v1.2"});
+        run(w.duplicateSelection());
+        QCOMPARE(read(d + "/a (2).txt"), QByteArray("a"));
+        QVERIFY(QFileInfo(d + "/v1.2 (2)").isDir());
+        w.showPreferences();
+        auto *field = qobject_cast<QLineEdit *>(w.preferences()->control("Duplicates are called:"));
+        QVERIFY(field);
+        QCOMPARE(field->text(), QString("{name} ({n})"));
+        field->setText("Copy of {name}");
+        emit field->editingFinished();
+        QCOMPARE(w.tabOptions().duplicateNames, QString("Copy of {name}"));
+        w.tabOptions().save(settings);
+        QCOMPARE(TabOptions::load(settings).duplicateNames, QString("Copy of {name}"));
+        w.preferences()->close();
+        tab->selectNames({"a.txt"});
+        run(w.duplicateSelection());
+        QCOMPARE(read(d + "/Copy of a.txt"), QByteArray("a"));
+        // Pasted beside the original, the same.
+        FileClipboard::instance()->setFiles({d + "/a.txt"}, false);
+        run(w.pasteFiles());
+        QCOMPARE(read(d + "/Copy of a (2).txt"), QByteArray("a"));
+        // With the date, whatever Preferences say.
+        tab->selectNames({"a.txt"});
+        run(w.duplicateSelection(true));
+        const QStringList made = QDir(d).entryList({"a 2*.txt"}, QDir::Files);
+        QCOMPARE(made.size(), 1);
+        QVERIFY2(QRegularExpression("^a \\d{4}-\\d\\d-\\d\\d \\d\\d\\.\\d\\d\\.\\d\\d\\.txt$").match(made.first()).hasMatch(),
+                 qPrintable(made.first()));
+        // Emptied, it's the usual again.
+        w.showPreferences();
+        field = qobject_cast<QLineEdit *>(w.preferences()->control("Duplicates are called:"));
+        field->clear();
+        emit field->editingFinished();
+        QCOMPARE(w.tabOptions().duplicateNames, QString());
+    }
+
+    void itemsMoveIntoANewFolder()
+    {
+        const FakeHome home;
+        QDir().mkpath(home.path() + "/.local/share");
+        const QString d = home.path() + "/d";
+        QDir().mkpath(d + "/sub");
+        for (const char *name : {"a.txt", "b.txt", "c.txt", "e.txt"})
+            write(d + '/' + name, name);
+        OperationLog::instance()->clear();
+        QSettings settings(home.path() + "/c.conf", QSettings::IniFormat);
+        MainWindow w(d, &settings);
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 5);
+        auto run = [&](OperationRunner *runner) {
+            QVERIFY(runner);
+            runner->setQuiet(true);
+            QSignalSpy done(runner, &OperationRunner::finished);
+            QVERIFY(done.wait(5000));
+        };
+        auto turn = [&](bool undoing) {
+            QVERIFY(undoing ? w.undo() : w.redo());
+            QTRY_VERIFY(!MainWindow::isTurning());
+        };
+        auto answer = [&](const QString &name, bool ok) {
+            QTimer::singleShot(0, &w, [name, ok] {
+                auto *dialog = qobject_cast<QInputDialog *>(QApplication::activeModalWidget());
+                QVERIFY(dialog);
+                QCOMPARE(dialog->textValue(), QString("New Folder"));
+                dialog->setTextValue(name);
+                ok ? dialog->accept() : dialog->reject();
+            });
+        };
+        // Nothing selected: said, and nothing asked.
+        tab->selectNames({});
+        QVERIFY(!w.moveIntoNewFolder());
+        QVERIFY(tab->statusText().contains("Select the items"));
+        tab->selectNames({"a.txt", "sub"});
+        answer("x", false);
+        QVERIFY(!w.moveIntoNewFolder());
+        QVERIFY(!QFileInfo::exists(d + "/x"));
+        // A name that leads elsewhere is refused.
+        QVERIFY(!w.moveIntoFolder("../x"));
+        QVERIFY(QFileInfo::exists(d + "/a.txt"));
+
+        answer("out/er", true);
+        run(w.moveIntoNewFolder());
+        QCOMPARE(read(d + "/out/er/a.txt"), QByteArray("a.txt"));
+        QVERIFY(QFileInfo(d + "/out/er/sub").isDir());
+        QVERIFY(!QFileInfo::exists(d + "/a.txt"));
+        QTRY_COMPARE(tab->selectedPaths(), QStringList{d + "/out"});
+        // Undone, the folders made for it go as well; redone, they're back,
+        // and undone again, gone again.
+        for (int i = 0; i < 2; ++i) {
+            turn(true);
+            QCOMPARE(read(d + "/a.txt"), QByteArray("a.txt"));
+            QVERIFY(!QFileInfo::exists(d + "/out"));
+            turn(false);
+            QCOMPARE(read(d + "/out/er/a.txt"), QByteArray("a.txt"));
+        }
+        // With something of the user's in it since, it stays.
+        write(d + "/out/er/.mine", "mine");
+        turn(true);
+        QCOMPARE(read(d + "/a.txt"), QByteArray("a.txt"));
+        QCOMPARE(read(d + "/out/er/.mine"), QByteArray("mine"));
+
+        // Into one that's there: nothing made, so nothing to take away.
+        QTRY_VERIFY(tab->model()->rowOf("b.txt") >= 0 && tab->model()->rowOf("out") >= 0);
+        tab->selectNames({"b.txt"});
+        run(w.moveIntoFolder("out"));
+        QCOMPARE(read(d + "/out/b.txt"), QByteArray("b.txt"));
+        turn(true);
+        QVERIFY(QFileInfo::exists(d + "/out/er") && QFileInfo::exists(d + "/b.txt"));
+
+        // Nothing could be moved: no folder is left over.
+        FileOperation none(FileOperation::Kind::Move, {d + "/gone.txt"}, d + "/empty/deep");
+        none.setIntoNewFolder(true);
+        none.run();
+        QCOMPARE(none.errors().size(), 1);
+        QVERIFY(none.steps().isEmpty());
+        QVERIFY(!QFileInfo::exists(d + "/empty"));
+
+        // Dated: by the day, the second lot joins the first.
+        TabOptions options = w.tabOptions();
+        options.datedFolders = "Sorted {date}";
+        w.setTabOptions(options);
+        options.save(settings);
+        QCOMPARE(TabOptions::load(settings).datedFolders, QString("Sorted {date}"));
+        for (const char *name : {"b.txt", "c.txt"}) {
+            QTRY_VERIFY(tab->model()->rowOf(name) >= 0);
+            tab->selectNames({name});
+            run(w.moveIntoDatedFolder());
+        }
+        QStringList sorted = QDir(d).entryList({"Sorted *"}, QDir::Dirs);
+        // (Or two, if midnight passed in between.)
+        QVERIFY(sorted.size() == 1 || sorted.size() == 2);
+        QVERIFY(QRegularExpression("^Sorted \\d{4}-\\d\\d-\\d\\d$").match(sorted.first()).hasMatch());
+        QVERIFY(QFileInfo::exists(d + '/' + sorted.last() + "/c.txt"));
+        if (sorted.size() == 1)
+            QVERIFY(QFileInfo::exists(d + '/' + sorted.first() + "/b.txt"));
+        // That folder itself goes into another.
+        QTRY_VERIFY(tab->model()->rowOf(sorted.last()) >= 0);
+        tab->selectNames({sorted.last()});
+        run(w.moveIntoDatedFolder());
+        QVERIFY(QFileInfo::exists(d + '/' + sorted.last() + " (2)/" + sorted.last() + "/c.txt"));
+        // As usual, the time as well.
+        options.datedFolders.clear();
+        w.setTabOptions(options);
+        QTRY_VERIFY(tab->model()->rowOf("e.txt") >= 0);
+        tab->selectNames({"e.txt"});
+        run(w.moveIntoDatedFolder());
+        const QStringList dated = QDir(d).entryList({"2*"}, QDir::Dirs);
+        QCOMPARE(dated.size(), 1);
+        QVERIFY(QRegularExpression("^\\d{4}-\\d\\d-\\d\\d \\d\\d\\.\\d\\d\\.\\d\\d$").match(dated.first()).hasMatch());
+    }
+
+    void copyMovesWithinADriveOrWithShift()
+    {
+        const FakeHome home;
+        const QString a = home.path() + "/a", b = home.path() + "/b";
+        QDir().mkpath(a);
+        QDir().mkpath(b);
+        for (int i = 1; i <= 6; ++i)
+            write(a + QString("/%1.txt").arg(i), "x");
+        MainWindow w(a);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        w.setDual(true);
+        w.display(1)->currentTab()->openPath(b);
+        QTRY_COMPARE(w.display(1)->currentTab()->currentPath(), b);
+        w.activateSide(0);
+        FolderTab *tab = w.display(0)->currentTab();
+        QTRY_COMPARE(tab->itemCount(), 6);
+        auto run = [&](OperationRunner *runner) {
+            QVERIFY(runner);
+            runner->setQuiet(true);
+            QSignalSpy done(runner, &OperationRunner::finished);
+            QVERIFY(done.wait(5000));
+        };
+        // The same drive: moved.
+        tab->selectNames({"1.txt"});
+        run(w.moveOrCopySelection());
+        QVERIFY(QFileInfo::exists(b + "/1.txt") && !QFileInfo::exists(a + "/1.txt"));
+        // Another: copied.
+        QTemporaryDir other("/dev/shm/cargohatch-XXXXXX");
+        struct stat x {}, y {};
+        ::stat(QFile::encodeName(a).constData(), &x);
+        if (other.isValid() && ::stat(QFile::encodeName(other.path()).constData(), &y) == 0 && x.st_dev != y.st_dev) {
+            w.display(1)->currentTab()->openPath(other.path());
+            QTRY_COMPARE(w.display(1)->currentTab()->currentPath(), other.path());
+            w.activateSide(0);
+            tab->selectNames({"2.txt"});
+            run(w.moveOrCopySelection());
+            QVERIFY(QFileInfo::exists(other.path() + "/2.txt") && QFileInfo::exists(a + "/2.txt"));
+            w.display(1)->currentTab()->openPath(b);
+            QTRY_COMPARE(w.display(1)->currentTab()->currentPath(), b);
+            w.activateSide(0);
+        }
+
+        // Copy to Other Side picked from a menu: with Shift it moves, with
+        // the mouse or with Enter; without, it copies.
+        int times = 0;
+        auto pick = [&](QMenu *menu, Qt::KeyboardModifiers modifiers, bool mouse) {
+            QAction *copy = nullptr;
+            for (QAction *action : menu->actions())
+                if (action->text() == "Copy to Other Side")
+                    copy = action;
+            QVERIFY(copy);
+            // Elsewhere each time: a menu takes no click from a mouse that
+            // hasn't moved since it opened.
+            ++times;
+            menu->popup(w.mapToGlobal(QPoint(20 * times, 10 * times)));
+            QVERIFY(QTest::qWaitForWindowExposed(menu));
+            if (mouse) {
+                const QPoint at = menu->actionGeometry(copy).center();
+                QTest::mouseMove(menu, at);
+                QTest::mouseClick(menu, Qt::LeftButton, modifiers, at);
+            } else {
+                menu->setActiveAction(copy);
+                QTest::keyClick(menu, Qt::Key_Return, modifiers);
+            }
+        };
+        tab->selectNames({"5.txt"});
+        pick(w.contextMenu(true), Qt::NoModifier, true);
+        QTRY_VERIFY(QFileInfo::exists(b + "/5.txt"));
+        QTRY_VERIFY(tab->selectedPaths().isEmpty());
+        QVERIFY(QFileInfo::exists(a + "/5.txt"));
+        tab->selectNames({"3.txt"});
+        pick(w.contextMenu(true), Qt::ShiftModifier, true);
+        QTRY_VERIFY(QFileInfo::exists(b + "/3.txt") && !QFileInfo::exists(a + "/3.txt"));
+        tab->selectNames({"4.txt"});
+        pick(w.contextMenu(true), Qt::ShiftModifier, false);
+        QTRY_VERIFY(QFileInfo::exists(b + "/4.txt") && !QFileInfo::exists(a + "/4.txt"));
+        // And its key still copies after a Shift+click.
+        tab->selectNames({"6.txt"});
+        tab->setFocus();
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_F5);
+        QTRY_VERIFY(QFileInfo::exists(b + "/6.txt"));
+        QTRY_VERIFY(tab->selectedPaths().isEmpty());
+        QVERIFY(QFileInfo::exists(a + "/6.txt"));
     }
 
     // --- The operations log and Undo (FCMD-15, FCMD-16) -------------------

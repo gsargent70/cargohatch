@@ -1137,8 +1137,10 @@ void MainWindow::updateChrome() {
     m_pairWithOther->setEnabled(m_dual);
     const bool selected = tab->selectedCount() > 0;
     const bool items = tab->itemCount() > 0;
-    for (QAction *a : {m_cut, m_copy, m_duplicate, m_trash, m_deleteForever})
+    for (QAction *a : {m_cut, m_copy, m_duplicate, m_duplicateDated, m_trash, m_deleteForever})
         a->setEnabled(selected);
+    for (QAction *a : {m_moveIntoNew, m_moveIntoDated})
+        a->setEnabled(selected && !tab->isInArchive());
     m_extractMenu->setEnabled(selected);
     m_createArchive->setEnabled(selected && !tab->isInArchive());
     m_checksums->setEnabled(selected && !tab->isInArchive());
@@ -1194,7 +1196,7 @@ void MainWindow::updateTransferActions() {
     // These act on the source, which a lock can make the other side, or the
     // paired window.
     FolderTab *source = sourceTab();
-    for (QAction *a : {m_copyToOther, m_moveToOther, m_copyTo, m_moveTo})
+    for (QAction *a : {m_copyToOther, m_moveToOther, m_moveOrCopy, m_copyTo, m_moveTo})
         a->setEnabled(source && source->selectedCount() > 0);
     m_makeLinkMenu->setEnabled(source && source->selectedCount() > 0 && !source->isInArchive());
     for (QAction *a : {m_linkSymbolic, m_linkRelative, m_linkHard})
@@ -1203,16 +1205,19 @@ void MainWindow::updateTransferActions() {
     if (here) {
         m_copyToOther->setText(tr("Copy to Other Side"));
         m_moveToOther->setText(tr("Move to Other Side"));
+        m_moveOrCopy->setText(tr("Move or Copy to Other Side"));
         m_copyTo->setText(tr("Copy To…"));
         m_moveTo->setText(tr("Move To…"));
     } else if (m_dual) {
         m_copyToOther->setText(tr("Copy from Source Side"));
         m_moveToOther->setText(tr("Move from Source Side"));
+        m_moveOrCopy->setText(tr("Move or Copy from Source Side"));
         m_copyTo->setText(tr("Copy from Source Side To…"));
         m_moveTo->setText(tr("Move from Source Side To…"));
     } else {
         m_copyToOther->setText(tr("Copy from Source Window"));
         m_moveToOther->setText(tr("Move from Source Window"));
+        m_moveOrCopy->setText(tr("Move or Copy from Source Window"));
         m_copyTo->setText(tr("Copy from Source Window To…"));
         m_moveTo->setText(tr("Move from Source Window To…"));
     }
@@ -1253,6 +1258,13 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
                                                   : watched == windowHandle();
         if (FolderTab *tab = here ? activeTab() : nullptr)
             tab->clearError();
+    }
+    // Only in a menu: a key with Shift in it is a command of its own.
+    if ((event->type() == QEvent::MouseButtonRelease || event->type() == QEvent::KeyPress) &&
+        qobject_cast<QMenu *>(watched)) {
+        m_shiftInMenu = static_cast<QInputEvent *>(event)->modifiers() & Qt::ShiftModifier;
+        if (m_shiftInMenu)
+            QTimer::singleShot(0, this, [this] { m_shiftInMenu = false; });
     }
     if (!watched->isWidgetType())
         return QMainWindow::eventFilter(watched, event);

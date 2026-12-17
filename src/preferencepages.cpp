@@ -11,6 +11,7 @@
 #include "filemodel.h"
 #include "fileops.h"
 #include "foldertab.h"
+#include "copynames.h"
 #include "filedrag.h"
 #include "listermanager.h"
 #include "preferencesdialog.h"
@@ -129,6 +130,23 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("The owner, group and access list"), &TabOptions::keepOwner,
          tr("As far as you may give files to others. Off, copies are yours, and in a shared folder belong to its group"));
     d->addKeywords(QT_TR_NOOP("acl chown preserve permissions"));
+    d->addGroup(tr("Names of duplicates and dated folders"));
+    auto names = [this, d, change](const QString &text, QString TabOptions::*field, const QString &usual,
+                                   const QString &tip) {
+        d->addText(
+            text, [this, field, usual] { return (m_options.*field).isEmpty() ? usual : m_options.*field; },
+            [change, field, usual](const QString &pattern) {
+                change([&](TabOptions &o) { o.*field = pattern.trimmed() == usual ? QString() : pattern.trimmed(); });
+            },
+            tip);
+    };
+    names(tr("Duplicates are called:"), &TabOptions::duplicateNames, CopyNames::usualDuplicate(),
+          tr("{name} is the original's name, {n} a number from 2 up, {date} and {time} when it's copied. The extension "
+             "stays at the end"));
+    d->addKeywords(QT_TR_NOOP("copy of template pattern number"));
+    names(tr("Dated folders are called:"), &TabOptions::datedFolders, CopyNames::usualDatedFolder(),
+          tr("For Move into Dated Folder. With {date} alone, everything moved on one day goes into one folder"));
+    d->addKeywords(QT_TR_NOOP("date time template pattern"));
     d->addGroup(tr("Jobs"));
     flag(tr("One job at a time on each drive"), &TabOptions::onePerDrive,
          tr("A copy or move waits for the one before it writing to the same drive, as two at once are slower"));

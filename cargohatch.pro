@@ -46,6 +46,7 @@ HEADERS += \
     src/shortcutsdialog.h \
     src/guidewindow.h \
     src/quickfilter.h \
+    src/copynames.h \
     src/namematch.h \
     src/findbar.h \
     src/nameformat.h \
@@ -125,6 +126,7 @@ SOURCES += \
     src/shortcutsdialog.cpp \
     src/guidewindow.cpp \
     src/quickfilter.cpp \
+    src/copynames.cpp \
     src/namematch.cpp \
     src/findbar.cpp \
     src/nameformat.cpp \

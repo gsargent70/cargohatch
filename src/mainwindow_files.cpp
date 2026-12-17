@@ -3,6 +3,8 @@
 #include "mainwindow.h"
 #include "lookdialogs.h"
 
+#include <sys/stat.h>
+
 #include <QAbstractItemView>
 #include <QAction>
 #include <QActionGroup>
@@ -54,6 +56,7 @@
 #include "archives.h"
 #include "imageconverters.h"
 #include "imageformats.h"
+#include "copynames.h"
 #include "createfolder.h"
 #include "favoritesdialog.h"
 #include "fileclipboard.h"
@@ -98,6 +101,8 @@
 
 OperationRunner *MainWindow::startOperation(FileOperation *operation, FolderTab *source) {
     operation->setWhenExists(WhenExistsNames::fromId(m_options.whenExists));
+    if (operation->duplicateNames().isEmpty())
+        operation->setDuplicateNames(m_options.duplicateNames);
     operation->setAskBeforeMerging(m_options.askBeforeMerging);
     operation->setSkipIdentical(m_options.skipIdentical);
     operation->setCountFirst(m_options.countFirst);
@@ -310,6 +315,84 @@ void MainWindow::copySelectionTo(bool move, FolderTab *from) {
         m_filterCopies ? copyFiltered(move, dialog.folder(), from) : copySelection(move, dialog.folder(), from);
 }
 
+OperationRunner *MainWindow::moveOrCopySelection() {
+    const FolderTab *source = sourceTab(), *destination = destinationTab();
+    bool move = false;
+    // Out of an archive or into one is never the same drive.
+    if (source && destination && !source->isInArchive() && !destination->isInArchive()) {
+        const QStringList paths = Collections::resolve(source->selectedPaths());
+        struct stat to;
+        move = ::stat(QFile::encodeName(destination->currentPath()).constData(), &to) == 0 &&
+               std::all_of(paths.cbegin(), paths.cend(), [&](const QString &path) {
+                   struct stat s;
+                   return ::lstat(QFile::encodeName(path).constData(), &s) == 0 && s.st_dev == to.st_dev;
+               });
+    }
+    return m_filterCopies ? copyFiltered(move) : copySelection(move);
+}
+
+OperationRunner *MainWindow::moveIntoFolder(const QString &name) {
+    FolderTab *tab = activeTab();
+    if (tab->refuseIfReadOnly())
+        return nullptr;
+    if (tab->isInArchive() || Collections::isInside(tab->currentPath())) {
+        tab->showError(tr("Items can only be moved into a new folder from a folder on the disk."));
+        return nullptr;
+    }
+    const QStringList paths = tab->selectedPaths();
+    if (paths.isEmpty()) {
+        tab->showError(tr("Select the items to copy or move first."));
+        return nullptr;
+    }
+    if (const QString error = CreateFolder::error(name); !error.isEmpty()) {
+        tab->showError(error);
+        return nullptr;
+    }
+    const QString folder = QDir::cleanPath(tab->currentPath() + '/' + name);
+    auto *operation = new FileOperation(FileOperation::Kind::Move, paths, folder);
+    operation->setIntoNewFolder(true);
+    OperationRunner *runner = startOperation(operation, tab);
+    QPointer<FolderTab> guard = tab;
+    const QString base = tab->currentPath(), top = name.section('/', 0, 0, QString::SectionSkipEmpty);
+    connect(runner, &OperationRunner::finished, tab, [guard, base, top] {
+        if (guard && guard->currentPath() == base && QFileInfo(base + '/' + top).isDir())
+            guard->selectNew({top});
+    });
+    return runner;
+}
+
+OperationRunner *MainWindow::moveIntoNewFolder() {
+    FolderTab *tab = activeTab();
+    const QStringList paths = tab->selectedPaths();
+    QString name;
+    // Where it would be refused, that's said without asking first.
+    if (!paths.isEmpty() && !tab->refusesChanges() && !Collections::isInside(tab->currentPath())) {
+        bool ok = false;
+        name = QInputDialog::getText(this, tr("Move into New Folder"),
+                                     tr("Move %1 into a new folder called:").arg(itemsForPrompt(paths)),
+                                     QLineEdit::Normal, CreateFolder::defaultName(tab->currentPath()), &ok)
+                   .trimmed();
+        if (!ok || name.isEmpty())
+            return nullptr;
+    }
+    return moveIntoFolder(name);
+}
+
+OperationRunner *MainWindow::moveIntoDatedFolder() {
+    const QString base = activeTab()->currentPath();
+    const QDateTime now = QDateTime::currentDateTime();
+    QString name = CopyNames::fill(m_options.datedFolders, {}, now);
+    if (name.isEmpty())
+        name = CopyNames::fill(CopyNames::usualDatedFolder(), {}, now);
+    // Today's may be there already, and takes these as well; but not a file
+    // of that name, or when it's one of the items itself.
+    const QFileInfo there(base + '/' + name);
+    if ((there.exists() || there.isSymLink()) &&
+        (!there.isDir() || activeTab()->selectedPaths().contains(there.filePath())))
+        name = CopyNames::duplicate({}, name, true, now, [&](const QString &n) { return QFileInfo::exists(base + '/' + n); });
+    return moveIntoFolder(name);
+}
+
 void MainWindow::setFiltersCopies(bool on) {
     m_filterCopies = on;
     m_filterCopiesAction->setChecked(on);
@@ -518,7 +601,7 @@ OperationRunner *MainWindow::deleteFiltered(bool reverse) {
                           tab);
 }
 
-OperationRunner *MainWindow::duplicateSelection() {
+OperationRunner *MainWindow::duplicateSelection(bool dated) {
     FolderTab *tab = activeTab();
     if (tab->refuseIfReadOnly())
         return nullptr;
@@ -529,7 +612,10 @@ OperationRunner *MainWindow::duplicateSelection() {
             tab->showError(tr("Select the items to duplicate first."));
             return nullptr;
         }
-        OperationRunner *runner = startOperation(new FileOperation(FileOperation::Kind::DuplicateInArchive, paths), tab);
+        auto *operation = new FileOperation(FileOperation::Kind::DuplicateInArchive, paths);
+        if (dated)
+            operation->setDuplicateNames(CopyNames::datedDuplicate());
+        OperationRunner *runner = startOperation(operation, tab);
         selectCreated(runner, tab);
         return runner;
     }
@@ -540,6 +626,8 @@ OperationRunner *MainWindow::duplicateSelection() {
     }
     auto *operation = new FileOperation(FileOperation::Kind::Copy, paths, tab->currentPath());
     operation->setDuplicate(true);
+    if (dated)
+        operation->setDuplicateNames(CopyNames::datedDuplicate());
     return startOperation(operation, tab);
 }
 

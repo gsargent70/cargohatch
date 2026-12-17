@@ -142,6 +142,10 @@ struct TabOptions {
     // COPY-05: what copies keep, as FileOperation::Keep.
     bool keepNotes = true;
     bool keepOwner = false;
+    // COPY-19: what duplicates and dated folders are called (CopyNames);
+    // empty is the usual.
+    QString duplicateNames;
+    QString datedFolders;
     // COPY-09: copies, moves and deletes count their files first.
     bool countFirst = true;
     // VIEW-10: thumbnails saved in the shared cache, and made by the

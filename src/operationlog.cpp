@@ -213,10 +213,15 @@ void OperationLog::invert(const QList<LoggedStep> &steps, QList<LoggedStep> *inv
                 *problems << tr("%1 has changed since, so it was left.").arg(shortPath(s.to));
                 break;
             }
+            if (s.onlyIfEmpty && !QDir(s.to).isEmpty(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System)) {
+                *problems << tr("%1 isn't empty, so it was left.").arg(shortPath(s.to));
+                break;
+            }
             QString inTrash;
-            if (QFile::moveToTrash(s.to, &inTrash))
+            if (QFile::moveToTrash(s.to, &inTrash)) {
                 inverse->append(LoggedStep::trashed(s.to, inTrash));
-            else
+                inverse->last().onlyIfEmpty = s.onlyIfEmpty;
+            } else
                 *problems << tr("Couldn't move %1 to the trash.").arg(shortPath(s.to));
             break;
         }
@@ -232,9 +237,10 @@ void OperationLog::invert(const QList<LoggedStep> &steps, QList<LoggedStep> *inv
                 break;
             }
             QString restoredTo;
-            if (Trash::restore(item, &restoredTo, &error))
+            if (Trash::restore(item, &restoredTo, &error)) {
                 inverse->append(LoggedStep::created(restoredTo));
-            else
+                inverse->last().onlyIfEmpty = s.onlyIfEmpty;
+            } else
                 *problems << error;
             break;
         }

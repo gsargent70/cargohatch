@@ -1,6 +1,7 @@
 #include "fileops.h"
 
 #include "archives.h"
+#include "copynames.h"
 #include "drives.h"
 #include "filemodel.h"
 #include "foldersize.h"
@@ -451,7 +452,13 @@ void FileOperation::settle(bool last) {
     m_settleClock.restart();
 }
 
+QString FileOperation::duplicateName(const QString &folder, const QString &name, bool isFolder) const {
+    return CopyNames::duplicate(m_duplicateNames, name, isFolder, m_started,
+                                [&](const QString &candidate) { return statOf(folder + '/' + candidate).ok; });
+}
+
 void FileOperation::work() {
+    m_started = QDateTime::currentDateTime();
     m_errors.clear();
     m_created.clear();
     m_skipped.clear();
@@ -615,10 +622,19 @@ void FileOperation::work() {
             // copy is undone, as for a folder copied whole. (A move puts
             // its files back, and leaves the empty folders.)
             QStringList fresh;
-            if (targeted && m_kind == Kind::Copy)
+            if (m_intoNewFolder || (targeted && m_kind == Kind::Copy))
                 for (QString at = folder; !statOf(at).ok && at.size() > 1; at = QFileInfo(at).path())
                     fresh << at;
             if (!d.ok && QDir().mkpath(folder)) {
+                if (m_intoNewFolder) {
+                    // Each on its own, outermost first, as what's moved in
+                    // is noted too and goes back before they go.
+                    for (auto it = fresh.crbegin(); it != fresh.crend(); ++it) {
+                        m_steps << LoggedStep::created(*it);
+                        m_steps.last().onlyIfEmpty = true;
+                    }
+                    fresh.clear();
+                }
                 if (!fresh.isEmpty() && !m_newFolders.contains(QFileInfo(fresh.last()).path()))
                     m_steps << LoggedStep::created(fresh.last());
                 for (const QString &made : std::as_const(fresh))
@@ -653,6 +669,10 @@ void FileOperation::work() {
         }
         transfer(clean, m_duplicate ? QFileInfo(clean).path() : destination, true);
     }
+    // Nothing went into the folder made for it.
+    while (!m_steps.isEmpty() && m_steps.last().onlyIfEmpty &&
+           ::rmdir(QFile::encodeName(m_steps.last().to).constData()) == 0)
+        m_steps.removeLast();
     emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
 }
 
@@ -828,10 +848,10 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
     const qint64 size = s.isFile() ? s.st.st_size : 0;
     QString target = folder + '/' + (as.isEmpty() ? name : as);
     if (m_duplicate && topLevel)
-        target = folder + '/' + freeName(folder, name);
+        target = folder + '/' + duplicateName(folder, name, s.isDir());
 
     if (target == source && m_kind == Kind::Copy && m_copyOntoItself)
-        target = folder + '/' + freeName(folder, name);
+        target = folder + '/' + duplicateName(folder, name, s.isDir());
     if (target == source) {
         // Moving something to where it already is does nothing.
         if (m_kind == Kind::Copy)

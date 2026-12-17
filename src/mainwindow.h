@@ -188,6 +188,14 @@ public slots:
     OperationRunner *linkSelection(FileOperation::LinkType type, const QString &folder = {});
     void linkSelectionTo();
     void copySelectionTo(bool move, FolderTab *from = nullptr);
+    // COPY-13: moves them if they're all on the drive they go to, as
+    // dropping them there would, and otherwise copies them.
+    OperationRunner *moveOrCopySelection();
+    // COPY-19: moves the active tab's selection into `name`, made in its
+    // folder if it isn't there. Without one, asks for it.
+    OperationRunner *moveIntoFolder(const QString &name);
+    OperationRunner *moveIntoNewFolder();
+    OperationRunner *moveIntoDatedFolder();
     // COPY-04: copies what's new or newer (UpdateCopyDialog asks) from the
     // selection, or the whole folder if nothing is selected, keeping the
     // sub-folders. Without another side it asks where to as well.
@@ -206,7 +214,8 @@ public slots:
     void setFiltersCopies(bool on);
     void setFiltersDeletes(bool on);
     // Copies the selection into its own folder under new names.
-    OperationRunner *duplicateSelection();
+    // `dated` puts the date and time in them (COPY-19).
+    OperationRunner *duplicateSelection(bool dated = false);
     // DEL-01: to the trash, or for good after asking. `reverse` is Shift
     // held, which swaps the two.
     OperationRunner *deleteSelection(bool reverse);
@@ -746,7 +755,7 @@ private:
     QMenu *m_aliasMenu;
     FolderPicker *folderPicker() const;
     void fillAliasMenu();
-    QAction *m_copyToOther, *m_moveToOther, *m_copyTo, *m_moveTo, *m_updateCopy, *m_duplicate, *m_trash, *m_deleteForever;
+    QAction *m_copyToOther, *m_moveToOther, *m_copyTo, *m_moveTo, *m_updateCopy, *m_moveOrCopy, *m_moveIntoNew, *m_moveIntoDated, *m_duplicate, *m_duplicateDated, *m_trash, *m_deleteForever;
     QAction *m_selectAll, *m_selectFiles, *m_selectFolders, *m_selectNone, *m_invertSelection;
     QAction *m_reselect, *m_selectMatching, *m_selectByFilter;
     QList<QAction *> m_selectExtremes, m_selectSimilar;
@@ -773,6 +782,8 @@ private:
     QAction *m_goToTarget = nullptr;
     QAction *m_quickGoAction = nullptr;
     int m_wheelHistory = 0;
+    // COPY-13: a menu item is being picked with Shift held; Copy then moves.
+    bool m_shiftInMenu = false;
     int m_wheelText = 0;
     int m_wheelThumbs = 0;
     QMenu *m_makeLinkMenu = nullptr;
