@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "نگه داشتن و حذف بقیه",
  "Delete nothing, and say which": "حذف نکردن هیچ چیز و گفتن نام پوشه",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "برای زباله‌دان هم هست. پوشه‌ای که فقط پوشه‌های خالی دارد خالی به شمار می‌آید، اما پوشهٔ دارای فایل پنهان نه",
- "contents full skip non-empty": "محتوا پر رد شدن غیرخالی"
+ "contents full skip non-empty": "محتوا پر رد شدن غیرخالی",
+ "The jobs are done, so CargoHatch will quit.": "کارها تمام شد، بنابراین CargoHatch بسته می‌شود.",
+ "The jobs are done, so the computer will go to sleep.": "کارها تمام شد، بنابراین رایانه به حالت خواب می‌رود.",
+ "The jobs are done, so the computer will shut down.": "کارها تمام شد، بنابراین رایانه خاموش می‌شود.",
+ "In %n seconds.": {
+  "one": "تا %n ثانیهٔ دیگر.",
+  "other": "تا %n ثانیهٔ دیگر."
+ },
+ "Couldn't put the computer to sleep": "نشد رایانه را به حالت خواب برد",
+ "Couldn't shut down the computer": "نشد رایانه را خاموش کرد",
+ "CargoHatch didn't quit": "برنامهٔ CargoHatch بسته نشد",
+ "The computer wasn't put to sleep": "رایانه به حالت خواب نرفت",
+ "The computer wasn't shut down": "رایانه خاموش نشد",
+ "A job had a problem, or was stopped.": "یکی از کارها مشکل داشت یا متوقف شد.",
+ "Quit Now": "خروج اکنون",
+ "Sleep Now": "خواب اکنون",
+ "Shut Down Now": "خاموش کردن اکنون",
+ "When they're all done:": "وقتی همه تمام شدند:",
+ "Do nothing": "کاری نکن",
+ "Quit CargoHatch": "خروج از CargoHatch",
+ "Put the computer to sleep": "بردن رایانه به حالت خواب",
+ "Shut down the computer": "خاموش کردن رایانه",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "وقتی همهٔ کارها تمام شوند. اول شمارش معکوس می‌کند تا بتوانید متوقفش کنید، و اگر کاری مشکل داشت یا متوقف شد کاری نمی‌کند",
+ "Play a sound when a long job is done": "پخش صدا وقتی کاری طولانی تمام شد",
+ "One that took more than five seconds. A job that's stopped makes no sound": "کاری که بیش از پنج ثانیه طول کشید. کار متوقف‌شده صدایی ندارد",
+ "Play a sound when a job has a problem": "پخش صدا وقتی کاری مشکل دارد",
+ "sound audio beep chime finished complete error": "صدا صوت بوق زنگ تمام کامل خطا"
 }

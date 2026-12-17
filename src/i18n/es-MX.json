@@ -2626,5 +2626,32 @@
  "Leave them, and delete the rest": "Dejarlas y eliminar lo demás",
  "Delete nothing, and say which": "No eliminar nada y decir cuál es",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "También para la papelera. Una carpeta que solo contiene carpetas vacías cuenta como vacía; una con un archivo oculto, no",
- "contents full skip non-empty": "contenido llena omitir no vacía"
+ "contents full skip non-empty": "contenido llena omitir no vacía",
+ "The jobs are done, so CargoHatch will quit.": "Las tareas terminaron, así que CargoHatch se cerrará.",
+ "The jobs are done, so the computer will go to sleep.": "Las tareas terminaron, así que la computadora entrará en suspensión.",
+ "The jobs are done, so the computer will shut down.": "Las tareas terminaron, así que la computadora se apagará.",
+ "In %n seconds.": {
+  "one": "En %n segundo.",
+  "many": "En %n de segundos.",
+  "other": "En %n segundos."
+ },
+ "Couldn't put the computer to sleep": "No se pudo suspender la computadora",
+ "Couldn't shut down the computer": "No se pudo apagar la computadora",
+ "CargoHatch didn't quit": "CargoHatch no se cerró",
+ "The computer wasn't put to sleep": "La computadora no se suspendió",
+ "The computer wasn't shut down": "La computadora no se apagó",
+ "A job had a problem, or was stopped.": "Una tarea tuvo un problema o se detuvo.",
+ "Quit Now": "Salir ahora",
+ "Sleep Now": "Suspender ahora",
+ "Shut Down Now": "Apagar ahora",
+ "When they're all done:": "Cuando terminen todas:",
+ "Do nothing": "No hacer nada",
+ "Quit CargoHatch": "Salir de CargoHatch",
+ "Put the computer to sleep": "Suspender la computadora",
+ "Shut down the computer": "Apagar la computadora",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Cuando terminen todas las tareas. Primero hace una cuenta regresiva para que puedas detenerlo, y no hace nada si una tarea tuvo un problema o se detuvo",
+ "Play a sound when a long job is done": "Reproducir un sonido al terminar una tarea larga",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Una que tardó más de cinco segundos. Una tarea detenida no suena",
+ "Play a sound when a job has a problem": "Reproducir un sonido cuando una tarea tenga un problema",
+ "sound audio beep chime finished complete error": "sonido audio pitido campana terminado completo error"
 }

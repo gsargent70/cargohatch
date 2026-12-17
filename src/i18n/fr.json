@@ -2626,5 +2626,32 @@
  "Leave them, and delete the rest": "Les laisser et supprimer le reste",
  "Delete nothing, and say which": "Ne rien supprimer et dire lequel",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Aussi pour la corbeille. Un dossier ne contenant que des dossiers vides compte comme vide ; avec un fichier caché, non",
- "contents full skip non-empty": "contenu plein ignorer non vide"
+ "contents full skip non-empty": "contenu plein ignorer non vide",
+ "The jobs are done, so CargoHatch will quit.": "Les tâches sont terminées : CargoHatch va donc se fermer.",
+ "The jobs are done, so the computer will go to sleep.": "Les tâches sont terminées : l'ordinateur va donc se mettre en veille.",
+ "The jobs are done, so the computer will shut down.": "Les tâches sont terminées : l'ordinateur va donc s'éteindre.",
+ "In %n seconds.": {
+  "one": "Dans %n seconde.",
+  "many": "Dans %n de secondes.",
+  "other": "Dans %n secondes."
+ },
+ "Couldn't put the computer to sleep": "Impossible de mettre l'ordinateur en veille",
+ "Couldn't shut down the computer": "Impossible d'éteindre l'ordinateur",
+ "CargoHatch didn't quit": "CargoHatch ne s'est pas fermé",
+ "The computer wasn't put to sleep": "L'ordinateur n'a pas été mis en veille",
+ "The computer wasn't shut down": "L'ordinateur n'a pas été éteint",
+ "A job had a problem, or was stopped.": "Une tâche a eu un problème, ou a été arrêtée.",
+ "Quit Now": "Quitter maintenant",
+ "Sleep Now": "Veille maintenant",
+ "Shut Down Now": "Éteindre maintenant",
+ "When they're all done:": "Quand tout est terminé :",
+ "Do nothing": "Ne rien faire",
+ "Quit CargoHatch": "Quitter CargoHatch",
+ "Put the computer to sleep": "Mettre l'ordinateur en veille",
+ "Shut down the computer": "Éteindre l'ordinateur",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Une fois toutes les tâches terminées. Un compte à rebours permet d'abord de l'arrêter, et rien ne se passe si une tâche a eu un problème ou a été arrêtée",
+ "Play a sound when a long job is done": "Jouer un son quand une longue tâche est terminée",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Une tâche de plus de cinq secondes. Une tâche arrêtée ne fait pas de son",
+ "Play a sound when a job has a problem": "Jouer un son quand une tâche a un problème",
+ "sound audio beep chime finished complete error": "son audio bip cloche terminé fini erreur"
 }

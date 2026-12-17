@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "Qoldirib, boshqalarini oʻchirish",
  "Delete nothing, and say which": "Hech narsani oʻchirmaslik va qaysi ekanini aytish",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Savat uchun ham. Faqat boʻsh jildlar bor jild boʻsh hisoblanadi; yashirin fayli bori esa yoʻq",
- "contents full skip non-empty": "tarkib toʻla oʻtkazib yuborish boʻsh emas"
+ "contents full skip non-empty": "tarkib toʻla oʻtkazib yuborish boʻsh emas",
+ "The jobs are done, so CargoHatch will quit.": "Vazifalar bajarildi, shuning uchun CargoHatch yopiladi.",
+ "The jobs are done, so the computer will go to sleep.": "Vazifalar bajarildi, shuning uchun kompyuter uyqu rejimiga oʻtadi.",
+ "The jobs are done, so the computer will shut down.": "Vazifalar bajarildi, shuning uchun kompyuter oʻchiriladi.",
+ "In %n seconds.": {
+  "one": "%n soniyadan keyin.",
+  "other": "%n soniyadan keyin."
+ },
+ "Couldn't put the computer to sleep": "Kompyuterni uyqu rejimiga oʻtkazib boʻlmadi",
+ "Couldn't shut down the computer": "Kompyuterni oʻchirib boʻlmadi",
+ "CargoHatch didn't quit": "CargoHatch yopilmadi",
+ "The computer wasn't put to sleep": "Kompyuter uyqu rejimiga oʻtkazilmadi",
+ "The computer wasn't shut down": "Kompyuter oʻchirilmadi",
+ "A job had a problem, or was stopped.": "Vazifada muammo boʻldi yoki u toʻxtatildi.",
+ "Quit Now": "Hozir chiqish",
+ "Sleep Now": "Hozir uyqu",
+ "Shut Down Now": "Hozir oʻchirish",
+ "When they're all done:": "Hammasi tugagach:",
+ "Do nothing": "Hech narsa qilmaslik",
+ "Quit CargoHatch": "CargoHatch'dan chiqish",
+ "Put the computer to sleep": "Kompyuterni uxlatish",
+ "Shut down the computer": "Kompyuterni oʻchirish",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Barcha vazifalar tugagach. Avval teskari sanaydi, shunda uni toʻxtata olasiz; vazifada muammo boʻlgan yoki u toʻxtatilgan boʻlsa, hech narsa qilmaydi",
+ "Play a sound when a long job is done": "Uzoq vazifa tugaganda ovoz chalish",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Besh soniyadan uzoq davom etgan vazifa. Toʻxtatilgan vazifa ovoz chiqarmaydi",
+ "Play a sound when a job has a problem": "Vazifada muammo boʻlganda ovoz chalish",
+ "sound audio beep chime finished complete error": "ovoz audio signal qoʻngʻiroq tugadi bajarildi xato"
 }

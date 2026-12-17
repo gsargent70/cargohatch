@@ -2450,5 +2450,30 @@
  "Leave them, and delete the rest": "Biarkan, dan hapus sisanya",
  "Delete nothing, and say which": "Jangan hapus apa pun, dan sebutkan yang mana",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Berlaku juga untuk tong sampah. Folder yang hanya berisi folder kosong dianggap kosong; yang berisi berkas tersembunyi tidak",
- "contents full skip non-empty": "isi penuh lewati tidak kosong"
+ "contents full skip non-empty": "isi penuh lewati tidak kosong",
+ "The jobs are done, so CargoHatch will quit.": "Tugas selesai, jadi CargoHatch akan keluar.",
+ "The jobs are done, so the computer will go to sleep.": "Tugas selesai, jadi komputer akan tidur.",
+ "The jobs are done, so the computer will shut down.": "Tugas selesai, jadi komputer akan dimatikan.",
+ "In %n seconds.": {
+  "other": "Dalam %n detik."
+ },
+ "Couldn't put the computer to sleep": "Tidak bisa menidurkan komputer",
+ "Couldn't shut down the computer": "Tidak bisa mematikan komputer",
+ "CargoHatch didn't quit": "CargoHatch tidak keluar",
+ "The computer wasn't put to sleep": "Komputer tidak ditidurkan",
+ "The computer wasn't shut down": "Komputer tidak dimatikan",
+ "A job had a problem, or was stopped.": "Sebuah tugas mengalami masalah, atau dihentikan.",
+ "Quit Now": "Keluar Sekarang",
+ "Sleep Now": "Tidur Sekarang",
+ "Shut Down Now": "Matikan Sekarang",
+ "When they're all done:": "Saat semua selesai:",
+ "Do nothing": "Jangan lakukan apa pun",
+ "Quit CargoHatch": "Keluar dari CargoHatch",
+ "Put the computer to sleep": "Tidurkan komputer",
+ "Shut down the computer": "Matikan komputer",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Setelah semua tugas selesai. Ada hitung mundur dulu agar Anda bisa menghentikannya, dan tidak terjadi apa-apa jika ada tugas yang bermasalah atau dihentikan",
+ "Play a sound when a long job is done": "Putar suara saat tugas panjang selesai",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Yang memakan lebih dari lima detik. Tugas yang dihentikan tidak bersuara",
+ "Play a sound when a job has a problem": "Putar suara saat tugas bermasalah",
+ "sound audio beep chime finished complete error": "suara audio bip lonceng selesai tuntas galat"
 }

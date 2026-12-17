@@ -2450,5 +2450,30 @@
  "Leave them, and delete the rest": "保留，并删除其余项目",
  "Delete nothing, and say which": "什么都不删除，并指出是哪个",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "移到回收站时也适用。只含空文件夹的文件夹视为空；含有隐藏文件的则不是",
- "contents full skip non-empty": "内容 已满 跳过 非空"
+ "contents full skip non-empty": "内容 已满 跳过 非空",
+ "The jobs are done, so CargoHatch will quit.": "任务已完成，因此 CargoHatch 将退出。",
+ "The jobs are done, so the computer will go to sleep.": "任务已完成，因此计算机将进入睡眠。",
+ "The jobs are done, so the computer will shut down.": "任务已完成，因此计算机将关机。",
+ "In %n seconds.": {
+  "other": "%n 秒后。"
+ },
+ "Couldn't put the computer to sleep": "无法让计算机进入睡眠",
+ "Couldn't shut down the computer": "无法关闭计算机",
+ "CargoHatch didn't quit": "CargoHatch 没有退出",
+ "The computer wasn't put to sleep": "计算机没有进入睡眠",
+ "The computer wasn't shut down": "计算机没有关机",
+ "A job had a problem, or was stopped.": "有任务出了问题，或被停止了。",
+ "Quit Now": "立即退出",
+ "Sleep Now": "立即睡眠",
+ "Shut Down Now": "立即关机",
+ "When they're all done:": "全部完成后：",
+ "Do nothing": "不执行任何操作",
+ "Quit CargoHatch": "退出 CargoHatch",
+ "Put the computer to sleep": "让计算机睡眠",
+ "Shut down the computer": "关闭计算机",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "所有任务完成后。会先倒计时，方便你停止；如果有任务出了问题或被停止，则不执行任何操作",
+ "Play a sound when a long job is done": "较长的任务完成时播放声音",
+ "One that took more than five seconds. A job that's stopped makes no sound": "耗时超过五秒的任务。被停止的任务不会发出声音",
+ "Play a sound when a job has a problem": "任务出问题时播放声音",
+ "sound audio beep chime finished complete error": "声音 音频 提示音 铃声 完成 结束 错误"
 }

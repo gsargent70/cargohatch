@@ -2450,5 +2450,30 @@
  "Leave them, and delete the rest": "Biarkan, dan padam yang lain",
  "Delete nothing, and say which": "Jangan padam apa-apa, dan nyatakan yang mana",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Untuk tong sampah juga. Folder yang hanya mengandungi folder kosong dikira kosong; yang ada fail tersembunyi tidak",
- "contents full skip non-empty": "kandungan penuh langkau tidak kosong"
+ "contents full skip non-empty": "kandungan penuh langkau tidak kosong",
+ "The jobs are done, so CargoHatch will quit.": "Tugas sudah selesai, jadi CargoHatch akan keluar.",
+ "The jobs are done, so the computer will go to sleep.": "Tugas sudah selesai, jadi komputer akan tidur.",
+ "The jobs are done, so the computer will shut down.": "Tugas sudah selesai, jadi komputer akan ditutup.",
+ "In %n seconds.": {
+  "other": "Dalam %n saat."
+ },
+ "Couldn't put the computer to sleep": "Tidak dapat menidurkan komputer",
+ "Couldn't shut down the computer": "Tidak dapat menutup komputer",
+ "CargoHatch didn't quit": "CargoHatch tidak keluar",
+ "The computer wasn't put to sleep": "Komputer tidak ditidurkan",
+ "The computer wasn't shut down": "Komputer tidak ditutup",
+ "A job had a problem, or was stopped.": "Satu tugas menghadapi masalah, atau dihentikan.",
+ "Quit Now": "Keluar Sekarang",
+ "Sleep Now": "Tidur Sekarang",
+ "Shut Down Now": "Tutup Sekarang",
+ "When they're all done:": "Apabila semua selesai:",
+ "Do nothing": "Jangan buat apa-apa",
+ "Quit CargoHatch": "Keluar dari CargoHatch",
+ "Put the computer to sleep": "Tidurkan komputer",
+ "Shut down the computer": "Tutup komputer",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Apabila semua tugas selesai. Ia mengira detik dahulu supaya anda boleh menghentikannya, dan tiada apa berlaku jika tugas menghadapi masalah atau dihentikan",
+ "Play a sound when a long job is done": "Mainkan bunyi apabila tugas panjang selesai",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Tugas yang mengambil lebih lima saat. Tugas yang dihentikan tidak berbunyi",
+ "Play a sound when a job has a problem": "Mainkan bunyi apabila tugas menghadapi masalah",
+ "sound audio beep chime finished complete error": "bunyi audio bip loceng selesai lengkap ralat"
 }

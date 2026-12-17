@@ -26,12 +26,25 @@ public:
     void setProgressWindows(bool on) { m_progressWindows = on; }
     bool progressWindows() const { return m_progressWindows; }
 
+    // LOOK-05: a sound when a job that took longer than `longJobMs` is
+    // done, and when one has a problem; one that's stopped makes none.
+    void setSounds(bool done, bool problem);
+    static constexpr int kLongJobMs = 5000;
+    void setLongJobMs(int ms) { m_longJobMs = ms; }
+
+    // CFG-08: what happens once every job is done (AfterJobs does it). It
+    // holds for the jobs running now, then goes back to Nothing.
+    enum class Afterwards { Nothing, Quit, Sleep, ShutDown };
+    Afterwards afterwards() const { return m_afterwards; }
+    void setAfterwards(Afterwards what);
+
     QList<OperationRunner *> jobs() const;
     // Whether `job` would have to wait for one started before it.
     bool mustWait(const OperationRunner *job) const;
 
 signals:
     void changed();
+    void afterwardsChanged();
 
 private:
     friend class OperationRunner;
@@ -44,4 +57,9 @@ private:
     QList<QPointer<OperationRunner>> m_jobs;
     bool m_onePerDrive = true;
     bool m_progressWindows = false;
+    bool m_soundDone = false, m_soundProblem = false;
+    int m_longJobMs = kLongJobMs;
+    Afterwards m_afterwards = Afterwards::Nothing;
+    // A job had a problem or was stopped since the choice was made.
+    bool m_troubled = false;
 };

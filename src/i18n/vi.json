@@ -2450,5 +2450,30 @@
  "Leave them, and delete the rest": "Giữ lại và xóa phần còn lại",
  "Delete nothing, and say which": "Không xóa gì và cho biết thư mục nào",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Áp dụng cả với thùng rác. Thư mục chỉ chứa thư mục trống được coi là trống; có tệp ẩn thì không",
- "contents full skip non-empty": "nội dung đầy bỏ qua không trống"
+ "contents full skip non-empty": "nội dung đầy bỏ qua không trống",
+ "The jobs are done, so CargoHatch will quit.": "Các tác vụ đã xong, nên CargoHatch sẽ thoát.",
+ "The jobs are done, so the computer will go to sleep.": "Các tác vụ đã xong, nên máy tính sẽ ngủ.",
+ "The jobs are done, so the computer will shut down.": "Các tác vụ đã xong, nên máy tính sẽ tắt.",
+ "In %n seconds.": {
+  "other": "Sau %n giây."
+ },
+ "Couldn't put the computer to sleep": "Không thể cho máy tính ngủ",
+ "Couldn't shut down the computer": "Không thể tắt máy tính",
+ "CargoHatch didn't quit": "CargoHatch chưa thoát",
+ "The computer wasn't put to sleep": "Máy tính chưa được cho ngủ",
+ "The computer wasn't shut down": "Máy tính chưa được tắt",
+ "A job had a problem, or was stopped.": "Một tác vụ gặp sự cố, hoặc đã bị dừng.",
+ "Quit Now": "Thoát ngay",
+ "Sleep Now": "Ngủ ngay",
+ "Shut Down Now": "Tắt ngay",
+ "When they're all done:": "Khi tất cả xong:",
+ "Do nothing": "Không làm gì",
+ "Quit CargoHatch": "Thoát CargoHatch",
+ "Put the computer to sleep": "Cho máy tính ngủ",
+ "Shut down the computer": "Tắt máy tính",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Khi mọi tác vụ đã xong. Trước tiên sẽ đếm ngược để bạn có thể dừng lại, và không làm gì nếu một tác vụ gặp sự cố hoặc bị dừng",
+ "Play a sound when a long job is done": "Phát âm thanh khi tác vụ dài hoàn tất",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Tác vụ mất hơn năm giây. Tác vụ bị dừng không phát âm thanh",
+ "Play a sound when a job has a problem": "Phát âm thanh khi tác vụ gặp sự cố",
+ "sound audio beep chime finished complete error": "âm thanh audio bíp chuông xong hoàn tất lỗi"
 }

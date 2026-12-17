@@ -2626,5 +2626,32 @@
  "Leave them, and delete the rest": "Ostavi ih i izbriši ostalo",
  "Delete nothing, and say which": "Ne briši ništa i reci koja je",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Vrijedi i za smeće. Mapa samo s praznim mapama smatra se praznom, a ona sa skrivenom datotekom ne",
- "contents full skip non-empty": "sadržaj puna preskoči neprazna"
+ "contents full skip non-empty": "sadržaj puna preskoči neprazna",
+ "The jobs are done, so CargoHatch will quit.": "Poslovi su gotovi, pa će se CargoHatch zatvoriti.",
+ "The jobs are done, so the computer will go to sleep.": "Poslovi su gotovi, pa će računalo prijeći u stanje mirovanja.",
+ "The jobs are done, so the computer will shut down.": "Poslovi su gotovi, pa će se računalo isključiti.",
+ "In %n seconds.": {
+  "one": "Za %n sekundu.",
+  "few": "Za %n sekunde.",
+  "other": "Za %n sekundi."
+ },
+ "Couldn't put the computer to sleep": "Računalo nije moglo prijeći u mirovanje",
+ "Couldn't shut down the computer": "Računalo se nije moglo isključiti",
+ "CargoHatch didn't quit": "CargoHatch se nije zatvorio",
+ "The computer wasn't put to sleep": "Računalo nije stavljeno u mirovanje",
+ "The computer wasn't shut down": "Računalo nije isključeno",
+ "A job had a problem, or was stopped.": "Jedan je posao imao problem ili je zaustavljen.",
+ "Quit Now": "Izađi sada",
+ "Sleep Now": "Mirovanje sada",
+ "Shut Down Now": "Isključi sada",
+ "When they're all done:": "Kad svi budu gotovi:",
+ "Do nothing": "Ne čini ništa",
+ "Quit CargoHatch": "Zatvori CargoHatch",
+ "Put the computer to sleep": "Stavi računalo u mirovanje",
+ "Shut down the computer": "Isključi računalo",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Kad svi poslovi budu gotovi. Najprije odbrojava kako biste to mogli zaustaviti, a ništa se ne događa ako je posao imao problem ili je zaustavljen",
+ "Play a sound when a long job is done": "Pusti zvuk kad dugi posao završi",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Posao koji je trajao dulje od pet sekundi. Zaustavljeni posao ne pušta zvuk",
+ "Play a sound when a job has a problem": "Pusti zvuk kad posao ima problem",
+ "sound audio beep chime finished complete error": "zvuk audio zvučni signal zvono gotovo završeno pogreška"
 }

@@ -2450,5 +2450,30 @@
  "Leave them, and delete the rest": "残して、ほかを削除する",
  "Delete nothing, and say which": "何も削除せず、どれかを知らせる",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "ごみ箱への移動にも使われます。空のフォルダーだけが入ったフォルダーは空とみなし、隠しファイルがあれば空とみなしません",
- "contents full skip non-empty": "中身 内容 スキップ 空でない"
+ "contents full skip non-empty": "中身 内容 スキップ 空でない",
+ "The jobs are done, so CargoHatch will quit.": "ジョブが終わったので、CargoHatch を終了します。",
+ "The jobs are done, so the computer will go to sleep.": "ジョブが終わったので、コンピューターをスリープします。",
+ "The jobs are done, so the computer will shut down.": "ジョブが終わったので、コンピューターをシャットダウンします。",
+ "In %n seconds.": {
+  "other": "あと %n 秒。"
+ },
+ "Couldn't put the computer to sleep": "コンピューターをスリープできませんでした",
+ "Couldn't shut down the computer": "コンピューターをシャットダウンできませんでした",
+ "CargoHatch didn't quit": "CargoHatch は終了しませんでした",
+ "The computer wasn't put to sleep": "コンピューターはスリープしませんでした",
+ "The computer wasn't shut down": "コンピューターはシャットダウンしませんでした",
+ "A job had a problem, or was stopped.": "問題が起きたか、止められたジョブがあります。",
+ "Quit Now": "今すぐ終了",
+ "Sleep Now": "今すぐスリープ",
+ "Shut Down Now": "今すぐシャットダウン",
+ "When they're all done:": "すべて終わったら:",
+ "Do nothing": "何もしない",
+ "Quit CargoHatch": "CargoHatch を終了",
+ "Put the computer to sleep": "コンピューターをスリープ",
+ "Shut down the computer": "コンピューターをシャットダウン",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "すべてのジョブが終わったとき。先にカウントダウンするので止められます。問題が起きたジョブや止めたジョブがあれば何もしません",
+ "Play a sound when a long job is done": "長いジョブが終わったら音を鳴らす",
+ "One that took more than five seconds. A job that's stopped makes no sound": "5 秒より長くかかったジョブ。止めたジョブでは鳴りません",
+ "Play a sound when a job has a problem": "ジョブに問題が起きたら音を鳴らす",
+ "sound audio beep chime finished complete error": "サウンド 音 ビープ チャイム 完了 終了 エラー"
 }

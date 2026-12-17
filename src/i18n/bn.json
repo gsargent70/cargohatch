@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "রেখে দিন, বাকিগুলো মুছুন",
  "Delete nothing, and say which": "কিছুই মুছবেন না, কোনটি তা জানান",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "ট্র্যাশের ক্ষেত্রেও। শুধু খালি ফোল্ডার থাকা ফোল্ডার খালি ধরা হয়; লুকানো ফাইল থাকলে নয়",
- "contents full skip non-empty": "বিষয়বস্তু ভরা এড়ানো খালি নয়"
+ "contents full skip non-empty": "বিষয়বস্তু ভরা এড়ানো খালি নয়",
+ "The jobs are done, so CargoHatch will quit.": "কাজগুলো শেষ, তাই CargoHatch বন্ধ হবে।",
+ "The jobs are done, so the computer will go to sleep.": "কাজগুলো শেষ, তাই কম্পিউটার স্লিপে যাবে।",
+ "The jobs are done, so the computer will shut down.": "কাজগুলো শেষ, তাই কম্পিউটার বন্ধ হবে।",
+ "In %n seconds.": {
+  "one": "%n সেকেন্ডে।",
+  "other": "%n সেকেন্ডে।"
+ },
+ "Couldn't put the computer to sleep": "কম্পিউটার স্লিপে পাঠানো যায়নি",
+ "Couldn't shut down the computer": "কম্পিউটার বন্ধ করা যায়নি",
+ "CargoHatch didn't quit": "CargoHatch বন্ধ হয়নি",
+ "The computer wasn't put to sleep": "কম্পিউটার স্লিপে পাঠানো হয়নি",
+ "The computer wasn't shut down": "কম্পিউটার বন্ধ করা হয়নি",
+ "A job had a problem, or was stopped.": "একটি কাজে সমস্যা হয়েছে, বা সেটি থামানো হয়েছে।",
+ "Quit Now": "এখনই বন্ধ করুন",
+ "Sleep Now": "এখনই স্লিপ",
+ "Shut Down Now": "এখনই শাট ডাউন",
+ "When they're all done:": "সব শেষ হলে:",
+ "Do nothing": "কিছু করবেন না",
+ "Quit CargoHatch": "CargoHatch বন্ধ করুন",
+ "Put the computer to sleep": "কম্পিউটার স্লিপে পাঠান",
+ "Shut down the computer": "কম্পিউটার শাট ডাউন করুন",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "সব কাজ শেষ হলে। আগে গণনা করে, যাতে আপনি থামাতে পারেন; কোনো কাজে সমস্যা হলে বা থামানো হলে কিছুই করে না",
+ "Play a sound when a long job is done": "দীর্ঘ কাজ শেষ হলে শব্দ বাজান",
+ "One that took more than five seconds. A job that's stopped makes no sound": "যে কাজে পাঁচ সেকেন্ডের বেশি লেগেছে। থামানো কাজে শব্দ হয় না",
+ "Play a sound when a job has a problem": "কোনো কাজে সমস্যা হলে শব্দ বাজান",
+ "sound audio beep chime finished complete error": "শব্দ অডিও বীপ ঘণ্টা শেষ সম্পূর্ণ ত্রুটি"
 }

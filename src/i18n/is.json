@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "Láta þær vera og eyða hinu",
  "Delete nothing, and say which": "Eyða engu og segja hver hún er",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Gildir líka um ruslið. Mappa með aðeins tómum möppum telst tóm; mappa með falinni skrá ekki",
- "contents full skip non-empty": "innihald full sleppa ekki tóm"
+ "contents full skip non-empty": "innihald full sleppa ekki tóm",
+ "The jobs are done, so CargoHatch will quit.": "Verkunum er lokið, svo CargoHatch hættir.",
+ "The jobs are done, so the computer will go to sleep.": "Verkunum er lokið, svo tölvan fer í svefn.",
+ "The jobs are done, so the computer will shut down.": "Verkunum er lokið, svo slökkt verður á tölvunni.",
+ "In %n seconds.": {
+  "one": "Eftir %n sekúndu.",
+  "other": "Eftir %n sekúndur."
+ },
+ "Couldn't put the computer to sleep": "Ekki tókst að setja tölvuna í svefn",
+ "Couldn't shut down the computer": "Ekki tókst að slökkva á tölvunni",
+ "CargoHatch didn't quit": "CargoHatch hætti ekki",
+ "The computer wasn't put to sleep": "Tölvan var ekki sett í svefn",
+ "The computer wasn't shut down": "Ekki var slökkt á tölvunni",
+ "A job had a problem, or was stopped.": "Vandi kom upp í verki, eða það var stöðvað.",
+ "Quit Now": "Hætta núna",
+ "Sleep Now": "Svefn núna",
+ "Shut Down Now": "Slökkva núna",
+ "When they're all done:": "Þegar öllu er lokið:",
+ "Do nothing": "Gera ekkert",
+ "Quit CargoHatch": "Hætta í CargoHatch",
+ "Put the computer to sleep": "Setja tölvuna í svefn",
+ "Shut down the computer": "Slökkva á tölvunni",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Þegar öllum verkum er lokið. Fyrst er talið niður svo þú getir stöðvað það, og ekkert gerist ef vandi kom upp í verki eða það var stöðvað",
+ "Play a sound when a long job is done": "Spila hljóð þegar löngu verki lýkur",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Verk sem tók meira en fimm sekúndur. Stöðvað verk gefur ekkert hljóð",
+ "Play a sound when a job has a problem": "Spila hljóð þegar vandi kemur upp í verki",
+ "sound audio beep chime finished complete error": "hljóð hljóðmerki píp bjalla lokið búið villa"
 }

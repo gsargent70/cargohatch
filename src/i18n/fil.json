@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "Iwanan, at burahin ang iba",
  "Delete nothing, and say which": "Walang buburahin, at sabihin kung alin",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Pati sa basurahan. Itinuturing na walang laman ang folder na puro walang-lamang folder; hindi ang may nakatagong file",
- "contents full skip non-empty": "nilalaman puno laktawan may laman"
+ "contents full skip non-empty": "nilalaman puno laktawan may laman",
+ "The jobs are done, so CargoHatch will quit.": "Tapos na ang mga trabaho, kaya magsasara ang CargoHatch.",
+ "The jobs are done, so the computer will go to sleep.": "Tapos na ang mga trabaho, kaya matutulog ang computer.",
+ "The jobs are done, so the computer will shut down.": "Tapos na ang mga trabaho, kaya mamamatay ang computer.",
+ "In %n seconds.": {
+  "one": "Sa loob ng %n segundo.",
+  "other": "Sa loob ng %n segundo."
+ },
+ "Couldn't put the computer to sleep": "Hindi mapatulog ang computer",
+ "Couldn't shut down the computer": "Hindi mapatay ang computer",
+ "CargoHatch didn't quit": "Hindi nagsara ang CargoHatch",
+ "The computer wasn't put to sleep": "Hindi pinatulog ang computer",
+ "The computer wasn't shut down": "Hindi pinatay ang computer",
+ "A job had a problem, or was stopped.": "May problema ang isang trabaho, o itinigil ito.",
+ "Quit Now": "Umalis Na",
+ "Sleep Now": "Matulog Na",
+ "Shut Down Now": "Patayin Na",
+ "When they're all done:": "Kapag tapos na lahat:",
+ "Do nothing": "Walang gagawin",
+ "Quit CargoHatch": "Isara ang CargoHatch",
+ "Put the computer to sleep": "Patulugin ang computer",
+ "Shut down the computer": "Patayin ang computer",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Kapag tapos na ang lahat ng trabaho. Magbibilang muna pababa para mapigilan mo, at walang gagawin kung may problema ang isang trabaho o itinigil ito",
+ "Play a sound when a long job is done": "Magpatunog kapag tapos na ang mahabang trabaho",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Isang tumagal nang higit sa limang segundo. Walang tunog ang itinigil na trabaho",
+ "Play a sound when a job has a problem": "Magpatunog kapag may problema ang isang trabaho",
+ "sound audio beep chime finished complete error": "tunog audio beep kampana tapos kumpleto error"
 }

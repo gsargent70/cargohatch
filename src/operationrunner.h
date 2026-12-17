@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QElapsedTimer>
 #include <QObject>
 #include <QPointer>
 
@@ -53,6 +54,9 @@ public:
     // COPY-09: still counting, with this much found so far.
     bool isCounting() const { return m_counting; }
     int countedItems() const { return m_countedItems; }
+    // How long it has been running (LOOK-05), not counting a wait for its
+    // turn.
+    qint64 runTime() const { return m_clock.isValid() ? m_clock.elapsed() : 0; }
 
     // How a permanent delete asks about one item (DEL-02).
     static FileOperation::DeleteAnswer askDelete(const FileOperation::DeleteQuestion &question, QWidget *parent);
@@ -78,6 +82,7 @@ private:
     void begin();
 
     bool m_waiting = false;
+    QElapsedTimer m_clock;
     bool m_begun = false;
     // The drives it reads from or writes to.
     QList<quint64> m_drives;

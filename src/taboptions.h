@@ -139,6 +139,9 @@ struct TabOptions {
     // COPY-07: big jobs on one drive wait their turn; LST-13: their
     // progress windows open by themselves, besides the jobs bar.
     bool onePerDrive = true;
+    // LOOK-05.
+    bool soundWhenDone = false;
+    bool soundOnProblem = false;
     // COPY-05: what copies keep, as FileOperation::Keep.
     bool keepNotes = true;
     bool keepOwner = false;

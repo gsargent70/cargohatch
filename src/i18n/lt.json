@@ -2626,5 +2626,32 @@
  "Leave them, and delete the rest": "Palikti ir ištrinti kitus",
  "Delete nothing, and say which": "Nieko netrinti ir pasakyti, kuris",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Galioja ir šiukšlinei. Aplankas, kuriame tik tušti aplankai, laikomas tuščiu, o su paslėptu failu – ne",
- "contents full skip non-empty": "turinys pilnas praleisti netuščias"
+ "contents full skip non-empty": "turinys pilnas praleisti netuščias",
+ "The jobs are done, so CargoHatch will quit.": "Užduotys atliktos, todėl CargoHatch bus uždaryta.",
+ "The jobs are done, so the computer will go to sleep.": "Užduotys atliktos, todėl kompiuteris užmigs.",
+ "The jobs are done, so the computer will shut down.": "Užduotys atliktos, todėl kompiuteris bus išjungtas.",
+ "In %n seconds.": {
+  "one": "Po %n sekundės.",
+  "few": "Po %n sekundžių.",
+  "other": "Po %n sekundžių."
+ },
+ "Couldn't put the computer to sleep": "Nepavyko užmigdyti kompiuterio",
+ "Couldn't shut down the computer": "Nepavyko išjungti kompiuterio",
+ "CargoHatch didn't quit": "CargoHatch neužsidarė",
+ "The computer wasn't put to sleep": "Kompiuteris nebuvo užmigdytas",
+ "The computer wasn't shut down": "Kompiuteris nebuvo išjungtas",
+ "A job had a problem, or was stopped.": "Užduotyje kilo problema arba ji buvo sustabdyta.",
+ "Quit Now": "Išeiti dabar",
+ "Sleep Now": "Užmigti dabar",
+ "Shut Down Now": "Išjungti dabar",
+ "When they're all done:": "Kai visos bus atliktos:",
+ "Do nothing": "Nieko nedaryti",
+ "Quit CargoHatch": "Uždaryti CargoHatch",
+ "Put the computer to sleep": "Užmigdyti kompiuterį",
+ "Shut down the computer": "Išjungti kompiuterį",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Kai visos užduotys atliktos. Pirmiausia skaičiuojama atgal, kad galėtumėte sustabdyti, ir nieko nedaroma, jei užduotyje kilo problema ar ji sustabdyta",
+ "Play a sound when a long job is done": "Groti garsą, kai baigiasi ilga užduotis",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Trukusi ilgiau nei penkias sekundes. Sustabdyta užduotis garso neskleidžia",
+ "Play a sound when a job has a problem": "Groti garsą, kai užduotyje kyla problema",
+ "sound audio beep chime finished complete error": "garsas audio pyptelėjimas varpelis baigta atlikta klaida"
 }

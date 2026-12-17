@@ -2626,5 +2626,32 @@
  "Leave them, and delete the rest": "Atstāt un dzēst pārējo",
  "Delete nothing, and say which": "Neko nedzēst un pateikt, kura tā ir",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Attiecas arī uz miskasti. Mapi, kurā ir tikai tukšas mapes, uzskata par tukšu, bet mapi ar slēptu datni ne",
- "contents full skip non-empty": "saturs pilna izlaist nav tukša"
+ "contents full skip non-empty": "saturs pilna izlaist nav tukša",
+ "The jobs are done, so CargoHatch will quit.": "Darbi ir pabeigti, tāpēc CargoHatch tiks aizvērts.",
+ "The jobs are done, so the computer will go to sleep.": "Darbi ir pabeigti, tāpēc dators pāries miega režīmā.",
+ "The jobs are done, so the computer will shut down.": "Darbi ir pabeigti, tāpēc dators tiks izslēgts.",
+ "In %n seconds.": {
+  "zero": "Pēc %n sekundēm.",
+  "one": "Pēc %n sekundes.",
+  "other": "Pēc %n sekundēm."
+ },
+ "Couldn't put the computer to sleep": "Neizdevās datoru iemidzināt",
+ "Couldn't shut down the computer": "Neizdevās datoru izslēgt",
+ "CargoHatch didn't quit": "CargoHatch netika aizvērts",
+ "The computer wasn't put to sleep": "Dators netika iemidzināts",
+ "The computer wasn't shut down": "Dators netika izslēgts",
+ "A job had a problem, or was stopped.": "Kādam darbam bija problēma, vai tas tika apturēts.",
+ "Quit Now": "Iziet tūlīt",
+ "Sleep Now": "Miegs tūlīt",
+ "Shut Down Now": "Izslēgt tūlīt",
+ "When they're all done:": "Kad visi būs pabeigti:",
+ "Do nothing": "Neko nedarīt",
+ "Quit CargoHatch": "Aizvērt CargoHatch",
+ "Put the computer to sleep": "Iemidzināt datoru",
+ "Shut down the computer": "Izslēgt datoru",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Kad visi darbi ir pabeigti. Vispirms notiek atpakaļskaitīšana, lai jūs to varētu apturēt, un nekas nenotiek, ja kādam darbam bija problēma vai tas tika apturēts",
+ "Play a sound when a long job is done": "Atskaņot skaņu, kad garš darbs pabeigts",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Darbs, kas ilga vairāk nekā piecas sekundes. Apturēts darbs skaņu nerada",
+ "Play a sound when a job has a problem": "Atskaņot skaņu, kad darbam ir problēma",
+ "sound audio beep chime finished complete error": "skaņa audio pīkstiens zvans pabeigts gatavs kļūda"
 }

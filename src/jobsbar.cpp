@@ -1,8 +1,10 @@
 #include "jobsbar.h"
 
+#include "afterjobs.h"
 #include "jobs.h"
 #include "operationrunner.h"
 
+#include <QComboBox>
 #include <QEvent>
 #include <QFileInfo>
 #include <QHBoxLayout>
@@ -19,6 +21,25 @@ JobsBar::JobsBar(QWidget *parent) : QWidget(parent), m_layout(new QVBoxLayout(th
     m_timer->setInterval(250);
     connect(m_timer, &QTimer::timeout, this, &JobsBar::update);
     connect(Jobs::instance(), &Jobs::changed, this, &JobsBar::rebuild);
+    // CFG-08, under the jobs.
+    m_afterLine = new QWidget(this);
+    auto *line = new QHBoxLayout(m_afterLine);
+    line->setContentsMargins(0, 0, 0, 0);
+    m_afterLabel = new QLabel(m_afterLine);
+    m_afterwards = new QComboBox(m_afterLine);
+    m_afterwards->setObjectName("afterJobs");
+    m_afterLabel->setBuddy(m_afterwards);
+    line->addStretch(1);
+    line->addWidget(m_afterLabel);
+    line->addWidget(m_afterwards);
+    m_layout->addWidget(m_afterLine);
+    connect(m_afterwards, &QComboBox::activated, this, [this] {
+        Jobs::instance()->setAfterwards(Jobs::Afterwards(m_afterwards->currentData().toInt()));
+    });
+    connect(Jobs::instance(), &Jobs::afterwardsChanged, this, [this] {
+        m_afterwards->setCurrentIndex(m_afterwards->findData(int(Jobs::instance()->afterwards())));
+    });
+    fillAfterwards();
     rebuild();
 }
 
@@ -72,7 +93,7 @@ void JobsBar::rebuild() {
             if (guard)
                 guard->showProgress();
         });
-        m_layout->addWidget(row.widget);
+        m_layout->insertWidget(m_layout->indexOf(m_afterLine), row.widget);
         m_rows << row;
     }
     setVisible(!m_rows.isEmpty());
@@ -121,12 +142,30 @@ void JobsBar::update() {
     }
 }
 
+void JobsBar::fillAfterwards() {
+    using A = Jobs::Afterwards;
+    m_afterLabel->setText(tr("When they're all done:"));
+    m_afterwards->clear();
+    const QList<std::pair<A, QString>> choices = {{A::Nothing, tr("Do nothing")},
+                                                  {A::Quit, tr("Quit CargoHatch")},
+                                                  {A::Sleep, tr("Put the computer to sleep")},
+                                                  {A::ShutDown, tr("Shut down the computer")}};
+    for (const auto &[what, text] : choices)
+        if (AfterJobs::can(what))
+            m_afterwards->addItem(text, int(what));
+    m_afterwards->setToolTip(tr("Once every job is done. It counts down first, so you can stop it, and does nothing if "
+                                "a job had a problem or was stopped"));
+    m_afterwards->setCurrentIndex(m_afterwards->findData(int(Jobs::instance()->afterwards())));
+}
+
 QString JobsBar::status(int row) const {
     return row < m_rows.size() ? m_rows.at(row).status->text() : QString();
 }
 
 void JobsBar::changeEvent(QEvent *event) {
-    if (event->type() == QEvent::LanguageChange)
+    if (event->type() == QEvent::LanguageChange) {
+        fillAfterwards();
         rebuild();
+    }
     QWidget::changeEvent(event);
 }

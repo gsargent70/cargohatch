@@ -290,6 +290,7 @@ void OperationRunner::begin() {
     if (m_begun)
         return;
     m_begun = true;
+    m_clock.start();
     const bool waited = m_waiting;
     m_waiting = false;
     FileOperation *operation = m_operation;

@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "Jäta alles ja kustuta ülejäänu",
  "Delete nothing, and say which": "Ära kustuta midagi ja ütle, milline",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Kehtib ka prügikasti kohta. Ainult tühjade kaustadega kaust loetakse tühjaks, peidetud failiga kaust mitte",
- "contents full skip non-empty": "sisu täis jäta vahele mittetühi"
+ "contents full skip non-empty": "sisu täis jäta vahele mittetühi",
+ "The jobs are done, so CargoHatch will quit.": "Tööd on tehtud, seega CargoHatch suletakse.",
+ "The jobs are done, so the computer will go to sleep.": "Tööd on tehtud, seega arvuti läheb unerežiimi.",
+ "The jobs are done, so the computer will shut down.": "Tööd on tehtud, seega arvuti lülitatakse välja.",
+ "In %n seconds.": {
+  "one": "%n sekundi pärast.",
+  "other": "%n sekundi pärast."
+ },
+ "Couldn't put the computer to sleep": "Arvutit ei õnnestunud unerežiimi panna",
+ "Couldn't shut down the computer": "Arvutit ei õnnestunud välja lülitada",
+ "CargoHatch didn't quit": "CargoHatch ei sulgunud",
+ "The computer wasn't put to sleep": "Arvutit ei pandud unerežiimi",
+ "The computer wasn't shut down": "Arvutit ei lülitatud välja",
+ "A job had a problem, or was stopped.": "Mõnel tööl oli probleem või see peatati.",
+ "Quit Now": "Välju kohe",
+ "Sleep Now": "Uinu kohe",
+ "Shut Down Now": "Lülita kohe välja",
+ "When they're all done:": "Kui kõik on tehtud:",
+ "Do nothing": "Ära tee midagi",
+ "Quit CargoHatch": "Sulge CargoHatch",
+ "Put the computer to sleep": "Pane arvuti unerežiimi",
+ "Shut down the computer": "Lülita arvuti välja",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Kui kõik tööd on tehtud. Kõigepealt loendatakse aega, et saaksite selle peatada, ja midagi ei juhtu, kui mõnel tööl oli probleem või see peatati",
+ "Play a sound when a long job is done": "Esita heli, kui pikk töö on tehtud",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Töö, mis kestis üle viie sekundi. Peatatud töö heli ei tee",
+ "Play a sound when a job has a problem": "Esita heli, kui tööl on probleem",
+ "sound audio beep chime finished complete error": "heli audio piiks kell valmis lõpetatud viga"
 }

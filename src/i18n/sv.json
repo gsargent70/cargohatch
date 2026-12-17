@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "Lämna dem och ta bort resten",
  "Delete nothing, and say which": "Ta inte bort något, och säg vilken",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Gäller även papperskorgen. En mapp med bara tomma mappar räknas som tom; en med en dold fil gör det inte",
- "contents full skip non-empty": "innehåll full hoppa över inte tom"
+ "contents full skip non-empty": "innehåll full hoppa över inte tom",
+ "The jobs are done, so CargoHatch will quit.": "Jobben är klara, så CargoHatch avslutas.",
+ "The jobs are done, so the computer will go to sleep.": "Jobben är klara, så datorn försätts i strömsparläge.",
+ "The jobs are done, so the computer will shut down.": "Jobben är klara, så datorn stängs av.",
+ "In %n seconds.": {
+  "one": "Om %n sekund.",
+  "other": "Om %n sekunder."
+ },
+ "Couldn't put the computer to sleep": "Kunde inte försätta datorn i strömsparläge",
+ "Couldn't shut down the computer": "Kunde inte stänga av datorn",
+ "CargoHatch didn't quit": "CargoHatch avslutades inte",
+ "The computer wasn't put to sleep": "Datorn försattes inte i strömsparläge",
+ "The computer wasn't shut down": "Datorn stängdes inte av",
+ "A job had a problem, or was stopped.": "Ett jobb fick ett problem eller stoppades.",
+ "Quit Now": "Avsluta nu",
+ "Sleep Now": "Strömspar nu",
+ "Shut Down Now": "Stäng av nu",
+ "When they're all done:": "När alla är klara:",
+ "Do nothing": "Gör ingenting",
+ "Quit CargoHatch": "Avsluta CargoHatch",
+ "Put the computer to sleep": "Försätt datorn i strömsparläge",
+ "Shut down the computer": "Stäng av datorn",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "När alla jobb är klara. Först räknas det ned så att du kan stoppa det, och inget händer om ett jobb fick ett problem eller stoppades",
+ "Play a sound when a long job is done": "Spela ett ljud när ett långt jobb är klart",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Ett som tog mer än fem sekunder. Ett jobb som stoppas ger inget ljud",
+ "Play a sound when a job has a problem": "Spela ett ljud när ett jobb får ett problem",
+ "sound audio beep chime finished complete error": "ljud audio pip klocka klar slutförd fel"
 }

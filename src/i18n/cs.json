@@ -2626,5 +2626,32 @@
  "Leave them, and delete the rest": "Ponechat a smazat ostatní",
  "Delete nothing, and say which": "Nemazat nic a říct, která to je",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Platí i pro koš. Složka jen s prázdnými složkami se počítá jako prázdná, složka se skrytým souborem ne",
- "contents full skip non-empty": "obsah plná přeskočit neprázdná"
+ "contents full skip non-empty": "obsah plná přeskočit neprázdná",
+ "The jobs are done, so CargoHatch will quit.": "Úlohy jsou hotové, takže se CargoHatch ukončí.",
+ "The jobs are done, so the computer will go to sleep.": "Úlohy jsou hotové, takže počítač přejde do spánku.",
+ "The jobs are done, so the computer will shut down.": "Úlohy jsou hotové, takže se počítač vypne.",
+ "In %n seconds.": {
+  "one": "Za %n sekundu.",
+  "few": "Za %n sekundy.",
+  "other": "Za %n sekund."
+ },
+ "Couldn't put the computer to sleep": "Počítač se nepodařilo uspat",
+ "Couldn't shut down the computer": "Počítač se nepodařilo vypnout",
+ "CargoHatch didn't quit": "CargoHatch se neukončil",
+ "The computer wasn't put to sleep": "Počítač nebyl uspán",
+ "The computer wasn't shut down": "Počítač nebyl vypnut",
+ "A job had a problem, or was stopped.": "Úloha měla problém, nebo byla zastavena.",
+ "Quit Now": "Ukončit hned",
+ "Sleep Now": "Uspat hned",
+ "Shut Down Now": "Vypnout hned",
+ "When they're all done:": "Až budou všechny hotové:",
+ "Do nothing": "Nic nedělat",
+ "Quit CargoHatch": "Ukončit CargoHatch",
+ "Put the computer to sleep": "Uspat počítač",
+ "Shut down the computer": "Vypnout počítač",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Až budou všechny úlohy hotové. Nejdřív odpočítává, abyste to mohli zastavit, a nic neudělá, pokud měla úloha problém nebo byla zastavena",
+ "Play a sound when a long job is done": "Přehrát zvuk po dokončení dlouhé úlohy",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Úlohy, která trvala déle než pět sekund. Zastavená úloha zvuk nevydá",
+ "Play a sound when a job has a problem": "Přehrát zvuk, když má úloha problém",
+ "sound audio beep chime finished complete error": "zvuk audio pípnutí zvonek hotovo dokončeno chyba"
 }

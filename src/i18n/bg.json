@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "Остави ги и изтрий останалото",
  "Delete nothing, and say which": "Не изтривай нищо и кажи коя е",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Важи и за кошчето. Папка само с празни папки се смята за празна, а такава със скрит файл – не",
- "contents full skip non-empty": "съдържание пълна пропускане непразна"
+ "contents full skip non-empty": "съдържание пълна пропускане непразна",
+ "The jobs are done, so CargoHatch will quit.": "Задачите са готови, затова CargoHatch ще излезе.",
+ "The jobs are done, so the computer will go to sleep.": "Задачите са готови, затова компютърът ще заспи.",
+ "The jobs are done, so the computer will shut down.": "Задачите са готови, затова компютърът ще се изключи.",
+ "In %n seconds.": {
+  "one": "След %n секунда.",
+  "other": "След %n секунди."
+ },
+ "Couldn't put the computer to sleep": "Компютърът не можа да заспи",
+ "Couldn't shut down the computer": "Компютърът не можа да се изключи",
+ "CargoHatch didn't quit": "CargoHatch не излезе",
+ "The computer wasn't put to sleep": "Компютърът не беше приспан",
+ "The computer wasn't shut down": "Компютърът не беше изключен",
+ "A job had a problem, or was stopped.": "Задача имаше проблем или беше спряна.",
+ "Quit Now": "Изход сега",
+ "Sleep Now": "Заспиване сега",
+ "Shut Down Now": "Изключване сега",
+ "When they're all done:": "Когато всички свършат:",
+ "Do nothing": "Нищо",
+ "Quit CargoHatch": "Изход от CargoHatch",
+ "Put the computer to sleep": "Приспиване на компютъра",
+ "Shut down the computer": "Изключване на компютъра",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "След като всички задачи свършат. Първо се отброява, за да можете да го спрете, и нищо не става, ако задача е имала проблем или е спряна",
+ "Play a sound when a long job is done": "Звук при край на дълга задача",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Задача, продължила над пет секунди. Спряна задача не издава звук",
+ "Play a sound when a job has a problem": "Звук при проблем в задача",
+ "sound audio beep chime finished complete error": "звук аудио сигнал камбанка готово завършено грешка"
 }

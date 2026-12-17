@@ -2626,5 +2626,32 @@
  "Leave them, and delete the rest": "Lasă-le și șterge restul",
  "Delete nothing, and say which": "Nu șterge nimic și spune care este",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Și pentru coșul de gunoi. Un dosar care conține doar dosare goale este considerat gol; unul cu un fișier ascuns, nu",
- "contents full skip non-empty": "conținut plin omite nevid"
+ "contents full skip non-empty": "conținut plin omite nevid",
+ "The jobs are done, so CargoHatch will quit.": "Operațiile s-au terminat, așa că CargoHatch se va închide.",
+ "The jobs are done, so the computer will go to sleep.": "Operațiile s-au terminat, așa că calculatorul va intra în repaus.",
+ "The jobs are done, so the computer will shut down.": "Operațiile s-au terminat, așa că calculatorul se va opri.",
+ "In %n seconds.": {
+  "one": "Peste %n secundă.",
+  "few": "Peste %n secunde.",
+  "other": "Peste %n de secunde."
+ },
+ "Couldn't put the computer to sleep": "Calculatorul nu a putut intra în repaus",
+ "Couldn't shut down the computer": "Calculatorul nu a putut fi oprit",
+ "CargoHatch didn't quit": "CargoHatch nu s-a închis",
+ "The computer wasn't put to sleep": "Calculatorul nu a fost pus în repaus",
+ "The computer wasn't shut down": "Calculatorul nu a fost oprit",
+ "A job had a problem, or was stopped.": "O operație a avut o problemă sau a fost oprită.",
+ "Quit Now": "Ieși acum",
+ "Sleep Now": "Repaus acum",
+ "Shut Down Now": "Oprește acum",
+ "When they're all done:": "Când se termină toate:",
+ "Do nothing": "Nu face nimic",
+ "Quit CargoHatch": "Închide CargoHatch",
+ "Put the computer to sleep": "Pune calculatorul în repaus",
+ "Shut down the computer": "Oprește calculatorul",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Când se termină toate operațiile. Întâi numără invers, ca să-l poți opri, și nu face nimic dacă o operație a avut o problemă sau a fost oprită",
+ "Play a sound when a long job is done": "Redă un sunet când se termină o operație lungă",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Una care a durat peste cinci secunde. O operație oprită nu scoate niciun sunet",
+ "Play a sound when a job has a problem": "Redă un sunet când o operație are o problemă",
+ "sound audio beep chime finished complete error": "sunet audio bip clopoțel gata terminat eroare"
 }

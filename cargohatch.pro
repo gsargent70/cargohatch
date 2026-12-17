@@ -29,6 +29,8 @@ HEADERS += \
     src/mountwatcher.h \
     src/drives.h \
     src/notify.h \
+    src/sounds.h \
+    src/afterjobs.h \
     src/viewerexclusions.h \
     src/foldertreemodel.h \
     src/foldertree.h \
@@ -109,6 +111,8 @@ SOURCES += \
     src/mountwatcher.cpp \
     src/drives.cpp \
     src/notify.cpp \
+    src/sounds.cpp \
+    src/afterjobs.cpp \
     src/viewerexclusions.cpp \
     src/foldertreemodel.cpp \
     src/foldertree.cpp \

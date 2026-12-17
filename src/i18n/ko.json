@@ -2450,5 +2450,30 @@
  "Leave them, and delete the rest": "그대로 두고 나머지 삭제",
  "Delete nothing, and say which": "아무것도 삭제하지 않고 어느 폴더인지 알리기",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "휴지통으로 옮길 때도 적용됩니다. 빈 폴더만 든 폴더는 빈 것으로 보고, 숨긴 파일이 있으면 그렇지 않습니다",
- "contents full skip non-empty": "내용 가득 건너뛰기 비어 있지 않음"
+ "contents full skip non-empty": "내용 가득 건너뛰기 비어 있지 않음",
+ "The jobs are done, so CargoHatch will quit.": "작업이 끝났으므로 CargoHatch를 종료합니다.",
+ "The jobs are done, so the computer will go to sleep.": "작업이 끝났으므로 컴퓨터를 절전 모드로 전환합니다.",
+ "The jobs are done, so the computer will shut down.": "작업이 끝났으므로 컴퓨터를 끕니다.",
+ "In %n seconds.": {
+  "other": "%n초 후."
+ },
+ "Couldn't put the computer to sleep": "컴퓨터를 절전 모드로 전환하지 못했습니다",
+ "Couldn't shut down the computer": "컴퓨터를 끄지 못했습니다",
+ "CargoHatch didn't quit": "CargoHatch가 종료되지 않았습니다",
+ "The computer wasn't put to sleep": "컴퓨터를 절전 모드로 전환하지 않았습니다",
+ "The computer wasn't shut down": "컴퓨터를 끄지 않았습니다",
+ "A job had a problem, or was stopped.": "작업에 문제가 있었거나 작업이 중지되었습니다.",
+ "Quit Now": "지금 종료",
+ "Sleep Now": "지금 절전",
+ "Shut Down Now": "지금 끄기",
+ "When they're all done:": "모두 끝나면:",
+ "Do nothing": "아무것도 안 함",
+ "Quit CargoHatch": "CargoHatch 종료",
+ "Put the computer to sleep": "컴퓨터 절전",
+ "Shut down the computer": "컴퓨터 끄기",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "모든 작업이 끝나면. 먼저 카운트다운을 하므로 멈출 수 있으며, 작업에 문제가 있었거나 중지되었으면 아무것도 하지 않습니다",
+ "Play a sound when a long job is done": "긴 작업이 끝나면 소리 내기",
+ "One that took more than five seconds. A job that's stopped makes no sound": "5초 넘게 걸린 작업. 중지된 작업은 소리를 내지 않습니다",
+ "Play a sound when a job has a problem": "작업에 문제가 생기면 소리 내기",
+ "sound audio beep chime finished complete error": "소리 오디오 비프 차임 완료 끝 오류"
 }

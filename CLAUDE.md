@@ -17,3 +17,8 @@ Building and testing are described in [README.md](README.md#build-and-test).
   (`#fileDetails`; see [docs/TEST-CONTROL.md](docs/TEST-CONTROL.md)) or
   check the program's state. CI runs in a bare container, with few fonts
   and other folders in `/`.
+- Nothing a test does may make a sound or sleep or shut down the computer:
+  the tests and the `--test-control` build put their own `Sounds::setPlayer`
+  and `AfterJobs::setPower` in place (the test copy writes `sound: done` or
+  `power: shut down` to its error output instead). `tools/make-sounds.py`
+  remakes the job sounds in `src/sounds/`.

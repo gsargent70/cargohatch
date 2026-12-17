@@ -156,6 +156,10 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
             "what's done so far"));
     flag(tr("Open a progress window for each job"), &TabOptions::progressWindows,
          tr("Besides the jobs bar at the bottom of the window, whose Details button opens one any time"));
+    flag(tr("Play a sound when a long job is done"), &TabOptions::soundWhenDone,
+         tr("One that took more than five seconds. A job that's stopped makes no sound"));
+    flag(tr("Play a sound when a job has a problem"), &TabOptions::soundOnProblem);
+    d->addKeywords(QT_TR_NOOP("sound audio beep chime finished complete error"));
     d->addGroup(tr("Dragging and dropping"));
     PreferencesDialog::Items drops;
     for (const QString &id : FileDrag::behaviours())

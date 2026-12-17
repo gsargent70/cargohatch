@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "Laten staan en de rest verwijderen",
  "Delete nothing, and say which": "Niets verwijderen en zeggen welke",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Ook voor de prullenbak. Een map met alleen lege mappen telt als leeg; een met een verborgen bestand niet",
- "contents full skip non-empty": "inhoud vol overslaan niet leeg"
+ "contents full skip non-empty": "inhoud vol overslaan niet leeg",
+ "The jobs are done, so CargoHatch will quit.": "De taken zijn klaar, dus CargoHatch wordt afgesloten.",
+ "The jobs are done, so the computer will go to sleep.": "De taken zijn klaar, dus de computer gaat in slaapstand.",
+ "The jobs are done, so the computer will shut down.": "De taken zijn klaar, dus de computer wordt uitgeschakeld.",
+ "In %n seconds.": {
+  "one": "Over %n seconde.",
+  "other": "Over %n seconden."
+ },
+ "Couldn't put the computer to sleep": "Kon de computer niet in slaapstand zetten",
+ "Couldn't shut down the computer": "Kon de computer niet uitschakelen",
+ "CargoHatch didn't quit": "CargoHatch is niet afgesloten",
+ "The computer wasn't put to sleep": "De computer is niet in slaapstand gezet",
+ "The computer wasn't shut down": "De computer is niet uitgeschakeld",
+ "A job had a problem, or was stopped.": "Een taak had een probleem, of is gestopt.",
+ "Quit Now": "Nu afsluiten",
+ "Sleep Now": "Nu slaapstand",
+ "Shut Down Now": "Nu uitschakelen",
+ "When they're all done:": "Als ze allemaal klaar zijn:",
+ "Do nothing": "Niets doen",
+ "Quit CargoHatch": "CargoHatch afsluiten",
+ "Put the computer to sleep": "Computer in slaapstand",
+ "Shut down the computer": "Computer uitschakelen",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Zodra alle taken klaar zijn. Eerst wordt er afgeteld, zodat u het kunt stoppen, en er gebeurt niets als een taak een probleem had of is gestopt",
+ "Play a sound when a long job is done": "Geluid afspelen als een lange taak klaar is",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Een die langer dan vijf seconden duurde. Een gestopte taak maakt geen geluid",
+ "Play a sound when a job has a problem": "Geluid afspelen als een taak een probleem heeft",
+ "sound audio beep chime finished complete error": "geluid audio piep bel klaar voltooid fout"
 }

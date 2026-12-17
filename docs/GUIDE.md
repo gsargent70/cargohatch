@@ -1935,6 +1935,27 @@ bar** along the bottom of the window, in every window: what each is, how
 far it's got, and **Pause**, **Stop** (which keeps what's done) and
 **Details**. The bar goes once they're all done.
 
+### When the jobs are done
+
+**When they're all done**, under the jobs in the jobs bar, can quit
+CargoHatch, put the computer to sleep or shut it down once every job has
+finished, so a long copy can run while you're away. It counts for the jobs
+under way and any started before they finish, then goes back to **Do
+nothing**. First a window counts down from 60 seconds, with a button to do
+it at once and **Cancel**; Enter and Escape cancel too, so a key pressed by
+chance never shuts the computer down. If a job had a problem or was stopped,
+nothing happens and a notification says so, so the problem waits for you.
+Quitting still asks first about files opened from an archive that may be
+open. Choices this computer doesn't allow aren't offered.
+
+### Sounds
+
+**Preferences → Copying and moving → Jobs** has two sounds, both off unless
+you turn them on: **Play a sound when a long job is done** (one that took
+more than five seconds; a job that's stopped makes none) and **Play a sound
+when a job has a problem**, whatever its length. CargoHatch has its own
+short chimes, played at the desktop's volume.
+
 Big jobs (copies, moves, extracting, making archives) take turns: one that
 writes to a drive another is already writing to waits until that one's
 done, as two at once on one drive are slower than one after the other.

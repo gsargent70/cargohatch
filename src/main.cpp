@@ -28,6 +28,8 @@
 #include "settingsfile.h"
 #include "translator.h"
 #include "updates.h"
+#include "afterjobs.h"
+#include "sounds.h"
 #ifdef CARGOHATCH_TEST_CONTROL
 #include "foldertab.h"
 #include "testcontrol.h"
@@ -53,6 +55,15 @@ int main(int argc, char *argv[]) {
     // desktop without the portal's own can't show.
     if (const QString opener = qEnvironmentVariable("CARGOHATCH_OPENER"); !opener.isEmpty())
         FolderTab::setDesktopOpener([opener](const QString &path) { return QProcess::startDetached(opener, {path}); });
+    // A test copy never makes a sound, sleeps or shuts the computer down: it
+    // only says it would have, on its error output (LOOK-05, CFG-08).
+    Sounds::setPlayer([](Sounds::Event event) {
+        fprintf(stderr, "sound: %s\n", event == Sounds::Event::Done ? "done" : "problem");
+    });
+    AfterJobs::setPower({[](AfterJobs::Afterwards) { return true; }, [](AfterJobs::Afterwards what) {
+                             fprintf(stderr, "power: %s\n", what == AfterJobs::Afterwards::Sleep ? "sleep" : "shut down");
+                             return QString();
+                         }});
 #endif
 
     // Matches the window to cargohatch.desktop, so the compositor (Wayland
@@ -138,6 +149,13 @@ int main(int argc, char *argv[]) {
     // Files taken out of archives to be opened, from earlier days (ARC-10).
     Archives::tidyPrivateFolders();
     ListerManager listers(&settings);
+    // CFG-08: quitting once the jobs are done, as File → Quit does, still
+    // asking first about files opened from archives.
+    AfterJobs::setQuitter([&listers] {
+        const QList<MainWindow *> windows = listers.windows();
+        if (!windows.isEmpty() && windows.first()->mayQuit())
+            listers.quit(windows.first());
+    });
     Instance instance(&listers);
     instance.setConfigFile(SettingsFile::path(settings));
     if (service) {

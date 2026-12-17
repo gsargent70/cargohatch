@@ -146,6 +146,8 @@
 #include "mountwatcher.h"
 #include "drives.h"
 #include "notify.h"
+#include "sounds.h"
+#include "afterjobs.h"
 #include "textsize.h"
 #include "viewerexclusions.h"
 #include "taboptions.h"
@@ -337,6 +339,10 @@ QStringList idsOf(const QList<Applications::App> &apps)
 
 // Notifications the tests have sent.
 static QStringList s_notified;
+// LOOK-05 and CFG-08: sounds made, and what the computer was told to do.
+static QList<Sounds::Event> s_sounds;
+static QStringList s_power;
+static QSet<int> s_cannot;
 
 // Chooses the item called `text` from View → Folder Format, or from one of
 // the menus in it, as it is now.
@@ -400,6 +406,14 @@ private slots:
         FolderHistory::setFile(m_state.filePath("folders.json"));
         // Notifications never reach the desktop; they're noted here.
         Notify::setSender([](const QString &summary, const QString &, const QString &) { s_notified << summary; });
+        // Nor is a sound made, or the computer put to sleep or shut down.
+        Sounds::setPlayer([](Sounds::Event event) { s_sounds << event; });
+        AfterJobs::setPower({[](AfterJobs::Afterwards what) { return !s_cannot.contains(int(what)); },
+                             [](AfterJobs::Afterwards what) {
+                                 s_power << (what == AfterJobs::Afterwards::Sleep ? "sleep" : "shut down");
+                                 return QString();
+                             }});
+        AfterJobs::setQuitter([] { s_power << "quit"; });
         // Nor are collections made among the real ones.
         Collections::setRoot(m_state.filePath("collections"));
         // Nor is the real operations log written to.
@@ -8157,6 +8171,216 @@ private slots:
         again.setDeleteConfirmation(confirm);
         again.run();
         QVERIFY(!QFileInfo::exists(dir.path() + "/folder"));
+    }
+
+    // LOOK-05.
+    void jobsMakeASoundWhenAsked()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        write(d + "/a.txt", "a");
+        QDir().mkpath(d + "/to");
+        Jobs *jobs = Jobs::instance();
+        auto run = [&](const QString &source, bool stop = false) {
+            auto *op = new FileOperation(FileOperation::Kind::Copy, {source}, d + "/to");
+            op->setWhenExists(WhenExists::Replace);
+            if (stop)
+                op->cancel();
+            OperationRunner *runner = OperationRunner::start(op, nullptr);
+            runner->setQuiet(true);
+            QSignalSpy finished(runner, &OperationRunner::finished);
+            return finished.wait(5000);
+        };
+        using E = Sounds::Event;
+        s_sounds.clear();
+        // Off unless asked.
+        QCOMPARE(TabOptions().soundWhenDone, false);
+        QCOMPARE(TabOptions().soundOnProblem, false);
+        QVERIFY(run(d + "/a.txt"));
+        QVERIFY(run(d + "/gone.txt"));
+        QCOMPARE(s_sounds, QList<E>());
+        jobs->setSounds(true, true);
+        jobs->setLongJobMs(0);
+        QVERIFY(run(d + "/a.txt"));
+        QCOMPARE(s_sounds, QList<E>{E::Done});
+        QVERIFY(run(d + "/gone.txt"));
+        QCOMPARE(s_sounds, QList<E>({E::Done, E::Problem}));
+        // Stopped: none.
+        QVERIFY(run(d + "/a.txt", true));
+        QCOMPARE(s_sounds.size(), 2);
+        // Long enough: one held up for a moment.
+        jobs->setLongJobMs(40);
+        {
+            auto *op = new FileOperation(FileOperation::Kind::Copy, {d + "/a.txt"}, d + "/to");
+            op->setWhenExists(WhenExists::Replace);
+            op->setPaused(true);
+            OperationRunner *runner = OperationRunner::start(op, nullptr);
+            runner->setQuiet(true);
+            QSignalSpy finished(runner, &OperationRunner::finished);
+            QTest::qWait(80);
+            op->setPaused(false);
+            QVERIFY(finished.wait(5000));
+            QCOMPARE(s_sounds.size(), 3);
+        }
+        // Quick ones make none; problems always do.
+        jobs->setLongJobMs(Jobs::kLongJobMs);
+        QVERIFY(run(d + "/a.txt"));
+        QCOMPARE(s_sounds.size(), 3);
+        QVERIFY(run(d + "/gone.txt"));
+        QCOMPARE(s_sounds.size(), 4);
+        // Each on its own.
+        jobs->setSounds(false, true);
+        jobs->setLongJobMs(0);
+        QVERIFY(run(d + "/a.txt"));
+        QCOMPARE(s_sounds.size(), 4);
+        jobs->setSounds(true, false);
+        QVERIFY(run(d + "/gone.txt"));
+        QCOMPARE(s_sounds.size(), 4);
+        jobs->setSounds(false, false);
+        jobs->setLongJobMs(Jobs::kLongJobMs);
+
+        // The sounds themselves: short, mono, loud enough and not clipped.
+        for (E event : {E::Done, E::Problem}) {
+            QFile file(Sounds::file(event));
+            QVERIFY(file.open(QIODevice::ReadOnly));
+            const QByteArray wav = file.readAll();
+            QCOMPARE(wav.left(4), QByteArray("RIFF"));
+            QCOMPARE(wav.mid(8, 4), QByteArray("WAVE"));
+            auto u16 = [&](int at) { return qFromLittleEndian<quint16>(wav.constData() + at); };
+            auto u32 = [&](int at) { return qFromLittleEndian<quint32>(wav.constData() + at); };
+            QCOMPARE(u16(20), 1); // plain PCM
+            QCOMPARE(u16(22), 1); // mono
+            QCOMPARE(u16(34), 16);
+            const double seconds = double(u32(40)) / u32(24) / 2;
+            QVERIFY2(seconds > 0.3 && seconds < 1.5, qPrintable(QString::number(seconds)));
+            int peak = 0;
+            for (int at = 44; at + 1 < wav.size(); at += 2)
+                peak = qMax(peak, qAbs(int(qFromLittleEndian<qint16>(wav.constData() + at))));
+            QVERIFY(peak > 16000 && peak < 32000);
+        }
+        // And their choices are saved.
+        QTemporaryDir home;
+        QSettings settings(home.filePath("c.conf"), QSettings::IniFormat);
+        TabOptions o;
+        o.soundWhenDone = true;
+        o.soundOnProblem = true;
+        o.save(settings);
+        QCOMPARE(TabOptions::load(settings).soundWhenDone, true);
+        QCOMPARE(TabOptions::load(settings).soundOnProblem, true);
+    }
+
+    // CFG-08.
+    void jobsCanEndInSleepOrShutDown()
+    {
+        using A = Jobs::Afterwards;
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        write(d + "/a.txt", "a");
+        QDir().mkpath(d + "/to");
+        Jobs *jobs = Jobs::instance();
+        auto start = [&](const QString &source) {
+            auto *op = new FileOperation(FileOperation::Kind::Copy, {source}, d + "/to");
+            op->setWhenExists(WhenExists::Replace);
+            OperationRunner *runner = OperationRunner::start(op, nullptr);
+            runner->setQuiet(true);
+            return runner;
+        };
+        auto run = [&](const QString &source) {
+            QSignalSpy finished(start(source), &OperationRunner::finished);
+            return finished.wait(5000);
+        };
+        auto label = [] {
+            QDialog *countdown = AfterJobs::countdown();
+            return countdown ? countdown->findChild<QLabel *>("countdown")->text() : QString();
+        };
+        s_power.clear();
+        s_notified.clear();
+        AfterJobs::setCountdown(3, 150);
+        // In English, for "1 second".
+        write(d + "/language", "en\n");
+        Translator english(d + "/language", ":/i18n");
+        QCoreApplication::installTranslator(&english);
+        JobsBar bar, other;
+        QComboBox *combo = bar.afterwards();
+        QCOMPARE(combo->count(), 4);
+        QCOMPARE(combo->currentData().toInt(), int(A::Nothing));
+        // Chosen in one window, shown in every one.
+        combo->setCurrentIndex(combo->findData(int(A::Sleep)));
+        emit combo->activated(combo->currentIndex());
+        QCOMPARE(jobs->afterwards(), A::Sleep);
+        QCOMPARE(other.afterwards()->currentData().toInt(), int(A::Sleep));
+        QVERIFY(run(d + "/a.txt"));
+        QVERIFY(AfterJobs::countdown());
+        QVERIFY(label().contains("go to sleep.\nIn 3 seconds."));
+        // Once only.
+        QCOMPARE(jobs->afterwards(), A::Nothing);
+        QCOMPARE(other.afterwards()->currentData().toInt(), int(A::Nothing));
+        QTRY_VERIFY(label().contains("In 2 seconds"));
+        QTRY_VERIFY_WITH_TIMEOUT(label().endsWith("In 1 second."), 1000);
+        QVERIFY(s_power.isEmpty());
+        QTRY_COMPARE(s_power, QStringList{"sleep"});
+        QTRY_VERIFY(!AfterJobs::countdown());
+        // Cancelled, and with Enter or Escape too.
+        for (int key : {0, int(Qt::Key_Return), int(Qt::Key_Escape)}) {
+            AfterJobs::setCountdown(3, 1000);
+            jobs->setAfterwards(A::ShutDown);
+            QVERIFY(run(d + "/a.txt"));
+            QDialog *countdown = AfterJobs::countdown();
+            QVERIFY(countdown);
+            QVERIFY(label().contains("shut down."));
+            if (key)
+                QTest::keyClick(countdown, Qt::Key(key));
+            else
+                countdown->findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Cancel)->click();
+            QTRY_VERIFY(!AfterJobs::countdown());
+            QTest::qWait(50);
+            QCOMPARE(s_power, QStringList{"sleep"});
+        }
+        // At once.
+        jobs->setAfterwards(A::ShutDown);
+        QVERIFY(run(d + "/a.txt"));
+        AfterJobs::countdown()->findChild<QPushButton *>("now")->click();
+        QTRY_COMPARE(s_power, QStringList({"sleep", "shut down"}));
+        // A job started during the countdown is waited for too.
+        AfterJobs::setCountdown(60, 1000);
+        jobs->setAfterwards(A::Quit);
+        QVERIFY(run(d + "/a.txt"));
+        QVERIFY(AfterJobs::countdown());
+        QVERIFY(label().contains("CargoHatch will quit"));
+        QSignalSpy finished(start(d + "/a.txt"), &OperationRunner::finished);
+        QTRY_VERIFY(!AfterJobs::countdown());
+        QCOMPARE(jobs->afterwards(), A::Quit);
+        QVERIFY(finished.wait(5000));
+        QVERIFY(AfterJobs::countdown());
+        AfterJobs::countdown()->findChild<QPushButton *>("now")->click();
+        QTRY_COMPARE(s_power.size(), 3);
+        QCOMPARE(s_power.last(), QString("quit"));
+        // Not after a problem: it says so instead.
+        jobs->setAfterwards(A::Sleep);
+        QVERIFY(run(d + "/gone.txt"));
+        QVERIFY(!AfterJobs::countdown());
+        QCOMPARE(jobs->afterwards(), A::Nothing);
+        QCOMPARE(s_notified, QStringList{"The computer wasn't put to sleep"});
+        // Nor when one was stopped, even if a later one was fine.
+        jobs->setAfterwards(A::ShutDown);
+        auto *op = new FileOperation(FileOperation::Kind::Copy, {d + "/a.txt"}, d + "/to");
+        op->setWhenExists(WhenExists::Replace);
+        op->cancel();
+        OperationRunner *stopped = OperationRunner::start(op, nullptr);
+        stopped->setQuiet(true);
+        QSignalSpy both(start(d + "/a.txt"), &OperationRunner::finished);
+        QVERIFY(both.wait(5000) || both.size() == 1);
+        QTRY_COMPARE(jobs->jobs().size(), 0);
+        QVERIFY(!AfterJobs::countdown());
+        QCOMPARE(s_notified.size(), 2);
+        QCOMPARE(s_power.size(), 3);
+        // What this computer doesn't allow isn't offered.
+        s_cannot = {int(A::Sleep)};
+        JobsBar limited;
+        QCOMPARE(limited.afterwards()->count(), 3);
+        QCOMPARE(limited.afterwards()->findData(int(A::Sleep)), -1);
+        s_cannot.clear();
+        AfterJobs::setCountdown(60, 1000);
     }
 
     // DEL-03.

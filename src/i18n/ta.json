@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "அவற்றை விட்டு மற்றவற்றை நீக்கு",
  "Delete nothing, and say which": "எதையும் நீக்காமல் எது எனக் கூறு",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "குப்பைத்தொட்டிக்கும் பொருந்தும். வெற்றுக் கோப்புறைகள் மட்டுமே உள்ள கோப்புறை காலியாகக் கருதப்படும்; மறைந்த கோப்பு உள்ளது அல்ல",
- "contents full skip non-empty": "உள்ளடக்கம் நிறைந்த தவிர் காலியல்லாத"
+ "contents full skip non-empty": "உள்ளடக்கம் நிறைந்த தவிர் காலியல்லாத",
+ "The jobs are done, so CargoHatch will quit.": "பணிகள் முடிந்தன, எனவே CargoHatch மூடப்படும்.",
+ "The jobs are done, so the computer will go to sleep.": "பணிகள் முடிந்தன, எனவே கணினி உறக்கநிலைக்குச் செல்லும்.",
+ "The jobs are done, so the computer will shut down.": "பணிகள் முடிந்தன, எனவே கணினி அணைக்கப்படும்.",
+ "In %n seconds.": {
+  "one": "%n விநாடியில்.",
+  "other": "%n விநாடிகளில்."
+ },
+ "Couldn't put the computer to sleep": "கணினியை உறக்கநிலைக்கு அனுப்ப முடியவில்லை",
+ "Couldn't shut down the computer": "கணினியை அணைக்க முடியவில்லை",
+ "CargoHatch didn't quit": "CargoHatch மூடப்படவில்லை",
+ "The computer wasn't put to sleep": "கணினி உறக்கநிலைக்கு அனுப்பப்படவில்லை",
+ "The computer wasn't shut down": "கணினி அணைக்கப்படவில்லை",
+ "A job had a problem, or was stopped.": "ஒரு பணியில் சிக்கல் ஏற்பட்டது, அல்லது அது நிறுத்தப்பட்டது.",
+ "Quit Now": "இப்போதே வெளியேறு",
+ "Sleep Now": "இப்போதே உறங்கு",
+ "Shut Down Now": "இப்போதே அணை",
+ "When they're all done:": "அனைத்தும் முடிந்ததும்:",
+ "Do nothing": "எதுவும் செய்யாதே",
+ "Quit CargoHatch": "CargoHatch ஐ மூடு",
+ "Put the computer to sleep": "கணினியை உறக்கநிலைக்கு அனுப்பு",
+ "Shut down the computer": "கணினியை அணை",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "எல்லாப் பணிகளும் முடிந்ததும். முதலில் பின்னோக்கி எண்ணுவதால் நீங்கள் நிறுத்தலாம்; ஒரு பணியில் சிக்கல் இருந்தாலோ அது நிறுத்தப்பட்டாலோ எதுவும் செய்யாது",
+ "Play a sound when a long job is done": "நீண்ட பணி முடிந்ததும் ஒலி எழுப்பு",
+ "One that took more than five seconds. A job that's stopped makes no sound": "ஐந்து விநாடிகளுக்கு மேல் எடுத்த பணி. நிறுத்தப்பட்ட பணி ஒலி எழுப்பாது",
+ "Play a sound when a job has a problem": "பணியில் சிக்கல் ஏற்பட்டால் ஒலி எழுப்பு",
+ "sound audio beep chime finished complete error": "ஒலி ஆடியோ பீப் மணி முடிந்தது நிறைவு பிழை"
 }

@@ -294,5 +294,9 @@
   "Counting: %n items": {
     "one": "Counting: %n item",
     "other": "Counting: %n items"
+  },
+  "In %n seconds.": {
+    "one": "In %n second.",
+    "other": "In %n seconds."
   }
 }

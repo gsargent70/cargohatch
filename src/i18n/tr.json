@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "Bırak ve kalanını sil",
  "Delete nothing, and say which": "Hiçbir şey silme ve hangisi olduğunu söyle",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Çöp kutusu için de geçerlidir. Yalnızca boş klasörler içeren klasör boş sayılır; gizli dosya içeren sayılmaz",
- "contents full skip non-empty": "içerik dolu atla boş olmayan"
+ "contents full skip non-empty": "içerik dolu atla boş olmayan",
+ "The jobs are done, so CargoHatch will quit.": "İşler bitti, bu yüzden CargoHatch kapanacak.",
+ "The jobs are done, so the computer will go to sleep.": "İşler bitti, bu yüzden bilgisayar uyku moduna geçecek.",
+ "The jobs are done, so the computer will shut down.": "İşler bitti, bu yüzden bilgisayar kapanacak.",
+ "In %n seconds.": {
+  "one": "%n saniye içinde.",
+  "other": "%n saniye içinde."
+ },
+ "Couldn't put the computer to sleep": "Bilgisayar uyku moduna alınamadı",
+ "Couldn't shut down the computer": "Bilgisayar kapatılamadı",
+ "CargoHatch didn't quit": "CargoHatch kapanmadı",
+ "The computer wasn't put to sleep": "Bilgisayar uyku moduna alınmadı",
+ "The computer wasn't shut down": "Bilgisayar kapatılmadı",
+ "A job had a problem, or was stopped.": "Bir işte sorun çıktı ya da iş durduruldu.",
+ "Quit Now": "Şimdi Çık",
+ "Sleep Now": "Şimdi Uyu",
+ "Shut Down Now": "Şimdi Kapat",
+ "When they're all done:": "Hepsi bitince:",
+ "Do nothing": "Hiçbir şey yapma",
+ "Quit CargoHatch": "CargoHatch'ten çık",
+ "Put the computer to sleep": "Bilgisayarı uyut",
+ "Shut down the computer": "Bilgisayarı kapat",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Tüm işler bitince. Önce geri sayar, böylece durdurabilirsiniz; bir işte sorun çıktıysa ya da iş durdurulduysa hiçbir şey yapmaz",
+ "Play a sound when a long job is done": "Uzun bir iş bitince ses çal",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Beş saniyeden uzun süren bir iş. Durdurulan iş ses çıkarmaz",
+ "Play a sound when a job has a problem": "Bir işte sorun çıkınca ses çal",
+ "sound audio beep chime finished complete error": "ses ses çalma bip zil bitti tamamlandı hata"
 }

@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "Jätä ne ja poista muut",
  "Delete nothing, and say which": "Älä poista mitään ja kerro, mikä se on",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Koskee myös roskakoria. Vain tyhjiä kansioita sisältävä kansio lasketaan tyhjäksi, piilotiedoston sisältävä ei",
- "contents full skip non-empty": "sisältö täysi ohita ei tyhjä"
+ "contents full skip non-empty": "sisältö täysi ohita ei tyhjä",
+ "The jobs are done, so CargoHatch will quit.": "Työt ovat valmiit, joten CargoHatch suljetaan.",
+ "The jobs are done, so the computer will go to sleep.": "Työt ovat valmiit, joten tietokone siirtyy lepotilaan.",
+ "The jobs are done, so the computer will shut down.": "Työt ovat valmiit, joten tietokone sammutetaan.",
+ "In %n seconds.": {
+  "one": "%n sekunnin kuluttua.",
+  "other": "%n sekunnin kuluttua."
+ },
+ "Couldn't put the computer to sleep": "Tietokonetta ei voitu siirtää lepotilaan",
+ "Couldn't shut down the computer": "Tietokonetta ei voitu sammuttaa",
+ "CargoHatch didn't quit": "CargoHatch ei sulkeutunut",
+ "The computer wasn't put to sleep": "Tietokonetta ei siirretty lepotilaan",
+ "The computer wasn't shut down": "Tietokonetta ei sammutettu",
+ "A job had a problem, or was stopped.": "Työssä oli ongelma, tai se pysäytettiin.",
+ "Quit Now": "Lopeta nyt",
+ "Sleep Now": "Lepotila nyt",
+ "Shut Down Now": "Sammuta nyt",
+ "When they're all done:": "Kun kaikki ovat valmiit:",
+ "Do nothing": "Älä tee mitään",
+ "Quit CargoHatch": "Lopeta CargoHatch",
+ "Put the computer to sleep": "Siirrä tietokone lepotilaan",
+ "Shut down the computer": "Sammuta tietokone",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Kun kaikki työt ovat valmiit. Ensin lasketaan alaspäin, jotta voit pysäyttää sen, eikä mitään tapahdu, jos työssä oli ongelma tai se pysäytettiin",
+ "Play a sound when a long job is done": "Soita ääni, kun pitkä työ valmistuu",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Työ, joka kesti yli viisi sekuntia. Pysäytetty työ ei soita ääntä",
+ "Play a sound when a job has a problem": "Soita ääni, kun työssä on ongelma",
+ "sound audio beep chime finished complete error": "ääni audio piippaus kello valmis tehty virhe"
 }

@@ -2450,5 +2450,30 @@
  "Leave them, and delete the rest": "คงไว้ แล้วลบรายการอื่น",
  "Delete nothing, and say which": "ไม่ลบอะไรเลย และบอกว่าโฟลเดอร์ใด",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "ใช้กับถังขยะด้วย โฟลเดอร์ที่มีแต่โฟลเดอร์ว่างถือว่าว่าง แต่ถ้ามีไฟล์ซ่อนอยู่จะไม่ถือว่าว่าง",
- "contents full skip non-empty": "เนื้อหา เต็ม ข้าม ไม่ว่าง"
+ "contents full skip non-empty": "เนื้อหา เต็ม ข้าม ไม่ว่าง",
+ "The jobs are done, so CargoHatch will quit.": "งานเสร็จแล้ว CargoHatch จึงจะปิด",
+ "The jobs are done, so the computer will go to sleep.": "งานเสร็จแล้ว คอมพิวเตอร์จึงจะเข้าสู่โหมดสลีป",
+ "The jobs are done, so the computer will shut down.": "งานเสร็จแล้ว คอมพิวเตอร์จึงจะปิดเครื่อง",
+ "In %n seconds.": {
+  "other": "ในอีก %n วินาที"
+ },
+ "Couldn't put the computer to sleep": "ไม่สามารถให้คอมพิวเตอร์เข้าสู่โหมดสลีปได้",
+ "Couldn't shut down the computer": "ไม่สามารถปิดคอมพิวเตอร์ได้",
+ "CargoHatch didn't quit": "CargoHatch ไม่ได้ปิด",
+ "The computer wasn't put to sleep": "คอมพิวเตอร์ไม่ได้เข้าสู่โหมดสลีป",
+ "The computer wasn't shut down": "คอมพิวเตอร์ไม่ได้ปิดเครื่อง",
+ "A job had a problem, or was stopped.": "มีงานที่เกิดปัญหา หรือถูกหยุด",
+ "Quit Now": "ออกเดี๋ยวนี้",
+ "Sleep Now": "สลีปเดี๋ยวนี้",
+ "Shut Down Now": "ปิดเครื่องเดี๋ยวนี้",
+ "When they're all done:": "เมื่อเสร็จทั้งหมด:",
+ "Do nothing": "ไม่ต้องทำอะไร",
+ "Quit CargoHatch": "ออกจาก CargoHatch",
+ "Put the computer to sleep": "ให้คอมพิวเตอร์สลีป",
+ "Shut down the computer": "ปิดคอมพิวเตอร์",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "เมื่องานทั้งหมดเสร็จ จะนับถอยหลังก่อนเพื่อให้คุณหยุดได้ และจะไม่ทำอะไรถ้ามีงานที่เกิดปัญหาหรือถูกหยุด",
+ "Play a sound when a long job is done": "เล่นเสียงเมื่องานที่ใช้เวลานานเสร็จ",
+ "One that took more than five seconds. A job that's stopped makes no sound": "งานที่ใช้เวลาเกินห้าวินาที งานที่ถูกหยุดจะไม่มีเสียง",
+ "Play a sound when a job has a problem": "เล่นเสียงเมื่องานเกิดปัญหา",
+ "sound audio beep chime finished complete error": "เสียง ออดิโอ บี๊บ กระดิ่ง เสร็จ สมบูรณ์ ข้อผิดพลาด"
 }

@@ -82,6 +82,8 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.datedFolders = settings.value("files/datedFolders").toString();
     o.countFirst = settings.value("files/countFirst", o.countFirst).toBool();
     o.onePerDrive = settings.value("files/onePerDrive", o.onePerDrive).toBool();
+    o.soundWhenDone = settings.value("files/soundWhenDone", o.soundWhenDone).toBool();
+    o.soundOnProblem = settings.value("files/soundOnProblem", o.soundOnProblem).toBool();
     o.thumbnailCache = settings.value("thumbnails/cache", o.thumbnailCache).toBool();
     o.recentServers = settings.value("network/recent").toStringList();
     o.thumbnailers = settings.value("thumbnails/thumbnailers", o.thumbnailers).toBool();
@@ -272,6 +274,8 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("files/askMerge", askBeforeMerging);
     settings.setValue("files/skipIdentical", skipIdentical);
     settings.setValue("files/onePerDrive", onePerDrive);
+    settings.setValue("files/soundWhenDone", soundWhenDone);
+    settings.setValue("files/soundOnProblem", soundOnProblem);
     settings.setValue("files/dragOpenMs", folderDragOpenMs);
     settings.setValue("files/dropIntoFolders", dropIntoFolders);
     settings.setValue("files/keepNotes", keepNotes);

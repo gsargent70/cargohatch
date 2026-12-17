@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "Maradjanak, a többi törlődjön",
  "Delete nothing, and say which": "Semmi se törlődjön, és derüljön ki, melyik az",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "A Kukára is vonatkozik. A csak üres mappákat tartalmazó mappa üresnek számít, a rejtett fájlt tartalmazó nem",
- "contents full skip non-empty": "tartalom teli kihagyás nem üres"
+ "contents full skip non-empty": "tartalom teli kihagyás nem üres",
+ "The jobs are done, so CargoHatch will quit.": "A feladatok elkészültek, ezért a CargoHatch kilép.",
+ "The jobs are done, so the computer will go to sleep.": "A feladatok elkészültek, ezért a számítógép alvó állapotba lép.",
+ "The jobs are done, so the computer will shut down.": "A feladatok elkészültek, ezért a számítógép leáll.",
+ "In %n seconds.": {
+  "one": "%n másodperc múlva.",
+  "other": "%n másodperc múlva."
+ },
+ "Couldn't put the computer to sleep": "A számítógépet nem sikerült alvó állapotba tenni",
+ "Couldn't shut down the computer": "A számítógépet nem sikerült leállítani",
+ "CargoHatch didn't quit": "A CargoHatch nem lépett ki",
+ "The computer wasn't put to sleep": "A számítógép nem lett alvó állapotba téve",
+ "The computer wasn't shut down": "A számítógép nem lett leállítva",
+ "A job had a problem, or was stopped.": "Egy feladatnál probléma volt, vagy leállították.",
+ "Quit Now": "Kilépés most",
+ "Sleep Now": "Alvás most",
+ "Shut Down Now": "Leállítás most",
+ "When they're all done:": "Ha mind elkészült:",
+ "Do nothing": "Semmi",
+ "Quit CargoHatch": "CargoHatch bezárása",
+ "Put the computer to sleep": "Számítógép alvó állapotba",
+ "Shut down the computer": "Számítógép leállítása",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Ha minden feladat elkészült. Előbb visszaszámol, hogy leállíthassa, és semmi sem történik, ha egy feladatnál probléma volt vagy leállították",
+ "Play a sound when a long job is done": "Hang lejátszása, ha egy hosszú feladat elkészült",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Ami öt másodpercnél tovább tartott. A leállított feladat nem ad hangot",
+ "Play a sound when a job has a problem": "Hang lejátszása, ha egy feladatnál probléma van",
+ "sound audio beep chime finished complete error": "hang audió sípolás csengő kész befejezve hiba"
 }

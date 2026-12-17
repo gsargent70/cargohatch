@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "چھوڑ دیں اور باقی حذف کریں",
  "Delete nothing, and say which": "کچھ حذف نہ کریں اور بتائیں کون سا ہے",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "ردی کی ٹوکری کے لیے بھی۔ صرف خالی فولڈروں والا فولڈر خالی شمار ہوتا ہے؛ چھپی فائل والا نہیں",
- "contents full skip non-empty": "مواد بھرا چھوڑیں غیر خالی"
+ "contents full skip non-empty": "مواد بھرا چھوڑیں غیر خالی",
+ "The jobs are done, so CargoHatch will quit.": "کام مکمل ہو گئے، اس لیے CargoHatch بند ہو جائے گا۔",
+ "The jobs are done, so the computer will go to sleep.": "کام مکمل ہو گئے، اس لیے کمپیوٹر سلیپ میں چلا جائے گا۔",
+ "The jobs are done, so the computer will shut down.": "کام مکمل ہو گئے، اس لیے کمپیوٹر بند ہو جائے گا۔",
+ "In %n seconds.": {
+  "one": "صرف %n سیکنڈ میں۔",
+  "other": "صرف %n سیکنڈ میں۔"
+ },
+ "Couldn't put the computer to sleep": "کمپیوٹر کو سلیپ میں نہیں بھیجا جا سکا",
+ "Couldn't shut down the computer": "کمپیوٹر بند نہیں کیا جا سکا",
+ "CargoHatch didn't quit": "پروگرام CargoHatch بند نہیں ہوا",
+ "The computer wasn't put to sleep": "کمپیوٹر کو سلیپ میں نہیں بھیجا گیا",
+ "The computer wasn't shut down": "کمپیوٹر بند نہیں کیا گیا",
+ "A job had a problem, or was stopped.": "ایک کام میں مسئلہ ہوا، یا اسے روک دیا گیا۔",
+ "Quit Now": "ابھی بند کریں",
+ "Sleep Now": "ابھی سلیپ",
+ "Shut Down Now": "ابھی شٹ ڈاؤن",
+ "When they're all done:": "سب مکمل ہونے پر:",
+ "Do nothing": "کچھ نہ کریں",
+ "Quit CargoHatch": "پروگرام CargoHatch بند کریں",
+ "Put the computer to sleep": "کمپیوٹر کو سلیپ میں بھیجیں",
+ "Shut down the computer": "کمپیوٹر بند کریں",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "جب سب کام مکمل ہو جائیں۔ پہلے الٹی گنتی ہوتی ہے تاکہ آپ روک سکیں، اور اگر کسی کام میں مسئلہ ہوا یا اسے روکا گیا تو کچھ نہیں ہوتا",
+ "Play a sound when a long job is done": "لمبا کام مکمل ہونے پر آواز چلائیں",
+ "One that took more than five seconds. A job that's stopped makes no sound": "جس میں پانچ سیکنڈ سے زیادہ لگے۔ روکا گیا کام آواز نہیں دیتا",
+ "Play a sound when a job has a problem": "کسی کام میں مسئلہ ہونے پر آواز چلائیں",
+ "sound audio beep chime finished complete error": "آواز آڈیو بیپ گھنٹی مکمل ختم خرابی"
 }

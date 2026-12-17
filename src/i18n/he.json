@@ -2626,5 +2626,32 @@
  "Leave them, and delete the rest": "השארתן ומחיקת השאר",
  "Delete nothing, and say which": "לא למחוק דבר, ולומר איזו",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "גם לגבי האשפה. תיקייה שיש בה רק תיקיות ריקות נחשבת ריקה; תיקייה עם קובץ מוסתר אינה נחשבת",
- "contents full skip non-empty": "תוכן מלאה דילוג לא ריקה"
+ "contents full skip non-empty": "תוכן מלאה דילוג לא ריקה",
+ "The jobs are done, so CargoHatch will quit.": "המשימות הסתיימו, ולכן CargoHatch ייסגר.",
+ "The jobs are done, so the computer will go to sleep.": "המשימות הסתיימו, ולכן המחשב יעבור למצב שינה.",
+ "The jobs are done, so the computer will shut down.": "המשימות הסתיימו, ולכן המחשב ייכבה.",
+ "In %n seconds.": {
+  "one": "בעוד %n שנייה.",
+  "two": "בעוד %n שניות.",
+  "other": "בעוד %n שניות."
+ },
+ "Couldn't put the computer to sleep": "לא ניתן היה להעביר את המחשב למצב שינה",
+ "Couldn't shut down the computer": "לא ניתן היה לכבות את המחשב",
+ "CargoHatch didn't quit": "התוכנה CargoHatch לא נסגרה",
+ "The computer wasn't put to sleep": "המחשב לא הועבר למצב שינה",
+ "The computer wasn't shut down": "המחשב לא כובה",
+ "A job had a problem, or was stopped.": "באחת המשימות הייתה בעיה, או שהיא נעצרה.",
+ "Quit Now": "יציאה עכשיו",
+ "Sleep Now": "שינה עכשיו",
+ "Shut Down Now": "כיבוי עכשיו",
+ "When they're all done:": "כשכולן יסתיימו:",
+ "Do nothing": "לא לעשות דבר",
+ "Quit CargoHatch": "יציאה מ-CargoHatch",
+ "Put the computer to sleep": "העברת המחשב למצב שינה",
+ "Shut down the computer": "כיבוי המחשב",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "כשכל המשימות מסתיימות. תחילה יש ספירה לאחור כדי שתוכלו לעצור, ושום דבר לא קורה אם במשימה הייתה בעיה או שהיא נעצרה",
+ "Play a sound when a long job is done": "השמעת צליל כשמשימה ארוכה מסתיימת",
+ "One that took more than five seconds. A job that's stopped makes no sound": "משימה שנמשכה יותר מחמש שניות. משימה שנעצרה לא משמיעה צליל",
+ "Play a sound when a job has a problem": "השמעת צליל כשיש בעיה במשימה",
+ "sound audio beep chime finished complete error": "צליל שמע ביפ פעמון הסתיים הושלם שגיאה"
 }

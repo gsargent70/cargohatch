@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "ඒවා තබා ඉතිරිය මකන්න",
  "Delete nothing, and say which": "කිසිවක් නොමකා කුමක්දැයි පවසන්න",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "කුණු බඳුනටත් අදාළ වේ. හිස් ෆෝල්ඩර පමණක් ඇති ෆෝල්ඩරයක් හිස් ලෙස සැලකේ; සැඟවුණු ගොනුවක් ඇති එකක් නොවේ",
- "contents full skip non-empty": "අන්තර්ගතය පිරුණු මඟ හරින්න හිස් නොවන"
+ "contents full skip non-empty": "අන්තර්ගතය පිරුණු මඟ හරින්න හිස් නොවන",
+ "The jobs are done, so CargoHatch will quit.": "කාර්යයන් අවසන්, එබැවින් CargoHatch වැසෙනු ඇත.",
+ "The jobs are done, so the computer will go to sleep.": "කාර්යයන් අවසන්, එබැවින් පරිගණකය නින්දට යනු ඇත.",
+ "The jobs are done, so the computer will shut down.": "කාර්යයන් අවසන්, එබැවින් පරිගණකය වැසෙනු ඇත.",
+ "In %n seconds.": {
+  "one": "තත්පර %n කින්.",
+  "other": "තත්පර %n කින්."
+ },
+ "Couldn't put the computer to sleep": "පරිගණකය නින්දට යැවිය නොහැකි විය",
+ "Couldn't shut down the computer": "පරිගණකය වසා දැමිය නොහැකි විය",
+ "CargoHatch didn't quit": "CargoHatch වැසුණේ නැත",
+ "The computer wasn't put to sleep": "පරිගණකය නින්දට යැවුවේ නැත",
+ "The computer wasn't shut down": "පරිගණකය වසා දැමුවේ නැත",
+ "A job had a problem, or was stopped.": "කාර්යයක ගැටලුවක් ඇති විය, නැතහොත් එය නැවැත්විණි.",
+ "Quit Now": "දැන් ඉවත් වන්න",
+ "Sleep Now": "දැන් නින්ද",
+ "Shut Down Now": "දැන් වසා දමන්න",
+ "When they're all done:": "සියල්ල අවසන් වූ විට:",
+ "Do nothing": "කිසිවක් නොකරන්න",
+ "Quit CargoHatch": "CargoHatch වසන්න",
+ "Put the computer to sleep": "පරිගණකය නින්දට යවන්න",
+ "Shut down the computer": "පරිගණකය වසා දමන්න",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "සියලු කාර්යයන් අවසන් වූ විට. පළමුව ආපසු ගණන් කරයි, එවිට ඔබට නැවැත්විය හැක; කාර්යයක ගැටලුවක් ඇති වූයේ නම් හෝ එය නැවැත්වූයේ නම් කිසිවක් නොකරයි",
+ "Play a sound when a long job is done": "දිගු කාර්යයක් අවසන් වූ විට ශබ්දයක් වාදනය කරන්න",
+ "One that took more than five seconds. A job that's stopped makes no sound": "තත්පර පහකට වඩා ගත වූ එකක්. නැවැත්වූ කාර්යයක් ශබ්ද නොකරයි",
+ "Play a sound when a job has a problem": "කාර්යයක ගැටලුවක් ඇති විට ශබ්දයක් වාදනය කරන්න",
+ "sound audio beep chime finished complete error": "ශබ්දය ශ්‍රව්‍ය බීප් සීනුව අවසන් සම්පූර්ණ දෝෂය"
 }

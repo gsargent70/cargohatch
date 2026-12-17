@@ -2626,5 +2626,32 @@
  "Leave them, and delete the rest": "Deixa-les i elimina la resta",
  "Delete nothing, and say which": "No eliminis res i digues quina és",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "També per a la paperera. Una carpeta que només conté carpetes buides compta com a buida; una amb un fitxer ocult, no",
- "contents full skip non-empty": "contingut plena omet no buida"
+ "contents full skip non-empty": "contingut plena omet no buida",
+ "The jobs are done, so CargoHatch will quit.": "Les tasques s'han acabat, així que CargoHatch es tancarà.",
+ "The jobs are done, so the computer will go to sleep.": "Les tasques s'han acabat, així que l'ordinador entrarà en repòs.",
+ "The jobs are done, so the computer will shut down.": "Les tasques s'han acabat, així que l'ordinador s'apagarà.",
+ "In %n seconds.": {
+  "one": "D'aquí a %n segon.",
+  "many": "D'aquí a %n de segons.",
+  "other": "D'aquí a %n segons."
+ },
+ "Couldn't put the computer to sleep": "No s'ha pogut posar l'ordinador en repòs",
+ "Couldn't shut down the computer": "No s'ha pogut apagar l'ordinador",
+ "CargoHatch didn't quit": "CargoHatch no s'ha tancat",
+ "The computer wasn't put to sleep": "L'ordinador no s'ha posat en repòs",
+ "The computer wasn't shut down": "L'ordinador no s'ha apagat",
+ "A job had a problem, or was stopped.": "Una tasca ha tingut un problema, o s'ha aturat.",
+ "Quit Now": "Surt ara",
+ "Sleep Now": "Repòs ara",
+ "Shut Down Now": "Apaga ara",
+ "When they're all done:": "Quan s'acabin totes:",
+ "Do nothing": "No facis res",
+ "Quit CargoHatch": "Tanca CargoHatch",
+ "Put the computer to sleep": "Posa l'ordinador en repòs",
+ "Shut down the computer": "Apaga l'ordinador",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Quan s'acabin totes les tasques. Primer fa un compte enrere, perquè ho puguis aturar, i no fa res si una tasca ha tingut un problema o s'ha aturat",
+ "Play a sound when a long job is done": "Fes un so quan s'acabi una tasca llarga",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Una que hagi durat més de cinc segons. Una tasca aturada no fa cap so",
+ "Play a sound when a job has a problem": "Fes un so quan una tasca tingui un problema",
+ "sound audio beep chime finished complete error": "so àudio avís campana acabat completat error"
 }

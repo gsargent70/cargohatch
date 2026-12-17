@@ -613,6 +613,7 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     FolderHistory::instance()->setOptions({options.historyRecord, options.historyArchives, options.historySkipTransit});
     OperationLog::instance()->setEnabled(options.logOperations);
     Jobs::instance()->setOnePerDrive(options.onePerDrive);
+    Jobs::instance()->setSounds(options.soundWhenDone, options.soundOnProblem);
     Thumbnails::setSaving(options.thumbnailCache);
     Thumbnails::setThumbnailers(options.thumbnailers);
     if (m_look != options.look || m_thumbnailers != options.thumbnailers) {

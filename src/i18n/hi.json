@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "छोड़ दें और बाकी हटाएं",
  "Delete nothing, and say which": "कुछ न हटाएं और बताएं कौन सा है",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "ट्रैश के लिए भी। जिस फ़ोल्डर में केवल खाली फ़ोल्डर हों वह खाली माना जाता है; छिपी फ़ाइल वाला नहीं",
- "contents full skip non-empty": "सामग्री भरा छोड़ें खाली नहीं"
+ "contents full skip non-empty": "सामग्री भरा छोड़ें खाली नहीं",
+ "The jobs are done, so CargoHatch will quit.": "काम पूरे हो गए, इसलिए CargoHatch बंद होगा।",
+ "The jobs are done, so the computer will go to sleep.": "काम पूरे हो गए, इसलिए कंप्यूटर स्लीप में जाएगा।",
+ "The jobs are done, so the computer will shut down.": "काम पूरे हो गए, इसलिए कंप्यूटर बंद होगा।",
+ "In %n seconds.": {
+  "one": "%n सेकंड में।",
+  "other": "%n सेकंड में।"
+ },
+ "Couldn't put the computer to sleep": "कंप्यूटर को स्लीप में नहीं भेजा जा सका",
+ "Couldn't shut down the computer": "कंप्यूटर बंद नहीं किया जा सका",
+ "CargoHatch didn't quit": "CargoHatch बंद नहीं हुआ",
+ "The computer wasn't put to sleep": "कंप्यूटर स्लीप में नहीं भेजा गया",
+ "The computer wasn't shut down": "कंप्यूटर बंद नहीं किया गया",
+ "A job had a problem, or was stopped.": "एक काम में समस्या आई, या उसे रोका गया।",
+ "Quit Now": "अभी बाहर निकलें",
+ "Sleep Now": "अभी स्लीप",
+ "Shut Down Now": "अभी बंद करें",
+ "When they're all done:": "सब पूरे होने पर:",
+ "Do nothing": "कुछ न करें",
+ "Quit CargoHatch": "CargoHatch से बाहर निकलें",
+ "Put the computer to sleep": "कंप्यूटर को स्लीप में भेजें",
+ "Shut down the computer": "कंप्यूटर बंद करें",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "सभी काम पूरे होने पर। पहले उलटी गिनती होती है ताकि आप रोक सकें, और किसी काम में समस्या आई हो या उसे रोका गया हो तो कुछ नहीं होता",
+ "Play a sound when a long job is done": "लंबा काम पूरा होने पर ध्वनि बजाएं",
+ "One that took more than five seconds. A job that's stopped makes no sound": "जिसमें पाँच सेकंड से ज़्यादा लगे। रोके गए काम की कोई ध्वनि नहीं होती",
+ "Play a sound when a job has a problem": "किसी काम में समस्या होने पर ध्वनि बजाएं",
+ "sound audio beep chime finished complete error": "ध्वनि ऑडियो बीप घंटी पूरा समाप्त त्रुटि"
 }

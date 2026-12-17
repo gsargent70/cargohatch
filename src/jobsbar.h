@@ -22,6 +22,8 @@ public:
     int count() const { return int(m_rows.size()); }
     // A row's status line, for tests.
     QString status(int row) const;
+    // CFG-08: what happens once they're all done.
+    class QComboBox *afterwards() const { return m_afterwards; }
 
 protected:
     void changeEvent(QEvent *event) override;
@@ -37,8 +39,12 @@ private:
     };
     void rebuild();
     void update();
+    void fillAfterwards();
 
     QVBoxLayout *m_layout;
     QList<Row> m_rows;
     class QTimer *m_timer;
+    QWidget *m_afterLine;
+    QLabel *m_afterLabel;
+    class QComboBox *m_afterwards;
 };

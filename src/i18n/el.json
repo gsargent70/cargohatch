@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "Να μείνουν και να διαγραφούν τα υπόλοιπα",
  "Delete nothing, and say which": "Να μη διαγραφεί τίποτα και να αναφερθεί ποιος",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Ισχύει και για τον κάδο. Ένας φάκελος μόνο με κενούς φακέλους θεωρείται κενός· ένας με κρυφό αρχείο όχι",
- "contents full skip non-empty": "περιεχόμενα γεμάτος παράλειψη μη κενός"
+ "contents full skip non-empty": "περιεχόμενα γεμάτος παράλειψη μη κενός",
+ "The jobs are done, so CargoHatch will quit.": "Οι εργασίες ολοκληρώθηκαν, οπότε το CargoHatch θα κλείσει.",
+ "The jobs are done, so the computer will go to sleep.": "Οι εργασίες ολοκληρώθηκαν, οπότε ο υπολογιστής θα μπει σε αναστολή.",
+ "The jobs are done, so the computer will shut down.": "Οι εργασίες ολοκληρώθηκαν, οπότε ο υπολογιστής θα τερματιστεί.",
+ "In %n seconds.": {
+  "one": "Σε %n δευτερόλεπτο.",
+  "other": "Σε %n δευτερόλεπτα."
+ },
+ "Couldn't put the computer to sleep": "Ο υπολογιστής δεν μπόρεσε να μπει σε αναστολή",
+ "Couldn't shut down the computer": "Ο υπολογιστής δεν μπόρεσε να τερματιστεί",
+ "CargoHatch didn't quit": "Το CargoHatch δεν έκλεισε",
+ "The computer wasn't put to sleep": "Ο υπολογιστής δεν μπήκε σε αναστολή",
+ "The computer wasn't shut down": "Ο υπολογιστής δεν τερματίστηκε",
+ "A job had a problem, or was stopped.": "Μια εργασία είχε πρόβλημα ή σταμάτησε.",
+ "Quit Now": "Έξοδος τώρα",
+ "Sleep Now": "Αναστολή τώρα",
+ "Shut Down Now": "Τερματισμός τώρα",
+ "When they're all done:": "Όταν τελειώσουν όλες:",
+ "Do nothing": "Καμία ενέργεια",
+ "Quit CargoHatch": "Έξοδος από το CargoHatch",
+ "Put the computer to sleep": "Αναστολή του υπολογιστή",
+ "Shut down the computer": "Τερματισμός του υπολογιστή",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Μόλις τελειώσουν όλες οι εργασίες. Πρώτα γίνεται αντίστροφη μέτρηση, ώστε να μπορείτε να το σταματήσετε, και δεν γίνεται τίποτα αν μια εργασία είχε πρόβλημα ή σταμάτησε",
+ "Play a sound when a long job is done": "Ήχος όταν τελειώνει μια μεγάλη εργασία",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Μια που κράτησε πάνω από πέντε δευτερόλεπτα. Μια εργασία που σταματά δεν κάνει ήχο",
+ "Play a sound when a job has a problem": "Ήχος όταν μια εργασία έχει πρόβλημα",
+ "sound audio beep chime finished complete error": "ήχος ηχητικό μπιπ καμπανάκι τέλος ολοκληρώθηκε σφάλμα"
 }

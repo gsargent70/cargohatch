@@ -54,6 +54,8 @@
         <file alias="LICENSE">../LICENSE</file>
         <file alias="guide/GUIDE.md">../docs/GUIDE.md</file>
         <file alias="guide/screenshot.png">../docs/screenshot.png</file>
+        <file alias="sounds/done.wav">sounds/done.wav</file>
+        <file alias="sounds/problem.wav">sounds/problem.wav</file>
     </qresource>
     <qresource prefix="/icons">
         <file alias="16.png">../assets/icons/hicolor/16x16/apps/cargohatch.png</file>

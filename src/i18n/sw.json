@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "Ziache, na ufute nyingine",
  "Delete nothing, and say which": "Usifute chochote, na useme ni ipi",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Pia kwa tupio. Folda yenye folda tupu pekee huhesabiwa kuwa tupu; yenye faili iliyofichwa haihesabiwi",
- "contents full skip non-empty": "yaliyomo imejaa ruka si tupu"
+ "contents full skip non-empty": "yaliyomo imejaa ruka si tupu",
+ "The jobs are done, so CargoHatch will quit.": "Kazi zimekamilika, kwa hiyo CargoHatch itafungwa.",
+ "The jobs are done, so the computer will go to sleep.": "Kazi zimekamilika, kwa hiyo kompyuta italala.",
+ "The jobs are done, so the computer will shut down.": "Kazi zimekamilika, kwa hiyo kompyuta itazimwa.",
+ "In %n seconds.": {
+  "one": "Baada ya sekunde %n.",
+  "other": "Baada ya sekunde %n."
+ },
+ "Couldn't put the computer to sleep": "Imeshindwa kulaza kompyuta",
+ "Couldn't shut down the computer": "Imeshindwa kuzima kompyuta",
+ "CargoHatch didn't quit": "CargoHatch haikufungwa",
+ "The computer wasn't put to sleep": "Kompyuta haikulazwa",
+ "The computer wasn't shut down": "Kompyuta haikuzimwa",
+ "A job had a problem, or was stopped.": "Kazi moja ilikuwa na tatizo, au ilisimamishwa.",
+ "Quit Now": "Ondoka Sasa",
+ "Sleep Now": "Lala Sasa",
+ "Shut Down Now": "Zima Sasa",
+ "When they're all done:": "Zote zikikamilika:",
+ "Do nothing": "Usifanye chochote",
+ "Quit CargoHatch": "Funga CargoHatch",
+ "Put the computer to sleep": "Laza kompyuta",
+ "Shut down the computer": "Zima kompyuta",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Kazi zote zikikamilika. Kwanza huhesabu kurudi nyuma ili uweze kusimamisha, na hakuna kinachofanyika ikiwa kazi ilikuwa na tatizo au ilisimamishwa",
+ "Play a sound when a long job is done": "Cheza sauti kazi ndefu ikikamilika",
+ "One that took more than five seconds. A job that's stopped makes no sound": "Iliyochukua zaidi ya sekunde tano. Kazi iliyosimamishwa haitoi sauti",
+ "Play a sound when a job has a problem": "Cheza sauti kazi ikiwa na tatizo",
+ "sound audio beep chime finished complete error": "sauti audio mlio kengele imekamilika imekwisha hitilafu"
 }

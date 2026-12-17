@@ -2538,5 +2538,31 @@
  "Leave them, and delete the rest": "La dem stå, og slett resten",
  "Delete nothing, and say which": "Slett ingenting, og si hvilken",
  "For the trash too. A folder holding only empty folders counts as empty; one with a hidden file doesn't": "Gjelder også papirkurven. En mappe med bare tomme mapper regnes som tom; en med en skjult fil gjør ikke det",
- "contents full skip non-empty": "innhold full hopp over ikke tom"
+ "contents full skip non-empty": "innhold full hopp over ikke tom",
+ "The jobs are done, so CargoHatch will quit.": "Jobbene er ferdige, så CargoHatch avsluttes.",
+ "The jobs are done, so the computer will go to sleep.": "Jobbene er ferdige, så datamaskinen går i hvilemodus.",
+ "The jobs are done, so the computer will shut down.": "Jobbene er ferdige, så datamaskinen slås av.",
+ "In %n seconds.": {
+  "one": "Om %n sekund.",
+  "other": "Om %n sekunder."
+ },
+ "Couldn't put the computer to sleep": "Kunne ikke sette datamaskinen i hvilemodus",
+ "Couldn't shut down the computer": "Kunne ikke slå av datamaskinen",
+ "CargoHatch didn't quit": "CargoHatch ble ikke avsluttet",
+ "The computer wasn't put to sleep": "Datamaskinen ble ikke satt i hvilemodus",
+ "The computer wasn't shut down": "Datamaskinen ble ikke slått av",
+ "A job had a problem, or was stopped.": "En jobb hadde et problem, eller ble stoppet.",
+ "Quit Now": "Avslutt nå",
+ "Sleep Now": "Hvile nå",
+ "Shut Down Now": "Slå av nå",
+ "When they're all done:": "Når alle er ferdige:",
+ "Do nothing": "Ikke gjør noe",
+ "Quit CargoHatch": "Avslutt CargoHatch",
+ "Put the computer to sleep": "Sett datamaskinen i hvilemodus",
+ "Shut down the computer": "Slå av datamaskinen",
+ "Once every job is done. It counts down first, so you can stop it, and does nothing if a job had a problem or was stopped": "Når alle jobbene er ferdige. Det telles ned først, så du kan stoppe det, og ingenting skjer hvis en jobb hadde et problem eller ble stoppet",
+ "Play a sound when a long job is done": "Spill av en lyd når en lang jobb er ferdig",
+ "One that took more than five seconds. A job that's stopped makes no sound": "En som tok mer enn fem sekunder. En jobb som stoppes, gir ingen lyd",
+ "Play a sound when a job has a problem": "Spill av en lyd når en jobb har et problem",
+ "sound audio beep chime finished complete error": "lyd audio pip bjelle ferdig fullført feil"
 }
