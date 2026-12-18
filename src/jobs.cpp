@@ -61,12 +61,7 @@ bool Jobs::mustWait(const OperationRunner *job) const {
 }
 
 void Jobs::add(OperationRunner *job) {
-    // CFG-08: one started during the countdown is waited for too.
-    if (QDialog *countdown = AfterJobs::countdown()) {
-        const auto what = Afterwards(countdown->property("afterwards").toInt());
-        AfterJobs::cancel();
-        setAfterwards(what);
-    }
+    holdCountdown();
     m_jobs << job;
     emit changed();
 }
@@ -84,12 +79,38 @@ void Jobs::remove(OperationRunner *job) {
     m_troubled = m_troubled || stopped || problem;
     startWaiting();
     emit changed();
-    if (jobs().isEmpty() && m_afterwards != Afterwards::Nothing) {
-        const Afterwards what = m_afterwards;
-        const bool troubled = m_troubled;
-        setAfterwards(Afterwards::Nothing);
-        AfterJobs::finished(what, troubled);
+    finishIfDone();
+}
+
+void Jobs::holdCountdown() {
+    // CFG-08: one started during the countdown is waited for too.
+    if (QDialog *countdown = AfterJobs::countdown()) {
+        const auto what = Afterwards(countdown->property("afterwards").toInt());
+        AfterJobs::cancel();
+        setAfterwards(what);
     }
+}
+
+void Jobs::otherWorkStarted() {
+    holdCountdown();
+    ++m_otherWork;
+}
+
+void Jobs::otherWorkFinished(bool troubled) {
+    if (m_otherWork == 0)
+        return;
+    --m_otherWork;
+    m_troubled = m_troubled || troubled;
+    finishIfDone();
+}
+
+void Jobs::finishIfDone() {
+    if (!jobs().isEmpty() || m_otherWork > 0 || m_afterwards == Afterwards::Nothing)
+        return;
+    const Afterwards what = m_afterwards;
+    const bool troubled = m_troubled;
+    setAfterwards(Afterwards::Nothing);
+    AfterJobs::finished(what, troubled);
 }
 
 void Jobs::startWaiting() {

@@ -1048,7 +1048,12 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         const int failuresBefore = int(m_errors.size());
         for (const QString &child : entriesOf(source))
             transfer(source + '/' + child, target, false);
-        keepAttributes(source, s, target, m_kind == Kind::Move ? Keep{true, true} : m_keep);
+        // A folder that turned up meanwhile is someone else's: its owner
+        // and access lists stay as they are.
+        Keep keep = m_kind == Kind::Move ? Keep{true, true} : m_keep;
+        if (!fresh)
+            keep.owner = false;
+        keepAttributes(source, s, target, keep);
         ok = int(m_errors.size()) == failuresBefore && !m_cancelled;
         if (ok && m_kind == Kind::Move && ::rmdir(QFile::encodeName(source).constData()) != 0) {
             fail(tr("Couldn't remove %1 after moving it: %2").arg(source, systemError()));
@@ -1163,6 +1168,11 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
             leaveOut(s.st.st_size - copied, name);
             return false;
         }
+        // Past the size it had when the copy began (it's growing): what's
+        // left is copied as it is, as looking for emptiness there finds
+        // none and would go round for ever.
+        if (sparse && copied >= size)
+            sparse = false;
         if (sparse && copied >= dataEnd) {
             qint64 data = ::lseek(map.handle(), copied, SEEK_DATA);
             if (data < 0 && errno == ENXIO)

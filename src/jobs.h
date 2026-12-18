@@ -37,6 +37,10 @@ public:
     enum class Afterwards { Nothing, Quit, Sleep, ShutDown };
     Afterwards afterwards() const { return m_afterwards; }
     void setAfterwards(Afterwards what);
+    // Work that runs outside the jobs list (Undo and Redo, Empty Trash) is
+    // waited for too; `troubled`: it had a problem.
+    void otherWorkStarted();
+    void otherWorkFinished(bool troubled);
 
     QList<OperationRunner *> jobs() const;
     // Whether `job` would have to wait for one started before it.
@@ -53,6 +57,11 @@ private:
     void remove(OperationRunner *job);
     // Starts the waiting jobs that can go now.
     void startWaiting();
+    // A job or other work began during the countdown: it stops, and what
+    // was chosen waits for that too.
+    void holdCountdown();
+    // Everything's done: the chosen thing happens.
+    void finishIfDone();
 
     QList<QPointer<OperationRunner>> m_jobs;
     bool m_onePerDrive = true;
@@ -62,4 +71,5 @@ private:
     Afterwards m_afterwards = Afterwards::Nothing;
     // A job had a problem or was stopped since the choice was made.
     bool m_troubled = false;
+    int m_otherWork = 0;
 };

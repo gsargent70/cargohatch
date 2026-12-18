@@ -1940,7 +1940,8 @@ far it's got, and **Pause**, **Stop** (which keeps what's done) and
 **When they're all done**, under the jobs in the jobs bar, can quit
 CargoHatch, put the computer to sleep or shut it down once every job has
 finished, so a long copy can run while you're away. It counts for the jobs
-under way and any started before they finish, then goes back to **Do
+under way and any started before they finish, and waits for an **Undo**,
+**Redo** or **Empty Trash** still going, then goes back to **Do
 nothing**. First a window counts down from 60 seconds, with a button to do
 it at once and **Cancel**; Enter and Escape cancel too, so a key pressed by
 chance never shuts the computer down. If a job had a problem or was stopped,

@@ -7466,6 +7466,108 @@ private slots:
         QVERIFY(read(dir.path() + "/a.bin") == contents);
     }
 
+    // Review before 1.6.0: a folder merged into one already there keeps
+    // that folder's access lists and group.
+    void mergingKeepsTheFolderThatWasThere()
+    {
+        QTemporaryDir dir;
+        auto path = [](const QString &p) { return QFile::encodeName(p); };
+        auto get = [&](const QString &p, const char *name) {
+            QByteArray value(4096, '\0');
+            const ssize_t n = ::lgetxattr(path(p).constData(), name, value.data(), value.size());
+            return n < 0 ? QByteArray("none") : value.left(n);
+        };
+        QByteArray list(4, '\0');
+        qToLittleEndian<quint32>(2, list.data());
+        for (const auto &[tag, perm, id] : std::initializer_list<std::array<quint32, 3>>{
+                 {0x01, 7, 0xffffffff}, {0x04, 5, 0xffffffff}, {0x08, 7, 12345}, {0x10, 7, 0xffffffff}, {0x20, 0, 0xffffffff}}) {
+            QByteArray e(8, '\0');
+            qToLittleEndian<quint16>(tag, e.data());
+            qToLittleEndian<quint16>(perm, e.data() + 2);
+            qToLittleEndian<quint32>(id, e.data() + 4);
+            list += e;
+        }
+        const char *const kList = "system.posix_acl_access";
+        const char *const kHanded = "system.posix_acl_default";
+        auto shared = [&](const QString &folder) {
+            QDir().mkpath(folder);
+            return ::lsetxattr(path(folder).constData(), kList, list.constData(), list.size(), 0) == 0 &&
+                   ::lsetxattr(path(folder).constData(), kHanded, list.constData(), list.size(), 0) == 0;
+        };
+        if (!shared(dir.path() + "/probe"))
+            QSKIP("No access lists here");
+        using Kind = FileOperation::Kind;
+        // Moved, copied keeping everything, and Update Copy.
+        for (const auto &[kind, update] : {std::pair{Kind::Move, false}, std::pair{Kind::Copy, false},
+                                           std::pair{Kind::Copy, true}}) {
+            const QString mine = dir.path() + "/mine/Photos", there = dir.path() + "/shared/Photos";
+            QDir(dir.path() + "/mine").removeRecursively();
+            QDir(dir.path() + "/shared").removeRecursively();
+            QDir().mkpath(mine);
+            write(mine + "/a.jpg", "a");
+            QVERIFY(shared(there));
+            const QByteArray before = get(there, kList), handed = get(there, kHanded);
+            FileOperation op(kind, {mine}, dir.path() + "/shared");
+            op.setKeep({true, true});
+            if (update)
+                op.setUpdate(UpdateRule());
+            op.setWhenExists(WhenExists::Replace);
+            op.run();
+            QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+            QVERIFY(QFileInfo::exists(there + "/a.jpg"));
+            QCOMPARE(get(there, kList), before);
+            QCOMPARE(get(there, kHanded), handed);
+        }
+    }
+
+    // Review before 1.6.0: a sparse file that grows while it's copied
+    // doesn't keep the copy going for ever.
+    void aSparseFileGrowingWhileCopied()
+    {
+        QTemporaryDir dir;
+        const QString source = dir.path() + "/growing.img";
+        // Enough in it that the copy is still going when it says how far
+        // it's got.
+        const qint64 data = qint64(160) << 20, size = qint64(400) << 20;
+        {
+            QFile f(source);
+            QVERIFY(f.open(QIODevice::WriteOnly));
+            QVERIFY(f.seek(5000000));
+            const QByteArray chunk(1 << 20, 'a');
+            for (qint64 n = 0; n < data; n += chunk.size())
+                f.write(chunk);
+            QVERIFY(f.resize(size));
+        }
+        struct stat st {};
+        ::stat(QFile::encodeName(source).constData(), &st);
+        if (qint64(st.st_blocks) * 512 > size / 2)
+            QSKIP("No sparse files here");
+        FileOperation op(FileOperation::Kind::Copy, {source}, dir.path() + "/out");
+        op.setCountFirst(false);
+        // Once the copy of the file itself has started, more is written to
+        // its end.
+        std::atomic<bool> grown = false;
+        connect(&op, &FileOperation::progress, &op, [&](qint64, qint64, qint64 fileDone) {
+            if (fileDone <= 0 || grown.exchange(true))
+                return;
+            QFile f(source);
+            if (f.open(QIODevice::Append))
+                f.write(QByteArray(100000, 'b'));
+        }, Qt::DirectConnection);
+        QFuture<void> work = QtConcurrent::run([&] { op.run(); });
+        QDeadlineTimer deadline(10000);
+        while (!work.isFinished() && !deadline.hasExpired())
+            QThread::msleep(20);
+        const bool finished = work.isFinished();
+        if (!finished)
+            op.cancel();
+        work.waitForFinished();
+        QVERIFY(grown);
+        QVERIFY2(finished, "still copying after ten seconds");
+        QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+        QVERIFY(QFileInfo(dir.path() + "/out/growing.img").size() >= size);
+    }
+
     void sparseFilesStaySparse()
     {
         QTemporaryDir dir;
@@ -8374,6 +8476,30 @@ private slots:
         QVERIFY(!AfterJobs::countdown());
         QCOMPARE(s_notified.size(), 2);
         QCOMPARE(s_power.size(), 3);
+        // Work outside the jobs list is waited for, and holds a countdown.
+        AfterJobs::setCountdown(60, 1000);
+        jobs->setAfterwards(A::Sleep);
+        jobs->otherWorkStarted();
+        QVERIFY(run(d + "/a.txt"));
+        QVERIFY(!AfterJobs::countdown());
+        jobs->otherWorkFinished(false);
+        QVERIFY(AfterJobs::countdown());
+        jobs->otherWorkStarted();
+        QVERIFY(!AfterJobs::countdown());
+        QCOMPARE(jobs->afterwards(), A::Sleep);
+        jobs->otherWorkFinished(true);
+        QVERIFY(!AfterJobs::countdown());
+        QCOMPARE(s_notified.size(), 3);
+        // Finishing more than was started changes nothing.
+        jobs->otherWorkFinished(false);
+        QCOMPARE(s_power.size(), 3);
+        jobs->otherWorkStarted();
+        jobs->setAfterwards(A::Sleep);
+        QVERIFY(run(d + "/a.txt"));
+        QVERIFY(!AfterJobs::countdown());
+        jobs->otherWorkFinished(false);
+        QVERIFY(AfterJobs::countdown());
+        AfterJobs::cancel();
         // What this computer doesn't allow isn't offered.
         s_cannot = {int(A::Sleep)};
         JobsBar limited;
@@ -14302,8 +14428,13 @@ private slots:
         QCOMPARE(asked.size(), 2);
         // File → Empty Trash… asks, then empties.
         QSignalSpy emptied(dialog.data(), &TrashDialog::emptied);
+        // Sleeping once the jobs are done waits for it too (CFG-08).
+        Jobs::instance()->setAfterwards(Jobs::Afterwards::Sleep);
         QCOMPARE(w.showTrash(true), dialog.data());
+        QVERIFY(!AfterJobs::countdown());
         QVERIFY(emptied.wait());
+        QVERIFY(AfterJobs::countdown());
+        AfterJobs::cancel();
         QCOMPARE(asked.last(), QString("Delete all 1 items in the trash for good?"));
         QCOMPARE(dialog->status(), QString("The trash is empty."));
         TrashDialog::setConfirm({});
@@ -15698,8 +15829,13 @@ private slots:
         QCOMPARE(QDir(to).entryList(QDir::AllEntries | QDir::NoDotAndDotDot), QStringList({"one", "two"}));
         QVERIFY(!QFileInfo::exists(to + "/two/notes.txt"));
         QVERIFY(QFileInfo::exists(d + "/one/a.jpg"));
-        // It can be undone, folders and all.
+        // It can be undone, folders and all. Sleeping once the jobs are
+        // done waits for it too (CFG-08).
+        Jobs::instance()->setAfterwards(Jobs::Afterwards::Sleep);
         QVERIFY(w.undo());
+        QVERIFY(!AfterJobs::countdown());
+        QTRY_VERIFY(AfterJobs::countdown());
+        AfterJobs::cancel();
         QTRY_VERIFY(QDir(to).isEmpty());
         QVERIFY(QFileInfo::exists(d + "/one/a.jpg"));
 

@@ -764,6 +764,7 @@ bool MainWindow::turn(bool undoing) {
         const Outcome out = watcher->result();
         watcher->deleteLater();
         s_turning = false;
+        Jobs::instance()->otherWorkFinished(!out.problems.isEmpty());
         OperationLog::instance()->turned(id, out.inverse, undoing);
         if (!self)
             return;
@@ -798,6 +799,7 @@ bool MainWindow::turn(bool undoing) {
             self->showBriefly(undoing ? tr("Undid %1.").arg(title) : tr("Redid %1.").arg(title));
         self->updateUndo();
     });
+    Jobs::instance()->otherWorkStarted();
     watcher->setFuture(QtConcurrent::run([steps] {
         Outcome out;
         OperationLog::invert(steps, &out.inverse, &out.problems);

@@ -1,5 +1,7 @@
 #include "trashdialog.h"
 
+#include "jobs.h"
+
 #include "filemodel.h"
 
 #include <QDialogButtonBox>
@@ -195,6 +197,7 @@ bool TrashDialog::emptyTrash(bool ask) {
     connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
         watcher->deleteLater();
         const QStringList errors = watcher->result();
+        Jobs::instance()->otherWorkFinished(!errors.isEmpty());
         m_list->setEnabled(true);
         reload();
         if (!errors.isEmpty())
@@ -202,6 +205,8 @@ bool TrashDialog::emptyTrash(bool ask) {
                                                  : tr("%1 (and %n more problems)", "", int(errors.size() - 1)).arg(errors.first()));
         emit emptied(errors);
     });
+    // CFG-08: sleeping or shutting down waits for it.
+    Jobs::instance()->otherWorkStarted();
     watcher->setFuture(QtConcurrent::run([] { return Trash::empty(); }));
     return true;
 }
