@@ -382,7 +382,7 @@ OperationRunner *MainWindow::moveIntoDatedFolder() {
     const QString base = activeTab()->currentPath();
     const QDateTime now = QDateTime::currentDateTime();
     QString name = CopyNames::fill(m_options.datedFolders, {}, now);
-    if (name.isEmpty())
+    if (name.isEmpty() || !CopyNames::fits(name))
         name = CopyNames::fill(CopyNames::usualDatedFolder(), {}, now);
     // Today's may be there already, and takes these as well; but not a file
     // of that name, or when it's one of the items itself.

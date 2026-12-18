@@ -2,12 +2,18 @@
 
 #include <QFile>
 
+#include <utility>
+
 namespace {
 
 // The longest name Linux's file systems take, in bytes.
 constexpr int kLongest = 255;
 
 } // namespace
+
+bool CopyNames::fits(const QString &name) {
+    return QFile::encodeName(name).size() <= kLongest;
+}
 
 QString CopyNames::usualDuplicate() {
     return QStringLiteral("{name} ({n})");
@@ -53,17 +59,24 @@ QString CopyNames::duplicate(const QString &pattern, const QString &original, bo
     const qsizetype dot = isFolder ? -1 : original.lastIndexOf('.');
     const QString stem = dot > 0 ? original.left(dot) : original;
     const QString extension = dot > 0 ? original.mid(dot) : QString();
-    // The original's name gives way when the whole would be too long.
+    // The original's name gives way when the whole would be too long. Empty
+    // when the pattern's own text leaves no room, so the usual takes over;
+    // only the usual cuts into an extension too long on its own.
+    const std::pair<QString, QString> splits[] = {{stem, extension}, {original, QString()}};
     auto build = [&](const QString &with, int n) {
-        for (QString part = stem;;) {
-            const QString filled = fill(with, part, when, n);
-            if (filled.isEmpty())
-                return filled;
-            const QString name = filled + extension;
-            if (part.isEmpty() || QFile::encodeName(name).size() <= kLongest)
-                return name;
-            part.chop(part.size() > 1 && part.back().isLowSurrogate() ? 2 : 1);
-        }
+        const int tries = with == usualDuplicate() ? 2 : 1;
+        for (int t = 0; t < tries; ++t)
+            for (QString part = splits[t].first;;) {
+                const QString filled = fill(with, part, when, n);
+                if (filled.isEmpty())
+                    break;
+                if (const QString name = filled + splits[t].second; fits(name))
+                    return name;
+                if (part.isEmpty())
+                    break;
+                part.chop(part.size() > 1 && part.back().isLowSurrogate() ? 2 : 1);
+            }
+        return QString();
     };
     QString with = pattern.trimmed();
     if (with.isEmpty() || build(with, 2).isEmpty())
@@ -74,7 +87,15 @@ QString CopyNames::duplicate(const QString &pattern, const QString &original, bo
             return first;
         with += QStringLiteral(" ({n})");
     }
-    for (int n = 2;; ++n)
-        if (const QString name = build(with, n); !taken(name))
+    for (int n = 2;; ++n) {
+        const QString name = build(with, n);
+        if (name.isEmpty()) {
+            if (with == usualDuplicate())
+                return name; // can't happen: "(n)" alone always fits
+            with = usualDuplicate(); // the pattern's own text outgrew it
+            --n;
+        } else if (!taken(name)) {
             return name;
+        }
+    }
 }

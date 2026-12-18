@@ -1911,6 +1911,12 @@ Pasting into the folder the items came from names them the same way. Dated
 folders use `{date} {time}`; with `{date}` alone, everything you move on one
 day goes into one folder. Clear a field to go back to the usual.
 
+A name can be at most 255 bytes long, about 255 letters in English and fewer
+in many other languages. When a duplicate's name would be longer, the end of
+the original's name is cut short, before the extension. If your pattern's own
+text leaves no room, the usual `{name} ({n})` is used instead. A dated
+folder's pattern that's too long gives way to the usual `{date} {time}`.
+
 ### When a copy is done
 
 On a USB stick or another drive you can eject, a copy is done once it's all

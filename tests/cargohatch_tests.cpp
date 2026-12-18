@@ -17461,6 +17461,32 @@ private slots:
         QCOMPARE(dated.size(), 255);
         QVERIFY(dated.endsWith("x 2026-12-17 14.30.05.txt"));
         QVERIFY(QFile::encodeName(named({}, QString(125, QChar(0xe9)) + ".txt")).size() <= 255);
+        // An extension that long on its own gives way too.
+        const QString longEnd = "a." + QString(253, 'e');
+        const QString shortened = named({}, longEnd);
+        QVERIFY(CopyNames::fits(shortened));
+        QVERIFY(shortened.startsWith("a.eee"));
+        QVERIFY(shortened.endsWith("e (2)"));
+        const QString longDated = named(CopyNames::datedDuplicate(), longEnd);
+        QVERIFY(CopyNames::fits(longDated));
+        QVERIFY(longDated.endsWith("e (2)")); // the usual, not a cut date
+        QVERIFY(CopyNames::fits(named({}, "a." + QString(200, QChar(0xe9)))));
+        // Four-byte letters aren't cut in half.
+        QString faces;
+        for (int i = 0; i < 70; ++i)
+            faces += QString::fromUcs4(U"\U0001F600");
+        const QString smiled = named({}, faces);
+        QVERIFY(CopyNames::fits(smiled));
+        QVERIFY(smiled.endsWith(" (2)"));
+        QVERIFY(!smiled.contains(QChar::ReplacementCharacter));
+        QCOMPARE(smiled.size() % 2, 0); // 2 UTF-16 units a face, plus " (2)"
+        // A pattern too long on its own: the usual instead, at once or once
+        // its number makes it so.
+        QCOMPARE(named(QString(300, 'p') + "{name}", "a.txt"), QString("a (4).txt"));
+        const QString justFits = QString(249, 'p') + "{name}";
+        QVERIFY(named(justFits, "q.txt").startsWith("ppp"));
+        there.insert(named(justFits, "q.txt"));
+        QCOMPARE(named(justFits, "q.txt"), QString("q (2).txt"));
 
         // On the disk, from the window, as Preferences say.
         const FakeHome home;
@@ -17626,6 +17652,19 @@ private slots:
         const QStringList dated = QDir(d).entryList({"2*"}, QDir::Dirs);
         QCOMPARE(dated.size(), 1);
         QVERIFY(QRegularExpression("^\\d{4}-\\d\\d-\\d\\d \\d\\d\\.\\d\\d\\.\\d\\d$").match(dated.first()).hasMatch());
+        // A pattern too long for a name: the usual instead.
+        write(d + "/f.txt", "f");
+        options.datedFolders = QString(300, 'p') + " {date}";
+        w.setTabOptions(options);
+        QTRY_VERIFY(tab->model()->rowOf("f.txt") >= 0);
+        tab->selectNames({"f.txt"});
+        run(w.moveIntoDatedFolder());
+        QVERIFY(QDir(d).entryList({"p*"}, QDir::Dirs).isEmpty());
+        QVERIFY(!QFileInfo::exists(d + "/f.txt"));
+        bool found = false;
+        for (const QString &folder : QDir(d).entryList({"2*"}, QDir::Dirs))
+            found = found || QFileInfo::exists(d + '/' + folder + "/f.txt");
+        QVERIFY(found);
     }
 
     void copyMovesWithinADriveOrWithShift()
