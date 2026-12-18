@@ -2653,5 +2653,8 @@
  "Play a sound when a long job is done": "השמעת צליל כשמשימה ארוכה מסתיימת",
  "One that took more than five seconds. A job that's stopped makes no sound": "משימה שנמשכה יותר מחמש שניות. משימה שנעצרה לא משמיעה צליל",
  "Play a sound when a job has a problem": "השמעת צליל כשיש בעיה במשימה",
- "sound audio beep chime finished complete error": "צליל שמע ביפ פעמון הסתיים הושלם שגיאה"
+ "sound audio beep chime finished complete error": "צליל שמע ביפ פעמון הסתיים הושלם שגיאה",
+ "Open in &Browser": "פתיחה ב&דפדפן",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "אותו מדריך באתר של CargoHatch, לגרסה זו, במקום שבו אתם נמצאים",
+ "No web browser opened. The guide is at %1": "לא נפתח דפדפן אינטרנט. המדריך נמצא בכתובת ⁦%1⁩"
 }

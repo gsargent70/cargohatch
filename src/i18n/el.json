@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Ήχος όταν τελειώνει μια μεγάλη εργασία",
  "One that took more than five seconds. A job that's stopped makes no sound": "Μια που κράτησε πάνω από πέντε δευτερόλεπτα. Μια εργασία που σταματά δεν κάνει ήχο",
  "Play a sound when a job has a problem": "Ήχος όταν μια εργασία έχει πρόβλημα",
- "sound audio beep chime finished complete error": "ήχος ηχητικό μπιπ καμπανάκι τέλος ολοκληρώθηκε σφάλμα"
+ "sound audio beep chime finished complete error": "ήχος ηχητικό μπιπ καμπανάκι τέλος ολοκληρώθηκε σφάλμα",
+ "Open in &Browser": "Άνοιγμα στο &πρόγραμμα περιήγησης",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Ο ίδιος οδηγός στον ιστότοπο του CargoHatch, για αυτήν την έκδοση, στο σημείο όπου βρίσκεστε",
+ "No web browser opened. The guide is at %1": "Δεν άνοιξε πρόγραμμα περιήγησης. Ο οδηγός βρίσκεται στο %1"
 }

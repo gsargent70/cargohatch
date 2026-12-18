@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Cheza sauti kazi ndefu ikikamilika",
  "One that took more than five seconds. A job that's stopped makes no sound": "Iliyochukua zaidi ya sekunde tano. Kazi iliyosimamishwa haitoi sauti",
  "Play a sound when a job has a problem": "Cheza sauti kazi ikiwa na tatizo",
- "sound audio beep chime finished complete error": "sauti audio mlio kengele imekamilika imekwisha hitilafu"
+ "sound audio beep chime finished complete error": "sauti audio mlio kengele imekamilika imekwisha hitilafu",
+ "Open in &Browser": "Fungua kwenye &Kivinjari",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Mwongozo uleule kwenye tovuti ya CargoHatch, kwa toleo hili, pale ulipo",
+ "No web browser opened. The guide is at %1": "Hakuna kivinjari kilichofunguka. Mwongozo uko kwenye %1"
 }

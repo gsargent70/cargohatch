@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Spila hljóð þegar löngu verki lýkur",
  "One that took more than five seconds. A job that's stopped makes no sound": "Verk sem tók meira en fimm sekúndur. Stöðvað verk gefur ekkert hljóð",
  "Play a sound when a job has a problem": "Spila hljóð þegar vandi kemur upp í verki",
- "sound audio beep chime finished complete error": "hljóð hljóðmerki píp bjalla lokið búið villa"
+ "sound audio beep chime finished complete error": "hljóð hljóðmerki píp bjalla lokið búið villa",
+ "Open in &Browser": "Opna í &vafra",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Sama handbók á vefsvæði CargoHatch, fyrir þessa útgáfu, þar sem þú ert",
+ "No web browser opened. The guide is at %1": "Enginn vafri opnaðist. Handbókin er á %1"
 }

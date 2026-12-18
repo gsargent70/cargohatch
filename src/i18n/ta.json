@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "நீண்ட பணி முடிந்ததும் ஒலி எழுப்பு",
  "One that took more than five seconds. A job that's stopped makes no sound": "ஐந்து விநாடிகளுக்கு மேல் எடுத்த பணி. நிறுத்தப்பட்ட பணி ஒலி எழுப்பாது",
  "Play a sound when a job has a problem": "பணியில் சிக்கல் ஏற்பட்டால் ஒலி எழுப்பு",
- "sound audio beep chime finished complete error": "ஒலி ஆடியோ பீப் மணி முடிந்தது நிறைவு பிழை"
+ "sound audio beep chime finished complete error": "ஒலி ஆடியோ பீப் மணி முடிந்தது நிறைவு பிழை",
+ "Open in &Browser": "உலாவியில் திற(&B)",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "CargoHatch இணையதளத்தில் அதே வழிகாட்டி, இந்தப் பதிப்புக்கு, நீங்கள் இருக்கும் இடத்தில்",
+ "No web browser opened. The guide is at %1": "எந்த இணைய உலாவியும் திறக்கவில்லை. வழிகாட்டி %1 இல் உள்ளது"
 }

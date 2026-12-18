@@ -2920,5 +2920,8 @@
  "Play a sound when a long job is done": "تشغيل صوت عند انتهاء مهمة طويلة",
  "One that took more than five seconds. A job that's stopped makes no sound": "المهمة التي استغرقت أكثر من خمس ثوانٍ. المهمة الموقوفة لا تُصدر صوتًا",
  "Play a sound when a job has a problem": "تشغيل صوت عند حدوث مشكلة في مهمة",
- "sound audio beep chime finished complete error": "صوت تنبيه رنين انتهى اكتمل خطأ"
+ "sound audio beep chime finished complete error": "صوت تنبيه رنين انتهى اكتمل خطأ",
+ "Open in &Browser": "فتح في المت&صفح",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "الدليل نفسه على موقع CargoHatch، لهذا الإصدار، عند الموضع الذي أنت فيه",
+ "No web browser opened. The guide is at %1": "لم يُفتح أي متصفح ويب. الدليل موجود على ⁦%1⁩"
 }

@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Magpatunog kapag tapos na ang mahabang trabaho",
  "One that took more than five seconds. A job that's stopped makes no sound": "Isang tumagal nang higit sa limang segundo. Walang tunog ang itinigil na trabaho",
  "Play a sound when a job has a problem": "Magpatunog kapag may problema ang isang trabaho",
- "sound audio beep chime finished complete error": "tunog audio beep kampana tapos kumpleto error"
+ "sound audio beep chime finished complete error": "tunog audio beep kampana tapos kumpleto error",
+ "Open in &Browser": "Buksan sa &Browser",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Ang parehong gabay sa website ng CargoHatch, para sa bersyong ito, kung nasaan ka",
+ "No web browser opened. The guide is at %1": "Walang web browser na nabuksan. Ang gabay ay nasa %1"
 }

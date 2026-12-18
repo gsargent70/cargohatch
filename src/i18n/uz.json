@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Uzoq vazifa tugaganda ovoz chalish",
  "One that took more than five seconds. A job that's stopped makes no sound": "Besh soniyadan uzoq davom etgan vazifa. Toʻxtatilgan vazifa ovoz chiqarmaydi",
  "Play a sound when a job has a problem": "Vazifada muammo boʻlganda ovoz chalish",
- "sound audio beep chime finished complete error": "ovoz audio signal qoʻngʻiroq tugadi bajarildi xato"
+ "sound audio beep chime finished complete error": "ovoz audio signal qoʻngʻiroq tugadi bajarildi xato",
+ "Open in &Browser": "&Brauzerda ochish",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "CargoHatch veb-saytidagi xuddi shu qoʻllanma, ushbu versiya uchun, siz turgan joyda",
+ "No web browser opened. The guide is at %1": "Hech qanday veb-brauzer ochilmadi. Qoʻllanma %1 manzilida"
 }

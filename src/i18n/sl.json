@@ -2742,5 +2742,8 @@
  "Play a sound when a long job is done": "Predvajaj zvok, ko se dolgo opravilo konča",
  "One that took more than five seconds. A job that's stopped makes no sound": "Opravilo, ki je trajalo več kot pet sekund. Ustavljeno opravilo ne da zvoka",
  "Play a sound when a job has a problem": "Predvajaj zvok, ko ima opravilo težavo",
- "sound audio beep chime finished complete error": "zvok avdio pisk zvonec končano dokončano napaka"
+ "sound audio beep chime finished complete error": "zvok avdio pisk zvonec končano dokončano napaka",
+ "Open in &Browser": "Odpri v &brskalniku",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Isti priročnik na spletnem mestu CargoHatch, za to različico, tam, kjer ste",
+ "No web browser opened. The guide is at %1": "Spletni brskalnik se ni odprl. Priročnik je na %1"
 }

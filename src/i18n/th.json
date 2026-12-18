@@ -2475,5 +2475,8 @@
  "Play a sound when a long job is done": "เล่นเสียงเมื่องานที่ใช้เวลานานเสร็จ",
  "One that took more than five seconds. A job that's stopped makes no sound": "งานที่ใช้เวลาเกินห้าวินาที งานที่ถูกหยุดจะไม่มีเสียง",
  "Play a sound when a job has a problem": "เล่นเสียงเมื่องานเกิดปัญหา",
- "sound audio beep chime finished complete error": "เสียง ออดิโอ บี๊บ กระดิ่ง เสร็จ สมบูรณ์ ข้อผิดพลาด"
+ "sound audio beep chime finished complete error": "เสียง ออดิโอ บี๊บ กระดิ่ง เสร็จ สมบูรณ์ ข้อผิดพลาด",
+ "Open in &Browser": "เปิดในเบราว์เซอร์(&B)",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "คู่มือเดียวกันบนเว็บไซต์ของ CargoHatch สำหรับเวอร์ชันนี้ ตรงที่คุณอยู่",
+ "No web browser opened. The guide is at %1": "ไม่มีเว็บเบราว์เซอร์เปิดขึ้น คู่มืออยู่ที่ %1"
 }

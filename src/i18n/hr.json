@@ -2653,5 +2653,8 @@
  "Play a sound when a long job is done": "Pusti zvuk kad dugi posao završi",
  "One that took more than five seconds. A job that's stopped makes no sound": "Posao koji je trajao dulje od pet sekundi. Zaustavljeni posao ne pušta zvuk",
  "Play a sound when a job has a problem": "Pusti zvuk kad posao ima problem",
- "sound audio beep chime finished complete error": "zvuk audio zvučni signal zvono gotovo završeno pogreška"
+ "sound audio beep chime finished complete error": "zvuk audio zvučni signal zvono gotovo završeno pogreška",
+ "Open in &Browser": "Otvori u &pregledniku",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Isti vodič na web-mjestu CargoHatcha, za ovu verziju, ondje gdje ste",
+ "No web browser opened. The guide is at %1": "Nije se otvorio nijedan web-preglednik. Vodič je na %1"
 }

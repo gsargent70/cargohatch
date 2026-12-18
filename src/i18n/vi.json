@@ -2475,5 +2475,8 @@
  "Play a sound when a long job is done": "Phát âm thanh khi tác vụ dài hoàn tất",
  "One that took more than five seconds. A job that's stopped makes no sound": "Tác vụ mất hơn năm giây. Tác vụ bị dừng không phát âm thanh",
  "Play a sound when a job has a problem": "Phát âm thanh khi tác vụ gặp sự cố",
- "sound audio beep chime finished complete error": "âm thanh audio bíp chuông xong hoàn tất lỗi"
+ "sound audio beep chime finished complete error": "âm thanh audio bíp chuông xong hoàn tất lỗi",
+ "Open in &Browser": "Mở trong &trình duyệt",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Cùng hướng dẫn này trên trang web CargoHatch, cho phiên bản này, tại chỗ bạn đang xem",
+ "No web browser opened. The guide is at %1": "Không có trình duyệt web nào được mở. Hướng dẫn nằm ở %1"
 }

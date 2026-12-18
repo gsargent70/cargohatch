@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Soita ääni, kun pitkä työ valmistuu",
  "One that took more than five seconds. A job that's stopped makes no sound": "Työ, joka kesti yli viisi sekuntia. Pysäytetty työ ei soita ääntä",
  "Play a sound when a job has a problem": "Soita ääni, kun työssä on ongelma",
- "sound audio beep chime finished complete error": "ääni audio piippaus kello valmis tehty virhe"
+ "sound audio beep chime finished complete error": "ääni audio piippaus kello valmis tehty virhe",
+ "Open in &Browser": "Avaa &selaimessa",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Sama opas CargoHatchin verkkosivustolla, tälle versiolle, siinä kohdassa, jossa olet",
+ "No web browser opened. The guide is at %1": "Verkkoselain ei auennut. Opas on osoitteessa %1"
 }

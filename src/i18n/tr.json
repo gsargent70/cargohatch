@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Uzun bir iş bitince ses çal",
  "One that took more than five seconds. A job that's stopped makes no sound": "Beş saniyeden uzun süren bir iş. Durdurulan iş ses çıkarmaz",
  "Play a sound when a job has a problem": "Bir işte sorun çıkınca ses çal",
- "sound audio beep chime finished complete error": "ses ses çalma bip zil bitti tamamlandı hata"
+ "sound audio beep chime finished complete error": "ses ses çalma bip zil bitti tamamlandı hata",
+ "Open in &Browser": "&Tarayıcıda aç",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "CargoHatch web sitesindeki aynı kılavuz, bu sürüm için, bulunduğunuz yerde",
+ "No web browser opened. The guide is at %1": "Hiçbir web tarayıcısı açılmadı. Kılavuz şurada: %1"
 }

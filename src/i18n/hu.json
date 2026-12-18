@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Hang lejátszása, ha egy hosszú feladat elkészült",
  "One that took more than five seconds. A job that's stopped makes no sound": "Ami öt másodpercnél tovább tartott. A leállított feladat nem ad hangot",
  "Play a sound when a job has a problem": "Hang lejátszása, ha egy feladatnál probléma van",
- "sound audio beep chime finished complete error": "hang audió sípolás csengő kész befejezve hiba"
+ "sound audio beep chime finished complete error": "hang audió sípolás csengő kész befejezve hiba",
+ "Open in &Browser": "Megnyitás &böngészőben",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Ugyanez az útmutató a CargoHatch webhelyén, ehhez a verzióhoz, ott, ahol éppen jár",
+ "No web browser opened. The guide is at %1": "Nem nyílt meg webböngésző. Az útmutató itt található: %1"
 }

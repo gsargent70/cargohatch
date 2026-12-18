@@ -341,6 +341,8 @@ QStringList idsOf(const QList<Applications::App> &apps)
 static QStringList s_notified;
 // LOOK-05 and CFG-08: sounds made, and what the computer was told to do.
 static QList<Sounds::Event> s_sounds;
+static QList<QUrl> s_opened;
+static bool s_browserOpens = true;
 static QStringList s_power;
 static QSet<int> s_cannot;
 
@@ -408,6 +410,10 @@ private slots:
         Notify::setSender([](const QString &summary, const QString &, const QString &) { s_notified << summary; });
         // Nor is a sound made, or the computer put to sleep or shut down.
         Sounds::setPlayer([](Sounds::Event event) { s_sounds << event; });
+        GuideWindow::setUrlOpener([](const QUrl &url) {
+            s_opened << url;
+            return s_browserOpens;
+        });
         AfterJobs::setPower({[](AfterJobs::Afterwards what) { return !s_cannot.contains(int(what)); },
                              [](AfterJobs::Afterwards what) {
                                  s_power << (what == AfterJobs::Afterwards::Sleep ? "sleep" : "shut down");
@@ -20225,6 +20231,60 @@ private slots:
         QCOMPARE(guide.browser()->textCursor().selectedText(), QString("Ctrl+Shift+D"));
         QVERIFY(guide.find("Ctrl+Shift+D"));
         QVERIFY(!guide.find("no such words in it"));
+    }
+
+    void guideOpensInTheBrowser()
+    {
+        // The same file on GitHub, for this release, or master between them.
+        const QString page = "https://github.com/gsargent70/cargohatch/blob/%1/docs/GUIDE.md";
+        QCOMPARE(GuideWindow::onlineUrl("1.6.0"), QUrl(page.arg("v1.6.0")));
+        QCOMPARE(GuideWindow::onlineUrl("1.6.0", "renaming"), QUrl(page.arg("v1.6.0") + "#renaming"));
+        QCOMPARE(GuideWindow::onlineUrl("1.7.0-dev"), QUrl(page.arg("master")));
+        QCOMPARE(GuideWindow::onlineUrl(""), QUrl(page.arg("master")));
+        // Every heading has an anchor of its own, there and here.
+        QSet<QString> anchors;
+        static const QRegularExpression heading("^#{1,6} (.+)$", QRegularExpression::MultilineOption);
+        for (auto it = heading.globalMatch(GuideWindow::markdown()); it.hasNext();) {
+            const QString anchor = GuideWindow::slug(it.next().captured(1).trimmed());
+            QVERIFY2(!anchors.contains(anchor), qPrintable("Two headings make " + anchor));
+            anchors << anchor;
+        }
+        QVERIFY(anchors.size() > 50);
+
+        const QString version = QCoreApplication::applicationVersion();
+        QCoreApplication::setApplicationVersion("1.6.0");
+        auto restore = qScopeGuard([&] {
+            QCoreApplication::setApplicationVersion(version);
+            s_browserOpens = true;
+            s_opened.clear();
+        });
+        s_opened.clear();
+        GuideWindow guide;
+        guide.resize(900, 600);
+        guide.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&guide));
+        QPushButton *button = guide.findChild<QPushButton *>("openInBrowser");
+        QVERIFY(button);
+        // Where you are in it.
+        QVERIFY(guide.showHeading("The viewer pane"));
+        QCOMPARE(guide.shownAnchor(), QString("the-viewer-pane"));
+        guide.browser()->verticalScrollBar()->setValue(guide.browser()->verticalScrollBar()->value() + 40);
+        QCOMPARE(guide.shownAnchor(), QString("the-viewer-pane"));
+        button->click();
+        QCOMPARE(s_opened, QList<QUrl>{QUrl(page.arg("v1.6.0") + "#the-viewer-pane")});
+        QVERIFY(guide.notOpened()->isHidden());
+        // No browser: the address is there to copy.
+        s_browserOpens = false;
+        guide.browser()->verticalScrollBar()->setValue(0);
+        QVERIFY(!guide.openInBrowser());
+        QCOMPARE(s_opened.size(), 2);
+        QVERIFY(guide.notOpened()->isVisible());
+        QVERIFY(guide.notOpened()->text().contains(page.arg("v1.6.0")));
+        QVERIFY(guide.notOpened()->textInteractionFlags() & Qt::TextSelectableByMouse);
+        // And it goes once one does.
+        s_browserOpens = true;
+        QVERIFY(guide.openInBrowser());
+        QVERIFY(guide.notOpened()->isHidden());
     }
 
     void helpMenuOpensTheGuide()

@@ -2475,5 +2475,8 @@
  "Play a sound when a long job is done": "긴 작업이 끝나면 소리 내기",
  "One that took more than five seconds. A job that's stopped makes no sound": "5초 넘게 걸린 작업. 중지된 작업은 소리를 내지 않습니다",
  "Play a sound when a job has a problem": "작업에 문제가 생기면 소리 내기",
- "sound audio beep chime finished complete error": "소리 오디오 비프 차임 완료 끝 오류"
+ "sound audio beep chime finished complete error": "소리 오디오 비프 차임 완료 끝 오류",
+ "Open in &Browser": "브라우저에서 열기(&B)",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "CargoHatch 웹사이트에 있는 같은 안내서, 이 버전용, 지금 보고 있는 위치에서",
+ "No web browser opened. The guide is at %1": "웹 브라우저가 열리지 않았습니다. 안내서는 %1 에 있습니다"
 }

@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Esita heli, kui pikk töö on tehtud",
  "One that took more than five seconds. A job that's stopped makes no sound": "Töö, mis kestis üle viie sekundi. Peatatud töö heli ei tee",
  "Play a sound when a job has a problem": "Esita heli, kui tööl on probleem",
- "sound audio beep chime finished complete error": "heli audio piiks kell valmis lõpetatud viga"
+ "sound audio beep chime finished complete error": "heli audio piiks kell valmis lõpetatud viga",
+ "Open in &Browser": "Ava &brauseris",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Sama juhend CargoHatchi veebisaidil, selle versiooni jaoks, kohas, kus sa oled",
+ "No web browser opened. The guide is at %1": "Ühtegi veebibrauserit ei avatud. Juhend asub aadressil %1"
 }

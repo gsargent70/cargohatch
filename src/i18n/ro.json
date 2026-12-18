@@ -2653,5 +2653,8 @@
  "Play a sound when a long job is done": "Redă un sunet când se termină o operație lungă",
  "One that took more than five seconds. A job that's stopped makes no sound": "Una care a durat peste cinci secunde. O operație oprită nu scoate niciun sunet",
  "Play a sound when a job has a problem": "Redă un sunet când o operație are o problemă",
- "sound audio beep chime finished complete error": "sunet audio bip clopoțel gata terminat eroare"
+ "sound audio beep chime finished complete error": "sunet audio bip clopoțel gata terminat eroare",
+ "Open in &Browser": "Deschide în &browser",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Același ghid pe site-ul CargoHatch, pentru această versiune, acolo unde vă aflați",
+ "No web browser opened. The guide is at %1": "Nu s-a deschis niciun browser web. Ghidul se află la %1"
 }

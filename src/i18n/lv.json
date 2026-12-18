@@ -2653,5 +2653,8 @@
  "Play a sound when a long job is done": "Atskaņot skaņu, kad garš darbs pabeigts",
  "One that took more than five seconds. A job that's stopped makes no sound": "Darbs, kas ilga vairāk nekā piecas sekundes. Apturēts darbs skaņu nerada",
  "Play a sound when a job has a problem": "Atskaņot skaņu, kad darbam ir problēma",
- "sound audio beep chime finished complete error": "skaņa audio pīkstiens zvans pabeigts gatavs kļūda"
+ "sound audio beep chime finished complete error": "skaņa audio pīkstiens zvans pabeigts gatavs kļūda",
+ "Open in &Browser": "Atvērt &pārlūkā",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Tā pati rokasgrāmata CargoHatch tīmekļa vietnē, šai versijai, vietā, kur esat",
+ "No web browser opened. The guide is at %1": "Neviena tīmekļa pārlūkprogramma netika atvērta. Rokasgrāmata atrodas %1"
 }

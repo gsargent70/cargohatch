@@ -24,7 +24,7 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
-The next new one is IDEA-50.
+The next new one is IDEA-51.
 
 | ID | Idea | Notes |
 |---|---|---|
@@ -543,6 +543,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | CFG-22 | A test desktop and stand-in hardware for the hand checks: a nested desktop for drag and drop and other programs, a loop-image USB stick, local SFTP and Samba servers | L | M | Done v0.9.6 | tools/testdesk (sway with no screen, its own home and session bus, a virtual keyboard and tools/testpointer), tools/teststick, tools/testservers. Was IDEA-32 |
 | CFG-23 | Saving CargoHatch's own files never holds up the window | L | M | Done v1.5.0 | Reported by the user 2026-12-12: many "not responding" pop-ups. Caught on their running copy (main thread in D state, btrfs_sync_log, 12 s): the 2-minute session save fsynced cargohatch.ini on the UI thread while other programs were writing a lot. Now src/backgroundsave.* writes folder history, the operation log, own orders and left-behind notes on a thread of its own (BackgroundSave::read gives what a save on its way holds), and src/settingsfile.* keeps QSettings on a copy in $XDG_RUNTIME_DIR, sent to the real file in the background; changes another program makes to a shared file (CFG-07) are taken in; the last changes are written at exit (after the windows). Tests slow each write to 2 s and check the window doesn't wait |
 | CFG-24 | Preferences fit their window in every language | L | S | Done (unreleased) | Was IDEA-49. Long words made 44 pages in 29 languages scroll sideways, German, French and Russian among them. Now a drop-down goes below its label where both don't fit on a line, and a long tick box text takes two lines. English looks as before |
+| CFG-25 | **Open the user guide in a browser**, for this version, at the section you're reading | L | S | Done (unreleased) | Was IDEA-50, raised by the user 2026-12-17. A button in the User Guide window opens docs/GUIDE.md on GitHub at this version's tag (master for a build between releases), so there's still only one guide. Headings make the same anchors here and on GitHub (all 81 checked against GitHub's page for v1.5.0), and a test keeps them unique. The guide sticks to Markdown both understand. With no browser, the window shows the address to copy |
 
 ---
 

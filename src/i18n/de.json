@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Ton abspielen, wenn ein langer Auftrag fertig ist",
  "One that took more than five seconds. A job that's stopped makes no sound": "Einer, der länger als fünf Sekunden gedauert hat. Ein gestoppter Auftrag macht keinen Ton",
  "Play a sound when a job has a problem": "Ton abspielen, wenn ein Auftrag ein Problem hat",
- "sound audio beep chime finished complete error": "Ton Audio Piepton Glocke fertig abgeschlossen Fehler"
+ "sound audio beep chime finished complete error": "Ton Audio Piepton Glocke fertig abgeschlossen Fehler",
+ "Open in &Browser": "Im &Browser öffnen",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Dieselbe Anleitung auf der CargoHatch-Website, für diese Version, an der Stelle, an der Sie sind",
+ "No web browser opened. The guide is at %1": "Es wurde kein Webbrowser geöffnet. Die Anleitung ist unter %1"
 }

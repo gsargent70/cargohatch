@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "දිගු කාර්යයක් අවසන් වූ විට ශබ්දයක් වාදනය කරන්න",
  "One that took more than five seconds. A job that's stopped makes no sound": "තත්පර පහකට වඩා ගත වූ එකක්. නැවැත්වූ කාර්යයක් ශබ්ද නොකරයි",
  "Play a sound when a job has a problem": "කාර්යයක ගැටලුවක් ඇති විට ශබ්දයක් වාදනය කරන්න",
- "sound audio beep chime finished complete error": "ශබ්දය ශ්‍රව්‍ය බීප් සීනුව අවසන් සම්පූර්ණ දෝෂය"
+ "sound audio beep chime finished complete error": "ශබ්දය ශ්‍රව්‍ය බීප් සීනුව අවසන් සම්පූර්ණ දෝෂය",
+ "Open in &Browser": "බ්‍රවුසරයේ විවෘත කරන්න(&B)",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "CargoHatch වෙබ් අඩවියේ එම මාර්ගෝපදේශයම, මෙම අනුවාදය සඳහා, ඔබ සිටින තැනින්",
+ "No web browser opened. The guide is at %1": "වෙබ් බ්‍රවුසරයක් විවෘත නොවීය. මාර්ගෝපදේශය ඇත්තේ %1 හි ය"
 }

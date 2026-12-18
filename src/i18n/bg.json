@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Звук при край на дълга задача",
  "One that took more than five seconds. A job that's stopped makes no sound": "Задача, продължила над пет секунди. Спряна задача не издава звук",
  "Play a sound when a job has a problem": "Звук при проблем в задача",
- "sound audio beep chime finished complete error": "звук аудио сигнал камбанка готово завършено грешка"
+ "sound audio beep chime finished complete error": "звук аудио сигнал камбанка готово завършено грешка",
+ "Open in &Browser": "Отвори в &браузъра",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Същото ръководство на уебсайта на CargoHatch, за тази версия, на мястото, където сте",
+ "No web browser opened. The guide is at %1": "Не се отвори уеб браузър. Ръководството е на %1"
 }

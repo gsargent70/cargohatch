@@ -2742,5 +2742,8 @@
  "Play a sound when a long job is done": "Odtwórz dźwięk po zakończeniu długiego zadania",
  "One that took more than five seconds. A job that's stopped makes no sound": "Takiego, które trwało ponad pięć sekund. Zatrzymane zadanie nie wydaje dźwięku",
  "Play a sound when a job has a problem": "Odtwórz dźwięk, gdy zadanie ma problem",
- "sound audio beep chime finished complete error": "dźwięk audio sygnał dzwonek gotowe ukończone błąd"
+ "sound audio beep chime finished complete error": "dźwięk audio sygnał dzwonek gotowe ukończone błąd",
+ "Open in &Browser": "Otwórz w &przeglądarce",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Ten sam przewodnik na stronie CargoHatch, dla tej wersji, w miejscu, w którym jesteś",
+ "No web browser opened. The guide is at %1": "Nie otworzyła się żadna przeglądarka. Przewodnik jest pod adresem %1"
 }

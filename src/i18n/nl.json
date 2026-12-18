@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Geluid afspelen als een lange taak klaar is",
  "One that took more than five seconds. A job that's stopped makes no sound": "Een die langer dan vijf seconden duurde. Een gestopte taak maakt geen geluid",
  "Play a sound when a job has a problem": "Geluid afspelen als een taak een probleem heeft",
- "sound audio beep chime finished complete error": "geluid audio piep bel klaar voltooid fout"
+ "sound audio beep chime finished complete error": "geluid audio piep bel klaar voltooid fout",
+ "Open in &Browser": "Openen in &browser",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Dezelfde handleiding op de website van CargoHatch, voor deze versie, op de plek waar u bent",
+ "No web browser opened. The guide is at %1": "Er is geen webbrowser geopend. De handleiding staat op %1"
 }

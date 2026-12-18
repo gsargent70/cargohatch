@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "Spela ett ljud när ett långt jobb är klart",
  "One that took more than five seconds. A job that's stopped makes no sound": "Ett som tog mer än fem sekunder. Ett jobb som stoppas ger inget ljud",
  "Play a sound when a job has a problem": "Spela ett ljud när ett jobb får ett problem",
- "sound audio beep chime finished complete error": "ljud audio pip klocka klar slutförd fel"
+ "sound audio beep chime finished complete error": "ljud audio pip klocka klar slutförd fel",
+ "Open in &Browser": "Öppna i &webbläsare",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Samma guide på CargoHatchs webbplats, för den här versionen, där du är",
+ "No web browser opened. The guide is at %1": "Ingen webbläsare öppnades. Guiden finns på %1"
 }

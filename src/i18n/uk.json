@@ -2742,5 +2742,8 @@
  "Play a sound when a long job is done": "Звук після довгого завдання",
  "One that took more than five seconds. A job that's stopped makes no sound": "Завдання, що тривало понад п'ять секунд. Зупинене завдання звуку не видає",
  "Play a sound when a job has a problem": "Звук, коли в завданні проблема",
- "sound audio beep chime finished complete error": "звук аудіо сигнал дзвіночок готово завершено помилка"
+ "sound audio beep chime finished complete error": "звук аудіо сигнал дзвіночок готово завершено помилка",
+ "Open in &Browser": "Відкрити в &браузері",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Той самий посібник на сайті CargoHatch, для цієї версії, на тому місці, де ви зараз",
+ "No web browser opened. The guide is at %1": "Веббраузер не відкрився. Посібник розміщено за адресою %1"
 }

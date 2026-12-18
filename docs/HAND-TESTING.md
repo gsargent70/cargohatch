@@ -68,6 +68,11 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       ejecting. Put it back: every file is there and opens. Use a stick
       with nothing you'd miss. Why by hand: a real stick; even a stand-in
       one needs your password to attach.
+- [ ] CFG-25 (after Sunday's v1.6.0 is out): in the installed AppImage and
+      in the Arch package, open Help → User Guide, go to a section further
+      down, and press Open in Browser. Your browser opens the guide on
+      GitHub for 1.6.0 at that same section. Why by hand: your own desktop's
+      browser, opened from a real install; the tests only see the address.
 - [ ] SORT-05: in a folder of your own, choose View → Sort By → My Own
       Order and drag a file with the mouse onto the top edge of another:
       a line shows where it goes, and it lands there. Drag one onto the

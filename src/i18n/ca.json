@@ -2653,5 +2653,8 @@
  "Play a sound when a long job is done": "Fes un so quan s'acabi una tasca llarga",
  "One that took more than five seconds. A job that's stopped makes no sound": "Una que hagi durat més de cinc segons. Una tasca aturada no fa cap so",
  "Play a sound when a job has a problem": "Fes un so quan una tasca tingui un problema",
- "sound audio beep chime finished complete error": "so àudio avís campana acabat completat error"
+ "sound audio beep chime finished complete error": "so àudio avís campana acabat completat error",
+ "Open in &Browser": "Obre al &navegador",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "La mateixa guia al lloc web de CargoHatch, per a aquesta versió, allà on sou",
+ "No web browser opened. The guide is at %1": "No s'ha obert cap navegador web. La guia és a %1"
 }

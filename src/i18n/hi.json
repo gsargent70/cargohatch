@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "लंबा काम पूरा होने पर ध्वनि बजाएं",
  "One that took more than five seconds. A job that's stopped makes no sound": "जिसमें पाँच सेकंड से ज़्यादा लगे। रोके गए काम की कोई ध्वनि नहीं होती",
  "Play a sound when a job has a problem": "किसी काम में समस्या होने पर ध्वनि बजाएं",
- "sound audio beep chime finished complete error": "ध्वनि ऑडियो बीप घंटी पूरा समाप्त त्रुटि"
+ "sound audio beep chime finished complete error": "ध्वनि ऑडियो बीप घंटी पूरा समाप्त त्रुटि",
+ "Open in &Browser": "ब्राउज़र में खोलें(&B)",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "CargoHatch की वेबसाइट पर वही गाइड, इस संस्करण के लिए, जहाँ आप हैं",
+ "No web browser opened. The guide is at %1": "कोई वेब ब्राउज़र नहीं खुला। गाइड %1 पर है"
 }

@@ -6,6 +6,9 @@ This guide goes through what it can do and how to use it, a task at a time.
 
 Every key is also listed under **Help → Keyboard Shortcuts** (F1), which you
 can search and keep open beside the window while you try things. This guide is under **Help → User Guide** (Shift+F1) as well.
+There, **Open in Browser** shows the same guide on the CargoHatch website, for
+the version you have, at the section you're reading. If no browser opens, the
+window gives the address to copy.
 
 ![CargoHatch with two sides, the folder tree and the viewer pane](screenshot.png)
 

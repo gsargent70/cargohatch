@@ -2475,5 +2475,8 @@
  "Play a sound when a long job is done": "較長的工作完成時播放聲音",
  "One that took more than five seconds. A job that's stopped makes no sound": "耗時超過五秒的工作。被停止的工作不會發出聲音",
  "Play a sound when a job has a problem": "工作發生問題時播放聲音",
- "sound audio beep chime finished complete error": "聲音 音訊 提示音 鈴聲 完成 結束 錯誤"
+ "sound audio beep chime finished complete error": "聲音 音訊 提示音 鈴聲 完成 結束 錯誤",
+ "Open in &Browser": "在瀏覽器中開啟(&B)",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "CargoHatch 網站上的同一份指南，對應此版本，定位到你正在看的位置",
+ "No web browser opened. The guide is at %1": "沒有開啟網頁瀏覽器。指南位於 %1"
 }

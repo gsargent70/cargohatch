@@ -2564,5 +2564,8 @@
  "Play a sound when a long job is done": "پخش صدا وقتی کاری طولانی تمام شد",
  "One that took more than five seconds. A job that's stopped makes no sound": "کاری که بیش از پنج ثانیه طول کشید. کار متوقف‌شده صدایی ندارد",
  "Play a sound when a job has a problem": "پخش صدا وقتی کاری مشکل دارد",
- "sound audio beep chime finished complete error": "صدا صوت بوق زنگ تمام کامل خطا"
+ "sound audio beep chime finished complete error": "صدا صوت بوق زنگ تمام کامل خطا",
+ "Open in &Browser": "باز کردن در &مرورگر",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "همین راهنما در وب‌سایت CargoHatch، برای این نسخه، همان‌جایی که هستید",
+ "No web browser opened. The guide is at %1": "هیچ مرورگر وبی باز نشد. راهنما در ⁦%1⁩ است"
 }

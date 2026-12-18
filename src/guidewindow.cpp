@@ -1,15 +1,16 @@
 #include "guidewindow.h"
 
 #include <QAbstractTextDocumentLayout>
+#include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDialogButtonBox>
 #include <QFile>
-#include <QHash>
 #include <QHeaderView>
 #include <QHBoxLayout>
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
+#include <QPushButton>
 #include <QRegularExpression>
 #include <QScrollBar>
 #include <QShortcut>
@@ -22,6 +23,12 @@
 namespace {
 
 const QString kSource = QStringLiteral("qrc:/guide/GUIDE.md");
+const QString kOnline = QStringLiteral("https://github.com/gsargent70/cargohatch/blob/%1/docs/GUIDE.md");
+
+std::function<bool(const QUrl &)> &urlOpener() {
+    static std::function<bool(const QUrl &)> opener = [](const QUrl &url) { return QDesktopServices::openUrl(url); };
+    return opener;
+}
 
 // Pictures are scaled down to the width of the page, as they would be on
 // GitHub, rather than shown at full size, and again when the window changes
@@ -71,7 +78,9 @@ GuideWindow::GuideWindow(QWidget *parent)
       m_find(new QLineEdit(this)),
       m_noMatch(new QLabel(tr("No match"), this)),
       m_contents(new QTreeWidget(this)),
-      m_browser(new GuideBrowser(this)) {
+      m_browser(new GuideBrowser(this)),
+      m_inBrowser(new QPushButton(tr("Open in &Browser"), this)),
+      m_notOpened(new QLabel(this)) {
     setWindowTitle(tr("CargoHatch User Guide"));
     m_find->setPlaceholderText(tr("Find in the guide"));
     m_find->setClearButtonEnabled(true);
@@ -94,7 +103,7 @@ GuideWindow::GuideWindow(QWidget *parent)
     });
     connect(m_browser, &QTextBrowser::anchorClicked, this, [this](const QUrl &url) {
         if (url.scheme() == "http" || url.scheme() == "https" || url.scheme() == "mailto")
-            QDesktopServices::openUrl(url);
+            urlOpener()(url);
         else if (!url.fragment().isEmpty())
             showHeading(url.fragment());
     });
@@ -118,9 +127,19 @@ GuideWindow::GuideWindow(QWidget *parent)
     split->setSizes({270, 690});
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Close, this);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    m_inBrowser->setObjectName(QStringLiteral("openInBrowser"));
+    m_inBrowser->setAutoDefault(false);
+    m_inBrowser->setToolTip(tr("The same guide on the CargoHatch website, for this version, where you are in it"));
+    buttons->addButton(m_inBrowser, QDialogButtonBox::ActionRole);
+    connect(m_inBrowser, &QPushButton::clicked, this, &GuideWindow::openInBrowser);
+    m_notOpened->setObjectName(QStringLiteral("guideNotOpened"));
+    m_notOpened->setWordWrap(true);
+    m_notOpened->setTextInteractionFlags(Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard);
+    m_notOpened->hide();
     auto *layout = new QVBoxLayout(this);
     layout->addLayout(top);
     layout->addWidget(split, 1);
+    layout->addWidget(m_notOpened);
     layout->addWidget(buttons);
     resize(980, 740);
 }
@@ -150,6 +169,39 @@ void GuideWindow::fillContents() {
             new QTreeWidgetItem(section, {block.text()});
     }
     m_contents->expandAll();
+}
+
+QUrl GuideWindow::onlineUrl(const QString &version, const QString &anchor) {
+    static const QRegularExpression release(QStringLiteral("^\\d+\\.\\d+\\.\\d+$"));
+    QUrl url(kOnline.arg(release.match(version).hasMatch() ? QLatin1Char('v') + version : QStringLiteral("master")));
+    if (!anchor.isEmpty())
+        url.setFragment(anchor);
+    return url;
+}
+
+void GuideWindow::setUrlOpener(std::function<bool(const QUrl &)> opener) {
+    urlOpener() = std::move(opener);
+}
+
+QString GuideWindow::shownAnchor() const {
+    const int top = m_browser->verticalScrollBar()->value();
+    QString anchor;
+    for (QTextBlock block = m_browser->document()->begin(); block.isValid(); block = block.next()) {
+        if (block.blockFormat().headingLevel() == 0)
+            continue;
+        if (m_browser->document()->documentLayout()->blockBoundingRect(block).top() > top + 1)
+            break;
+        anchor = slug(block.text());
+    }
+    return anchor;
+}
+
+bool GuideWindow::openInBrowser() {
+    const QUrl url = onlineUrl(QCoreApplication::applicationVersion(), shownAnchor());
+    const bool opened = urlOpener()(url);
+    m_notOpened->setText(tr("No web browser opened. The guide is at %1").arg(url.toString()));
+    m_notOpened->setVisible(!opened);
+    return opened;
 }
 
 QStringList GuideWindow::headings() const {

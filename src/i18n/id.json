@@ -2475,5 +2475,8 @@
  "Play a sound when a long job is done": "Putar suara saat tugas panjang selesai",
  "One that took more than five seconds. A job that's stopped makes no sound": "Yang memakan lebih dari lima detik. Tugas yang dihentikan tidak bersuara",
  "Play a sound when a job has a problem": "Putar suara saat tugas bermasalah",
- "sound audio beep chime finished complete error": "suara audio bip lonceng selesai tuntas galat"
+ "sound audio beep chime finished complete error": "suara audio bip lonceng selesai tuntas galat",
+ "Open in &Browser": "Buka di &Browser",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Panduan yang sama di situs web CargoHatch, untuk versi ini, di tempat Anda berada",
+ "No web browser opened. The guide is at %1": "Tidak ada peramban web yang terbuka. Panduan ada di %1"
 }

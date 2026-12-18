@@ -20,6 +20,7 @@
 #include "applications.h"
 #include "archives.h"
 #include "folderaliases.h"
+#include "guidewindow.h"
 #include "instance.h"
 #include "listermanager.h"
 #include "mainwindow.h"
@@ -59,6 +60,11 @@ int main(int argc, char *argv[]) {
     // only says it would have, on its error output (LOOK-05, CFG-08).
     Sounds::setPlayer([](Sounds::Event event) {
         fprintf(stderr, "sound: %s\n", event == Sounds::Event::Done ? "done" : "problem");
+    });
+    // Nor opens a browser (CFG-25).
+    GuideWindow::setUrlOpener([](const QUrl &url) {
+        fprintf(stderr, "browser: %s\n", qPrintable(url.toString()));
+        return true;
     });
     AfterJobs::setPower({[](AfterJobs::Afterwards) { return true; }, [](AfterJobs::Afterwards what) {
                              fprintf(stderr, "power: %s\n", what == AfterJobs::Afterwards::Sleep ? "sleep" : "shut down");

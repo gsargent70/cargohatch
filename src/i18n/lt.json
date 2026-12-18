@@ -2653,5 +2653,8 @@
  "Play a sound when a long job is done": "Groti garsą, kai baigiasi ilga užduotis",
  "One that took more than five seconds. A job that's stopped makes no sound": "Trukusi ilgiau nei penkias sekundes. Sustabdyta užduotis garso neskleidžia",
  "Play a sound when a job has a problem": "Groti garsą, kai užduotyje kyla problema",
- "sound audio beep chime finished complete error": "garsas audio pyptelėjimas varpelis baigta atlikta klaida"
+ "sound audio beep chime finished complete error": "garsas audio pyptelėjimas varpelis baigta atlikta klaida",
+ "Open in &Browser": "Atverti &naršyklėje",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Tas pats vadovas CargoHatch svetainėje, šiai versijai, toje vietoje, kur esate",
+ "No web browser opened. The guide is at %1": "Neatsivėrė jokia žiniatinklio naršyklė. Vadovas yra adresu %1"
 }

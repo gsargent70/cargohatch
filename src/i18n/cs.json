@@ -2653,5 +2653,8 @@
  "Play a sound when a long job is done": "Přehrát zvuk po dokončení dlouhé úlohy",
  "One that took more than five seconds. A job that's stopped makes no sound": "Úlohy, která trvala déle než pět sekund. Zastavená úloha zvuk nevydá",
  "Play a sound when a job has a problem": "Přehrát zvuk, když má úloha problém",
- "sound audio beep chime finished complete error": "zvuk audio pípnutí zvonek hotovo dokončeno chyba"
+ "sound audio beep chime finished complete error": "zvuk audio pípnutí zvonek hotovo dokončeno chyba",
+ "Open in &Browser": "Otevřít v &prohlížeči",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "Stejná příručka na webu CargoHatch, pro tuto verzi, tam, kde právě jste",
+ "No web browser opened. The guide is at %1": "Žádný webový prohlížeč se neotevřel. Příručka je na %1"
 }

@@ -2475,5 +2475,8 @@
  "Play a sound when a long job is done": "長いジョブが終わったら音を鳴らす",
  "One that took more than five seconds. A job that's stopped makes no sound": "5 秒より長くかかったジョブ。止めたジョブでは鳴りません",
  "Play a sound when a job has a problem": "ジョブに問題が起きたら音を鳴らす",
- "sound audio beep chime finished complete error": "サウンド 音 ビープ チャイム 完了 終了 エラー"
+ "sound audio beep chime finished complete error": "サウンド 音 ビープ チャイム 完了 終了 エラー",
+ "Open in &Browser": "ブラウザーで開く(&B)",
+ "The same guide on the CargoHatch website, for this version, where you are in it": "CargoHatch のウェブサイトにある同じガイド。このバージョン用で、今見ている場所から開きます",
+ "No web browser opened. The guide is at %1": "ウェブブラウザーが開きませんでした。ガイドは %1 にあります"
 }
