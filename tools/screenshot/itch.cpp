@@ -17,6 +17,7 @@
 #include "renamedialog.h"
 #include "syncpanel.h"
 #include "theme.h"
+#include "updatecopydialog.h"
 #include "viewformat.h"
 
 namespace {
@@ -147,6 +148,22 @@ int main(int argc, char **argv) {
             w.synchroniseFolders()->compare();
         });
         wait = 2500;
+    } else if (scene == "update") {
+        // A project, and its backup brought up to date (Update Copy).
+        left->currentTab()->openPath(kHome + "/Projects");
+        left->currentTab()->setColorName("blue");
+        w.setDual(true);
+        right->currentTab()->openPath(kHome + "/Backup");
+        right->currentTab()->setColorName("orange");
+        dialog = new UpdateCopyDialog(QStringLiteral("“website”"), kHome + "/Backup", UpdateRule(), &w);
+        QTimer::singleShot(800, [&, dialog] {
+            left->currentTab()->selectNames({"website"});
+            left->currentTab()->sizeColumnsToFit();
+            right->currentTab()->sizeColumnsToFit();
+            w.activateSide(0);
+            dialog->show();
+        });
+        wait = 1900;
     } else {
         return 2;
     }

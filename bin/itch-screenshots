@@ -79,6 +79,7 @@ shoot 2-photos photos tokyo-night
 shoot 3-quick-go quick-go tokyo-night
 shoot 4-rename rename tokyo-night
 shoot 5-synchronise sync tokyo-night
+shoot 7-update-copy update tokyo-night
 # One window in four themes.
 for t in catppuccin-latte gruvbox nord rose-pine; do shoot "theme-$t" two-sides "$t"; done
 magick montage "$OUT"/theme-*.png -resize 50% -tile 2x2 -geometry +0+0 "$OUT/6-themes.png"
