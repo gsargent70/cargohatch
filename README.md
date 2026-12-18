@@ -74,7 +74,7 @@ on a real desktop, and settings carry forward from one version to the next.
   filters, thumbnail and text size) for it alone, everything inside it, every
   folder that matches a pattern or every folder of mostly pictures (or music, or
   videos…), leave files out of it by name or kind, copy a format as text, have changes remembered folder by folder, keep
-  favourite formats by name, or lock a tab's format.
+  favourite formats by name, give a format its own tab colour, or lock a tab's format.
 - Each tab keeps its own view mode, columns and sort, and the list updates as
   files come and go.
 - Hidden files stay hidden until you press Ctrl+H, and you can hide your own
@@ -99,15 +99,30 @@ on a real desktop, and settings carry forward from one version to the next.
   paused or stopped, and big ones going to the same drive take turns. Each has a
   progress window with speed and time left, to pause, skip or leave to run
   unattended.
+- Copies are quick: many small files go nearly as fast as `cp`, and on a
+  btrfs or XFS drive a copy is there at once, sharing its contents with the
+  original until one of them changes. Copies keep tags, comments and sparse
+  files, and the owner and access lists if you choose. A job can count its
+  files first, to show how far along it is.
+- Edit → Update Copy… brings an older copy up to date, such as a backup,
+  copying only what's new or changed.
+- Move or Copy (Ctrl+F5) moves within a drive and copies to another. Move
+  into a New Folder, or one named with today's date, in one step. Duplicates
+  are named by a pattern of your own, such as `Copy of {name}`.
+- A chime when a long job is done or has a problem, if you like, and
+  CargoHatch can quit, put the computer to sleep or shut it down once every
+  job is finished.
 - When a name is taken, CargoHatch asks and shows both items side by side.
   You can also have it always skip, replace, replace if newer, rename, or
   resume. Folders merge.
 - Drag files to the other side, a tab, a folder, the tree, the location bar,
   another window or another program. Ctrl copies, Shift moves, Ctrl+Shift
-  links and Alt asks.
+  links and Alt asks. Hold them over a folder, or a branch of
+  the tree, and it opens, so you can go deeper before you drop them.
 - Cut, copy and paste with other file managers, paste as links, and copy
   names or paths as text in several formats.
-- Delete moves to the trash; Shift+Delete deletes for good after asking.
+- Delete moves to the trash; Shift+Delete deletes for good after asking. You
+  choose what happens to folders that aren't empty.
 - F2 renames in place; press it again to select the whole name or the
   extension. Shift+F2 renames several at once: find and replace by text,
   wildcards or a regular expression, work out the names with a short
@@ -149,7 +164,8 @@ on a real desktop, and settings carry forward from one version to the next.
 - Every key is listed under **Help → Keyboard Shortcuts** (F1, or ? in the
   file list), with a search field.
 - The [user guide](docs/GUIDE.md) goes through every feature and how to use
-  it, and is also in CargoHatch under **Help → User Guide** (Shift+F1).
+  it, and is also in CargoHatch under **Help → User Guide** (Shift+F1), with
+  a button to open it in your browser at the section you're reading.
 
 ## Install
 
