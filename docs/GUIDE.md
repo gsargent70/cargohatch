@@ -442,7 +442,8 @@ the command line, which suits one started from a key binding or a launcher.
   buttons anywhere in the window. Hold the back or forward button, or click
   its arrow, for the list of folders you went through. Turn on **Preferences → Mouse and
   keyboard → Shift+mouse wheel goes back and forward** to go back by rolling the wheel
-  up with Shift held, and forward by rolling it down.
+  up with Shift held, and forward by rolling it down. (Turned on, Shift and the wheel no
+  longer scroll the list sideways.)
 - **Go → Up** (Alt+Up, or Backspace) goes to the folder above. The cursor
   lands on the folder you came from, framed in the accent colour, so you can
   see where you were.
@@ -1008,8 +1009,8 @@ column narrows, down to about 12 letters, so the others stay in view; it
 goes back to the width you gave it when there's room again. Drag the Name
 column's edge past that and it stays as wide as you made it, with the other
 columns off to the right; drag it back until they all fit, and it makes room
-for them again. When the columns don't fit, scroll sideways (with the scroll bar, or sideways
-on a touchpad): the Name column stays at the left edge, with a line where the
+for them again. When the columns don't fit, scroll sideways with the scroll bar, sideways
+on a touchpad, or by holding Shift and rolling the mouse wheel: the Name column stays at the left edge, with a line where the
 other columns slide under it, so you can always see which file a row is.
 
 **View → Columns → Column Appearance…** changes how a column looks in every

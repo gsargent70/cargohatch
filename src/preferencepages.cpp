@@ -561,7 +561,8 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Show details when hovering over a name"), &TabOptions::detailTips,
          tr("Its type, size and date, in a tool tip"));
     d->addKeywords(QT_TR_NOOP("tooltips"));
-    flag(tr("Shift+mouse wheel goes back and forward"), &TabOptions::shiftWheelHistory);
+    flag(tr("Shift+mouse wheel goes back and forward"), &TabOptions::shiftWheelHistory,
+         tr("Instead of scrolling the list sideways"));
     flag(tr("Double-clicking a tab closes it"), &TabOptions::doubleClickCloses);
     d->addGroup(tr("Mouse buttons in Power mode"));
     using Action = ListMouseOptions::Action;

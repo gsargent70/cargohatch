@@ -22,6 +22,7 @@
 #include <QDialogButtonBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
+#include <QScrollBar>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
@@ -31,6 +32,7 @@
 #include <QUrl>
 #include <QFutureWatcher>
 #include <QtConcurrent>
+#include <QWheelEvent>
 #include <QWindow>
 #include <QTreeView>
 
@@ -1313,6 +1315,24 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
             }
         }
         return true;
+    } else if (event->type() == QEvent::Wheel && sideOf(widget) >= 0 &&
+               (static_cast<QWheelEvent *>(event)->modifiers() & ~Qt::KeypadModifier) == Qt::ShiftModifier) {
+        // VIEW-27: Shift and the wheel scroll the list sideways, as in
+        // browsers, where there's more to see beside it.
+        FolderTab *tab = m_displays[sideOf(widget)]->currentTab();
+        QAbstractItemView *view = tab ? tab->fileView() : nullptr;
+        auto *wheel = static_cast<QWheelEvent *>(event);
+        if (view && view->isAncestorOf(widget) && wheel->angleDelta().x() == 0 &&
+            view->horizontalScrollBar()->maximum() > view->horizontalScrollBar()->minimum()) {
+            // Turned on its side, and without Shift, which would make the
+            // bar move a page at a time.
+            const auto swap = [](QPoint p) { return QPoint(p.y(), p.x()); };
+            QWheelEvent sideways(wheel->position(), wheel->globalPosition(), swap(wheel->pixelDelta()),
+                                 swap(wheel->angleDelta()), wheel->buttons(), Qt::NoModifier, wheel->phase(),
+                                 wheel->inverted(), wheel->source());
+            QCoreApplication::sendEvent(view->horizontalScrollBar(), &sideways);
+            return true;
+        }
     } else if (event->type() == QEvent::Wheel && sideOf(widget) >= 0 &&
                (static_cast<QWheelEvent *>(event)->modifiers() & ~Qt::KeypadModifier) == Qt::ControlModifier) {
         // VIEW-08: over thumbnails it's the pictures.

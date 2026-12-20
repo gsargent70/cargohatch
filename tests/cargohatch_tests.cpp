@@ -4601,6 +4601,60 @@ private slots:
         QVERIFY(header->length() <= tab.detailsView()->viewport()->width());
     }
 
+    void shiftAndTheWheelScrollTheListSideways()
+    {
+        // VIEW-27: Shift and the wheel move the list sideways where there's
+        // more beside it, and are left alone where there isn't. Turned on,
+        // "Shift+wheel goes back and forward" still has them.
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        for (const char *name : {"alpha.txt", "beta.txt"})
+            write(base + "/" + name, "x");
+        QDir().mkpath(base + "/sub");
+        MainWindow w(base);
+        w.resize(700, 400);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+        ViewFormat f = tab->format();
+        f.columns = {{Column::Name, 300}, {Column::Size, 300}, {Column::Type, 400}, {Column::Modified, 400}};
+        tab->setFormat(f);
+        QAbstractItemView *view = tab->fileView();
+        QScrollBar *bar = view->horizontalScrollBar();
+        QTRY_VERIFY(bar->maximum() > 200);
+        QCOMPARE(bar->value(), 0);
+        QWidget *list = view->viewport();
+        const QPointF at(20, 20);
+        auto wheel = [&](int delta, Qt::KeyboardModifiers held) {
+            QWheelEvent event(at, list->mapToGlobal(at), {}, QPoint(0, delta), Qt::NoButton, held, Qt::NoScrollPhase,
+                              false);
+            QApplication::sendEvent(list, &event);
+        };
+        // Down is to the right, as a vertical wheel turned on its side.
+        wheel(-120, Qt::ShiftModifier);
+        QTRY_VERIFY(bar->value() > 0);
+        const int moved = bar->value();
+        // Less than a page: the bar's usual steps, not Shift's pages.
+        QVERIFY(moved < bar->pageStep());
+        QVERIFY(view->verticalScrollBar()->value() == 0);
+        wheel(120, Qt::ShiftModifier);
+        QTRY_COMPARE(bar->value(), 0);
+        // The plain wheel still goes up and down, never sideways.
+        wheel(-120, Qt::NoModifier);
+        QTest::qWait(50);
+        QCOMPARE(bar->value(), 0);
+        // With history on the wheel, Shift goes back instead.
+        tab->openPath(base + "/sub");
+        QTRY_COMPARE(tab->currentPath(), base + "/sub");
+        TabOptions options = w.tabOptions();
+        options.shiftWheelHistory = true;
+        w.setTabOptions(options);
+        list = tab->fileView()->viewport();
+        wheel(120, Qt::ShiftModifier);
+        QTRY_COMPARE(tab->currentPath(), base);
+    }
+
     void theNameColumnStaysPutScrollingSideways()
     {
         // VIEW-25: scrolled sideways, the Name column is where it was. The

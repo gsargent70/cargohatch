@@ -54,6 +54,8 @@ QList<ShortcutsDialog::Row> ShortcutsDialog::rows(const QMenuBar *bar) {
     rows.append({list, tr("Filter Bar"), QStringLiteral("\\")});
     rows.append({list, tr("Find Files in This Folder"), QStringLiteral("?")});
     rows.append({list, tr("Switch Tab, backwards"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_Tab).toString(QKeySequence::NativeText)});
+    // VIEW-27: unless Shift and the wheel go back and forward instead.
+    rows.append({list, tr("Scroll the List Sideways"), tr("Shift+Wheel")});
     const QString drag = tr("While Dragging Files");
     rows.append({drag, tr("Copy"), tr("Ctrl")});
     rows.append({drag, tr("Move"), tr("Shift")});
