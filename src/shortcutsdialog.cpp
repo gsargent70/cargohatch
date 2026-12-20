@@ -9,9 +9,7 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
-namespace {
-
-QString plain(QString text) {
+QString ShortcutsDialog::plain(QString text) {
     text = text.section('\t', 0, 0);
     // "&&" is a real ampersand; a single "&" only marks the access key.
     text.replace("&&", QStringLiteral("\x01"));
@@ -20,12 +18,14 @@ QString plain(QString text) {
     return text;
 }
 
+namespace {
+
 void collect(const QMenu *menu, const QString &section, const QString &prefix, QList<ShortcutsDialog::Row> *rows) {
     for (QAction *a : menu->actions()) {
         if (a->isSeparator() || !a->isVisible())
             continue;
         if (a->menu()) {
-            collect(a->menu(), section, prefix + plain(a->text()) + QStringLiteral(" ▸ "), rows);
+            collect(a->menu(), section, prefix + ShortcutsDialog::plain(a->text()) + QStringLiteral(" ▸ "), rows);
             continue;
         }
         // A key shown in the text is one the list handles itself.
@@ -36,7 +36,7 @@ void collect(const QMenu *menu, const QString &section, const QString &prefix, Q
         if (!all.isEmpty())
             keys = all.join(QStringLiteral(", "));
         if (!keys.isEmpty())
-            rows->append({section, prefix + plain(a->text()), keys});
+            rows->append({section, prefix + ShortcutsDialog::plain(a->text()), keys});
     }
 }
 

@@ -21,6 +21,8 @@ public:
     // The menu entries with keys, in menu order, then the keys of the file
     // list and of dragging.
     static QList<Row> rows(const QMenuBar *bar);
+    // A menu entry's text without its & marks or the key after a tab.
+    static QString plain(QString text);
 
     explicit ShortcutsDialog(const QMenuBar *bar, QWidget *parent = nullptr);
 

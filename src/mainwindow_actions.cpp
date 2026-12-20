@@ -723,7 +723,9 @@ void MainWindow::createActions() {
 
     // CUST-17: every key, listed from these menus.
     // ? opens it too, from the file list (see eventFilter).
-    m_guide = action(m_helpMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F1)}, [this] { showGuide(); });
+    // CFG-26: at the part about where you are.
+    m_guide = action(m_helpMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F1)}, [this] { helpHere(); });
+    m_searchHelp = action(m_helpMenu, {QKeySequence(Qt::CTRL | Qt::Key_F1)}, [this] { searchHelp(); });
     m_shortcuts = action(m_helpMenu, {QKeySequence(Qt::Key_F1)}, [this] { showShortcuts(); });
     m_helpMenu->addSeparator();
     // CFG-09: only the AppImage looks for updates; packages get theirs from
@@ -984,6 +986,7 @@ void MainWindow::retranslate() {
 
     m_helpMenu->setTitle(tr("&Help"));
     m_guide->setText(tr("User Guide"));
+    m_searchHelp->setText(tr("Search Help…"));
     m_shortcuts->setText(tr("Keyboard Shortcuts"));
     m_checkUpdates->setText(tr("Check for Updates…"));
     m_about->setText(tr("About CargoHatch"));

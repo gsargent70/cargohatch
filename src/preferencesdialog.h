@@ -34,7 +34,9 @@ public:
     explicit PreferencesDialog(Builder build, QWidget *parent = nullptr);
 
     // For the builder. Rows go in the last group of the last page.
-    void addPage(const QString &title);
+    // `guide` is the user guide's heading about the page, for Shift+F1
+    // (CFG-26).
+    void addPage(const QString &title, const QString &guide = {});
     void addGroup(const QString &title);
     QCheckBox *addCheck(const QString &text, std::function<bool()> get, std::function<void(bool)> set,
                         const QString &tip = {});
@@ -66,6 +68,8 @@ public:
     // The pages listed: all of them, or while searching, those with a match.
     QStringList pages() const;
     QString currentPage() const;
+    // The guide's heading for the page shown, if it has one.
+    QString guideHeading() const;
     bool showPage(const QString &title);
     // The settings shown on the current page, by their text.
     QStringList shownSettings() const;
@@ -82,6 +86,7 @@ private:
         QString title;
         QWidget *content;
         QVBoxLayout *layout;
+        QString guide;
     };
     struct Row {
         QWidget *widget;

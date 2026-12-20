@@ -109,7 +109,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     auto noAmpersand = [](QString text) { return text.remove('&'); };
 
     // Files: copying, moving, dropping.
-    d->addPage(tr("Copying and moving"));
+    d->addPage(tr("Copying and moving"), QStringLiteral("Copying and moving"));
     d->addGroup(tr("When names are taken"));
     PreferencesDialog::Items policies;
     for (int i = 0; i < int(WhenExists::Count); ++i)
@@ -188,7 +188,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Select items copied or moved into a folder"), &TabOptions::selectArrivals,
          tr("In tabs showing the folder they went to"));
 
-    d->addPage(tr("Deleting"));
+    d->addPage(tr("Deleting"), QStringLiteral("Deleting"));
     d->addGroup(tr("The trash"));
     flag(tr("Delete moves to the trash"), &TabOptions::useTrash,
          tr("Off, Delete deletes permanently and Shift+Delete moves to the trash"));
@@ -209,7 +209,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Select the next item after deleting"), &TabOptions::selectNextAfterDelete);
 
     // File lists.
-    d->addPage(tr("File lists"));
+    d->addPage(tr("File lists"), QStringLiteral("Seeing your files"));
     d->addGroup(tr("What shows"));
     d->addCheck(
         tr("Show hidden files"), [this] { return m_options.filter.showHidden; },
@@ -248,7 +248,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         renames.append({tr(renameParts[i]), TabOptions::renameSelectId(RenameDelegate::Selection(i))});
     pick(tr("Renaming starts with:"), &TabOptions::renameSelect, renames);
 
-    d->addPage(tr("List appearance"));
+    d->addPage(tr("List appearance"), QStringLiteral("Rows, names and dates"));
     d->addGroup(tr("Columns"));
     d->addButton(tr("Column Appearance…"), [this, d] { editColumnLooks(-1, d); },
                  tr("Each column's heading, colour, alignment and width"));
@@ -318,7 +318,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->addKeywords(QT_TR_NOOP("tooltips hover fields"));
     d->enableWhen([this] { return m_options.detailTips; });
 
-    d->addPage(tr("Thumbnails"));
+    d->addPage(tr("Thumbnails"), QStringLiteral("Thumbnails"));
     d->addGroup(tr("The pictures"));
     PreferencesDialog::Items fits;
     for (const auto &[fit, text] : thumbnailFits())
@@ -367,7 +367,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
             showBriefly(tr("The thumbnail cache is cleared."));
         refreshPreferences();
     });
-    d->addPage(tr("Finding"));
+    d->addPage(tr("Finding"), QStringLiteral("Selecting and finding"));
     d->addGroup(tr("Find as you type"));
     flag(tr("Anywhere in the name"), &TabOptions::findAnywhere);
     flag(tr("Ignore accents"), &TabOptions::findIgnoreAccents);
@@ -400,7 +400,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->enableWhen([this] { return m_options.rootMenuDrives; });
     flag(tr("List system folders"), &TabOptions::rootMenuSystem, tr("/bin, /boot, /dev, /etc, /proc, /usr and the like"));
 
-    d->addPage(tr("Tabs"));
+    d->addPage(tr("Tabs"), QStringLiteral("Tabs"));
     d->addGroup(tr("The tab bar"));
     d->addChoice(
         tr("Tabs go at the:"),
@@ -445,7 +445,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         [change](const QVariant &v) { change([&](TabOptions &o) { o.tabDragSwitchMs = v.toInt(); }); });
 
     // How things look: the colours and the size of the text.
-    d->addPage(tr("Appearance"));
+    d->addPage(tr("Appearance"), QStringLiteral("The window"));
     d->addGroup(tr("Colours"));
     PreferencesDialog::Items appearances;
     appearances.append({tr("Follow the desktop theme"), Theme::appearanceId(Theme::Appearance::Follow)});
@@ -486,7 +486,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
         return m_options.appearance != fresh.appearance || m_options.textSize != fresh.textSize;
     });
 
-    d->addPage(tr("Windows"));
+    d->addPage(tr("Windows"), QStringLiteral("Windows and layouts"));
     d->addGroup(tr("The window"));
     pick(tr("The title shows:"), &TabOptions::windowTitle,
          {{tr("The folder's name"), QStringLiteral("folder")}, {tr("The full path"), QStringLiteral("path")}});
@@ -538,7 +538,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->addButton(tr("Choose a Folder for It…"), [this] { chooseDualFolder(); });
     flag(tr("Make the new side the source"), &TabOptions::dualNewSource);
 
-    d->addPage(tr("Mouse and keyboard"));
+    d->addPage(tr("Mouse and keyboard"), QStringLiteral("The keyboard in the window"));
     d->addGroup(tr("Mouse"));
     flag(tr("A single click opens items"), &TabOptions::singleClickOpens,
          tr("Hold Ctrl or Shift to select without opening"));
@@ -609,7 +609,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Ctrl+Tab opens the tab switcher"), &TabOptions::ctrlTabSwitcher, tr("Off, it steps to the next tab"));
     flag(tr("Space opens QuickShow"), &TabOptions::quickShowOnSpace, tr("Off, Space selects"));
 
-    d->addPage(tr("Folder tree"));
+    d->addPage(tr("Folder tree"), QStringLiteral("The folder tree"));
     d->addGroup(tr("Position"));
     d->addChoice(
         tr("Trees in a dual display:"),
@@ -661,7 +661,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     treeFlag(tr("Remember them for each tab"), &TreeOptions::rememberTabs);
     d->enableWhen([this] { return m_options.tree.remember; });
 
-    d->addPage(tr("Viewer"));
+    d->addPage(tr("Viewer"), QStringLiteral("The viewer pane"));
     d->addGroup(tr("The viewer pane"));
     flag(tr("Keep the last item when nothing is selected"), &TabOptions::viewerKeepLast);
     flag(tr("Wrap long lines of text"), &TabOptions::viewerWrap);
@@ -676,7 +676,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
          tr("Those nothing else can read, when ImageMagick is installed"));
     d->addButton(tr("Image Converters…"), [this, d] { editImageConverters(d); });
 
-    d->addPage(tr("Favourites and history"));
+    d->addPage(tr("Favourites and history"), QStringLiteral("Favourites and folder aliases"));
     d->addGroup(tr("Favourites"));
     flag(tr("Show the favourites bar"), &TabOptions::favoritesBar);
     flag(tr("Keep favourites in name order"), &TabOptions::favoritesAutoSort);
@@ -745,7 +745,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Copy several names on one line"), &TabOptions::copyNamesOneLine);
     d->addKeywords(QT_TR_NOOP("clipboard"));
 
-    d->addPage(tr("Desktop"));
+    d->addPage(tr("Desktop"), QStringLiteral("Starting CargoHatch"));
     d->addGroup(tr("Starting"));
     d->addCheck(
         tr("Start CargoHatch when you log in"), [] { return Autostart::isOn(); },

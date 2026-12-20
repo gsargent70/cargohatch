@@ -35,6 +35,7 @@ class ImageViewer;
 class ListerManager;
 class ShortcutsDialog;
 class GuideWindow;
+class HelpSearch;
 class OperationRunner;
 class QAction;
 class QActionGroup;
@@ -427,8 +428,16 @@ public slots:
     void showUpdates();
     // CUST-17: every key, gathered from the menus.
     void showShortcuts();
-    // CFG-17: the user guide, beside the window.
-    void showGuide();
+    // CFG-17: the user guide, beside the window; CFG-26: at `heading`, if
+    // given.
+    GuideWindow *showGuide(const QString &heading = {});
+    // CFG-26: Shift+F1, the guide at the part about where the keyboard is
+    // (the focus, or `widget`). In a window that blocks the others, such as
+    // a question, the guide opens over it.
+    GuideWindow *helpHere(QWidget *widget = nullptr);
+    // CFG-26: Help → Search Help, for commands and parts of the guide.
+    HelpSearch *searchHelp();
+    HelpSearch *helpSearchPopup() const { return m_helpSearch; }
     // LST-11: the panel along the bottom, for Find and the like.
     bool isUtilityShown() const { return m_utilityShown; }
     void setUtilityShown(bool shown);
@@ -662,6 +671,7 @@ private:
     QList<QPointer<FolderTab>> m_switcherTabs;
     TabSwitcher *m_switcher;
     QuickGo *m_quickGo = nullptr;
+    HelpSearch *m_helpSearch = nullptr;
 
     FolderPicker *m_picker = nullptr;
     DriveEjector *m_ejector = nullptr;
@@ -733,6 +743,7 @@ private:
     QAction *m_open, *m_makeHome, *m_linkTab, *m_shortcuts, *m_renameSeveral;
     QPointer<ShortcutsDialog> m_shortcutsDialog;
     QAction *m_guide = nullptr;
+    QAction *m_searchHelp = nullptr;
     QPointer<GuideWindow> m_guideWindow;
     QAction *m_biggerText = nullptr, *m_smallerText = nullptr, *m_normalText = nullptr;
     QAction *m_filterBar, *m_findNext, *m_findPrevious, *m_findFiles, *m_showUtility, *m_selectEmpty;

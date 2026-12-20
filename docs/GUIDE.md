@@ -5,8 +5,19 @@ sides of tabs, a source and a destination, and a key for almost everything.
 This guide goes through what it can do and how to use it, a task at a time.
 
 Every key is also listed under **Help → Keyboard Shortcuts** (F1), which you
-can search and keep open beside the window while you try things. This guide is under **Help → User Guide** (Shift+F1) as well.
-There, **Open in Browser** shows the same guide on the CargoHatch website, for
+can search and keep open beside the window while you try things. This guide
+is under **Help → User Guide** (Shift+F1) as well, and opens at the part
+about where you are: Shift+F1 in the file list opens it at *Seeing your
+files*, on a Preferences page at that page's part, and in a dialog or panel
+at the part about it.
+
+**Help → Search Help** (Ctrl+F1) answers a question such as "undo a copy" or
+"rename several files" with the menu commands and the parts of this guide
+that fit, best first. Every word you type must be there, except small words
+like "how" and "a". Press Enter, or click, to run the command or open the
+guide there; a command that can't be used just now is greyed out.
+
+In the guide's window, **Open in Browser** shows the same guide on the CargoHatch website, for
 the version you have, at the section you're reading. If no browser opens, the
 window gives the address to copy.
 

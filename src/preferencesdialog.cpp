@@ -98,7 +98,7 @@ void PreferencesDialog::rebuild() {
         showPage(page);
 }
 
-void PreferencesDialog::addPage(const QString &title) {
+void PreferencesDialog::addPage(const QString &title, const QString &guide) {
     auto *scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
     scroll->setFrameShape(QFrame::NoFrame);
@@ -108,7 +108,7 @@ void PreferencesDialog::addPage(const QString &title) {
     scroll->setWidget(content);
     // Insert ahead of the "nothing matches" page when rebuilding.
     m_stack->addWidget(scroll);
-    m_pages.append({title, content, layout});
+    m_pages.append({title, content, layout, guide});
     m_pageList->addItem(title);
     if (m_pageList->currentRow() < 0)
         m_pageList->setCurrentRow(0);
@@ -368,6 +368,13 @@ QString PreferencesDialog::currentPage() const {
     if (row < 0 || row >= m_pages.size() || m_stack->currentWidget() == m_nothing)
         return {};
     return m_pages.at(row).title;
+}
+
+QString PreferencesDialog::guideHeading() const {
+    const int row = m_pageList->currentRow();
+    if (row < 0 || row >= m_pages.size() || m_stack->currentWidget() == m_nothing)
+        return {};
+    return m_pages.at(row).guide;
 }
 
 bool PreferencesDialog::showPage(const QString &title) {

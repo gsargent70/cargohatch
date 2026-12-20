@@ -160,6 +160,8 @@
 #include <QTextLayout>
 #include "tabswitcher.h"
 #include "quickgo.h"
+#include "helphere.h"
+#include "helpsearch.h"
 #include "terminal.h"
 #include "theme.h"
 #include "translator.h"
@@ -20285,6 +20287,181 @@ private slots:
         QCOMPARE(guide.browser()->textCursor().selectedText(), QString("Ctrl+Shift+D"));
         QVERIFY(guide.find("Ctrl+Shift+D"));
         QVERIFY(!guide.find("no such words in it"));
+    }
+
+    void helpHereHasASectionForEachWindow()
+    {
+        // CFG-26: every section Shift+F1 opens is in the guide.
+        GuideWindow guide;
+        const QStringList headings = guide.headings();
+        for (const auto &[name, heading] : HelpHere::sections())
+            QVERIFY2(headings.contains(heading), qPrintable(name + ": " + heading));
+        // And each Preferences page has one.
+        QTemporaryDir dir;
+        MainWindow w(dir.path());
+        w.showPreferences();
+        PreferencesDialog *prefs = w.preferences();
+        QVERIFY(prefs);
+        const QStringList pages = prefs->pages();
+        QVERIFY(pages.size() > 10);
+        for (const QString &page : pages) {
+            QVERIFY(prefs->showPage(page));
+            QVERIFY2(headings.contains(prefs->guideHeading()), qPrintable(page + ": " + prefs->guideHeading()));
+        }
+        // The nearest one counts.
+        QVERIFY(prefs->showPage("Deleting"));
+        QWidget *trash = prefs->control("Delete moves to the trash");
+        QVERIFY(trash);
+        QCOMPARE(HelpHere::headingFor(trash), QString("Deleting"));
+        QCOMPARE(HelpHere::headingFor(w.activeTab()->fileView()), QString("Seeing your files"));
+        QCOMPARE(HelpHere::headingFor(&w), QString("The window"));
+        QLabel loose;
+        QCOMPARE(HelpHere::headingFor(&loose), QString());
+        prefs->close();
+    }
+
+    void shiftF1OpensTheGuideWhereYouAre()
+    {
+        QTemporaryDir dir;
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        const auto at = [](GuideWindow *guide) {
+            return guide ? guide->browser()->textCursor().block().text() : QString("(none)");
+        };
+        // From the file list, about the list.
+        GuideWindow *guide = w.helpHere(w.activeTab()->fileView());
+        QVERIFY(guide);
+        QCOMPARE(at(guide), QString("Seeing your files"));
+        // On a Preferences page, about that page, by the key.
+        w.showPreferences("Thumbnails");
+        PreferencesDialog *prefs = w.preferences();
+        prefs->activateWindow();
+        QTRY_COMPARE(QApplication::activeWindow(), prefs);
+        QTest::keyClick(prefs, Qt::Key_F1, Qt::ShiftModifier);
+        QCOMPARE(at(guide), QString("Thumbnails"));
+        prefs->close();
+        // In a question that blocks the window, the guide opens over it.
+        bool over = false;
+        QTimer::singleShot(0, [&] {
+            auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            if (!box)
+                return;
+            QTest::keyClick(box, Qt::Key_F1, Qt::ShiftModifier);
+            auto *guide = box->findChild<GuideWindow *>();
+            over = guide && guide->isVisible();
+            box->reject();
+        });
+        QMessageBox::question(&w, "Question", "Shall we?");
+        QVERIFY(over);
+        // The guide's own window doesn't take it for itself.
+        QTest::keyClick(guide->findField(), Qt::Key_F1, Qt::ShiftModifier);
+        QCOMPARE(guide->findChildren<GuideWindow *>().size(), 0);
+    }
+
+    void helpSearchRanksWhatFits()
+    {
+        using Kind = HelpSearch::Entry::Kind;
+        const auto entry = [](Kind kind, const QString &title, const QString &text = {}) {
+            HelpSearch::Entry e;
+            e.kind = kind;
+            e.title = title;
+            e.text = text;
+            return e;
+        };
+        const QList<HelpSearch::Entry> entries = {
+            entry(Kind::Section, "Undo and the log", "Edit, Undo takes back the last copy or move"),
+            entry(Kind::Command, "Undo", "Take back the last change"),
+            entry(Kind::Section, "Copying and moving", "Copies go to the other side"),
+            entry(Kind::Command, "Copy to Other Side"),
+            entry(Kind::Section, "Renaming", "Undoing a rename"),
+        };
+        const auto titles = [](const QList<HelpSearch::Entry> &found) {
+            QStringList list;
+            for (const auto &e : found)
+                list << e.title;
+            return list;
+        };
+        // Every word must be there; a command first on a tie; words in the
+        // title beat words only in the text; "how", "do", "a" say nothing.
+        QCOMPARE(titles(HelpSearch::rank(entries, "how do I undo a copy")), (QStringList{"Undo and the log"}));
+        QCOMPARE(titles(HelpSearch::rank(entries, "undo")), (QStringList{"Undo", "Undo and the log", "Renaming"}));
+        QCOMPARE(titles(HelpSearch::rank(entries, "copy")).first(), QString("Copy to Other Side"));
+        QVERIFY(HelpSearch::rank(entries, "zebra").isEmpty());
+        QVERIFY(HelpSearch::rank(entries, "how do").isEmpty());
+        // Nothing typed: the guide's sections, in order.
+        QCOMPARE(titles(HelpSearch::rank(entries, "")), (QStringList{"Undo and the log", "Copying and moving", "Renaming"}));
+        // The guide's sections, each with the part it's in.
+        const QList<HelpSearch::Entry> sections = HelpSearch::sections(GuideWindow::markdown());
+        GuideWindow guide;
+        // All of them, even those too deep for its list of contents.
+        for (const QString &heading : guide.headings())
+            QVERIFY2(titles(sections).contains(heading), qPrintable(heading));
+        QVERIFY(titles(sections).contains("My own order"));
+        QVERIFY(!titles(sections).contains("Contents"));
+        const auto numbering = std::find_if(sections.cbegin(), sections.cend(),
+                                            [](const auto &e) { return e.title == "Numbering"; });
+        QVERIFY(numbering != sections.cend());
+        QCOMPARE(numbering->where, QString("Renaming"));
+        QVERIFY(!numbering->text.contains("**"));
+    }
+
+    void helpSearchRunsCommandsAndOpensTheGuide()
+    {
+        QTemporaryDir dir;
+        MainWindow w(dir.path());
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        HelpSearch *search = w.searchHelp();
+        QVERIFY(search->isVisible());
+        // Help → Search Help is Ctrl+F1, and lists itself.
+        QVERIFY(ShortcutsDialog::rows(w.menuBar()).size() > 0);
+        bool listed = false;
+        for (const auto &row : ShortcutsDialog::rows(w.menuBar()))
+            listed = listed || (row.command == "Search Help…" &&
+                                row.keys == QKeySequence(Qt::CTRL | Qt::Key_F1).toString(QKeySequence::NativeText));
+        QVERIFY(listed);
+        // A real question finds the command and the guide's part.
+        search->field()->setText("undo copy");
+        QStringList found;
+        for (const auto &e : search->shown())
+            found << e.title;
+        QVERIFY2(found.contains("Undo and the log"), qPrintable(found.join(", ")));
+        // A command runs once the box is gone.
+        search->field()->setText("keyboard shortcuts");
+        QCOMPARE(search->shown().value(0).kind, HelpSearch::Entry::Kind::Command);
+        QTest::keyClick(search->field(), Qt::Key_Return);
+        QVERIFY(!search->isVisible());
+        QTRY_VERIFY(w.findChild<ShortcutsDialog *>() && w.findChild<ShortcutsDialog *>()->isVisible());
+        w.findChild<ShortcutsDialog *>()->close();
+        // A section opens the guide there.
+        search = w.searchHelp();
+        search->field()->setText("quick go");
+        int row = -1;
+        for (int i = 0; i < search->shown().size() && row < 0; ++i)
+            if (search->shown().at(i).kind == HelpSearch::Entry::Kind::Section && search->shown().at(i).title == "Quick Go")
+                row = i;
+        QVERIFY(row >= 0);
+        search->step(row);
+        QTest::keyClick(search->field(), Qt::Key_Return);
+        GuideWindow *guide = w.findChild<GuideWindow *>();
+        QVERIFY(guide && guide->isVisible());
+        QCOMPARE(guide->browser()->textCursor().block().text(), QString("Quick Go"));
+        guide->close();
+        // A command that can't be used now leaves the box open.
+        search = w.searchHelp();
+        search->field()->setText("paste");
+        int off = -1;
+        for (int i = 0; i < search->shown().size() && off < 0; ++i)
+            if (search->shown().at(i).action && !search->shown().at(i).action->isEnabled())
+                off = i;
+        if (off >= 0) {
+            search->step(off);
+            search->commit();
+            QVERIFY(search->isVisible());
+        }
+        QTest::keyClick(search->field(), Qt::Key_Escape);
+        QVERIFY(!search->isVisible());
     }
 
     void guideOpensInTheBrowser()

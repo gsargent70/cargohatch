@@ -46,6 +46,8 @@
 #include "aboutdialog.h"
 #include "shortcutsdialog.h"
 #include "guidewindow.h"
+#include "helphere.h"
+#include "helpsearch.h"
 #include "aliasdialog.h"
 #include "folderaliases.h"
 #include "folderpairsdialog.h"
@@ -1272,6 +1274,21 @@ bool MainWindow::eventFilter(QObject *watched, QEvent *event) {
     if (!watched->isWidgetType())
         return QMainWindow::eventFilter(watched, event);
     auto *widget = static_cast<QWidget *>(watched);
+    // CFG-26: Shift+F1 in this window's own dialogs and other windows, where
+    // its menu keys don't reach.
+    if (event->type() == QEvent::KeyPress && widget->window() != this && widget->window() != m_guideWindow &&
+        !qobject_cast<GuideWindow *>(widget->window())) {
+        auto *key = static_cast<QKeyEvent *>(event);
+        if (key->key() == Qt::Key_F1 && (key->modifiers() & ~Qt::KeypadModifier) == Qt::ShiftModifier) {
+            bool ours = false;
+            for (QWidget *w = widget->window()->parentWidget(); w && !ours; w = w->parentWidget())
+                ours = w == this;
+            if (ours) {
+                helpHere(widget);
+                return true;
+            }
+        }
+    }
     if (widget->window() != this)
         return QMainWindow::eventFilter(watched, event);
     if (event->type() == QEvent::Resize && (widget == m_outer || widget == m_panels[0] || widget == m_panels[1]))
@@ -1967,7 +1984,7 @@ void MainWindow::showAbout() {
     AboutDialog(this).exec();
 }
 
-void MainWindow::showGuide() {
+GuideWindow *MainWindow::showGuide(const QString &heading) {
     // Like the shortcuts, it stays open beside the window.
     if (!m_guideWindow) {
         m_guideWindow = new GuideWindow(this);
@@ -1976,6 +1993,45 @@ void MainWindow::showGuide() {
     m_guideWindow->show();
     m_guideWindow->raise();
     m_guideWindow->activateWindow();
+    if (!heading.isEmpty())
+        m_guideWindow->showHeading(heading);
+    return m_guideWindow;
+}
+
+GuideWindow *MainWindow::helpHere(QWidget *widget) {
+    if (!widget)
+        widget = QApplication::focusWidget();
+    if (!widget || widget->window() == m_guideWindow)
+        widget = this;
+    const QString heading = HelpHere::headingFor(widget);
+    QWidget *top = widget->window();
+    // A window that blocks the others lets only its own windows open.
+    if (top != this && top->isModal()) {
+        auto *guide = new GuideWindow(top);
+        guide->setAttribute(Qt::WA_DeleteOnClose);
+        guide->show();
+        if (!heading.isEmpty())
+            guide->showHeading(heading);
+        return guide;
+    }
+    return showGuide(heading);
+}
+
+HelpSearch *MainWindow::searchHelp() {
+    if (!m_helpSearch) {
+        m_helpSearch = new HelpSearch(this);
+        connect(m_helpSearch, &HelpSearch::commandChosen, this, [](QAction *action) {
+            // Once the box is gone, so the command acts on the window.
+            QPointer<QAction> run = action;
+            QTimer::singleShot(0, run, [run] {
+                if (run && run->isEnabled())
+                    run->trigger();
+            });
+        });
+        connect(m_helpSearch, &HelpSearch::sectionChosen, this, [this](const QString &heading) { showGuide(heading); });
+    }
+    m_helpSearch->open(HelpSearch::commands(menuBar()) + HelpSearch::sections(GuideWindow::markdown()));
+    return m_helpSearch;
 }
 
 void MainWindow::showShortcuts() {

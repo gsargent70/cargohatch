@@ -86,6 +86,8 @@ HEADERS += \
     src/taboptions.h \
     src/tabswitcher.h \
     src/quickgo.h \
+    src/helphere.h \
+    src/helpsearch.h \
     src/textsize.h \
     src/theme.h \
     src/translator.h
@@ -174,6 +176,8 @@ SOURCES += \
     src/taboptions.cpp \
     src/tabswitcher.cpp \
     src/quickgo.cpp \
+    src/helphere.cpp \
+    src/helpsearch.cpp \
     src/textsize.cpp \
     src/theme.cpp \
     src/translator.cpp
