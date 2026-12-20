@@ -15,8 +15,9 @@ made and edited on itch.io.
 - **Theme (Edit theme on the page):** banner `cargohatch-itchio-banner.png`,
   drawn by `make-banner.sh`, centred; BG `#08171d`, BG 2 `#0d252d`, text
   `#e3f0ec`, links `#ffc145`.
-- **Screenshots:** the pictures in `screenshots/`, in order, taken by
-  `bin/itch-screenshots` from made-up files.
+- **Screenshots:** the pictures in `screenshots/`, in order but with
+  `7-update-copy.png` second, taken by `bin/itch-screenshots` from made-up
+  files.
 - **Release status:** Released. **Platforms:** Linux (set by the channels).
 - **Tags:** file-manager, linux, open-source, productivity, keyboard,
   omarchy, qt
@@ -50,11 +51,14 @@ and favourites. Press Ctrl+G and type a few letters to jump to any folder you
 use.
 
 **Seeing your files.** Seven view modes, columns you choose, a viewer pane
-for pictures, video, sound, PDFs and text, and a picture viewer. Folders can
-each keep the look you give them.
+for pictures, video, sound, PDFs and text, and a picture viewer. Each folder
+can keep its own look, saved by you or remembered as you go, and window
+styles arrange the panels in one go.
 
-**Doing things with them.** Copying and moving with progress, pausing and
-undo; renaming many files at once; archives opened like folders; finding
+**Doing things with them.** Fast copying and moving, with progress, pausing
+and undo: thousands of small files in a moment, backups brought up to date
+by copying only what changed, and the computer put to sleep when a long job
+is done. Renaming many files at once; archives opened like folders; finding
 files and duplicates; folder sync; checksums.
 
 **Which download?**

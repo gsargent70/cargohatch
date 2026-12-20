@@ -63,11 +63,6 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       wakes with CargoHatch as it was. Then, on a day it's convenient, the
       same with Shut down the computer. Why by hand: it really sleeps and
       shuts down your computer, which a test must never do.
-- [ ] COPY-26: copy a folder with a few hundred small files to a USB stick,
-      and pull the stick out as soon as CargoHatch says it's done, without
-      ejecting. Put it back: every file is there and opens. Use a stick
-      with nothing you'd miss. Why by hand: a real stick; even a stand-in
-      one needs your password to attach.
 - [ ] CFG-25 (after Sunday's v1.6.0 is out): in the installed AppImage and
       in the Arch package, open Help → User Guide, go to a section further
       down, and press Open in Browser. Your browser opens the guide on
@@ -108,6 +103,16 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 Everything below passed by hand (or by script, where it says so) before
 CargoHatch 1.0.0, newest first.
+
+### COPY-26: fast copies, on a USB stick (1.6.0)
+
+- [x] COPY-26: copy a folder with a few hundred small files to a USB stick,
+      and pull the stick out as soon as CargoHatch says it's done, without
+      ejecting. Put it back: every file is there and opens. Use a stick
+      with nothing you'd miss. Why by hand: a real stick; even a stand-in
+      one needs your password to attach.
+      2026-12-20 (by hand, a build of 1.6.0 before its release): passed.
+      400 files in nested folders, every checksum right.
 
 ### The 1.0 polish pass, last round (v0.9.12)
 

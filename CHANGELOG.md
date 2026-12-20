@@ -2,31 +2,64 @@
 
 ## 1.6.0 (2026-12-20)
 
-Folders that remember how you like to see them. No new dependencies, and
-settings carry forward. Nothing changes until you save a format.
+Two waves at once: big copying jobs, made faster and smarter, and folders
+that remember how you like to see them. No new dependencies, and settings
+carry forward.
 
+- **Copying and moving:**
+  - **Fast copies.** New files no longer wait for the drive one by one, so
+    copying many small files is close to `cp`: 20,000 small files in about
+    a third of a second, where it took about 20 seconds. Within a btrfs or
+    XFS drive a copy is there at once, sharing its contents with the
+    original until one of them changes. On a USB stick or a network drive a
+    copy still counts as done only once it's all written there.
+  - **Edit → Update Copy…** brings an older copy up to date, such as a
+    backup: it copies only the files that aren't there yet, or are newer,
+    larger or smaller, as you tick. Nothing is deleted.
+  - **Edit → Move or Copy to Other Side** (Ctrl+F5) moves within a drive
+    and copies to another, as dragging does. Hold Shift while picking Copy
+    in a menu to move instead.
+  - **Edit → Move into New Folder…** and **Move into Dated Folder** gather
+    the selected items into a new folder in one step, and Undo puts them
+    back.
+  - **Names for duplicates**, from a pattern of your own such as
+    `Copy of {name}` or `{name} {date}` (Preferences → Copying and moving).
+    **File → Duplicate with Date and Time** adds them to a copy's name.
+  - **Copies keep more:** tags, comments and other extended attributes,
+    and sparse files stay sparse. The owner, group and access lists too, if
+    you choose.
+  - **Counting first:** a job counts its files before it starts, so it can
+    say how much is left. Turn it off to start at once.
+  - **Folders open while you drag:** hold files over a folder, or a branch
+    of the tree, and it opens, so you can go deeper before you drop them.
+  - **When the jobs are done**, from the jobs bar: quit CargoHatch, put the
+    computer to sleep or shut it down once every job has finished, after a
+    60-second countdown you can cancel.
+  - **Sounds** when a long job is done or a job has a problem, off unless
+    you turn them on.
 - **Folder formats** (View → Folder Format) keep how a folder looks: the
   view mode, columns, sort, groups, Flat View, thumbnail size and text size.
-  Save one for:
-  - **a folder**, with or without its sub-folders;
-  - **matching folders**, by a pattern such as `*/Photos*` or a regular
-    expression;
-  - **folders of one kind of file**, such as any folder that's mostly
-    pictures. You choose how much of it has to be, and from how many files.
-- **Remember Changes for Each Folder** does the saving for you: each folder
-  opens the way you left it. Off until you turn it on.
-- **Filters of This Format…** leaves files and folders out of a folder's
-  list by name, or shows only the ones you name. Links, read-only files,
-  files that can be run and empty files can be hidden too, or be the only
-  files shown. A strip over the list says how many items are left out, and
-  Show All brings them back for now.
-- **Favourite Formats** have a name and go on any tab from the menu. **Saved
-  Formats…** lists everything saved or remembered, to change, put in order
-  or delete.
-- **Copy Format** and **Paste Format** share a format as a line of text.
-- **Keep This Format in This Tab** and **Keep Formats on This Side** stop
-  folders from changing how a tab looks.
-- **Text Size in This Tab** gives one tab a text size of its own.
+  Save one for a folder (with or without its sub-folders), for folders
+  matching a pattern such as `*/Photos*`, or for folders of mostly one kind
+  of file, such as pictures.
+  - **Remember Changes for Each Folder** does the saving for you. Off until
+    you turn it on.
+  - **Filters of This Format…** leaves files out of a folder's list by name
+    or kind, or shows only the ones you name. A strip over the list says how
+    many are left out, and Show All brings them back for now.
+  - **Favourite Formats** by name, **Saved Formats…** to change or delete
+    them, **Copy Format** and **Paste Format** as a line of text, **Tab
+    Colour of This Format**, and locks that keep a tab's look as it is.
+  - **Text Size in This Tab** gives one tab a text size of its own.
+- **Window styles** (View → Window Style) arrange a window in one go: one
+  side or two, the folder tree, the viewer pane, the utility panel and their
+  sizes. Save your own.
+- **Deleting:** choose what happens to folders that aren't empty (delete
+  them, leave them, or delete nothing), under Preferences → Deleting.
+- **Help:** the User Guide window has **Open in Browser**, which opens the
+  same guide on GitHub for your version, at the section you're reading.
+- Preferences now fit their window in every language, with no sideways
+  scrolling.
 
 ## 1.5.0 (2026-12-13)
 
