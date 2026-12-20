@@ -71,8 +71,12 @@ public:
 
     // VIEW-15: items in groups by a column, each under a heading row that
     // can be folded away. Folders get a group of their own, first, with
-    // `foldersApart`.
-    void setGrouping(bool on, Column column = Column::Name, bool reversed = false, bool foldersApart = false);
+    // `foldersApart`. VIEW-28: with `onesTogether`, items alone in their
+    // group share one, last, called Groups of One.
+    void setGrouping(bool on, Column column = Column::Name, bool reversed = false, bool foldersApart = false,
+                     bool onesTogether = false);
+    // The id of that group.
+    static QString onesId();
     // SORT-05: sorts by place in `names` (an item's name as the model has
     // it), items not in it after, by the sort column; off when empty.
     void setOwnOrder(const QStringList &names);
@@ -123,6 +127,17 @@ private:
     Column m_groupBy = Column::Name;
     bool m_groupsReversed = false;
     bool m_foldersApart = false;
+    bool m_onesTogether = false;
+    // The group the item in the model's `row` would have on its own.
+    GroupKey ownGroupOf(int row) const;
+    // VIEW-28: how many items there are in each group of their own, not
+    // counting hidden ones; filters on the list don't move items between
+    // groups.
+    int ownGroupSize(const QString &id) const;
+    // After what's hidden changes: who is alone in a group may have too.
+    void regroupOnes();
+    mutable QHash<QString, int> m_ownSizes;
+    mutable bool m_ownSizesDirty = true;
     QSet<QString> m_collapsed;
     mutable QDate m_today;
     mutable QHash<int, GroupKey> m_keys;

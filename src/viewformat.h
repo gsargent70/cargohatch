@@ -84,11 +84,13 @@ struct ViewFormat {
     FolderOrder folderOrder = FolderOrder::FoldersFirst;
     Flat flat = Flat::Off;
     // VIEW-15: grouped by a column in Details and Power, the groups in
-    // reverse order, folders in a group of their own.
+    // reverse order, folders in a group of their own. VIEW-28: groups with
+    // only one item in them together, under one heading at the end.
     bool grouped = false;
     Column groupBy = Column::Name;
     bool groupsReversed = false;
     bool foldersApart = false;
+    bool onesTogether = false;
     // FMT-01: the text's size in percent (TextSize), or 0 for the size it
     // has everywhere.
     int textSize = 0;

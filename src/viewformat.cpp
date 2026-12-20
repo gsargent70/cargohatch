@@ -184,6 +184,7 @@ QString ViewFormat::toString() const {
         (grouped ? QStringLiteral(";group=%1").arg(Columns::id(groupBy)) : QString()) +
         (groupsReversed ? QStringLiteral(";groupReverse=1") : QString()) +
         (foldersApart ? QStringLiteral(";foldersApart=1") : QString()) +
+        (onesTogether ? QStringLiteral(";onesTogether=1") : QString()) +
         (textSize > 0 ? QStringLiteral(";text=%1").arg(textSize) : QString()) +
         (!tabColor.isEmpty() ? QStringLiteral(";tabColor=%1").arg(tabColor) : QString()) + filterText;
 }
@@ -273,6 +274,8 @@ ViewFormat ViewFormat::fromString(const QString &text) {
             format.groupsReversed = value == "1";
         } else if (key == "foldersApart") {
             format.foldersApart = value == "1";
+        } else if (key == "onesTogether") {
+            format.onesTogether = value == "1";
         } else if (key == "flat") {
             for (int i = 0; i < int(Flat::Count); ++i)
                 if (value == kFlats[i])

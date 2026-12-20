@@ -1143,8 +1143,12 @@ press Space, Left or Right on it, to fold the group away or open it again;
 **Fold All Groups** and **Open All Groups** do every group at once. A
 folded group's items still count in the status bar. **Groups in Reverse
 Order** turns the groups around, and **Folders in a Group of Their Own**
-puts the folders first, under one heading. **No Groups** turns grouping
-off.
+puts the folders first, under one heading. **Groups of One Together**
+gathers the items that are alone in their group (a single file from 2019,
+say, or the only one of its type) under one heading, **Groups of One**, at
+the end. Hidden files count as company only while they're shown; the
+filter bar never moves an item from one group to another. **No Groups**
+turns grouping off.
 
 Grouping is saved with the tab's format. In the other view modes the list
 isn't grouped, and the groups come back when you go back to Details or

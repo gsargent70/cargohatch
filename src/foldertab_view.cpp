@@ -639,7 +639,8 @@ QString FolderTab::columnsText(bool csv, bool headings, int only) const {
 
 void FolderTab::applyGrouping() {
     // Only Details and Power have room for headings (the user's choice).
-    m_proxy->setGrouping(m_format.groupsNow(), m_format.groupColumn(), m_format.groupsReversed, m_format.foldersApart);
+    m_proxy->setGrouping(m_format.groupsNow(), m_format.groupColumn(), m_format.groupsReversed, m_format.foldersApart,
+                         m_format.onesTogether);
     countItems();
 }
 
@@ -655,10 +656,11 @@ void FolderTab::setGrouping(bool on, Column column) {
     emit formatChanged();
 }
 
-void FolderTab::setGroupOptions(bool reversed, bool foldersApart) {
+void FolderTab::setGroupOptions(bool reversed, bool foldersApart, bool onesTogether) {
     m_format = format();
     m_format.groupsReversed = reversed;
     m_format.foldersApart = foldersApart;
+    m_format.onesTogether = onesTogether;
     applyGrouping();
     emit formatChanged();
 }

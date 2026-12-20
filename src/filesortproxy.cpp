@@ -3,6 +3,8 @@
 #include "filefilter.h"
 #include "filemodel.h"
 
+#include <limits>
+
 FileSortProxy::FileSortProxy(FileModel *model, QObject *parent) :
     QSortFilterProxyModel(parent), m_model(model), m_matcher(m_filter) {
     setSourceModel(model);
@@ -37,12 +39,14 @@ FileSortProxy::FileSortProxy(FileModel *model, QObject *parent) :
 void FileSortProxy::sourceChanged() {
     m_keys.clear();
     m_countsDirty = true;
+    m_ownSizesDirty = true;
     if (m_grouped || m_model->itemCount() < m_model->rowCount())
         m_headerTimer.start();
 }
 
-void FileSortProxy::setGrouping(bool on, Column column, bool reversed, bool foldersApart) {
-    if (on == m_grouped && (!on || (column == m_groupBy && reversed == m_groupsReversed && foldersApart == m_foldersApart)))
+void FileSortProxy::setGrouping(bool on, Column column, bool reversed, bool foldersApart, bool onesTogether) {
+    if (on == m_grouped && (!on || (column == m_groupBy && reversed == m_groupsReversed &&
+                                    foldersApart == m_foldersApart && onesTogether == m_onesTogether)))
         return;
     // Folded groups are about one way of grouping.
     if (column != m_groupBy || !on)
@@ -51,13 +55,53 @@ void FileSortProxy::setGrouping(bool on, Column column, bool reversed, bool fold
     m_groupBy = column;
     m_groupsReversed = reversed;
     m_foldersApart = foldersApart;
+    m_onesTogether = onesTogether;
     m_keys.clear();
     m_countsDirty = true;
+    m_ownSizesDirty = true;
     updateHeaders();
     resort();
 }
 
+QString FileSortProxy::onesId() {
+    return QStringLiteral("\x01ones");
+}
+
 GroupKey FileSortProxy::groupOf(int row) const {
+    GroupKey key = ownGroupOf(row);
+    // Folders in a group of their own stay there, however few.
+    if (!m_onesTogether || key.order == -1000000 || m_model->entry(row).isGroup || ownGroupSize(key.id) != 1)
+        return key;
+    return {std::numeric_limits<qint64>::max(), onesId(), tr("Groups of One")};
+}
+
+int FileSortProxy::ownGroupSize(const QString &id) const {
+    if (m_ownSizesDirty) {
+        m_ownSizes.clear();
+        for (int row = 0; row < m_model->itemCount(); ++row) {
+            const FileEntry &e = m_model->entry(row);
+            // What's in a folder open in place goes with the folder.
+            if (e.isParent || isHidden(row) || (!m_model->isFlat() && e.name.contains('/')))
+                continue;
+            ++m_ownSizes[ownGroupOf(row).id];
+        }
+        m_ownSizesDirty = false;
+    }
+    return m_ownSizes.value(id);
+}
+
+void FileSortProxy::regroupOnes() {
+    m_ownSizesDirty = true;
+    // What's in a folder open in place has its folder's group, which may
+    // change now.
+    m_keys.clear();
+    if (!m_grouped || !m_onesTogether)
+        return;
+    updateHeaders();
+    resort();
+}
+
+GroupKey FileSortProxy::ownGroupOf(int row) const {
     const FileEntry &e = m_model->entry(row);
     if (e.isGroup)
         return e.group;
@@ -150,10 +194,13 @@ int FileSortProxy::shownItems() const {
 int FileSortProxy::compareGroups(const GroupKey &a, const GroupKey &b) const {
     if (a.id == b.id)
         return 0;
-    // Folders in a group of their own stay first.
+    // Folders in a group of their own stay first, and groups of one last.
     const bool fa = a.order == -1000000, fb = b.order == -1000000;
     if (fa != fb)
         return fa ? -1 : 1;
+    const bool oa = a.id == onesId(), ob = b.id == onesId();
+    if (oa != ob)
+        return oa ? 1 : -1;
     int result = a.order < b.order ? -1 : a.order > b.order ? 1 : m_collator.compare(a.id, b.id);
     if (result == 0)
         result = a.id.compare(b.id);
@@ -229,6 +276,7 @@ void FileSortProxy::setGlobalFilter(const GlobalFilter &filter) {
     m_filter = filter;
     m_matcher = GlobalFilter::Matcher(filter);
     endFilterChange();
+    regroupOnes();
 }
 
 void FileSortProxy::setQuickFilter(const QuickFilter &filter) {
@@ -248,6 +296,7 @@ void FileSortProxy::setShowEverything(bool on) {
     m_countsDirty = true;
     m_everything = on;
     endFilterChange();
+    regroupOnes();
 }
 
 void FileSortProxy::setHiddenNames(const QSet<QString> &names) {

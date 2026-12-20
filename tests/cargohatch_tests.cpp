@@ -20855,6 +20855,65 @@ private slots:
         QTRY_COMPARE(tab.model()->rowCount(), tab.model()->itemCount());
     }
 
+    void groupsOfOneCanGoTogether()
+    {
+        // VIEW-28: items alone in their group go under one heading, last,
+        // whichever way the groups are sorted; the rest keep theirs.
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "a");
+        write(dir.path() + "/b.txt", "b");
+        write(dir.path() + "/photo.jpg", "p");
+        write(dir.path() + "/song.mp3", "s");
+        write(dir.path() + "/.hidden.mp3", "h");
+        QDir(dir.path()).mkdir("folder");
+        FolderTab tab(dir.path());
+        QTRY_COMPARE(tab.itemCount(), 5);
+        tab.setGrouping(true, Column::Extension);
+        QTRY_VERIFY(shownRows(tab).contains("[jpg]"));
+        QVERIFY(shownRows(tab).contains("[mp3]"));
+        QCOMPARE(tab.proxy()->groupIds().size(), 4);
+        const QString ones = "[" + FileSortProxy::onesId() + "]";
+        tab.setGroupOptions(false, false, true);
+        QTRY_COMPARE(shownRows(tab), (QStringList{"[txt]", "a.txt", "b.txt", ones, "folder", "photo.jpg", "song.mp3"}));
+        QVERIFY(tab.format().onesTogether);
+        // Its heading says what it is.
+        const int at = int(shownRows(tab).indexOf(ones));
+        QCOMPARE(tab.proxy()->index(at, 0).data().toString().section(' ', 0, 2), QString("Groups of One"));
+        // Last in reverse too.
+        tab.setGroupOptions(true, false, true);
+        QCOMPARE(shownRows(tab).mid(0, 3), (QStringList{"[txt]", "a.txt", "b.txt"}));
+        QCOMPARE(shownRows(tab).at(3), ones);
+        // A folder group of one stays the folders' own, first.
+        tab.setGroupOptions(false, true, true);
+        QTRY_COMPARE(shownRows(tab).mid(0, 2), (QStringList{"[\x01" "folders]", "folder"}));
+        QVERIFY(!shownRows(tab).mid(2).contains("folder"));
+        tab.setGroupOptions(false, false, true);
+        // Showing hidden files, song.mp3 has company: mp3 is a group again.
+        GlobalFilter global;
+        global.showHidden = true;
+        tab.setGlobalFilter(global);
+        QTRY_VERIFY(shownRows(tab).contains("[mp3]"));
+        QCOMPARE(shownRows(tab).mid(shownRows(tab).indexOf("[mp3]"), 3),
+                 (QStringList{"[mp3]", ".hidden.mp3", "song.mp3"}));
+        global.showHidden = false;
+        tab.setGlobalFilter(global);
+        QTRY_VERIFY(!shownRows(tab).contains("[mp3]"));
+        // A second one arriving does the same.
+        write(dir.path() + "/c.jpg", "c");
+        QTRY_VERIFY(shownRows(tab).contains("[jpg]"));
+        // The filter bar hides items, but doesn't move any between groups.
+        QuickFilter filter;
+        filter.text = "photo";
+        tab.proxy()->setQuickFilter(filter);
+        QTRY_COMPARE(shownRows(tab), (QStringList{"[jpg]", "photo.jpg"}));
+        tab.proxy()->setQuickFilter(QuickFilter());
+        // Kept with the format, and only said when on.
+        QVERIFY(ViewFormat::fromString(tab.format().toString()).onesTogether);
+        QVERIFY(!ViewFormat().toString().contains("onesTogether"));
+        tab.setGroupOptions(false, false, false);
+        QTRY_VERIFY(!shownRows(tab).contains(ones));
+    }
+
     void groupingHasGroupsForEachKindOfColumn()
     {
         using Grouping::dateGroup;

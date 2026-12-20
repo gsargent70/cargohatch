@@ -145,7 +145,9 @@ public:
     QString itemName(const QString &path) const;
     // VIEW-15: grouped by `column` in Details and Power, or not.
     void setGrouping(bool on, Column column = Column::Name);
-    void setGroupOptions(bool reversed, bool foldersApart);
+    // VIEW-28: `onesTogether` puts items alone in their group under one
+    // heading.
+    void setGroupOptions(bool reversed, bool foldersApart, bool onesTogether = false);
     // Folds every group away, or opens them all.
     void collapseAllGroups(bool collapse);
     // On a group's heading, folds the group or opens it; false elsewhere.

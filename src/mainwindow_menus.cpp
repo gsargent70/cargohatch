@@ -255,12 +255,19 @@ void MainWindow::fillGroupMenu() {
     reverse->setCheckable(true);
     reverse->setChecked(format.groupsReversed);
     connect(reverse, &QAction::triggered, tab,
-            [tab](bool on) { tab->setGroupOptions(on, tab->format().foldersApart); });
+            [tab](bool on) { tab->setGroupOptions(on, tab->format().foldersApart, tab->format().onesTogether); });
     QAction *folders = m_groupMenu->addAction(tr("Folders in a Group of Their Own"));
     folders->setCheckable(true);
     folders->setChecked(format.foldersApart);
     connect(folders, &QAction::triggered, tab,
-            [tab](bool on) { tab->setGroupOptions(tab->format().groupsReversed, on); });
+            [tab](bool on) { tab->setGroupOptions(tab->format().groupsReversed, on, tab->format().onesTogether); });
+    // VIEW-28: dates years apart, say, each in a group of its own.
+    QAction *ones = m_groupMenu->addAction(tr("Groups of One Together"));
+    ones->setCheckable(true);
+    ones->setChecked(format.onesTogether);
+    ones->setToolTip(tr("Items alone in their group go under one heading, at the end"));
+    connect(ones, &QAction::triggered, tab,
+            [tab](bool on) { tab->setGroupOptions(tab->format().groupsReversed, tab->format().foldersApart, on); });
     m_groupMenu->addSeparator();
     const bool grouped = format.groupsNow();
     QAction *fold = m_groupMenu->addAction(tr("Fold All Groups"));
