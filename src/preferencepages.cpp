@@ -122,6 +122,14 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Skip files already there"), &TabOptions::skipIdentical,
          tr("A file with the same name, size and date (to two seconds) is left as it is, without asking"));
     d->addKeywords(QT_TR_NOOP("identical same skip"));
+    // COPY-28: copied, moved, pasted or dropped from Flat View.
+    d->addGroup(tr("Flat View"));
+    pick(tr("Items from sub-folders in Flat View:"), &TabOptions::flatSubFolders,
+         {{tr("Ask each time"), QStringLiteral("ask")},
+          {tr("Keep their folders"), QStringLiteral("keep")},
+          {tr("All in one folder"), QStringLiteral("one")}},
+         tr("Kept, they go into the same sub-folders where they're copied or moved to"));
+    d->addKeywords(QT_TR_NOOP("flat view sub-folders structure paste drop"));
     d->addGroup(tr("What copies keep"));
     flag(tr("Tags and comments"), &TabOptions::keepNotes,
          tr("And anything else programs have noted on a file, as extended attributes. Dates and permissions are always "

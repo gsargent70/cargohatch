@@ -124,6 +124,10 @@ struct TabOptions {
     // What a copy or move does about names already taken (COPY-02), as a
     // WhenExistsNames id.
     QString whenExists = QStringLiteral("ask");
+    // COPY-12, COPY-28: where items from sub-folders in Flat View go when
+    // copied, moved, pasted or dropped: "ask", "keep" their folders, or
+    // all into "one" folder.
+    QString flatSubFolders = QStringLiteral("ask");
     // What dropping files does when no key is held, as one of
     // FileDrag::behaviours().
     QString dropAction = QStringLiteral("auto");

@@ -1184,9 +1184,13 @@ it again.
 
 Renaming one item (F2) renames it in its own sub-folder. **Rename
 Several** works only on items directly in the folder. When you copy or
-move items from sub-folders to the other side, or with **Copy To**,
-CargoHatch asks whether to **Keep Their Folders**, making the same
-sub-folders where they go, or put them **All in One Folder**.
+move items from sub-folders, whether to the other side, with **Copy To**,
+by pasting them or by dragging them, CargoHatch asks whether to **Keep
+Their Folders**, making the same sub-folders where they go, or put them
+**All in One Folder**. Tick **Always do this, without asking** to stop the
+question; **Preferences → Copying and moving → Items from sub-folders in
+Flat View** changes the choice again. Keeping their folders, a folder you
+copy along with what's in it brings those files once, not twice.
 
 ### Folder formats
 

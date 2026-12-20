@@ -69,6 +69,9 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.copyHeadings = settings.value("names/copyHeadings", o.copyHeadings).toBool();
     o.look = ListLook::load(settings);
     o.whenExists = settings.value("files/whenExists", o.whenExists).toString();
+    if (const QString sub = settings.value("files/flatSubFolders").toString();
+        sub == QLatin1String("keep") || sub == QLatin1String("one"))
+        o.flatSubFolders = sub;
     o.dropAction = settings.value("files/dropAction", o.dropAction).toString();
     o.useTrash = settings.value("files/useTrash", o.useTrash).toBool();
     o.selectPatterns = settings.value("select/patterns").toStringList();
@@ -268,6 +271,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("names/copyHeadings", copyHeadings);
     look.save(settings);
     settings.setValue("files/whenExists", whenExists);
+    settings.setValue("files/flatSubFolders", flatSubFolders);
     settings.setValue("files/dropAction", dropAction);
     settings.setValue("files/useTrash", useTrash);
     settings.setValue("select/patterns", selectPatterns);

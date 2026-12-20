@@ -12,6 +12,7 @@ namespace {
 
 const QString kGnome = QStringLiteral("x-special/gnome-copied-files");
 const QString kKdeCut = QStringLiteral("application/x-kde-cutselection");
+const QString kFlatRoot = QStringLiteral("application/x-cargohatch-flat-root");
 
 // The same file by one fixed path: links in the folders above it are
 // followed, but if the item is itself a link, it stays one.
@@ -80,10 +81,12 @@ FileClipboard::Files FileClipboard::read(const QMimeData *mime) {
         }
     }
     files.cut = !files.paths.isEmpty() && isCutData(mime);
+    if (mime->hasFormat(kFlatRoot))
+        files.root = QString::fromUtf8(mime->data(kFlatRoot));
     return files;
 }
 
-void FileClipboard::setFiles(const QStringList &paths, bool cut) {
+void FileClipboard::setFiles(const QStringList &paths, bool cut, const QString &root) {
     QList<QUrl> urls;
     QByteArray gnome = cut ? "cut" : "copy";
     for (const QString &path : paths) {
@@ -95,6 +98,8 @@ void FileClipboard::setFiles(const QStringList &paths, bool cut) {
     mime->setData(kGnome, gnome);
     if (cut)
         mime->setData(kKdeCut, "1");
+    if (!root.isEmpty())
+        mime->setData(kFlatRoot, root.toUtf8());
     // Pasted into a text editor or terminal, it is the paths.
     mime->setText(paths.join('\n'));
     QGuiApplication::clipboard()->setMimeData(mime);
@@ -120,7 +125,7 @@ void FileClipboard::movedAway(const Files &pasted) {
     if (left.isEmpty())
         clear();
     else if (left != pasted.paths)
-        setFiles(left, true);
+        setFiles(left, true, pasted.root);
 }
 
 void FileClipboard::update() {

@@ -9,6 +9,7 @@
 #include <QAction>
 #include <QActionGroup>
 #include <QApplication>
+#include <QCheckBox>
 #include <QCloseEvent>
 #include <QDesktopServices>
 #include <QDir>
@@ -152,11 +153,73 @@ OperationRunner *MainWindow::startOperation(FileOperation *operation, FolderTab 
     return runner;
 }
 
+QString MainWindow::flatRoot(const FolderTab *tab) {
+    // A collection's items are from anywhere, so they have no sub-folders.
+    return tab && tab->model()->isFlat() && !Collections::isInside(tab->currentPath()) ? tab->currentPath()
+                                                                                        : QString();
+}
+
+bool MainWindow::placeFlatItems(const QString &root, bool move, const QString &target, QStringList *paths,
+                                QStringList *targets) {
+    targets->clear();
+    if (root.isEmpty())
+        return true;
+    const QDir rootDir(root);
+    QStringList subs;
+    for (const QString &path : std::as_const(*paths))
+        subs << (path.startsWith(root + '/') ? QFileInfo(rootDir.relativeFilePath(path)).path() : QStringLiteral("."));
+    if (std::all_of(subs.cbegin(), subs.cend(), [](const QString &sub) { return sub == QLatin1String("."); }))
+        return true;
+    QString choice = m_options.flatSubFolders;
+    if (choice != QLatin1String("keep") && choice != QLatin1String("one")) {
+        QMessageBox box(QMessageBox::Question, move ? tr("Move") : tr("Copy"),
+                        tr("Some of these items are in sub-folders. Where should they go?"), QMessageBox::Cancel, this);
+        box.setInformativeText(tr("Keeping their folders makes the same sub-folders where they go. In one folder, "
+                                  "you're asked what to do when two have the same name."));
+        QPushButton *keep = box.addButton(tr("Keep Their Folders"), QMessageBox::AcceptRole);
+        QPushButton *one = box.addButton(tr("All in One Folder"), QMessageBox::AcceptRole);
+        keep->setObjectName("keepFolders");
+        one->setObjectName("oneFolder");
+        // COPY-28: once for all, changed again in Preferences.
+        auto *always = new QCheckBox(tr("Always do this, without asking"), &box);
+        always->setObjectName("alwaysFlat");
+        always->setToolTip(tr("Preferences → Copying and moving → Items from sub-folders in Flat View"));
+        box.setCheckBox(always);
+        box.setDefaultButton(keep);
+        box.exec();
+        if (box.clickedButton() != keep && box.clickedButton() != one)
+            return false;
+        choice = box.clickedButton() == keep ? QStringLiteral("keep") : QStringLiteral("one");
+        if (always->isChecked()) {
+            TabOptions options = m_options;
+            options.flatSubFolders = choice;
+            setTabOptions(options);
+        }
+    }
+    if (choice != QLatin1String("keep"))
+        return true;
+    // A folder brings what's in it along, so what's in it isn't copied again.
+    const QSet<QString> listed(paths->cbegin(), paths->cend());
+    QStringList kept;
+    for (int i = 0; i < paths->size(); ++i) {
+        const QString &path = paths->at(i);
+        bool inside = false;
+        for (QString above = QFileInfo(path).path(); above.size() > root.size(); above = QFileInfo(above).path())
+            inside = inside || listed.contains(above);
+        if (inside)
+            continue;
+        kept << path;
+        *targets << (subs.at(i) == QLatin1String(".") ? target : target + '/' + subs.at(i));
+    }
+    *paths = kept;
+    return true;
+}
+
 OperationRunner *MainWindow::copySelection(bool move, const QString &folder, FolderTab *from) {
     FolderTab *source = from ? from : sourceTab();
     // A collection's members stand for their files (COLL-01).
     const bool fromCollection = Collections::isInside(source->currentPath());
-    const QStringList paths = Collections::resolve(source->selectedPaths());
+    QStringList paths = Collections::resolve(source->selectedPaths());
     // Errors go where the user is, as the source can be the other side.
     if (paths.isEmpty()) {
         activeTab()->showError(tr("Select the items to copy or move first."));
@@ -197,30 +260,8 @@ OperationRunner *MainWindow::copySelection(bool move, const QString &folder, Fol
     // COPY-12, VIEW-14: items from sub-folders in Flat View can keep their
     // folders where they go, or all go into the one folder.
     QStringList targets;
-    if (source->model()->isFlat() && !fromCollection) {
-        QStringList subs;
-        for (const QString &path : paths)
-            subs << QFileInfo(source->itemName(path)).path();
-        if (std::any_of(subs.cbegin(), subs.cend(), [](const QString &sub) { return sub != QLatin1String("."); })) {
-            QMessageBox box(QMessageBox::Question, move ? tr("Move") : tr("Copy"),
-                            tr("Some of these items are in sub-folders. Where should they go?"), QMessageBox::Cancel,
-                            this);
-            box.setInformativeText(tr("Keeping their folders makes the same sub-folders where they go. In one folder, "
-                                      "you're asked what to do when two have the same name."));
-            QPushButton *keep = box.addButton(tr("Keep Their Folders"), QMessageBox::AcceptRole);
-            QPushButton *one = box.addButton(tr("All in One Folder"), QMessageBox::AcceptRole);
-            keep->setObjectName("keepFolders");
-            one->setObjectName("oneFolder");
-            box.setDefaultButton(keep);
-            box.exec();
-            if (box.clickedButton() == keep) {
-                for (const QString &sub : std::as_const(subs))
-                    targets << (sub == QLatin1String(".") ? target : target + '/' + sub);
-            } else if (box.clickedButton() != one) {
-                return nullptr;
-            }
-        }
-    }
+    if (!placeFlatItems(flatRoot(source), move, target, &paths, &targets))
+        return nullptr;
     auto *operation = new FileOperation(kind, paths, target);
     if (!targets.isEmpty())
         operation->setTargets(targets);
@@ -807,7 +848,8 @@ void MainWindow::copyToClipboard(bool cut) {
                 s_cutFromArchive.insert(paths.at(i), items.at(i));
         }
     }
-    FileClipboard::instance()->setFiles(paths, cut);
+    // COPY-28: from Flat View, pasting can keep the sub-folders.
+    FileClipboard::instance()->setFiles(paths, cut, activeTab()->isInArchive() ? QString() : flatRoot(activeTab()));
     showBriefly(cut ? tr("%n items cut. Paste moves them.", "", int(paths.size()))
                     : tr("%n items copied. Paste puts copies in a folder.", "", int(paths.size())));
 }
@@ -978,8 +1020,15 @@ OperationRunner *MainWindow::pasteFiles(const QString &folder) {
         addToCollection(folder.isEmpty() ? tab->currentPath() : folder, files.paths);
         return nullptr;
     }
-    auto *operation = new FileOperation(files.cut ? FileOperation::Kind::Move : FileOperation::Kind::Copy, files.paths,
-                                        folder.isEmpty() ? tab->currentPath() : folder);
+    // COPY-28: copied from Flat View, they can keep their sub-folders.
+    const QString target = folder.isEmpty() ? tab->currentPath() : folder;
+    QStringList paths = files.paths, targets;
+    if (!placeFlatItems(files.root, files.cut, target, &paths, &targets))
+        return nullptr;
+    auto *operation =
+        new FileOperation(files.cut ? FileOperation::Kind::Move : FileOperation::Kind::Copy, paths, target);
+    if (!targets.isEmpty())
+        operation->setTargets(targets);
     operation->setCopyOntoItself(true);
     OperationRunner *runner = startPaste(operation, tab);
     if (files.cut)
@@ -1081,7 +1130,14 @@ OperationRunner *MainWindow::performDrop(const FileDrag::Drop &drop) {
                       : drop.action == FileDrag::Action::Link ? FileOperation::Kind::Link
                                                               : FileOperation::Kind::Copy;
     // Dragged out of a collection, its members stand for their files.
-    auto *operation = new FileOperation(kind, Collections::resolve(drop.paths), drop.folder);
+    QStringList paths = Collections::resolve(drop.paths), targets;
+    // COPY-28: dragged from Flat View, they can keep their sub-folders.
+    if (kind != FileOperation::Kind::Link &&
+        !placeFlatItems(flatRoot(from), kind == FileOperation::Kind::Move, drop.folder, &paths, &targets))
+        return nullptr;
+    auto *operation = new FileOperation(kind, paths, drop.folder);
+    if (!targets.isEmpty())
+        operation->setTargets(targets);
     operation->setCopyOntoItself(true);
     OperationRunner *runner = startOperation(operation, source);
     if (to && to->currentPath() == drop.folder)

@@ -20749,6 +20749,89 @@ private slots:
         QCOMPARE(read(dir.path() + "/flat/b.txt"), QByteArray("b"));
     }
 
+    void flatViewPastesAndDropsKeepTheirFoldersOrNot()
+    {
+        // COPY-28: pasting or dropping what was copied from Flat View asks
+        // too, and "always" makes it the choice in Preferences.
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/left/sub");
+        for (const char *to : {"right", "again", "dropped", "folders"})
+            QDir().mkpath(base + "/" + to);
+        write(base + "/left/a.txt", "a");
+        write(base + "/left/sub/b.txt", "b");
+        MainWindow w(base + "/left");
+        TabOptions options = w.tabOptions();
+        QCOMPARE(options.flatSubFolders, QString("ask"));
+        // A second copy of anything would show as "b (2).txt".
+        options.whenExists = WhenExistsNames::id(WhenExists::RenameNew);
+        w.setTabOptions(options);
+        FolderTab *left = w.display(0)->currentTab();
+        left->setFlat(ViewFormat::Flat::FilesOnly);
+        QTRY_COMPARE(left->itemCount(), 2);
+        const auto finish = [](OperationRunner *runner) {
+            QVERIFY(runner);
+            runner->setQuiet(true);
+            QSignalSpy finished(runner, &OperationRunner::finished);
+            QVERIFY(finished.wait(5000));
+        };
+
+        left->selectAll();
+        w.copyToClipboard(false);
+        QCOMPARE(FileClipboard::instance()->files().root, base + "/left");
+        bool asked = false;
+        QTimer::singleShot(0, [&asked] {
+            auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            QVERIFY(box);
+            asked = true;
+            box->findChild<QCheckBox *>("alwaysFlat")->setChecked(true);
+            box->findChild<QPushButton *>("keepFolders")->click();
+        });
+        finish(w.pasteFiles(base + "/right"));
+        QVERIFY(asked);
+        QCOMPARE(read(base + "/right/a.txt"), QByteArray("a"));
+        QCOMPARE(read(base + "/right/sub/b.txt"), QByteArray("b"));
+        QCOMPARE(w.tabOptions().flatSubFolders, QString("keep"));
+        // Not asked again.
+        finish(w.pasteFiles(base + "/again"));
+        QCOMPARE(read(base + "/again/sub/b.txt"), QByteArray("b"));
+
+        // Dragged from the flat list, they keep them too.
+        FileDrag::Drop drop;
+        drop.paths = {base + "/left/a.txt", base + "/left/sub/b.txt"};
+        drop.folder = base + "/dropped";
+        drop.action = FileDrag::Action::Copy;
+        drop.source = left->fileView();
+        finish(w.performDrop(drop));
+        QCOMPARE(read(base + "/dropped/sub/b.txt"), QByteArray("b"));
+        // All in one folder, chosen in Preferences.
+        options = w.tabOptions();
+        options.flatSubFolders = "one";
+        w.setTabOptions(options);
+        QDir().mkpath(base + "/one");
+        finish(w.pasteFiles(base + "/one"));
+        QCOMPARE(read(base + "/one/b.txt"), QByteArray("b"));
+        QVERIFY(!QFileInfo::exists(base + "/one/sub"));
+
+        // With folders listed too, a folder brings its files along once.
+        options.flatSubFolders = "keep";
+        w.setTabOptions(options);
+        left->setFlat(ViewFormat::Flat::Mixed);
+        QTRY_COMPARE(left->itemCount(), 3);
+        left->selectAll();
+        finish(w.copySelection(false, base + "/folders"));
+        QCOMPARE(read(base + "/folders/sub/b.txt"), QByteArray("b"));
+        QCOMPARE(QDir(base + "/folders/sub").entryList(QDir::Files), QStringList{"b.txt"});
+        QVERIFY(!QFileInfo::exists(base + "/folders/b.txt"));
+
+        // Copied from an ordinary list, nothing is said about sub-folders.
+        left->setFlat(ViewFormat::Flat::Off);
+        QTRY_COMPARE(left->itemCount(), 2);
+        left->selectAll();
+        w.copyToClipboard(false);
+        QVERIFY(FileClipboard::instance()->files().root.isEmpty());
+    }
+
     void flatViewFiltersLookAtFolderNames()
     {
         // A folder the global filters never show keeps what's in it out too.

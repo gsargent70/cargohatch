@@ -20,12 +20,15 @@ public:
         bool cut = false;
         // Addresses that aren't local files, which can't be pasted yet.
         int remote = 0;
+        // COPY-28: copied from Flat View here, the folder it showed, so
+        // pasting can keep the sub-folders they're in; empty otherwise.
+        QString root;
         bool operator==(const Files &o) const { return paths == o.paths && cut == o.cut; }
     };
     Files files() const;
     // The files in `mime`, which may have been dragged rather than copied.
     static Files read(const QMimeData *mime);
-    void setFiles(const QStringList &paths, bool cut);
+    void setFiles(const QStringList &paths, bool cut, const QString &root = {});
     void setText(const QString &text);
     void clear();
 

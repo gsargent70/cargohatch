@@ -229,6 +229,15 @@ public slots:
     void describeDrop(const QString &text) override;
     void receiveDrop(const FileDrag::Drop &drop) override;
     OperationRunner *performDrop(const FileDrag::Drop &drop);
+    // COPY-12, COPY-28: the folder Flat View shows in `tab`, whose items
+    // from sub-folders may keep them where they go; empty when it isn't flat.
+    static QString flatRoot(const FolderTab *tab);
+    // Decides where `paths` from sub-folders of `root` go in `target`, by
+    // Preferences or by asking: each into its own sub-folder there (filling
+    // `targets`, and leaving out what a folder copied along brings anyway),
+    // or all into `target`. False if the user would rather not.
+    bool placeFlatItems(const QString &root, bool move, const QString &target, QStringList *paths,
+                        QStringList *targets);
     // What to do with `drop`, as a menu that deletes itself once closed.
     QMenu *dropMenu(const FileDrag::Drop &drop);
     OperationRunner *pasteLinks(FileOperation::LinkType type);
