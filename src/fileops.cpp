@@ -299,11 +299,81 @@ FileOperation::Tally FileOperation::countAll() {
     m_counting = true;
     m_countClock.start();
     emit counting(0, 0);
+    m_sourceBytes.fill(0, m_sources.size());
     for (int i = 0; i < m_sources.size(); ++i)
-        if (!m_leftFull.contains(m_sources.at(i)))
+        if (!m_leftFull.contains(m_sources.at(i))) {
+            const qint64 before = total.bytes;
             tally(QDir::cleanPath(m_sources.at(i)), targetOf(i), &total);
+            m_sourceBytes[i] = total.bytes - before;
+        }
     m_counting = false;
     return total;
+}
+
+namespace {
+std::function<qint64(const QString &)> &freeSpaceProbe() {
+    static std::function<qint64(const QString &)> probe;
+    return probe;
+}
+} // namespace
+
+void FileOperation::setFreeSpaceProbe(std::function<qint64(const QString &)> probe) {
+    freeSpaceProbe() = std::move(probe);
+}
+
+bool FileOperation::roomToSpare() {
+    if (!m_checkRoom || !m_roomResolver || m_unattended || !m_countFirst ||
+        (m_kind != Kind::Copy && m_kind != Kind::Move))
+        return true;
+    struct Drive {
+        QString folder;
+        qint64 needed = 0;
+    };
+    QHash<dev_t, Drive> drives;
+    QList<dev_t> order;
+    for (int i = 0; i < m_sources.size() && i < m_sourceBytes.size(); ++i) {
+        if (m_sourceBytes.at(i) <= 0)
+            continue;
+        // The nearest folder there is: Copy To can make new ones.
+        QString folder = QFileInfo(targetOf(i)).path();
+        while (!QFileInfo(folder).isDir() && folder.size() > 1)
+            folder = QFileInfo(folder).path();
+        struct stat to {}, from {};
+        if (::stat(QFile::encodeName(folder).constData(), &to) != 0)
+            continue;
+        const bool sameDrive = ::lstat(QFile::encodeName(m_sources.at(i)).constData(), &from) == 0 &&
+                               from.st_dev == to.st_dev;
+        // A move on one drive only renames; a copy on a drive that clones
+        // files (btrfs, XFS) shares what's in them (IDEA-48).
+        if (sameDrive && m_kind == Kind::Move)
+            continue;
+        if (sameDrive) {
+            const QByteArray type = QStorageInfo(folder).fileSystemType();
+            if (type == "btrfs" || type == "xfs")
+                continue;
+        }
+        if (!drives.contains(to.st_dev))
+            order << to.st_dev;
+        Drive &drive = drives[to.st_dev];
+        if (drive.folder.isEmpty())
+            drive.folder = folder;
+        drive.needed += m_sourceBytes.at(i);
+    }
+    for (const dev_t device : std::as_const(order)) {
+        const Drive &drive = drives.value(device);
+        const QStorageInfo storage(drive.folder);
+        const qint64 free = freeSpaceProbe() ? freeSpaceProbe()(drive.folder) : storage.bytesAvailable();
+        if (free < 0 || drive.needed <= free)
+            continue;
+        RoomQuestion question;
+        question.folder = drive.folder;
+        question.drive = storage.displayName().isEmpty() ? storage.rootPath() : storage.displayName();
+        question.needed = drive.needed;
+        question.free = free;
+        if (m_cancelled || !m_roomResolver(question))
+            return false;
+    }
+    return true;
 }
 
 void FileOperation::passBy(const QString &source, const QString &target) {
@@ -684,7 +754,9 @@ void FileOperation::work() {
         m_files = total.files;
     }
     emit progress(0, m_total, 0, 0, {});
-    // Stopped while counting: nothing has been touched.
+    // Stopped while counting, or for want of room: nothing has been touched.
+    if (!m_cancelled && !roomToSpare())
+        m_cancelled = true;
     if (m_cancelled)
         return;
 

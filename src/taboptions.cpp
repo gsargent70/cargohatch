@@ -84,6 +84,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.duplicateNames = settings.value("files/duplicateNames").toString();
     o.datedFolders = settings.value("files/datedFolders").toString();
     o.countFirst = settings.value("files/countFirst", o.countFirst).toBool();
+    o.checkRoom = settings.value("files/checkRoom", o.checkRoom).toBool();
     o.onePerDrive = settings.value("files/onePerDrive", o.onePerDrive).toBool();
     o.soundWhenDone = settings.value("files/soundWhenDone", o.soundWhenDone).toBool();
     o.soundOnProblem = settings.value("files/soundOnProblem", o.soundOnProblem).toBool();
@@ -287,6 +288,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("files/duplicateNames", duplicateNames);
     settings.setValue("files/datedFolders", datedFolders);
     settings.setValue("files/countFirst", countFirst);
+    settings.setValue("files/checkRoom", checkRoom);
     settings.setValue("thumbnails/cache", thumbnailCache);
     settings.setValue("network/recent", recentServers);
     settings.setValue("thumbnails/thumbnailers", thumbnailers);

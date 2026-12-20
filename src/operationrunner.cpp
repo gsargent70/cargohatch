@@ -152,6 +152,22 @@ FileOperation::ErrorAnswer OperationRunner::askError(const QString &message, QWi
     return FileOperation::ErrorAnswer::Skip;
 }
 
+bool OperationRunner::askRoom(const FileOperation::RoomQuestion &question, bool move, QWidget *parent) {
+    QMessageBox box(QMessageBox::Warning, tr("Not Enough Room"),
+                    tr("This needs %1 on %2, and only %3 is free there.")
+                        .arg(FileModel::sizeText(question.needed), question.drive, FileModel::sizeText(question.free)),
+                    QMessageBox::Cancel, parent);
+    box.setInformativeText(move ? tr("Free some room first, or move fewer items. Moved anyway, what doesn't fit "
+                                     "stays where it is.")
+                                : tr("Free some room first, or copy fewer items. Copied anyway, the copy stops "
+                                     "with an error when the drive is full."));
+    QPushButton *anyway = box.addButton(move ? tr("Move Anyway") : tr("Copy Anyway"), QMessageBox::AcceptRole);
+    anyway->setObjectName("anyway");
+    box.setDefaultButton(qobject_cast<QPushButton *>(box.button(QMessageBox::Cancel)));
+    box.exec();
+    return box.clickedButton() == anyway;
+}
+
 OperationRunner::OperationRunner(FileOperation *operation, QWidget *window)
     : QObject(nullptr), m_operation(operation), m_parent(window) {
     operation->setParent(nullptr);
@@ -180,6 +196,18 @@ OperationRunner::OperationRunner(FileOperation *operation, QWidget *window)
                 this, [this, &a, &message] { a = askError(message, m_window ? m_window.data() : m_parent.data()); },
                 Qt::BlockingQueuedConnection);
         return a;
+    });
+    operation->setRoomResolver([this](const FileOperation::RoomQuestion &q) {
+        bool anyway = false;
+        if (!m_operation->isCancelled())
+            QMetaObject::invokeMethod(
+                this,
+                [this, &anyway, &q] {
+                    anyway = askRoom(q, m_operation->kind() == FileOperation::Kind::Move,
+                                     m_window ? m_window.data() : m_parent.data());
+                },
+                Qt::BlockingQueuedConnection);
+        return anyway;
     });
     operation->setPasswordResolver([this](const QString &archive) {
         bool known = false;

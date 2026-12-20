@@ -107,6 +107,7 @@ OperationRunner *MainWindow::startOperation(FileOperation *operation, FolderTab 
     operation->setAskBeforeMerging(m_options.askBeforeMerging);
     operation->setSkipIdentical(m_options.skipIdentical);
     operation->setCountFirst(m_options.countFirst);
+    operation->setCheckRoom(m_options.checkRoom);
     operation->setKeep({m_options.keepNotes, m_options.keepOwner});
     operation->setAskBeforeReplacingReadOnly(m_options.askBeforeReplacingReadOnly);
     FileOperation::DeleteConfirmation confirm;

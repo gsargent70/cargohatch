@@ -1990,6 +1990,15 @@ leaves everything as it was. With very many files, or over a slow network,
 that can take a while. Turn off **Count the files first**, in the same place,
 and jobs start at once, but show only what's done so far.
 
+Once counted, a copy or move that needs more room on a drive than is free
+there says so before anything is copied: **Not Enough Room**, with how much
+it needs and how much is free. **Cancel** leaves everything as it was;
+**Copy Anyway** (or **Move Anyway**) starts it all the same, and it stops
+with an error if the drive fills. A move on the same drive needs no room,
+nor does a copy on a drive that shares what's in copied files (btrfs, XFS),
+so neither asks. Turn off **Warn before a copy that won't fit**, in the same
+place, to never be asked.
+
 **Details** opens a job's progress window, with a graph of the speed and
 the time left. **Open a progress window for each job**, in the same place,
 opens one by itself for any job that takes more than a moment. It can **Pause** and **Resume**,

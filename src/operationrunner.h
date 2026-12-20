@@ -62,6 +62,8 @@ public:
     static FileOperation::DeleteAnswer askDelete(const FileOperation::DeleteQuestion &question, QWidget *parent);
     // COPY-10: asks what to do about an item that failed.
     static FileOperation::ErrorAnswer askError(const QString &message, QWidget *parent);
+    // COPY-27: true to go on although it won't fit.
+    static bool askRoom(const FileOperation::RoomQuestion &question, bool move, QWidget *parent);
     // FCMD-16: what an operation is called in the log and the Edit menu.
     static QString title(const FileOperation *operation);
     // IDEA-33: the log's line for it once it has run, naming what it was

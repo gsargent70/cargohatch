@@ -155,6 +155,8 @@ struct TabOptions {
     QString datedFolders;
     // COPY-09: copies, moves and deletes count their files first.
     bool countFirst = true;
+    // COPY-27: and, counted, a copy or move that won't fit asks first.
+    bool checkRoom = true;
     // VIEW-10: thumbnails saved in the shared cache, and made by the
     // system's thumbnailers for videos, PDFs and documents.
     bool thumbnailCache = true;

@@ -162,6 +162,9 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Count the files first"), &TabOptions::countFirst,
          tr("So the progress can say how much is left. Off, copies, moves and deletes start at once, and only show "
             "what's done so far"));
+    flag(tr("Warn before a copy that won't fit"), &TabOptions::checkRoom,
+         tr("Counted first, a copy or move that needs more room on a drive than is free asks before it starts"));
+    d->addKeywords(QT_TR_NOOP("free space disk full room"));
     flag(tr("Open a progress window for each job"), &TabOptions::progressWindows,
          tr("Besides the jobs bar at the bottom of the window, whose Details button opens one any time"));
     flag(tr("Play a sound when a long job is done"), &TabOptions::soundWhenDone,

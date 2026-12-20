@@ -146,6 +146,16 @@ public:
     // every later one without asking, or stop altogether.
     enum class ErrorAnswer { Retry, Skip, SkipAll, Stop };
     using ErrorResolver = std::function<ErrorAnswer(const QString &message)>;
+    // COPY-27: a copy or move counted first that needs more room on a drive
+    // than is free there. The answer is whether to go on anyway.
+    struct RoomQuestion {
+        // The drive, by name, and a folder on it.
+        QString drive;
+        QString folder;
+        qint64 needed = 0;
+        qint64 free = 0;
+    };
+    using RoomResolver = std::function<bool(const RoomQuestion &)>;
     using DeleteResolver = std::function<DeleteAnswer(const DeleteQuestion &)>;
     struct DeleteConfirmation {
         bool eachFile = false;
@@ -245,6 +255,14 @@ public:
     void setDeleteResolver(DeleteResolver resolver) { m_deleteResolver = std::move(resolver); }
     // Without one, a failure is noted and the work goes on, as before.
     void setErrorResolver(ErrorResolver resolver) { m_errorResolver = std::move(resolver); }
+    // COPY-27: asked before a copy or move starts if it won't fit. Without
+    // one, or with the check off, or unattended, the job just starts. Only
+    // jobs that count first know how much they need.
+    void setRoomResolver(RoomResolver resolver) { m_roomResolver = std::move(resolver); }
+    void setCheckRoom(bool check) { m_checkRoom = check; }
+    // For tests: how much room is free in a folder, in place of the drive's
+    // own answer. Empty puts that back.
+    static void setFreeSpaceProbe(std::function<qint64(const QString &folder)> probe);
     // COPY-10: a file already there with the same size and date (to two
     // seconds) is left as it is, without asking.
     void setSkipIdentical(bool skip) { m_skipIdentical = skip; }
@@ -382,6 +400,13 @@ private:
     void tally(const QString &source, const QString &target, Tally *tally);
     // The same for everything, before the work starts, saying how it gets on.
     Tally countAll();
+    // COPY-27: false if there isn't room for the job and the user would
+    // rather not try.
+    bool roomToSpare();
+    // What each source came to in countAll().
+    QList<qint64> m_sourceBytes;
+    RoomResolver m_roomResolver;
+    bool m_checkRoom = true;
     // Counts `source` as done when it isn't going to `target` after all.
     void passBy(const QString &source, const QString &target);
     // The same for what's left of a file that isn't copied.

@@ -20832,6 +20832,88 @@ private slots:
         QVERIFY(FileClipboard::instance()->files().root.isEmpty());
     }
 
+    void aCopyThatWontFitAsksFirst()
+    {
+        // COPY-27: counted first, a copy that needs more room than the
+        // drive has asks before anything is copied.
+        QTemporaryDir dir;
+        const QString base = canonical(dir.path());
+        QDir().mkpath(base + "/left");
+        QDir().mkpath(base + "/right");
+        write(base + "/left/a.bin", QByteArray(3000, 'a'));
+        write(base + "/left/b.bin", QByteArray(2000, 'b'));
+        qint64 free = 4000;
+        QStringList probed;
+        FileOperation::setFreeSpaceProbe([&](const QString &folder) {
+            probed << folder;
+            return free;
+        });
+        const auto restore = qScopeGuard([] { FileOperation::setFreeSpaceProbe({}); });
+        MainWindow w(base + "/left");
+        TabOptions options = w.tabOptions();
+        QVERIFY(options.checkRoom);
+        FolderTab *left = w.display(0)->currentTab();
+        QTRY_COMPARE(left->itemCount(), 2);
+        // Clicks `button` in each question as it comes, and keeps its text.
+        QStringList asked;
+        QTimer answer;
+        QString button;
+        connect(&answer, &QTimer::timeout, [&] {
+            auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+            if (!box)
+                return;
+            asked << box->text();
+            if (button == "anyway")
+                box->findChild<QPushButton *>("anyway")->click();
+            else
+                box->button(QMessageBox::Cancel)->click();
+        });
+        answer.start(10);
+        const auto copy = [&](bool move, const QString &to, const QString &press) {
+            button = press;
+            asked.clear();
+            left->selectAll();
+            OperationRunner *runner = w.copySelection(move, to);
+            QVERIFY(runner);
+            runner->setQuiet(true);
+            QSignalSpy finished(runner, &OperationRunner::finished);
+            QVERIFY(finished.wait(5000));
+        };
+
+        copy(false, base + "/right", "cancel");
+        QCOMPARE(asked.size(), 1);
+        QVERIFY2(asked.first().contains(FileModel::sizeText(5000)) && asked.first().contains(FileModel::sizeText(4000)),
+                 qPrintable(asked.first()));
+        QCOMPARE(probed.value(0), base + "/right");
+        // Nothing was copied.
+        QCOMPARE(QDir(base + "/right").entryList(QDir::Files), QStringList());
+        copy(false, base + "/right", "anyway");
+        QCOMPARE(asked.size(), 1);
+        QCOMPARE(read(base + "/right/b.bin").size(), 2000);
+
+        // Room enough: not asked.
+        free = 1 << 20;
+        QDir().mkpath(base + "/roomy");
+        copy(false, base + "/roomy", "cancel");
+        QVERIFY(asked.isEmpty());
+        QVERIFY(QFileInfo::exists(base + "/roomy/a.bin"));
+        // Nor with the check off.
+        free = 10;
+        options.checkRoom = false;
+        w.setTabOptions(options);
+        QDir().mkpath(base + "/off");
+        copy(false, base + "/off", "cancel");
+        QVERIFY(asked.isEmpty());
+        QVERIFY(QFileInfo::exists(base + "/off/a.bin"));
+        options.checkRoom = true;
+        w.setTabOptions(options);
+        // A move on the same drive only renames, so it needs no room.
+        QDir().mkpath(base + "/moved");
+        copy(true, base + "/moved", "cancel");
+        QVERIFY(asked.isEmpty());
+        QTRY_VERIFY(QFileInfo::exists(base + "/moved/a.bin"));
+    }
+
     void flatViewFiltersLookAtFolderNames()
     {
         // A folder the global filters never show keeps what's in it out too.
