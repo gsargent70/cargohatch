@@ -63,11 +63,6 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       wakes with CargoHatch as it was. Then, on a day it's convenient, the
       same with Shut down the computer. Why by hand: it really sleeps and
       shuts down your computer, which a test must never do.
-- [ ] CFG-25 (after Sunday's v1.6.0 is out): in the installed AppImage and
-      in the Arch package, open Help → User Guide, go to a section further
-      down, and press Open in Browser. Your browser opens the guide on
-      GitHub for 1.6.0 at that same section. Why by hand: your own desktop's
-      browser, opened from a real install; the tests only see the address.
 - [ ] SORT-05: in a folder of your own, choose View → Sort By → My Own
       Order and drag a file with the mouse onto the top edge of another:
       a line shows where it goes, and it lands there. Drag one onto the
@@ -103,6 +98,15 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
 
 Everything below passed by hand (or by script, where it says so) before
 CargoHatch 1.0.0, newest first.
+
+### CFG-25: the guide in a browser (1.6.0)
+
+- [x] CFG-25 (after Sunday's v1.6.0 is out): in the installed AppImage and
+      in the Arch package, open Help → User Guide, go to a section further
+      down, and press Open in Browser. Your browser opens the guide on
+      GitHub for 1.6.0 at that same section. Why by hand: your own desktop's
+      browser, opened from a real install; the tests only see the address.
+      2026-12-20 (by hand, the official 1.6.0 Arch package): passed.
 
 ### COPY-26: fast copies, on a USB stick (1.6.0)
 
