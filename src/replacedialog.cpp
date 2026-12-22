@@ -57,7 +57,8 @@ QPixmap ReplaceDialog::preview(const QString &path, bool isDir, int size) {
                 return QPixmap::fromImage(image);
         }
     }
-    const QIcon icon = isDir ? FileIcons::folder() : FileIcons::forType(QMimeDatabase().mimeTypeForFile(path));
+    const QIcon icon = isDir ? FileIcons::folder()
+                             : FileIcons::forFile(QFileInfo(path).fileName(), QMimeDatabase().mimeTypeForFile(path).name());
     return icon.pixmap(size, size);
 }
 

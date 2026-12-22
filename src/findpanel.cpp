@@ -133,18 +133,11 @@ QVariant FindResultsModel::data(const QModelIndex &index, int role) const {
     if (role == Qt::ToolTipRole && index.column() <= Folder)
         return r.path();
     if (role == Qt::DecorationRole && index.column() == Name) {
-        const QString key = e.isDir ? QStringLiteral("/") : e.mimeName;
-        auto it = m_icons.constFind(key);
-        if (it != m_icons.constEnd())
-            return *it;
-        QIcon icon;
-        if (e.isDir) {
-            icon = FileIcons::folder();
-        } else {
-            icon = FileIcons::forType(QMimeDatabase().mimeTypeForName(e.mimeName));
-        }
-        m_icons.insert(key, icon);
-        return icon;
+        if (!e.isDir)
+            return FileIcons::forFile(e.name, e.mimeName);
+        if (m_folderIcon.isNull())
+            m_folderIcon = FileIcons::folder();
+        return m_folderIcon;
     }
     return {};
 }

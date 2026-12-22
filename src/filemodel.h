@@ -423,7 +423,7 @@ private:
     // changed isn't taken for the one started after.
     mutable QHash<QString, int> m_thumbnailsPending;
     mutable int m_requests = 0;
-    mutable QHash<QString, QIcon> m_icons;
+    mutable QIcon m_folderIcon;
     mutable QHash<QString, QString> m_typeNames;
     mutable QHash<uint, QString> m_users;
     mutable QHash<uint, QString> m_groups;

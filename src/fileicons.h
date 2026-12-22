@@ -2,6 +2,8 @@
 
 #include <QByteArray>
 #include <QIcon>
+#include <QList>
+#include <QStringList>
 
 #include <functional>
 
@@ -23,6 +25,34 @@ QIcon themed(const QString &name, const QIcon &fallback = {});
 // Tests give their own lookup by name.
 using Lookup = std::function<QIcon(const QString &name)>;
 QIcon forType(const QMimeType &mime, const Lookup &lookup = {});
+
+// FTYP-05: the user's own icon for a kind of file.
+struct Rule {
+    // Extensions, or file types' names (with a slash), as typed: ".d64 .d71".
+    QString kind;
+    // An icon of the theme by name, or "picture:" and a file in
+    // pictureFolder().
+    QString icon;
+    bool operator==(const Rule &o) const { return kind == o.kind && icon == o.icon; }
+};
+// The rules in use are the program's; true if they changed. Like every
+// icon, only for the main thread.
+bool setRules(const QList<Rule> &rules);
+// What a rule's kind names: "d64", "tar.gz" or "application/pdf".
+QStringList kinds(const QString &kind);
+// The icon a rule asks for; null if it's gone.
+QIcon own(const QString &icon);
+// The icon for a file: the user's own for its extension (the longest first)
+// or type, then forType().
+QIcon forFile(const QString &name, const QString &mimeName);
+// Copies a picture into pictureFolder(), made small if it's large, so the
+// icon outlives the file. What to put in Rule::icon, or empty and why.
+QString keepPicture(const QString &path, QString *error);
+QString pictureFolder();
+void setPictureFolder(const QString &folder);
+// The theme's icons for files, drives and places, by name.
+QStringList themeNames();
+
 // The same icon, drawn from the theme's scalable drawing if it has one.
 QIcon sharp(const QIcon &icon);
 

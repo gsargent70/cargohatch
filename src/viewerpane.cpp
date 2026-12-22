@@ -297,7 +297,7 @@ void ViewerPane::present(const Preview &preview) {
             text += tr("%n items", "", preview.items);
         if (preview.hiddenItems > 0)
             text += '\n' + tr("%n hidden", "", preview.hiddenItems);
-        showMessage(text, preview.iconName);
+        showMessage(text, FileIcons::folder());
         break;
     }
     case Kind::Image:
@@ -325,7 +325,8 @@ void ViewerPane::present(const Preview &preview) {
         showMedia();
         break;
     case Kind::Info:
-        showMessage(preview.note.isEmpty() ? preview.name : preview.name + "\n\n" + preview.note, preview.iconName);
+        showMessage(preview.note.isEmpty() ? preview.name : preview.name + "\n\n" + preview.note,
+                    FileIcons::forFile(preview.name, preview.mimeName));
         break;
     }
     m_keepScroll = -1;
@@ -374,22 +375,23 @@ void ViewerPane::checkFile() {
 }
 
 void ViewerPane::showMessage(const QString &text, const QString &iconName) {
+    showMessage(text, iconName.isEmpty() ? QIcon() : FileIcons::themed(iconName, FileIcons::themed("text-x-generic")));
+}
+
+void ViewerPane::showMessage(const QString &text, const QIcon &icon) {
     m_message->setText(text);
-    if (!iconName.isEmpty()) {
-        const QIcon icon = FileIcons::themed(iconName, FileIcons::themed("text-x-generic"));
-        if (!icon.isNull()) {
-            // The icon sits above the words, both in the middle.
-            m_message->setPixmap(QPixmap());
-            m_message->setTextFormat(Qt::RichText);
-            QByteArray png;
-            QBuffer buffer(&png);
-            icon.pixmap(64, 64).save(&buffer, "PNG");
-            m_message->setText(QString("<img src=\"data:image/png;base64,%1\"><br>%2")
-                                   .arg(QString::fromLatin1(png.toBase64()), text.toHtmlEscaped().replace('\n', "<br>")));
-            m_message->setProperty("plain", text);
-            m_pages->setCurrentWidget(m_message);
-            return;
-        }
+    if (!icon.isNull()) {
+        // The icon sits above the words, both in the middle.
+        m_message->setPixmap(QPixmap());
+        m_message->setTextFormat(Qt::RichText);
+        QByteArray png;
+        QBuffer buffer(&png);
+        icon.pixmap(64, 64).save(&buffer, "PNG");
+        m_message->setText(QString("<img src=\"data:image/png;base64,%1\"><br>%2")
+                               .arg(QString::fromLatin1(png.toBase64()), text.toHtmlEscaped().replace('\n', "<br>")));
+        m_message->setProperty("plain", text);
+        m_pages->setCurrentWidget(m_message);
+        return;
     }
     m_message->setTextFormat(Qt::PlainText);
     m_message->setText(text);

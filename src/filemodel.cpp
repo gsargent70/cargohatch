@@ -1408,17 +1408,11 @@ int FileModel::columnCount(const QModelIndex &parent) const {
 QIcon FileModel::iconFor(const FileEntry &entry) const {
     if (entry.isParent)
         return FileIcons::themed(QStringLiteral("go-up"), FileIcons::folder());
-    auto it = m_icons.constFind(entry.mimeName);
-    if (it != m_icons.constEnd())
-        return *it;
-    QIcon icon;
-    if (entry.isDir) {
-        icon = FileIcons::folder();
-    } else {
-        icon = FileIcons::forType(QMimeDatabase().mimeTypeForName(entry.mimeName));
-    }
-    m_icons.insert(entry.mimeName, icon);
-    return icon;
+    if (!entry.isDir)
+        return FileIcons::forFile(entry.name, entry.mimeName);
+    if (m_folderIcon.isNull())
+        m_folderIcon = FileIcons::folder();
+    return m_folderIcon;
 }
 
 QString FileModel::typeName(const FileEntry &entry) const {

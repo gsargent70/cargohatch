@@ -5,6 +5,7 @@
 #include <QStringList>
 
 #include "favorites.h"
+#include "fileicons.h"
 #include "findbar.h"
 #include "folderaliases.h"
 #include "folderformats.h"
@@ -103,6 +104,8 @@ struct TabOptions {
     // on that side instead (TAB-15).
     bool findExistingTab = false;
     QList<ColorRule> colorRules;
+    // FTYP-05: icons of the user's own for kinds of files.
+    QList<FileIcons::Rule> fileIcons;
 
     // The view format new tabs start with (ViewFormat::toString()).
     QString defaultFormat;

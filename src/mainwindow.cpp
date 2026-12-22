@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "fileicons.h"
 #include "settingsfile.h"
 
 #include <QAbstractItemView>
@@ -578,6 +579,12 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     FolderAliases::setUser(options.aliases);
     // Before the lists read them.
     ListLook::setCurrent(options.look);
+    FileIcons::setRules(options.fileIcons);
+    if (m_fileIcons != options.fileIcons) {
+        m_fileIcons = options.fileIcons;
+        for (QAbstractItemView *view : findChildren<QAbstractItemView *>())
+            view->viewport()->update();
+    }
     for (FileDisplay *display : m_displays) {
         display->setOptions(options);
         display->setLastTabClosable(options.closeWindowWithLastTab);

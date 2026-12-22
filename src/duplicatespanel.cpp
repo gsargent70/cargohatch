@@ -367,11 +367,7 @@ void DuplicatesPanel::show(const QList<DuplicateGroup> &groups) {
             item->setToolTip(1, file.path());
             item->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable);
             item->setCheckState(0, Qt::Unchecked);
-            auto it = icons.find(file.entry.mimeName);
-            if (it == icons.end()) {
-                it = icons.insert(file.entry.mimeName, FileIcons::forType(mimes.mimeTypeForName(file.entry.mimeName)));
-            }
-            item->setIcon(0, *it);
+            item->setIcon(0, FileIcons::forFile(file.entry.name, file.entry.mimeName));
         }
         items << top;
     }

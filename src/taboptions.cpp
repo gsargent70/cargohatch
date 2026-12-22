@@ -227,6 +227,14 @@ TabOptions TabOptions::load(QSettings &settings) {
             o.colorRules << rule;
     }
     settings.endArray();
+    const int icons = settings.beginReadArray("fileIcons");
+    for (int i = 0; i < icons; ++i) {
+        settings.setArrayIndex(i);
+        const FileIcons::Rule rule{settings.value("kind").toString(), settings.value("icon").toString()};
+        if (!rule.kind.isEmpty() && !rule.icon.isEmpty())
+            o.fileIcons << rule;
+    }
+    settings.endArray();
     return o;
 }
 
@@ -412,6 +420,14 @@ void TabOptions::save(QSettings &settings) const {
         settings.setArrayIndex(i);
         settings.setValue("pattern", colorRules.at(i).pattern);
         settings.setValue("color", colorRules.at(i).color);
+    }
+    settings.endArray();
+    settings.remove("fileIcons");
+    settings.beginWriteArray("fileIcons", int(fileIcons.size()));
+    for (int i = 0; i < fileIcons.size(); ++i) {
+        settings.setArrayIndex(i);
+        settings.setValue("kind", fileIcons.at(i).kind);
+        settings.setValue("icon", fileIcons.at(i).icon);
     }
     settings.endArray();
 }

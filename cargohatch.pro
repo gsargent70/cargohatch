@@ -77,7 +77,7 @@ HEADERS += \
     src/foldertab.h \
     src/listmouse.h src/listlook.h src/thumbmakers.h src/filefacts.h src/waveform.h src/thumbdelegate.h src/lookdialogs.h \
     src/history.h \
-    src/icons.h src/fileicons.h \
+    src/icons.h src/fileicons.h src/fileiconsdialog.h \
     src/listermanager.h \
     src/listerstate.h \
     src/mainwindow.h \
@@ -162,7 +162,7 @@ SOURCES += \
     src/listmouse.cpp src/listlook.cpp src/thumbmakers.cpp src/filefacts.cpp src/waveform.cpp src/thumbdelegate.cpp src/lookdialogs.cpp \
     src/foldertab_view.cpp \
     src/history.cpp \
-    src/icons.cpp src/fileicons.cpp \
+    src/icons.cpp src/fileicons.cpp src/fileiconsdialog.cpp \
     src/listermanager.cpp \
     src/listerstate.cpp \
     src/mainwindow.cpp \

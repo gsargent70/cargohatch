@@ -93,7 +93,7 @@ void TrashDialog::reload() {
         auto *row = new Row(m_list);
         row->setText(0, item.name());
         row->setIcon(0, item.isDir ? FileIcons::folder()
-                                   : FileIcons::forType(mimes.mimeTypeForFile(item.name(), QMimeDatabase::MatchExtension)));
+                                   : FileIcons::forFile(item.name(), mimes.mimeTypeForFile(item.name(), QMimeDatabase::MatchExtension).name()));
         row->setText(1, shortPath(QFileInfo(item.originalPath).path()));
         row->setToolTip(1, item.originalPath);
         row->setText(2, QLocale().toString(item.deleted, QLocale::ShortFormat));

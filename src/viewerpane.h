@@ -111,6 +111,7 @@ private:
     void startLoad();
     void present(const Preview &preview);
     void showMessage(const QString &text, const QString &iconName = {});
+    void showMessage(const QString &text, const QIcon &icon);
     void showImage(const QImage &image);
     void showText();
     // 16 bytes to a row of the hex dump when they fit, otherwise 8.

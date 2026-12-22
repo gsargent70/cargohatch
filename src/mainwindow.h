@@ -252,6 +252,8 @@ public slots:
     void checkDay(const QDate &today);
     // VIEW-03, VIEW-12, VIEW-20.
     void editColumnLooks(int column = -1, QWidget *parent = nullptr);
+    // FTYP-05: opens at the row for `kind`, if one is given.
+    void editFileIcons(const QString &kind = {}, QWidget *parent = nullptr);
     void editDetailFields(bool tiles, QWidget *parent = nullptr);
     // IDEA-11: opens `tab`'s selected items: files in their applications,
     // folders in new tabs after it. Asks first if there are many.
@@ -657,6 +659,8 @@ private:
     int m_source = 0;
     int m_destination = -1;
     TabOptions m_options;
+    // The icons the lists were last drawn with (FTYP-05).
+    QList<FileIcons::Rule> m_fileIcons;
     FileDisplay::Role m_windowRole = FileDisplay::Role::None;
     bool m_windowLocked = false;
     bool m_closing = false;

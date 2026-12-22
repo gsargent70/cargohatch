@@ -977,6 +977,15 @@ QMenu *MainWindow::contextMenu(bool onItems) {
     menu->addSeparator();
     if (!tab->isInArchive() && std::any_of(paths.cbegin(), paths.cend(), [](const QString &p) { return QFileInfo(p).isFile(); }))
         menu->addAction(m_checksums);
+    if (one && !folder) {
+        // FTYP-05: by its extension, or its type when it has none.
+        const QString name = QFileInfo(paths.first()).fileName();
+        const qsizetype dot = name.lastIndexOf('.');
+        const QString kind = dot > 0 && dot < name.size() - 1
+                                 ? name.mid(dot).toLower()
+                                 : QMimeDatabase().mimeTypeForFile(name, QMimeDatabase::MatchExtension).name();
+        connect(menu->addAction(tr("Change Icon…")), &QAction::triggered, this, [this, kind] { editFileIcons(kind); });
+    }
     connect(menu->addAction(m_properties->text()), &QAction::triggered, this, [this, paths] { showProperties(paths); });
     return menu;
 }

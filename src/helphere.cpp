@@ -40,6 +40,8 @@ QList<QPair<QString, QString>> sections() {
         {"WindowStylesDialog", "Window styles"},
         {"ColumnLooksDialog", "Columns"},
         {"DetailFieldsDialog", "Columns"},
+        {"FileIconsDialog", "Icons for kinds of files"},
+        {"ThemeIconDialog", "Icons for kinds of files"},
         {"NameFormatDialog", "The clipboard"},
         {"ViewerExclusionsDialog", "The viewer pane"},
         {"TreeOptionsDialog", "The folder tree"},

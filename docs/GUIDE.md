@@ -1072,6 +1072,23 @@ Tips…**, under List appearance, chooses what's in it for each kind of file,
 in your own order: a song's title, artist and album, say. Details read from
 inside a file take a moment to appear.
 
+### Icons for kinds of files
+
+To give a kind of file an icon of your own, right-click one and choose
+**Change Icon…**, or open **Preferences → List appearance → Icons for Kinds
+of Files…** to see them all.
+
+- **Add** starts a new one. Type one or more extensions, such as
+  `.d64 .d71 .d81`, or a file type's name, such as `application/pdf`.
+- **Theme Icon…** picks one of your icon theme's icons. **Picture…** takes a
+  picture of your own: CargoHatch keeps a copy, so you can move or delete
+  the original.
+- **Remove** gives those files their usual icon back.
+
+An extension counts before a file type, and a longer one (`.tar.gz`) before a
+shorter one (`.gz`). Files that show a thumbnail keep showing it in the
+Thumbnails view.
+
 ### Sorting
 
 Click a column heading to sort by it, and again to reverse it. **View → Sort

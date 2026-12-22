@@ -1,9 +1,12 @@
 #include "fileicons.h"
 
 #include <QBuffer>
+#include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDir>
 #include <QFile>
 #include <QFileIconProvider>
+#include <QFileInfo>
 #include <QHash>
 #include <QIconEngine>
 #include <QImageReader>
@@ -11,7 +14,12 @@
 #include <QMimeType>
 #include <QPainter>
 #include <QRegularExpression>
+#include <QSaveFile>
+#include <QSet>
 #include <QSettings>
+#include <QStandardPaths>
+
+#include <algorithm>
 
 namespace {
 
@@ -19,10 +27,16 @@ namespace {
 // for it, dot by dot.
 constexpr int kSmall = 16;
 constexpr int kLarge = 48;
+// How large a picture of the user's own is kept.
+constexpr int kKept = 256;
+constexpr qint64 kLargestDrawing = 4 * 1024 * 1024;
+const QLatin1String kPicture("picture:");
 
 class DrawnIcon : public QIconEngine {
 public:
-    DrawnIcon(const QIcon &base, const QByteArray &svg) : m_base(base), m_svg(svg) {}
+    // `base` is used for the small sizes, unless it's null.
+    DrawnIcon(const QIcon &base, const QByteArray &picture, const QByteArray &format = "svg")
+        : m_base(base), m_picture(picture), m_format(format) {}
 
     void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State state) override {
         const qreal ratio = painter->device() ? painter->device()->devicePixelRatio() : 1.0;
@@ -33,7 +47,7 @@ public:
     QPixmap pixmap(const QSize &size, QIcon::Mode mode, QIcon::State state) override {
         if (size.isEmpty())
             return {};
-        if (qMax(size.width(), size.height()) <= kSmall)
+        if (!m_base.isNull() && qMax(size.width(), size.height()) <= kSmall)
             return m_base.pixmap(size, 1.0, mode, state);
         auto it = m_drawn.constFind(size);
         if (it == m_drawn.constEnd())
@@ -58,9 +72,9 @@ public:
 
 private:
     QPixmap draw(const QSize &size) {
-        QBuffer buffer(&m_svg);
+        QBuffer buffer(&m_picture);
         buffer.open(QIODevice::ReadOnly);
-        QImageReader reader(&buffer, "svg");
+        QImageReader reader(&buffer, m_format);
         const QSize full = reader.size();
         if (!full.isValid())
             return {};
@@ -77,7 +91,8 @@ private:
     }
 
     QIcon m_base;
-    QByteArray m_svg;
+    QByteArray m_picture;
+    QByteArray m_format;
     QHash<QSize, QPixmap> m_drawn;
 };
 
@@ -221,4 +236,175 @@ QIcon FileIcons::forType(const QMimeType &mime, const Lookup &lookup) {
     for (const int size : {kLarge, 128})
         icon.addPixmap(source.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation));
     return icon;
+}
+
+namespace {
+
+struct Rules {
+    QList<FileIcons::Rule> list;
+    // By extension, and by file type.
+    QHash<QString, QString> icons;
+    QHash<QString, QIcon> made;
+};
+Rules s_rules;
+QString s_pictureFolder;
+
+} // namespace
+
+QStringList FileIcons::kinds(const QString &kind) {
+    static const QRegularExpression between("[\\s,;]+");
+    QStringList found;
+    for (QString one : kind.toLower().split(between, Qt::SkipEmptyParts)) {
+        if (!one.contains('/')) {
+            if (one.startsWith('*'))
+                one.remove(0, 1);
+            if (one.startsWith('.'))
+                one.remove(0, 1);
+        } else if (const QMimeType type = QMimeDatabase().mimeTypeForName(one); type.isValid()) {
+            // By any of its names.
+            one = type.name();
+        }
+        if (!one.isEmpty() && !found.contains(one))
+            found << one;
+    }
+    return found;
+}
+
+bool FileIcons::setRules(const QList<Rule> &rules) {
+    if (rules == s_rules.list)
+        return false;
+    s_rules = {};
+    s_rules.list = rules;
+    // The first rule for a kind counts.
+    for (const Rule &rule : rules)
+        for (const QString &kind : kinds(rule.kind))
+            if (!rule.icon.isEmpty() && !s_rules.icons.contains(kind))
+                s_rules.icons.insert(kind, rule.icon);
+    return true;
+}
+
+QIcon FileIcons::own(const QString &icon) {
+    if (icon.isEmpty())
+        return {};
+    if (!icon.startsWith(kPicture)) {
+        // Not the plain page some Qt themes give for one that's missing.
+        const QIcon found = themed(icon);
+        return found.name().isEmpty() || found.name() == icon ? found : QIcon();
+    }
+    const QString name = icon.mid(kPicture.size());
+    QFile file(pictureFolder() + '/' + name);
+    // Only ever a name: settings can come from someone else.
+    if (name.contains('/') || !file.open(QIODevice::ReadOnly) || file.size() > kLargestDrawing)
+        return {};
+    const QByteArray format = QFileInfo(name).suffix().toLatin1();
+    const QByteArray data = file.readAll();
+    return QIcon(new DrawnIcon({}, format == "svg" ? drawable(data) : data, format));
+}
+
+QIcon FileIcons::forFile(const QString &name, const QString &mimeName) {
+    if (!s_rules.icons.isEmpty()) {
+        const auto ownFor = [](const QString &kind) {
+            const QString icon = s_rules.icons.value(kind);
+            if (icon.isEmpty())
+                return QIcon();
+            auto it = s_rules.made.constFind(icon);
+            if (it == s_rules.made.constEnd())
+                it = s_rules.made.insert(icon, own(icon));
+            return *it;
+        };
+        const QString lower = name.toLower();
+        // A dot at the start hides the file rather than starting an extension.
+        for (qsizetype dot = lower.indexOf('.', 1); dot >= 0; dot = lower.indexOf('.', dot + 1))
+            if (const QIcon icon = ownFor(lower.mid(dot + 1)); !icon.isNull())
+                return icon;
+        if (const QIcon icon = ownFor(mimeName); !icon.isNull())
+            return icon;
+    }
+    static QHash<QString, QIcon> byType;
+    static QString theme;
+    if (theme != QIcon::themeName()) {
+        theme = QIcon::themeName();
+        byType.clear();
+    }
+    auto it = byType.constFind(mimeName);
+    if (it == byType.constEnd())
+        it = byType.insert(mimeName, forType(QMimeDatabase().mimeTypeForName(mimeName)));
+    return *it;
+}
+
+QString FileIcons::pictureFolder() {
+    return s_pictureFolder.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/cargohatch/icons"
+                                     : s_pictureFolder;
+}
+
+void FileIcons::setPictureFolder(const QString &folder) {
+    s_pictureFolder = folder;
+}
+
+QString FileIcons::keepPicture(const QString &path, QString *error) {
+    const auto fail = [&](const QString &why) {
+        if (error)
+            *error = why;
+        return QString();
+    };
+    const QString notPicture =
+        QCoreApplication::translate("FileIcons", "%1 isn't a picture CargoHatch can read.").arg(QFileInfo(path).fileName());
+    QImageReader reader(path);
+    reader.setAutoTransform(true);
+    const bool drawing = reader.format() == "svg";
+    const QSize full = reader.size();
+    if (!drawing && full.isValid() && qMax(full.width(), full.height()) > kKept)
+        reader.setScaledSize(full.scaled(kKept, kKept, Qt::KeepAspectRatio));
+    QImage image = reader.read();
+    if (image.isNull())
+        return fail(notPicture);
+    QByteArray data;
+    if (drawing) {
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly) || file.size() > kLargestDrawing)
+            return fail(notPicture);
+        data = file.readAll();
+    } else {
+        if (qMax(image.width(), image.height()) > kKept)
+            image = image.scaled(kKept, kKept, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        QBuffer buffer(&data);
+        buffer.open(QIODevice::WriteOnly);
+        image.save(&buffer, "PNG");
+    }
+    // Named by what's in it, so the same picture is kept once.
+    const QString name = QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex().left(20)) +
+                         (drawing ? ".svg" : ".png");
+    const QString folder = pictureFolder();
+    QSaveFile file(folder + '/' + name);
+    if (!QDir().mkpath(folder) || !file.open(QIODevice::WriteOnly) || file.write(data) != data.size() || !file.commit())
+        return fail(QCoreApplication::translate("FileIcons", "The picture couldn't be kept in %1: %2").arg(folder, file.errorString()));
+    return kPicture + name;
+}
+
+QStringList FileIcons::themeNames() {
+    static const QStringList contexts{"mimetypes", "devices", "places"};
+    QSet<QString> names;
+    for (const QString &theme : themeChain()) {
+        for (const QString &path : QIcon::themeSearchPaths()) {
+            const QDir root(path + '/' + theme);
+            if (theme.isEmpty() || !root.exists())
+                continue;
+            // Themes sort by size, then kind, or the other way round.
+            for (const QString &first : root.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+                const QDir outer(root.filePath(first));
+                for (const QString &second : outer.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+                    if (!contexts.contains(first) && !contexts.contains(second))
+                        continue;
+                    for (const QString &file : QDir(outer.filePath(second)).entryList({"*.png", "*.svg"}, QDir::Files)) {
+                        const QString name = file.chopped(4);
+                        if (!name.contains("-symbolic"))
+                            names << name;
+                    }
+                }
+            }
+        }
+    }
+    QStringList sorted(names.cbegin(), names.cend());
+    sorted.sort();
+    return sorted;
 }

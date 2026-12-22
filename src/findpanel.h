@@ -44,7 +44,7 @@ public:
 private:
     QList<FindResult> m_results;
     QString m_root;
-    mutable QHash<QString, QIcon> m_icons;
+    mutable QIcon m_folderIcon;
 };
 
 // FIND-01, FIND-03, FIND-06: the utility panel's Find page. A name, text

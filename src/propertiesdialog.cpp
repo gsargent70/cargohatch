@@ -45,7 +45,7 @@ QString exactSize(qint64 bytes) {
 QIcon iconFor(const FileEntry &entry) {
     if (entry.isDir)
         return FileIcons::folder();
-    return FileIcons::forType(QMimeDatabase().mimeTypeForName(entry.mimeName));
+    return FileIcons::forFile(entry.name, entry.mimeName);
 }
 
 // The item, from the disk or from the archive it's in; `found` false if

@@ -118,6 +118,7 @@
 #include "selectpattern.h"
 #include "filefilter.h"
 #include "fileicons.h"
+#include "fileiconsdialog.h"
 #include "filtereditor.h"
 #include "filterdialogs.h"
 #include "updatecopydialog.h"
@@ -448,6 +449,8 @@ private slots:
         AfterJobs::setQuitter([] { s_power << "quit"; });
         // Nor are collections made among the real ones.
         Collections::setRoot(m_state.filePath("collections"));
+        // Nor are pictures kept among the real icons (FTYP-05).
+        FileIcons::setPictureFolder(m_state.filePath("icons"));
         // Nor is the real operations log written to.
         OperationLog::setFile(m_state.filePath("operations.json"));
         // Nor the real notes of unfinished copies, and they're kept, unasked.
@@ -8940,6 +8943,168 @@ private slots:
         QCOMPARE(chosen("application/pdf"), QString("x-office-document"));
         QCOMPARE(chosen("text/x-csrc"), QString("text-x-generic"));
         QCOMPARE(chosen("application/octet-stream"), QString("application-x-generic"));
+    }
+
+    // FTYP-05: which rule a file goes by.
+    void ownIconsGoByExtensionThenType()
+    {
+        QCOMPARE(FileIcons::kinds(" .D64, *.d71;tar.gz  .d64 application/pdf "),
+                 QStringList({"d64", "d71", "tar.gz", "application/pdf"}));
+        QVERIFY(FileIcons::kinds(" . ,").isEmpty());
+
+        QTemporaryDir dir;
+        const auto picture = [&](const QColor &color) {
+            const QString path = dir.path() + '/' + color.name().mid(1) + ".png";
+            QImage image(40, 40, QImage::Format_ARGB32);
+            image.fill(color);
+            QString error;
+            return image.save(path) ? FileIcons::keepPicture(path, &error) : QString();
+        };
+        const auto colorOf = [](const QString &name, const QString &mime) {
+            return FileIcons::forFile(name, mime).pixmap(QSize(32, 32), 1.0).toImage().pixelColor(16, 16);
+        };
+        const QString red = picture(Qt::red), green = picture(Qt::green), blue = picture(Qt::blue);
+        QVERIFY(red.startsWith("picture:") && green.startsWith("picture:") && red != green);
+        const auto restore = qScopeGuard([] { FileIcons::setRules({}); });
+        const QList<FileIcons::Rule> rules{{".d64 .gz", red}, {"tar.gz", green}, {"text/plain", blue}, {"d64", green},
+                                           {".gone", "picture:0123.png"}, {".up", "picture:../x.png"}};
+        QVERIFY(FileIcons::setRules(rules));
+        QVERIFY(!FileIcons::setRules(rules));
+        const QString plain = "application/octet-stream";
+        QCOMPARE(colorOf("GAME.D64", plain), QColor(Qt::red)); // the first rule for it
+        QCOMPARE(colorOf("a.b.gz", plain), QColor(Qt::red));
+        QCOMPARE(colorOf("a.tar.gz", plain), QColor(Qt::green)); // the longer extension
+        QCOMPARE(colorOf("notes", "text/plain"), QColor(Qt::blue));
+        QCOMPARE(colorOf("notes.d64", "text/plain"), QColor(Qt::red)); // before the type
+        // The usual icon: a hidden file's name, no rule, a picture that's
+        // gone, and one outside the folder.
+        const qint64 usual = FileIcons::forFile("x", plain).cacheKey();
+        for (const char *name : {".d64", "a.d6", "a.gone", "a.up", "d64"})
+            QCOMPARE(FileIcons::forFile(name, plain).cacheKey(), usual);
+        QVERIFY(FileIcons::setRules({}));
+        QCOMPARE(FileIcons::forFile("GAME.D64", plain).cacheKey(), usual);
+    }
+
+    void ownIconPicturesAreKept()
+    {
+        QTemporaryDir dir;
+        QImage wide(1000, 500, QImage::Format_ARGB32);
+        wide.fill(Qt::red);
+        QVERIFY(wide.save(dir.path() + "/wide.png"));
+        QString error;
+        const QString kept = FileIcons::keepPicture(dir.path() + "/wide.png", &error);
+        QVERIFY2(!kept.isEmpty(), qPrintable(error));
+        // It outlives the file, small, and once.
+        QCOMPARE(FileIcons::keepPicture(dir.path() + "/wide.png", &error), kept);
+        QVERIFY(QFile::remove(dir.path() + "/wide.png"));
+        const QString file = FileIcons::pictureFolder() + '/' + kept.section(':', 1);
+        QCOMPARE(QImage(file).size(), QSize(256, 128));
+        // Whole and in the middle, at the smallest size too.
+        for (const int side : {16, 64}) {
+            const QImage drawn = FileIcons::own(kept).pixmap(QSize(side, side), 1.0).toImage();
+            QCOMPARE(drawn.size(), QSize(side, side));
+            QCOMPARE(drawn.pixelColor(side / 2, side / 2), QColor(Qt::red));
+            QCOMPARE(drawn.pixelColor(side / 2, 1).alpha(), 0);
+        }
+        QFile text(dir.path() + "/notes.png");
+        QVERIFY(text.open(QIODevice::WriteOnly) && text.write("not a picture") > 0);
+        text.close();
+        error.clear();
+        QCOMPARE(FileIcons::keepPicture(text.fileName(), &error), QString());
+        QVERIFY2(error.contains("notes.png"), qPrintable(error));
+    }
+
+    // From the right-click menu to the list, in every window, and after a restart.
+    void changeIconFromTheMenu()
+    {
+        QTemporaryDir dir;
+        QTemporaryDir other;
+        const QString file = dir.path() + "/game.d64";
+        for (const QString &path : {file, other.path() + "/more.d64", other.path() + "/more.txt"}) {
+            QFile f(path);
+            QVERIFY(f.open(QIODevice::WriteOnly) && f.write("x") == 1);
+        }
+        QImage image(64, 64, QImage::Format_ARGB32);
+        image.fill(Qt::magenta);
+        QVERIFY(image.save(other.path() + "/art.png"));
+        QSettings settings(other.path() + "/settings.ini", QSettings::IniFormat);
+        const auto restore = qScopeGuard([] { FileIcons::setRules({}); });
+        const auto shows = [](FolderTab *tab, const QString &name) {
+            const int row = tab->model()->rowOf(name);
+            const QIcon icon = tab->model()->index(row, 0).data(Qt::DecorationRole).value<QIcon>();
+            return row >= 0 && icon.pixmap(QSize(32, 32), 1.0).toImage().pixelColor(16, 16) == QColor(Qt::magenta);
+        };
+        {
+            MainWindow w(dir.path(), &settings);
+            w.show();
+            FolderTab *tab = w.activeTab();
+            QTRY_COMPARE(tab->itemCount(), 1);
+            QVERIFY(!shows(tab, "game.d64"));
+            tab->selectNames({"game.d64"});
+            QMenu *menu = w.contextMenu(true);
+            QAction *change = nullptr;
+            for (QAction *a : menu->actions())
+                if (a->text() == "Change Icon…")
+                    change = a;
+            QVERIFY(change);
+            bool asked = false, bad = true, good = false;
+            QString kind;
+            QTimer::singleShot(0, &w, [&] {
+                auto *d = qobject_cast<FileIconsDialog *>(QApplication::activeModalWidget());
+                if (!d)
+                    return;
+                asked = true;
+                kind = d->findChild<QLineEdit *>("kind")->text();
+                bad = d->setPicture(other.path() + "/more.txt");
+                good = d->setPicture(other.path() + "/art.png");
+                // One left without an icon is dropped.
+                d->findChild<QPushButton *>("add")->click();
+                QTest::keyClicks(d->findChild<QLineEdit *>("kind"), ".prg");
+                d->accept();
+            });
+            change->trigger();
+            QVERIFY(asked);
+            QCOMPARE(kind, QString(".d64"));
+            QVERIFY(!bad);
+            QVERIFY(good);
+            QCOMPARE(w.tabOptions().fileIcons.size(), 1);
+            QVERIFY(shows(tab, "game.d64"));
+            delete menu;
+        }
+        settings.sync();
+        FileIcons::setRules({});
+        MainWindow again(other.path(), &settings);
+        QTRY_VERIFY(again.activeTab()->itemCount() >= 2);
+        QVERIFY(shows(again.activeTab(), "more.d64"));
+        QVERIFY(!shows(again.activeTab(), "more.txt"));
+        // Taken away again.
+        QTimer::singleShot(0, &again, [] {
+            if (auto *d = qobject_cast<FileIconsDialog *>(QApplication::activeModalWidget())) {
+                d->findChild<QPushButton *>("remove")->click();
+                d->accept();
+            }
+        });
+        again.editFileIcons(".d64");
+        QVERIFY(again.tabOptions().fileIcons.isEmpty());
+        QVERIFY(!shows(again.activeTab(), "more.d64"));
+    }
+
+    void themeIconsCanBeSearched()
+    {
+        ThemeIconDialog d;
+        auto *list = d.findChild<QListWidget *>("icons");
+        if (list->count() == 0)
+            QSKIP("no icon theme installed");
+        QVERIFY(FileIcons::themeNames().filter("-symbolic").isEmpty());
+        QCOMPARE(d.chosen(), QString());
+        const QString name = list->item(list->count() - 1)->text();
+        d.findChild<QLineEdit *>("search")->setText(name);
+        QVERIFY(!list->item(list->count() - 1)->isHidden());
+        list->setCurrentRow(list->count() - 1);
+        QCOMPARE(d.chosen(), name);
+        // One that's no longer listed isn't chosen.
+        d.findChild<QLineEdit *>("search")->setText("no such icon");
+        QCOMPARE(d.chosen(), QString());
     }
 
     // The installed Adwaita, against another program's drawing of it.

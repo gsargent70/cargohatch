@@ -2,6 +2,7 @@
 
 #include "mainwindow.h"
 #include "fileicons.h"
+#include "fileiconsdialog.h"
 #include "lookdialogs.h"
 
 #include <sys/stat.h>
@@ -900,7 +901,7 @@ void MainWindow::fillNewFileMenu() {
             if (item.suffix() == QLatin1String("desktop"))
                 continue;
             const QMimeType mime = mimes.mimeTypeForFile(item);
-            QAction *a = menu->addAction(FileIcons::forType(mime),
+            QAction *a = menu->addAction(FileIcons::forFile(item.fileName(), mime.name()),
                                          item.completeBaseName().replace('&', "&&"));
             a->setToolTip(item.absoluteFilePath());
             const QString path = item.absoluteFilePath();
@@ -1191,6 +1192,15 @@ void MainWindow::editColumnLooks(int column, QWidget *parent) {
         return;
     TabOptions options = m_options;
     options.look.columns = dialog.looks();
+    setTabOptions(options);
+}
+
+void MainWindow::editFileIcons(const QString &kind, QWidget *parent) {
+    FileIconsDialog dialog(m_options.fileIcons, kind, parent ? parent : this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    TabOptions options = m_options;
+    options.fileIcons = dialog.rules();
     setTabOptions(options);
 }
 

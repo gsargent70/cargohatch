@@ -256,6 +256,10 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     lookFlag(tr("Draw graphs behind sizes and dates"), &ListLook::graphs,
              tr("A bar for how big each item is beside the biggest, and how new beside the newest"));
     d->addKeywords(QT_TR_NOOP("graph bar size date"));
+    d->addGroup(tr("Icons"));
+    d->addButton(tr("Icons for Kinds of Files…"), [this, d] { editFileIcons({}, d); },
+                 tr("Your own icon for files with an extension, or of a type"));
+    d->addKeywords(QT_TR_NOOP("icon picture extension type"));
     d->addGroup(tr("Rows"));
     const PreferencesDialog::Items lines{{tr("None"), int(ListLook::Line::None)},
                                          {tr("Solid"), int(ListLook::Line::Solid)},
