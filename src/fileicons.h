@@ -3,6 +3,8 @@
 #include <QByteArray>
 #include <QIcon>
 
+#include <functional>
+
 class QMimeType;
 
 // The icon theme's file, folder and drive icons, sharp at every size
@@ -18,7 +20,9 @@ QIcon file();
 QIcon themed(const QString &name, const QIcon &fallback = {});
 // The icon for a kind of file: the most specific one that comes in a large
 // size. Never null as long as the theme has any icon for files.
-QIcon forType(const QMimeType &mime);
+// Tests give their own lookup by name.
+using Lookup = std::function<QIcon(const QString &name)>;
+QIcon forType(const QMimeType &mime, const Lookup &lookup = {});
 // The same icon, drawn from the theme's scalable drawing if it has one.
 QIcon sharp(const QIcon &icon);
 

@@ -402,6 +402,25 @@ static void chooseFormat(MainWindow &w, const QString &text) {
     QFAIL(qPrintable("no such item to choose: " + text));
 }
 
+// An icon as KIconThemes gives it: the small picture at every size (LOOK-08).
+class Enlarging : public QIconEngine {
+public:
+    explicit Enlarging(const QString &name) : m_name(name) {}
+    void paint(QPainter *p, const QRect &r, QIcon::Mode, QIcon::State) override { p->fillRect(r, Qt::green); }
+    QPixmap pixmap(const QSize &size, QIcon::Mode, QIcon::State) override {
+        QPixmap p(size);
+        p.fill(Qt::green);
+        return p;
+    }
+    QSize actualSize(const QSize &size, QIcon::Mode, QIcon::State) override { return size; }
+    QString iconName() override { return m_name; }
+    bool isNull() override { return false; }
+    QIconEngine *clone() const override { return new Enlarging(m_name); }
+
+private:
+    QString m_name;
+};
+
 class CargoHatchTests : public QObject {
     Q_OBJECT
 
@@ -8863,25 +8882,6 @@ private slots:
         QVERIFY(small.save(theme + "/16x16/mimetypes/ch-small.png"));
         QVERIFY(small.scaled(48, 48).save(nearer + "/48x48/mimetypes/ch-kind.png"));
 
-        // What the desktop's engine does.
-        class Enlarging : public QIconEngine {
-        public:
-            explicit Enlarging(const QString &name) : m_name(name) {}
-            void paint(QPainter *p, const QRect &r, QIcon::Mode, QIcon::State) override { p->fillRect(r, Qt::green); }
-            QPixmap pixmap(const QSize &size, QIcon::Mode, QIcon::State) override {
-                QPixmap p(size);
-                p.fill(Qt::green);
-                return p;
-            }
-            QSize actualSize(const QSize &size, QIcon::Mode, QIcon::State) override { return size; }
-            QString iconName() override { return m_name; }
-            bool isNull() override { return false; }
-            QIconEngine *clone() const override { return new Enlarging(m_name); }
-
-        private:
-            QString m_name;
-        };
-
         const QStringList paths = QIcon::themeSearchPaths();
         const QString before = QIcon::themeName();
         const auto restore = qScopeGuard([&] {
@@ -8924,6 +8924,22 @@ private slots:
         // A nearer theme's own picture wins over one it builds on.
         QIcon::setThemeName("ch-nearer");
         QVERIFY(FileIcons::drawingOf("ch-kind").isEmpty());
+    }
+
+    // LOOK-09: a desktop's Qt theme may answer with its plain page for a name
+    // the icon theme hasn't got; the wider kind's own icon goes first.
+    void kindsGetTheirOwnIcon()
+    {
+        const QStringList has{"package-x-generic", "x-office-document", "text-x-generic", "application-x-generic"};
+        const auto lookup = [&](const QString &name) {
+            return QIcon(new Enlarging(has.contains(name) ? name : QString("application-x-generic")));
+        };
+        const QMimeDatabase mimes;
+        const auto chosen = [&](const char *mime) { return FileIcons::forType(mimes.mimeTypeForName(mime), lookup).name(); };
+        QCOMPARE(chosen("application/zip"), QString("package-x-generic"));
+        QCOMPARE(chosen("application/pdf"), QString("x-office-document"));
+        QCOMPARE(chosen("text/x-csrc"), QString("text-x-generic"));
+        QCOMPARE(chosen("application/octet-stream"), QString("application-x-generic"));
     }
 
     // The installed Adwaita, against another program's drawing of it.

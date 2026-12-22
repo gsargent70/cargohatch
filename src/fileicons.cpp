@@ -189,7 +189,7 @@ QIcon FileIcons::file() {
     return sharp(QFileIconProvider().icon(QFileIconProvider::File));
 }
 
-QIcon FileIcons::forType(const QMimeType &mime) {
+QIcon FileIcons::forType(const QMimeType &mime, const Lookup &lookup) {
     // The most specific icon that also comes in a large size: some icon
     // themes only ship a small fallback for a type (Qt quietly trims
     // "image-png" to a 16px "image"), and large icon modes would show a
@@ -201,8 +201,11 @@ QIcon FileIcons::forType(const QMimeType &mime) {
     names << "text-x-generic" << "application-x-generic";
     QIcon smallOnly;
     for (const QString &name : std::as_const(names)) {
-        const QIcon candidate = themed(name);
-        if (candidate.isNull())
+        const QIcon candidate = lookup ? lookup(name) : themed(name);
+        // Asked for "application-zip", some desktops' Qt themes answer with
+        // their plain page rather than nothing (LOOK-09), and the icon for
+        // the wider kind, "package-x-generic", would never be tried.
+        if (candidate.isNull() || (!candidate.name().isEmpty() && candidate.name() != name))
             continue;
         if (candidate.actualSize(QSize(128, 128)).width() >= kLarge)
             return candidate;
