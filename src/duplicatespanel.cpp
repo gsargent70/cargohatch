@@ -1,11 +1,11 @@
 #include "duplicatespanel.h"
 
+#include "fileicons.h"
 #include "folderpicker.h"
 
 #include <QCheckBox>
 #include <QDir>
 #include <QEvent>
-#include <QFileIconProvider>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -369,11 +369,7 @@ void DuplicatesPanel::show(const QList<DuplicateGroup> &groups) {
             item->setCheckState(0, Qt::Unchecked);
             auto it = icons.find(file.entry.mimeName);
             if (it == icons.end()) {
-                const QMimeType mime = mimes.mimeTypeForName(file.entry.mimeName);
-                QIcon icon = QIcon::fromTheme(mime.iconName(), QIcon::fromTheme(mime.genericIconName()));
-                if (icon.isNull())
-                    icon = QFileIconProvider().icon(QFileIconProvider::File);
-                it = icons.insert(file.entry.mimeName, icon);
+                it = icons.insert(file.entry.mimeName, FileIcons::forType(mimes.mimeTypeForName(file.entry.mimeName)));
             }
             item->setIcon(0, *it);
         }

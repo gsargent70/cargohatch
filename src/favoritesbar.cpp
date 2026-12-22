@@ -8,12 +8,12 @@
 #include <QFrame>
 #include <QMimeData>
 #include <QUrl>
-#include <QFileIconProvider>
 #include <QLabel>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QToolButton>
 
+#include "fileicons.h"
 #include "icons.h"
 
 namespace {
@@ -47,9 +47,9 @@ QString escaped(const QString &text) {
 } // namespace
 
 QIcon FavoriteMenus::icon(const Favorite &f) {
-    const QIcon folder = QFileIconProvider().icon(QFileIconProvider::Folder);
+    const QIcon folder = FileIcons::folder();
     switch (f.type) {
-    case Favorite::Type::File: return QIcon::fromTheme("text-x-generic", QFileIconProvider().icon(QFileIconProvider::File));
+    case Favorite::Type::File: return FileIcons::themed("text-x-generic", FileIcons::file());
     case Favorite::Type::Branch: return Icons::star(QGuiApplication::palette());
     default: return folder;
     }

@@ -1,6 +1,6 @@
 #include "tabswitcher.h"
+#include "fileicons.h"
 
-#include <QFileIconProvider>
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QTreeWidget>
@@ -28,7 +28,7 @@ TabSwitcher::TabSwitcher(QWidget *parent) : QFrame(parent, Qt::Popup), m_list(ne
 
 void TabSwitcher::open(const QList<Entry> &entries, int start) {
     m_list->clear();
-    const QIcon folder = QFileIconProvider().icon(QFileIconProvider::Folder);
+    const QIcon folder = FileIcons::folder();
     const QColor dim = palette().color(QPalette::PlaceholderText);
     for (const Entry &entry : entries) {
         auto *item = new QTreeWidgetItem(m_list, {entry.title, entry.path, entry.side});

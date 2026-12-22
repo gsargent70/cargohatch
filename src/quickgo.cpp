@@ -1,11 +1,11 @@
 #include "quickgo.h"
 
+#include "fileicons.h"
 #include "folderaliases.h"
 #include "namematch.h"
 
 #include <QApplication>
 #include <QDir>
-#include <QFileIconProvider>
 #include <QFileInfo>
 #include <QHash>
 #include <QHeaderView>
@@ -198,7 +198,7 @@ void QuickGo::refresh() {
     m_shown = rank(places, text);
 
     m_list->clear();
-    const QIcon folder = QFileIconProvider().icon(QFileIconProvider::Folder);
+    const QIcon folder = FileIcons::folder();
     const QColor dim = palette().color(QPalette::PlaceholderText);
     for (const Place &p : std::as_const(m_shown)) {
         auto *item = new QTreeWidgetItem(m_list, {p.label, shortened(p.path), kindName(p.kind)});

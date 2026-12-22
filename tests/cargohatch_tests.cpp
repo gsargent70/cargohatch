@@ -1,3 +1,7 @@
+#include <QStandardPaths>
+#include <QScopeGuard>
+#include <QProcess>
+#include <QIconEngine>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -113,6 +117,7 @@
 #include <QtConcurrent>
 #include "selectpattern.h"
 #include "filefilter.h"
+#include "fileicons.h"
 #include "filtereditor.h"
 #include "filterdialogs.h"
 #include "updatecopydialog.h"
@@ -8819,6 +8824,141 @@ private slots:
         QCOMPARE(tab.nameAfterSelection(), QString("b.txt"));
         tab.focusName("a.txt");
         QCOMPARE(tab.selectedPaths(), QStringList{canonical(dir.path()) + "/a.txt"});
+    }
+
+    // LOOK-08: some desktops' Qt themes give the 16-pixel picture enlarged at
+    // every size, though the icon theme has a scalable drawing.
+    void themeIconsAreSharpAtEverySize()
+    {
+        if (!QImageReader::supportedImageFormats().contains("svg"))
+            QSKIP("Qt's SVG plugin isn't installed");
+        QTemporaryDir dir;
+        const QString theme = dir.path() + "/ch-test";
+        const QString nearer = dir.path() + "/ch-nearer";
+        for (const QString &sub : {theme + "/16x16/mimetypes", theme + "/scalable/mimetypes", nearer + "/48x48/mimetypes"})
+            QVERIFY(QDir().mkpath(sub));
+        auto write = [](const QString &path, const QByteArray &text) {
+            QFile file(path);
+            return file.open(QIODevice::WriteOnly) && file.write(text) == text.size();
+        };
+        QVERIFY(write(theme + "/index.theme",
+                      "[Icon Theme]\nName=T\nDirectories=16x16/mimetypes,scalable/mimetypes\n"
+                      "[16x16/mimetypes]\nSize=16\nType=Fixed\n"
+                      "[scalable/mimetypes]\nSize=128\nMinSize=8\nMaxSize=512\nType=Scalable\n"));
+        QVERIFY(write(nearer + "/index.theme",
+                      "[Icon Theme]\nName=N\nInherits=ch-test\nDirectories=48x48/mimetypes\n"
+                      "[48x48/mimetypes]\nSize=48\nType=Fixed\n"));
+        // As Adwaita writes them: a clip outside <defs> which Qt would paint
+        // black, clipping a red square to its left half, made paler by a mask.
+        QVERIFY(write(theme + "/scalable/mimetypes/ch-kind.svg",
+                      "<svg width=\"128px\" height=\"128px\" viewBox=\"0 0 128 128\" xmlns=\"http://www.w3.org/2000/svg\">"
+                      "<filter id=\"a\" x=\"0%\" y=\"0%\" width=\"100%\" height=\"100%\"><feColorMatrix in=\"SourceGraphic\" "
+                      "values=\"0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0\"/></filter>"
+                      "<mask id=\"c\"><g filter=\"url(#a)\"><rect width=\"128\" height=\"128\" fill-opacity=\".5\"/></g></mask>"
+                      "<clipPath id=\"b\"><rect width=\"64\" height=\"128\"/></clipPath>"
+                      "<g clip-path=\"url(#b)\" mask=\"url(#c)\"><path d=\"m32 32h64v64h-64z\" fill=\"#f00\"/></g></svg>"));
+        QImage small(16, 16, QImage::Format_ARGB32);
+        small.fill(Qt::green);
+        QVERIFY(small.save(theme + "/16x16/mimetypes/ch-kind.png"));
+        QVERIFY(small.save(theme + "/16x16/mimetypes/ch-small.png"));
+        QVERIFY(small.scaled(48, 48).save(nearer + "/48x48/mimetypes/ch-kind.png"));
+
+        // What the desktop's engine does.
+        class Enlarging : public QIconEngine {
+        public:
+            explicit Enlarging(const QString &name) : m_name(name) {}
+            void paint(QPainter *p, const QRect &r, QIcon::Mode, QIcon::State) override { p->fillRect(r, Qt::green); }
+            QPixmap pixmap(const QSize &size, QIcon::Mode, QIcon::State) override {
+                QPixmap p(size);
+                p.fill(Qt::green);
+                return p;
+            }
+            QSize actualSize(const QSize &size, QIcon::Mode, QIcon::State) override { return size; }
+            QString iconName() override { return m_name; }
+            bool isNull() override { return false; }
+            QIconEngine *clone() const override { return new Enlarging(m_name); }
+
+        private:
+            QString m_name;
+        };
+
+        const QStringList paths = QIcon::themeSearchPaths();
+        const QString before = QIcon::themeName();
+        const auto restore = qScopeGuard([&] {
+            QIcon::setThemeSearchPaths(paths);
+            QIcon::setThemeName(before);
+        });
+        QIcon::setThemeSearchPaths({dir.path()});
+        QIcon::setThemeName("ch-test");
+        QCOMPARE(FileIcons::drawingOf("ch-kind"), theme + "/scalable/mimetypes/ch-kind.svg");
+        QVERIFY(FileIcons::drawingOf("ch-small").isEmpty());
+
+        const QIcon icon = FileIcons::sharp(QIcon(new Enlarging("ch-kind")));
+        QCOMPARE(icon.name(), QString("ch-kind"));
+        // The small picture is made for its size, so it stays.
+        QCOMPARE(icon.pixmap(QSize(16, 16), 1.0).toImage().pixelColor(8, 8), QColor(Qt::green));
+        for (const int side : {22, 48, 96, 128, 256}) {
+            const QImage drawn = icon.pixmap(QSize(side, side), 1.0).toImage().convertToFormat(QImage::Format_ARGB32);
+            QCOMPARE(drawn.size(), QSize(side, side));
+            QCOMPARE(drawn.pixelColor(1, 1).alpha(), 0);
+            const QColor left = drawn.pixelColor(side * 3 / 8, side / 2);
+            QCOMPARE(left.red(), 255);
+            QCOMPARE(left.green(), 0);
+            QVERIFY2(qAbs(left.alpha() - 128) <= 2, qPrintable(QString::number(left.alpha())));
+            QCOMPARE(drawn.pixelColor(side * 5 / 8, side / 2).alpha(), 0);
+        }
+        // Painted as a list does it, and with twice the dots.
+        QImage canvas(192, 192, QImage::Format_ARGB32);
+        canvas.setDevicePixelRatio(2.0);
+        canvas.fill(Qt::white);
+        QPainter painter(&canvas);
+        icon.paint(&painter, QRect(0, 0, 96, 96));
+        painter.end();
+        QCOMPARE(canvas.pixelColor(2, 2), QColor(Qt::white));
+        QCOMPARE(canvas.pixelColor(72, 96).red(), 255);
+        QVERIFY(canvas.pixelColor(72, 96).green() < 140);
+
+        // Nothing to draw it from: the icon as it was.
+        const QIcon other = FileIcons::sharp(QIcon(new Enlarging("ch-small")));
+        QCOMPARE(other.pixmap(QSize(96, 96), 1.0).toImage().pixelColor(48, 48), QColor(Qt::green));
+        // A nearer theme's own picture wins over one it builds on.
+        QIcon::setThemeName("ch-nearer");
+        QVERIFY(FileIcons::drawingOf("ch-kind").isEmpty());
+    }
+
+    // The installed Adwaita, against another program's drawing of it.
+    void adwaitaIconsAreDrawnRight()
+    {
+        const QString root = "/usr/share/icons/Adwaita/scalable";
+        const QString rsvg = QStandardPaths::findExecutable("rsvg-convert");
+        if (rsvg.isEmpty() || !QFile::exists(root) || !QImageReader::supportedImageFormats().contains("svg"))
+            QSKIP("needs Adwaita, rsvg-convert and Qt's SVG plugin");
+        // The kinds a file manager shows. A few pictures of devices differ a
+        // little in shading.
+        for (const QString &context : {QString("mimetypes"), QString("places")}) {
+            for (const QFileInfo &info : QDir(root + '/' + context).entryInfoList({"*.svg"}, QDir::Files)) {
+                QFile file(info.filePath());
+                QVERIFY(file.open(QIODevice::ReadOnly));
+                QByteArray svg = FileIcons::drawable(file.readAll());
+                QBuffer buffer(&svg);
+                QVERIFY(buffer.open(QIODevice::ReadOnly));
+                QImageReader reader(&buffer, "svg");
+                reader.setScaledSize(QSize(96, 96));
+                const QImage ours = reader.read().convertToFormat(QImage::Format_ARGB32_Premultiplied);
+                QProcess process;
+                process.start(rsvg, {"-w", "96", "-h", "96", info.filePath()});
+                QVERIFY(process.waitForFinished());
+                const QImage theirs =
+                    QImage::fromData(process.readAllStandardOutput()).convertToFormat(QImage::Format_ARGB32_Premultiplied);
+                QCOMPARE(ours.size(), theirs.size());
+                qint64 off = 0;
+                for (int y = 0; y < ours.height(); ++y)
+                    for (int x = 0; x < ours.width() * 4; ++x)
+                        off += qAbs(int(ours.constScanLine(y)[x]) - int(theirs.constScanLine(y)[x]));
+                const double mean = double(off) / (ours.width() * ours.height() * 4);
+                QVERIFY2(mean < 3.0, qPrintable(info.fileName() + ' ' + QString::number(mean)));
+            }
+        }
     }
 
     void replaceDialogShowsBothItems()

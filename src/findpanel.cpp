@@ -2,6 +2,7 @@
 
 #include "archives.h"
 #include "collections.h"
+#include "fileicons.h"
 #include "filtereditor.h"
 #include "folderpicker.h"
 #include "pathcompleter.h"
@@ -13,7 +14,6 @@
 #include <QDateTime>
 #include <QDir>
 #include <QEvent>
-#include <QFileIconProvider>
 #include <QFontMetrics>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -139,12 +139,9 @@ QVariant FindResultsModel::data(const QModelIndex &index, int role) const {
             return *it;
         QIcon icon;
         if (e.isDir) {
-            icon = QFileIconProvider().icon(QFileIconProvider::Folder);
+            icon = FileIcons::folder();
         } else {
-            const QMimeType mime = QMimeDatabase().mimeTypeForName(e.mimeName);
-            icon = QIcon::fromTheme(mime.iconName(), QIcon::fromTheme(mime.genericIconName()));
-            if (icon.isNull())
-                icon = QFileIconProvider().icon(QFileIconProvider::File);
+            icon = FileIcons::forType(QMimeDatabase().mimeTypeForName(e.mimeName));
         }
         m_icons.insert(key, icon);
         return icon;

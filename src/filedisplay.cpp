@@ -1,4 +1,5 @@
 #include "filedisplay.h"
+#include "fileicons.h"
 #include "imageviewer.h"
 
 #include "breadcrumb.h"
@@ -696,7 +697,7 @@ QIcon FileDisplay::folderIcon(const QString &path) {
     // their own where the theme has them.
     static QFileIconProvider provider;
     const QIcon icon = provider.icon(QFileInfo(path));
-    return icon.isNull() ? provider.icon(QFileIconProvider::Folder) : icon;
+    return icon.isNull() ? FileIcons::folder() : FileIcons::sharp(icon);
 }
 
 void FileDisplay::addCloseButton(FolderTab *tab) {
@@ -749,7 +750,7 @@ bool FileDisplay::isOverflowing() const {
 
 void FileDisplay::fillTabList() {
     m_listMenu->clear();
-    const QIcon folder = QFileIconProvider().icon(QFileIconProvider::Folder);
+    const QIcon folder = FileIcons::folder();
     for (int i = 0; i < tabCount(); ++i) {
         // The folder path sits in the shortcut column, to the right.
         QAction *action = m_listMenu->addAction(folder, escaped(tab(i)->title()) + '\t' + tab(i)->currentPath());

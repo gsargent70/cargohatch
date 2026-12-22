@@ -1,10 +1,10 @@
 #include "replacedialog.h"
 
+#include "fileicons.h"
 #include "filemodel.h"
 
 #include <QCheckBox>
 #include <QDir>
-#include <QFileIconProvider>
 #include <QFileInfo>
 #include <QGridLayout>
 #include <QHBoxLayout>
@@ -57,15 +57,7 @@ QPixmap ReplaceDialog::preview(const QString &path, bool isDir, int size) {
                 return QPixmap::fromImage(image);
         }
     }
-    QIcon icon;
-    if (isDir) {
-        icon = QIcon::fromTheme("folder", QFileIconProvider().icon(QFileIconProvider::Folder));
-    } else {
-        const QMimeType mime = QMimeDatabase().mimeTypeForFile(path);
-        icon = QIcon::fromTheme(mime.iconName(), QIcon::fromTheme(mime.genericIconName()));
-        if (icon.isNull())
-            icon = QFileIconProvider().icon(QFileInfo(path));
-    }
+    const QIcon icon = isDir ? FileIcons::folder() : FileIcons::forType(QMimeDatabase().mimeTypeForFile(path));
     return icon.pixmap(size, size);
 }
 

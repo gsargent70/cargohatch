@@ -40,6 +40,7 @@
 #include "archivedialog.h"
 #include "checkouts.h"
 #include "devices.h"
+#include "fileicons.h"
 #include "zipdirectory.h"
 #include "aboutdialog.h"
 #include "shortcutsdialog.h"
@@ -1145,7 +1146,7 @@ void MainWindow::fillCollectionMenu(QMenu *menu, const std::function<void(const 
     const QStringList names = Collections::names();
     for (const QString &name : names) {
         QString text = name;
-        menu->addAction(QIcon::fromTheme(QStringLiteral("folder-bookmark")), text.replace('&', "&&"), this,
+        menu->addAction(FileIcons::themed(QStringLiteral("folder-bookmark")), text.replace('&', "&&"), this,
                         [chosen, name] { chosen(Collections::folderOf(name)); });
     }
     if (names.isEmpty())

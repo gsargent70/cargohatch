@@ -1,5 +1,6 @@
 #include "syncpanel.h"
 
+#include "fileicons.h"
 #include "filemodel.h"
 #include "folderpicker.h"
 #include "pathcompleter.h"
@@ -8,7 +9,6 @@
 #include <QComboBox>
 #include <QDir>
 #include <QEvent>
-#include <QFileIconProvider>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -322,8 +322,8 @@ void SyncPanel::show(const QList<SyncItem> &items, int same) {
     m_items = items;
     m_same = same;
     m_results->clear();
-    const QIcon folder = QFileIconProvider().icon(QFileIconProvider::Folder);
-    const QIcon file = QFileIconProvider().icon(QFileIconProvider::File);
+    const QIcon folder = FileIcons::folder();
+    const QIcon file = FileIcons::file();
     QList<QTreeWidgetItem *> rows;
     for (int i = 0; i < m_items.size(); ++i) {
         const SyncItem &item = m_items.at(i);

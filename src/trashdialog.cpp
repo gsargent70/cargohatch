@@ -1,5 +1,6 @@
 #include "trashdialog.h"
 
+#include "fileicons.h"
 #include "jobs.h"
 
 #include "filemodel.h"
@@ -8,7 +9,6 @@
 #include <QFutureWatcher>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QDir>
-#include <QFileIconProvider>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLocale>
@@ -87,15 +87,13 @@ void TrashDialog::reload() {
     m_items = Trash::items();
     m_list->clear();
     const QMimeDatabase mimes;
-    QFileIconProvider icons;
     qint64 total = 0;
     for (int i = 0; i < m_items.size(); ++i) {
         const Trash::Item &item = m_items.at(i);
         auto *row = new Row(m_list);
         row->setText(0, item.name());
-        row->setIcon(0, item.isDir ? icons.icon(QFileIconProvider::Folder)
-                                   : QIcon::fromTheme(mimes.mimeTypeForFile(item.name(), QMimeDatabase::MatchExtension).iconName(),
-                                                      icons.icon(QFileIconProvider::File)));
+        row->setIcon(0, item.isDir ? FileIcons::folder()
+                                   : FileIcons::forType(mimes.mimeTypeForFile(item.name(), QMimeDatabase::MatchExtension)));
         row->setText(1, shortPath(QFileInfo(item.originalPath).path()));
         row->setToolTip(1, item.originalPath);
         row->setText(2, QLocale().toString(item.deleted, QLocale::ShortFormat));

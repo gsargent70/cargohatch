@@ -1,4 +1,5 @@
 #include "filemodel.h"
+#include "fileicons.h"
 #include "thumbnails.h"
 #include "listlook.h"
 #include "thumbmakers.h"
@@ -9,7 +10,6 @@
 #include <QBuffer>
 #include <QDir>
 #include <QElapsedTimer>
-#include <QFileIconProvider>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QGuiApplication>
@@ -1407,45 +1407,15 @@ int FileModel::columnCount(const QModelIndex &parent) const {
 
 QIcon FileModel::iconFor(const FileEntry &entry) const {
     if (entry.isParent)
-        return QIcon::fromTheme(QStringLiteral("go-up"), QFileIconProvider().icon(QFileIconProvider::Folder));
+        return FileIcons::themed(QStringLiteral("go-up"), FileIcons::folder());
     auto it = m_icons.constFind(entry.mimeName);
     if (it != m_icons.constEnd())
         return *it;
     QIcon icon;
     if (entry.isDir) {
-        icon = QFileIconProvider().icon(QFileIconProvider::Folder);
+        icon = FileIcons::folder();
     } else {
-        // The most specific icon that also comes in a large size: some icon
-        // themes only ship a small fallback for a type (Qt quietly trims
-        // "image-png" to a 16px "image"), and large icon modes would show a
-        // speck. The generic icon for the type usually has every size.
-        const QMimeDatabase mimes;
-        const QMimeType mime = mimes.mimeTypeForName(entry.mimeName);
-        QStringList names{mime.iconName(), mime.genericIconName()};
-        for (const QString &parent : mime.allAncestors())
-            names << mimes.mimeTypeForName(parent).iconName() << mimes.mimeTypeForName(parent).genericIconName();
-        names << "text-x-generic" << "application-x-generic";
-        QIcon smallOnly;
-        for (const QString &name : names) {
-            const QIcon candidate = QIcon::fromTheme(name);
-            if (candidate.isNull())
-                continue;
-            if (candidate.actualSize(QSize(128, 128)).width() >= 48) {
-                icon = candidate;
-                break;
-            }
-            if (smallOnly.isNull())
-                smallOnly = candidate;
-        }
-        if (icon.isNull() && !smallOnly.isNull()) {
-            // Nothing bigger anywhere: enlarge the small one.
-            const QPixmap source = smallOnly.pixmap(smallOnly.actualSize(QSize(128, 128)));
-            icon.addPixmap(source);
-            for (int size : {48, 128})
-                icon.addPixmap(source.scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-        }
-        if (icon.isNull())
-            icon = QFileIconProvider().icon(QFileIconProvider::File);
+        icon = FileIcons::forType(QMimeDatabase().mimeTypeForName(entry.mimeName));
     }
     m_icons.insert(entry.mimeName, icon);
     return icon;

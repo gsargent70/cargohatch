@@ -4,7 +4,6 @@
 #include <QApplication>
 #include <QCompleter>
 #include <QDir>
-#include <QFileIconProvider>
 #include <QFileInfo>
 #include <QFutureWatcher>
 #include <QKeyEvent>
@@ -15,6 +14,7 @@
 #include <QtConcurrent/QtConcurrentRun>
 
 #include "breadcrumb.h"
+#include "fileicons.h"
 #include "filemodel.h"
 #include "folderaliases.h"
 #include "foldersize.h"
@@ -152,7 +152,7 @@ void PathCompleter::update(Then then) {
 
 void PathCompleter::listed(Then then) {
     m_model->clear();
-    const QIcon icon = QFileIconProvider().icon(QFileIconProvider::Folder);
+    const QIcon icon = FileIcons::folder();
     auto add = [&](const QString &shown, const QString &text) {
         if (m_model->rowCount() >= kMaxOffered)
             return;

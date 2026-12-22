@@ -25,6 +25,12 @@ Building and testing are described in [README.md](README.md#build-and-test).
   browser: they set `GuideWindow::setUrlOpener` (the test copy writes
   `browser: URL`).
 
+## File, folder and drive icons
+
+Get them from `FileIcons` (`src/fileicons.h`), never straight from
+`QIcon::fromTheme` or `QFileIconProvider`: under Omarchy's Qt theme those
+give a 16-pixel picture enlarged. App icons still come from `fromTheme`.
+
 ## The user guide
 
 `docs/GUIDE.md` is the only guide. It's shown inside the program and, by

@@ -1,5 +1,6 @@
 #include "viewerpane.h"
 
+#include "fileicons.h"
 #include "filemodel.h"
 #include "imageview.h"
 #include "listlook.h"
@@ -375,7 +376,7 @@ void ViewerPane::checkFile() {
 void ViewerPane::showMessage(const QString &text, const QString &iconName) {
     m_message->setText(text);
     if (!iconName.isEmpty()) {
-        const QIcon icon = QIcon::fromTheme(iconName, QIcon::fromTheme("text-x-generic"));
+        const QIcon icon = FileIcons::themed(iconName, FileIcons::themed("text-x-generic"));
         if (!icon.isNull()) {
             // The icon sits above the words, both in the middle.
             m_message->setPixmap(QPixmap());

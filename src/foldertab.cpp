@@ -1,5 +1,6 @@
 #include "foldertab.h"
 
+#include "fileicons.h"
 #include "listmouse.h"
 #include "taboptions.h"
 #include "devices.h"
@@ -19,7 +20,6 @@
 #include <QMimeDatabase>
 #include <QDir>
 #include <QEvent>
-#include <QFileIconProvider>
 #include <QFileInfo>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -1117,7 +1117,7 @@ void FolderTab::fillHistoryMenu(QToolButton *button, bool back) {
     QMenu *menu = button->menu();
     menu->clear();
     const QStringList entries = back ? m_history.backList() : m_history.forwardList();
-    const QIcon icon = QFileIconProvider().icon(QFileIconProvider::Folder);
+    const QIcon icon = FileIcons::folder();
     for (int i = 0; i < entries.size() && i < kHistoryMenuEntries; ++i) {
         const int steps = back ? -(i + 1) : i + 1;
         QAction *action = menu->addAction(icon, QString(entries.at(i)).replace('&', "&&"));

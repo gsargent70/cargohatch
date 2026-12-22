@@ -7,7 +7,6 @@
 #include <QDir>
 #include <QEvent>
 #include <QFile>
-#include <QFileIconProvider>
 #include <QFileInfo>
 #include <QFocusEvent>
 #include <QHBoxLayout>
@@ -23,6 +22,7 @@
 #include <optional>
 
 #include "filedrag.h"
+#include "fileicons.h"
 #include "filemodel.h"
 #include "folderaliases.h"
 #include "foldertreemodel.h"
@@ -348,13 +348,13 @@ void Breadcrumb::fillFolderMenu(QMenu *menu, const QString &folder, const QStrin
             return name != highlight && (matcher.hides(name, true, listed.contains(name)) ||
                                          (root && !m_rootMenu.systemFolders && isSystemFolder(name)));
         });
-    const QIcon folderIcon = QFileIconProvider().icon(QFileIconProvider::Folder);
+    const QIcon folderIcon = FileIcons::folder();
     if (root) {
         const QList<Place> places =
             rootPlaces(m_rootMenu, m_favorites, m_rootMenu.drives ? realDrives() : QStringList(),
                        m_rootMenu.drives ? Devices::Watcher::instance()->devices() : QList<Devices::Device>());
         const QIcon star = Icons::star(palette());
-        const QIcon drive = QIcon::fromTheme(QStringLiteral("drive-removable-media"), folderIcon);
+        const QIcon drive = FileIcons::themed(QStringLiteral("drive-removable-media"), folderIcon);
         std::optional<Place::Kind> last;
         for (const Place &place : places) {
             const Place::Kind section = place.kind == Place::Kind::Favorite ? Place::Kind::Favorite : Place::Kind::Drive;
@@ -377,7 +377,7 @@ void Breadcrumb::fillFolderMenu(QMenu *menu, const QString &folder, const QStrin
         if (!places.isEmpty())
             menu->addSeparator();
     }
-    const QIcon archiveIcon = QIcon::fromTheme(QStringLiteral("package-x-generic"), folderIcon);
+    const QIcon archiveIcon = FileIcons::themed(QStringLiteral("package-x-generic"), folderIcon);
     int added = 0;
     auto add = [&](const QString &name, const QIcon &icon) {
         if (added++ >= kMaxMenuEntries)
@@ -412,7 +412,7 @@ void Breadcrumb::fillFolderMenu(QMenu *menu, const QString &folder, const QStrin
 void Breadcrumb::fillOverflowMenu() {
     QMenu *menu = m_overflow->menu();
     menu->clear();
-    const QIcon icon = QFileIconProvider().icon(QFileIconProvider::Folder);
+    const QIcon icon = FileIcons::folder();
     for (const auto &w : std::as_const(m_widgets)) {
         if (w.name->isVisible() || w.crumb.ghost)
             continue;

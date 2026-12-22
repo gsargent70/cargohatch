@@ -1,6 +1,7 @@
 #include "foldertreemodel.h"
 
 #include "collections.h"
+#include "fileicons.h"
 #include "mountwatcher.h"
 
 #include "archives.h"
@@ -9,7 +10,6 @@
 #include <QCollator>
 #include <QDir>
 #include <QElapsedTimer>
-#include <QFileIconProvider>
 #include <QFileInfo>
 #include <QMimeDatabase>
 #include <QFutureWatcher>
@@ -190,8 +190,8 @@ FolderTreeModel::FolderTreeModel(QObject *parent)
     : QAbstractItemModel(parent),
       m_matcher(m_options.filter),
       m_root(new Node),
-      m_folderIcon(QFileIconProvider().icon(QFileIconProvider::Folder)),
-      m_archiveIcon(QIcon::fromTheme(QStringLiteral("package-x-generic"), m_folderIcon)) {
+      m_folderIcon(FileIcons::folder()),
+      m_archiveIcon(FileIcons::themed(QStringLiteral("package-x-generic"), m_folderIcon)) {
     connect(Devices::Watcher::instance(), &Devices::Watcher::changed, this, [this] {
         if (m_options.drives)
             updateRoots();
@@ -333,7 +333,7 @@ void FolderTreeModel::updateRoots() {
         }
         beginInsertRows({}, i, i);
         m_root->children.insert(m_root->children.begin() + i,
-                                make(m_root.get(), root.path, root.name, QIcon::fromTheme(root.icon, m_folderIcon)));
+                                make(m_root.get(), root.path, root.name, FileIcons::themed(root.icon, m_folderIcon)));
         m_root->children[i]->drive = root.drive;
         endInsertRows();
     }

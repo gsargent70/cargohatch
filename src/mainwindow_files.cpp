@@ -1,6 +1,7 @@
 // MainWindow: copying, moving, deleting, pasting, dropping, archives and new items.
 
 #include "mainwindow.h"
+#include "fileicons.h"
 #include "lookdialogs.h"
 
 #include <sys/stat.h>
@@ -889,7 +890,7 @@ void MainWindow::fillNewFileMenu() {
             if (item.isDir()) {
                 if (depth > 0)
                     continue;
-                QMenu *sub = menu->addMenu(QIcon::fromTheme(QStringLiteral("folder")), item.fileName().replace('&', "&&"));
+                QMenu *sub = menu->addMenu(FileIcons::themed(QStringLiteral("folder")), item.fileName().replace('&', "&&"));
                 add(sub, item.absoluteFilePath(), depth + 1);
                 if (sub->isEmpty())
                     sub->menuAction()->setVisible(false);
@@ -899,7 +900,7 @@ void MainWindow::fillNewFileMenu() {
             if (item.suffix() == QLatin1String("desktop"))
                 continue;
             const QMimeType mime = mimes.mimeTypeForFile(item);
-            QAction *a = menu->addAction(QIcon::fromTheme(mime.iconName(), QIcon::fromTheme(mime.genericIconName())),
+            QAction *a = menu->addAction(FileIcons::forType(mime),
                                          item.completeBaseName().replace('&', "&&"));
             a->setToolTip(item.absoluteFilePath());
             const QString path = item.absoluteFilePath();

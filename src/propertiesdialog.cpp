@@ -2,6 +2,7 @@
 
 #include "archives.h"
 #include "attributes.h"
+#include "fileicons.h"
 #include "filemodel.h"
 
 #include <QCheckBox>
@@ -12,7 +13,6 @@
 #include <QGridLayout>
 #include <QPointer>
 #include <QPushButton>
-#include <QFileIconProvider>
 #include <QFileInfo>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -44,14 +44,8 @@ QString exactSize(qint64 bytes) {
 
 QIcon iconFor(const FileEntry &entry) {
     if (entry.isDir)
-        return QFileIconProvider().icon(QFileIconProvider::Folder);
-    const QMimeType mime = QMimeDatabase().mimeTypeForName(entry.mimeName);
-    for (const QString &name : {mime.iconName(), mime.genericIconName(), QStringLiteral("text-x-generic")}) {
-        const QIcon icon = QIcon::fromTheme(name);
-        if (!icon.isNull())
-            return icon;
-    }
-    return QFileIconProvider().icon(QFileIconProvider::File);
+        return FileIcons::folder();
+    return FileIcons::forType(QMimeDatabase().mimeTypeForName(entry.mimeName));
 }
 
 // The item, from the disk or from the archive it's in; `found` false if
@@ -157,7 +151,7 @@ PropertiesDialog::PropertiesDialog(const QStringList &paths, QWidget *parent)
     } else {
         title->setText(tr("%n items", "", int(paths.size())));
         icon->setPixmap(QIcon::fromTheme(QStringLiteral("edit-copy"),
-                                         QFileIconProvider().icon(QFileIconProvider::File)).pixmap(48, 48));
+                                         FileIcons::file()).pixmap(48, 48));
         setWindowTitle(tr("Properties of %n items", "", int(paths.size())));
         bool sameFolder = true;
         for (const QString &p : paths)
