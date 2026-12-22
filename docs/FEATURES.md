@@ -24,7 +24,7 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
-The next new one is IDEA-52.
+The next new one is IDEA-53.
 
 | ID | Idea | Notes |
 |---|---|---|
@@ -33,6 +33,7 @@ The next new one is IDEA-52.
 | IDEA-41 | Rename Several across sub-folders in Flat View | Raised 2026-12-11 building VIEW-14: the rules and their clash checks work on one folder, so Rename Several refuses items in sub-folders; F2 renames them one at a time |
 | IDEA-43 | Grouping (VIEW-15) and folders that open in place (VIEW-13) in the icon, List, Thumbnails and Tiles modes too | Raised 2026-12-11: wave 5 does them in Details and Power only, the user's choice |
 | IDEA-46 | My Own Order reversed: keep items that aren't in the order (new files) at the bottom, instead of mirroring the whole list | Raised 2026-12-11 by the pre-release code review; Reverse mirrors on purpose for now (ownOrderIsDraggedIntoPlaceAndKept), the user may prefer this |
+| IDEA-52 | **Sharp file and folder icons at every size** (a bug): in the window that asks about replacing a file they are badly pixelated | Raised 2026-12-21 from a screenshot, wanted soon. Cause: with Omarchy's Qt theme (qtengine) and the Adwaita icons, Qt hands back the 16-pixel icon enlarged, at every size asked for, though Adwaita has a scalable drawing of each. Reproduced outside CargoHatch, for files and folders alike, from 22 to 256 pixels, so Large Icons, Tiles and Thumbnails should be affected too. The check for small-only icons in `FileModel::iconFor` can't catch it, as the theme claims to have every size. Likely fix: one shared icon lookup that uses the theme's scalable drawing when there is one, used by the file list, the replace window, Find, Duplicates, the trash window and the New menu, which each look icons up themselves now |
 
 ---
 
