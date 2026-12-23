@@ -2519,5 +2519,71 @@
  "Icons": "圖示",
  "Your own icon for files with an extension, or of a type": "為具有某副檔名或屬於某類型的檔案設定您自己的圖示",
  "icon picture extension type": "圖示 圖片 副檔名 類型",
- "Icons for Kinds of Files…": "各類檔案的圖示…"
+ "Icons for Kinds of Files…": "各類檔案的圖示…",
+ "%1 doesn't say when it was taken.": "%1 沒有註明拍攝時間。",
+ "Rating": "評分",
+ "Rate %1": "為 %1 評分",
+ "Album artist": "專輯演出者",
+ "Disc": "光碟",
+ "Year": "年份",
+ "Composer": "作曲者",
+ "Comment": "註解",
+ "Description": "說明",
+ "Keywords": "關鍵字",
+ "Creator": "創作者",
+ "Copyright": "著作權",
+ "Date taken": "拍攝日期",
+ "Author": "作者",
+ "Subject": "主旨",
+ "ExifTool didn't answer.": "ExifTool 沒有回應。",
+ "The tags in %1 couldn't be read.": "無法讀取 %1 的標籤。",
+ "%1 isn't the kind of music its name says.": "%1 不是其名稱所示的那種音樂。",
+ "A rating is a whole number from 0 to 5.": "評分是 0 到 5 的整數。",
+ "A date is written like %1.": "日期的寫法如 %1。",
+ "A position is a latitude and a longitude, like %1.": "位置由緯度和經度組成，如 %1。",
+ "%1 isn't there any more.": "%1 已經不在了。",
+ "%1 is read only.": "%1 是唯讀的。",
+ "The tags in %1 couldn't be changed.": "無法變更 %1 的標籤。",
+ "%1 belongs to someone else.": "%1 屬於其他人。",
+ "%1 is signed, and a change would break the signature.": "%1 已簽署，變更會破壞簽章。",
+ "%1 is protected against changes.": "%1 受到保護，不能變更。",
+ "%1 has a position that can't be read, so it was left as it was.": "%1 中的位置無法讀取，因此保持原樣。",
+ "%1 couldn't be changed: %2": "無法變更 %1：%2",
+ "%1 can't hold those tags, so it was left as it was.": "%1 無法保存這些標籤，因此保持原樣。",
+ "%1 was changed by another program, so it was left alone.": "%1 已被其他程式變更，因此沒有更動。",
+ "%1 couldn't keep its owner and access, so it was left as it was.": "%1 無法保留擁有者和權限，因此保持原樣。",
+ "Edit Tags…": "編輯標籤…",
+ "Tags": "標籤",
+ "%1 And %n more: see the log.": {
+  "other": "%1 還有 %n 個：請查看記錄。"
+ },
+ "Changed the tags of %n files.": {
+  "other": "已變更 %n 個檔案的標籤。"
+ },
+ "Changed in %1: %2": "變更位置 %1：%2",
+ "this date": "此日期",
+ "the date taken (pictures)": "拍攝日期（圖片）",
+ "later, by": "延後",
+ "earlier, by": "提前",
+ "Install ExifTool to see and change the tags of pictures and PDFs.": "要檢視和變更圖片及 PDF 的標籤，請安裝 ExifTool。",
+ "Several values": "多個值",
+ "Select music, pictures or PDFs to see and change their tags.": "選取音樂、圖片或 PDF 以檢視和變更其標籤。",
+ "%1 (not %n of another kind)": {
+  "other": "%1（其他類型：%n 個）"
+ },
+ "%1 (%n couldn't be read)": {
+  "other": "%1（無法讀取：%n 個）"
+ },
+ "%1: saving…": "%1：正在儲存…",
+ "%1: changes not saved yet": "%1：變更尚未儲存",
+ "Change the tags of %1": "變更 %1 的標籤",
+ "Change the tags of %n files": {
+  "other": "變更 %n 個檔案的標籤"
+ },
+ "Tag Changes": "標籤變更",
+ "%1:": "%1：",
+ "Show on Map": "在地圖上顯示",
+ "Opens the position on openstreetmap.org in your browser": "在瀏覽器中開啟 openstreetmap.org 上的位置",
+ "Save": "儲存",
+ "Revert": "還原"
 }

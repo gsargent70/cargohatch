@@ -2519,5 +2519,71 @@
  "Icons": "アイコン",
  "Your own icon for files with an extension, or of a type": "特定の拡張子や種類のファイルに使う自分のアイコン",
  "icon picture extension type": "アイコン 画像 拡張子 種類",
- "Icons for Kinds of Files…": "ファイルの種類ごとのアイコン…"
+ "Icons for Kinds of Files…": "ファイルの種類ごとのアイコン…",
+ "%1 doesn't say when it was taken.": "%1 には撮影日時がありません。",
+ "Rating": "評価",
+ "Rate %1": "%1 を評価",
+ "Album artist": "アルバムアーティスト",
+ "Disc": "ディスク",
+ "Year": "年",
+ "Composer": "作曲者",
+ "Comment": "コメント",
+ "Description": "説明",
+ "Keywords": "キーワード",
+ "Creator": "作成者",
+ "Copyright": "著作権",
+ "Date taken": "撮影日時",
+ "Author": "著者",
+ "Subject": "件名",
+ "ExifTool didn't answer.": "ExifTool から応答がありませんでした。",
+ "The tags in %1 couldn't be read.": "%1 のタグを読み取れませんでした。",
+ "%1 isn't the kind of music its name says.": "%1 は名前が示す種類の音楽ではありません。",
+ "A rating is a whole number from 0 to 5.": "評価は 0 から 5 までの整数です。",
+ "A date is written like %1.": "日付は %1 のように書きます。",
+ "A position is a latitude and a longitude, like %1.": "位置は %1 のように緯度と経度で書きます。",
+ "%1 isn't there any more.": "%1 はもうありません。",
+ "%1 is read only.": "%1 は読み取り専用です。",
+ "The tags in %1 couldn't be changed.": "%1 のタグを変更できませんでした。",
+ "%1 belongs to someone else.": "%1 はほかの人のものです。",
+ "%1 is signed, and a change would break the signature.": "%1 は署名されていて、変更すると署名が無効になります。",
+ "%1 is protected against changes.": "%1 は変更できないように保護されています。",
+ "%1 has a position that can't be read, so it was left as it was.": "%1 には読み取れない位置があるため、そのまま残しました。",
+ "%1 couldn't be changed: %2": "%1 を変更できませんでした: %2",
+ "%1 can't hold those tags, so it was left as it was.": "%1 にはそのタグを保存できないため、そのまま残しました。",
+ "%1 was changed by another program, so it was left alone.": "%1 はほかのプログラムが変更したため、手を加えませんでした。",
+ "%1 couldn't keep its owner and access, so it was left as it was.": "%1 の所有者とアクセス権を保てないため、そのまま残しました。",
+ "Edit Tags…": "タグを編集…",
+ "Tags": "タグ",
+ "%1 And %n more: see the log.": {
+  "other": "%1 ほか %n 件: ログを見てください。"
+ },
+ "Changed the tags of %n files.": {
+  "other": "%n 個のファイルのタグを変更しました。"
+ },
+ "Changed in %1: %2": "%1 での変更: %2",
+ "this date": "この日付",
+ "the date taken (pictures)": "撮影日時 (画像)",
+ "later, by": "後へ",
+ "earlier, by": "前へ",
+ "Install ExifTool to see and change the tags of pictures and PDFs.": "画像と PDF のタグを表示・変更するには ExifTool をインストールしてください。",
+ "Several values": "複数の値",
+ "Select music, pictures or PDFs to see and change their tags.": "音楽、画像、PDF を選択すると、タグを表示・変更できます。",
+ "%1 (not %n of another kind)": {
+  "other": "%1 (ほかの種類: %n)"
+ },
+ "%1 (%n couldn't be read)": {
+  "other": "%1 (読み取れないもの: %n)"
+ },
+ "%1: saving…": "%1: 保存中…",
+ "%1: changes not saved yet": "%1: 変更はまだ保存されていません",
+ "Change the tags of %1": "%1 のタグを変更",
+ "Change the tags of %n files": {
+  "other": "%n 個のファイルのタグを変更"
+ },
+ "Tag Changes": "タグの変更",
+ "%1:": "%1:",
+ "Show on Map": "地図に表示",
+ "Opens the position on openstreetmap.org in your browser": "ブラウザーで openstreetmap.org の位置を開きます",
+ "Save": "保存",
+ "Revert": "変更を破棄"
 }

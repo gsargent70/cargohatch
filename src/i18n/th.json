@@ -2519,5 +2519,71 @@
  "Icons": "ไอคอน",
  "Your own icon for files with an extension, or of a type": "ไอคอนของคุณเองสำหรับไฟล์ที่มีนามสกุลหรือชนิดที่กำหนด",
  "icon picture extension type": "ไอคอน รูปภาพ นามสกุล ชนิด",
- "Icons for Kinds of Files…": "ไอคอนสำหรับไฟล์ชนิดต่าง ๆ…"
+ "Icons for Kinds of Files…": "ไอคอนสำหรับไฟล์ชนิดต่าง ๆ…",
+ "%1 doesn't say when it was taken.": "%1 ไม่ได้ระบุว่าถ่ายเมื่อใด",
+ "Rating": "คะแนน",
+ "Rate %1": "ให้คะแนน %1",
+ "Album artist": "ศิลปินประจำอัลบั้ม",
+ "Disc": "แผ่นที่",
+ "Year": "ปี",
+ "Composer": "ผู้ประพันธ์เพลง",
+ "Comment": "หมายเหตุ",
+ "Description": "คำอธิบาย",
+ "Keywords": "คำสำคัญ",
+ "Creator": "ผู้สร้าง",
+ "Copyright": "ลิขสิทธิ์",
+ "Date taken": "วันที่ถ่าย",
+ "Author": "ผู้เขียน",
+ "Subject": "หัวเรื่อง",
+ "ExifTool didn't answer.": "ExifTool ไม่ตอบสนอง",
+ "The tags in %1 couldn't be read.": "อ่านแท็กใน %1 ไม่ได้",
+ "%1 isn't the kind of music its name says.": "%1 ไม่ใช่เพลงชนิดที่ชื่อบอกไว้",
+ "A rating is a whole number from 0 to 5.": "คะแนนเป็นจำนวนเต็มตั้งแต่ 0 ถึง 5",
+ "A date is written like %1.": "วันที่เขียนแบบ %1",
+ "A position is a latitude and a longitude, like %1.": "ตำแหน่งคือละติจูดและลองจิจูด เช่น %1",
+ "%1 isn't there any more.": "%1 ไม่อยู่ที่นั่นแล้ว",
+ "%1 is read only.": "%1 อ่านได้อย่างเดียว",
+ "The tags in %1 couldn't be changed.": "เปลี่ยนแท็กใน %1 ไม่ได้",
+ "%1 belongs to someone else.": "%1 เป็นของผู้อื่น",
+ "%1 is signed, and a change would break the signature.": "%1 มีลายเซ็น และการเปลี่ยนแปลงจะทำให้ลายเซ็นใช้ไม่ได้",
+ "%1 is protected against changes.": "%1 ถูกป้องกันไม่ให้เปลี่ยนแปลง",
+ "%1 has a position that can't be read, so it was left as it was.": "%1 มีตำแหน่งที่อ่านไม่ได้ จึงคงไว้ตามเดิม",
+ "%1 couldn't be changed: %2": "เปลี่ยน %1 ไม่ได้: %2",
+ "%1 can't hold those tags, so it was left as it was.": "%1 เก็บแท็กเหล่านั้นไม่ได้ จึงคงไว้ตามเดิม",
+ "%1 was changed by another program, so it was left alone.": "%1 ถูกโปรแกรมอื่นเปลี่ยน จึงไม่ได้แตะต้อง",
+ "%1 couldn't keep its owner and access, so it was left as it was.": "%1 เก็บเจ้าของและสิทธิ์ไว้ไม่ได้ จึงคงไว้ตามเดิม",
+ "Edit Tags…": "แก้ไขแท็ก…",
+ "Tags": "แท็ก",
+ "%1 And %n more: see the log.": {
+  "other": "%1 และอีก %n รายการ: ดูที่บันทึก"
+ },
+ "Changed the tags of %n files.": {
+  "other": "เปลี่ยนแท็กของ %n ไฟล์แล้ว"
+ },
+ "Changed in %1: %2": "เปลี่ยนใน %1: %2",
+ "this date": "วันที่นี้",
+ "the date taken (pictures)": "วันที่ถ่าย (รูปภาพ)",
+ "later, by": "ช้าลง",
+ "earlier, by": "เร็วขึ้น",
+ "Install ExifTool to see and change the tags of pictures and PDFs.": "ติดตั้ง ExifTool เพื่อดูและเปลี่ยนแท็กของรูปภาพและ PDF",
+ "Several values": "หลายค่า",
+ "Select music, pictures or PDFs to see and change their tags.": "เลือกเพลง รูปภาพ หรือ PDF เพื่อดูและเปลี่ยนแท็ก",
+ "%1 (not %n of another kind)": {
+  "other": "%1 (ชนิดอื่น: %n)"
+ },
+ "%1 (%n couldn't be read)": {
+  "other": "%1 (อ่านไม่ได้: %n)"
+ },
+ "%1: saving…": "%1: กำลังบันทึก…",
+ "%1: changes not saved yet": "%1: ยังไม่ได้บันทึกการเปลี่ยนแปลง",
+ "Change the tags of %1": "เปลี่ยนแท็กของ %1",
+ "Change the tags of %n files": {
+  "other": "เปลี่ยนแท็กของ %n ไฟล์"
+ },
+ "Tag Changes": "การเปลี่ยนแท็ก",
+ "%1:": "%1:",
+ "Show on Map": "แสดงบนแผนที่",
+ "Opens the position on openstreetmap.org in your browser": "เปิดตำแหน่งบน openstreetmap.org ในเบราว์เซอร์ของคุณ",
+ "Save": "บันทึก",
+ "Revert": "คืนค่าเดิม"
 }

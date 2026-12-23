@@ -298,5 +298,25 @@
   "In %n seconds.": {
     "one": "In %n second.",
     "other": "In %n seconds."
+  },
+  "%1 And %n more: see the log.": {
+    "one": "%1 And %n more: see the log.",
+    "other": "%1 And %n more: see the log."
+  },
+  "Changed the tags of %n files.": {
+    "one": "Changed the tags of %n file.",
+    "other": "Changed the tags of %n files."
+  },
+  "%1 (not %n of another kind)": {
+    "one": "%1 (not %n of another kind)",
+    "other": "%1 (not %n of another kind)"
+  },
+  "%1 (%n couldn't be read)": {
+    "one": "%1 (%n couldn't be read)",
+    "other": "%1 (%n couldn't be read)"
+  },
+  "Change the tags of %n files": {
+    "one": "Change the tags of %n file",
+    "other": "Change the tags of %n files"
   }
 }

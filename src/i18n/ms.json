@@ -2519,5 +2519,71 @@
  "Icons": "Ikon",
  "Your own icon for files with an extension, or of a type": "Ikon anda sendiri untuk fail dengan sambungan atau jenis tertentu",
  "icon picture extension type": "ikon gambar sambungan jenis",
- "Icons for Kinds of Files…": "Ikon untuk Jenis Fail…"
+ "Icons for Kinds of Files…": "Ikon untuk Jenis Fail…",
+ "%1 doesn't say when it was taken.": "%1 tidak menyatakan bila ia diambil.",
+ "Rating": "Penarafan",
+ "Rate %1": "Beri penarafan %1",
+ "Album artist": "Artis album",
+ "Disc": "Cakera",
+ "Year": "Tahun",
+ "Composer": "Komposer",
+ "Comment": "Komen",
+ "Description": "Perihalan",
+ "Keywords": "Kata kunci",
+ "Creator": "Pencipta",
+ "Copyright": "Hak cipta",
+ "Date taken": "Tarikh diambil",
+ "Author": "Pengarang",
+ "Subject": "Subjek",
+ "ExifTool didn't answer.": "ExifTool tidak menjawab.",
+ "The tags in %1 couldn't be read.": "Tag dalam %1 tidak dapat dibaca.",
+ "%1 isn't the kind of music its name says.": "%1 bukan jenis muzik yang dinyatakan namanya.",
+ "A rating is a whole number from 0 to 5.": "Penarafan ialah nombor bulat dari 0 hingga 5.",
+ "A date is written like %1.": "Tarikh ditulis seperti %1.",
+ "A position is a latitude and a longitude, like %1.": "Kedudukan ialah latitud dan longitud, seperti %1.",
+ "%1 isn't there any more.": "%1 tidak lagi berada di situ.",
+ "%1 is read only.": "%1 baca sahaja.",
+ "The tags in %1 couldn't be changed.": "Tag dalam %1 tidak dapat diubah.",
+ "%1 belongs to someone else.": "%1 milik orang lain.",
+ "%1 is signed, and a change would break the signature.": "%1 ditandatangani, dan perubahan akan merosakkan tandatangannya.",
+ "%1 is protected against changes.": "%1 dilindungi daripada perubahan.",
+ "%1 has a position that can't be read, so it was left as it was.": "%1 mempunyai kedudukan yang tidak dapat dibaca, jadi ia dibiarkan seperti sedia ada.",
+ "%1 couldn't be changed: %2": "%1 tidak dapat diubah: %2",
+ "%1 can't hold those tags, so it was left as it was.": "%1 tidak dapat menyimpan tag itu, jadi ia dibiarkan seperti sedia ada.",
+ "%1 was changed by another program, so it was left alone.": "%1 diubah oleh program lain, jadi ia tidak disentuh.",
+ "%1 couldn't keep its owner and access, so it was left as it was.": "%1 tidak dapat mengekalkan pemilik dan kebenarannya, jadi ia dibiarkan seperti sedia ada.",
+ "Edit Tags…": "Edit Tag…",
+ "Tags": "Tag",
+ "%1 And %n more: see the log.": {
+  "other": "%1 Dan %n lagi: lihat log."
+ },
+ "Changed the tags of %n files.": {
+  "other": "Tag %n fail diubah."
+ },
+ "Changed in %1: %2": "Diubah dalam %1: %2",
+ "this date": "tarikh ini",
+ "the date taken (pictures)": "tarikh diambil (gambar)",
+ "later, by": "lebih lewat",
+ "earlier, by": "lebih awal",
+ "Install ExifTool to see and change the tags of pictures and PDFs.": "Pasang ExifTool untuk melihat dan mengubah tag gambar dan PDF.",
+ "Several values": "Beberapa nilai",
+ "Select music, pictures or PDFs to see and change their tags.": "Pilih muzik, gambar atau PDF untuk melihat dan mengubah tagnya.",
+ "%1 (not %n of another kind)": {
+  "other": "%1 (jenis lain: %n)"
+ },
+ "%1 (%n couldn't be read)": {
+  "other": "%1 (tidak dapat dibaca: %n)"
+ },
+ "%1: saving…": "%1: menyimpan…",
+ "%1: changes not saved yet": "%1: perubahan belum disimpan",
+ "Change the tags of %1": "Ubah tag %1",
+ "Change the tags of %n files": {
+  "other": "Ubah tag %n fail"
+ },
+ "Tag Changes": "Perubahan Tag",
+ "%1:": "%1:",
+ "Show on Map": "Tunjukkan pada Peta",
+ "Opens the position on openstreetmap.org in your browser": "Membuka kedudukan di openstreetmap.org dalam pelayar anda",
+ "Save": "Simpan",
+ "Revert": "Kembalikan"
 }

@@ -2519,5 +2519,71 @@
  "Icons": "아이콘",
  "Your own icon for files with an extension, or of a type": "특정 확장자나 형식의 파일에 쓰는 나만의 아이콘",
  "icon picture extension type": "아이콘 그림 확장자 형식",
- "Icons for Kinds of Files…": "파일 종류별 아이콘…"
+ "Icons for Kinds of Files…": "파일 종류별 아이콘…",
+ "%1 doesn't say when it was taken.": "%1에는 촬영 시각이 없습니다.",
+ "Rating": "평점",
+ "Rate %1": "%1 평점 매기기",
+ "Album artist": "앨범 음악가",
+ "Disc": "디스크",
+ "Year": "연도",
+ "Composer": "작곡가",
+ "Comment": "설명글",
+ "Description": "설명",
+ "Keywords": "키워드",
+ "Creator": "만든 이",
+ "Copyright": "저작권",
+ "Date taken": "촬영 날짜",
+ "Author": "글쓴이",
+ "Subject": "주제",
+ "ExifTool didn't answer.": "ExifTool이 응답하지 않았습니다.",
+ "The tags in %1 couldn't be read.": "%1의 태그를 읽을 수 없습니다.",
+ "%1 isn't the kind of music its name says.": "%1은(는) 이름이 나타내는 종류의 음악이 아닙니다.",
+ "A rating is a whole number from 0 to 5.": "평점은 0부터 5까지의 정수입니다.",
+ "A date is written like %1.": "날짜는 %1처럼 씁니다.",
+ "A position is a latitude and a longitude, like %1.": "위치는 %1처럼 위도와 경도로 씁니다.",
+ "%1 isn't there any more.": "%1이(가) 더 이상 없습니다.",
+ "%1 is read only.": "%1은(는) 읽기 전용입니다.",
+ "The tags in %1 couldn't be changed.": "%1의 태그를 바꿀 수 없습니다.",
+ "%1 belongs to someone else.": "%1은(는) 다른 사람의 것입니다.",
+ "%1 is signed, and a change would break the signature.": "%1은(는) 서명되어 있어서 바꾸면 서명이 깨집니다.",
+ "%1 is protected against changes.": "%1은(는) 바꾸지 못하게 보호되어 있습니다.",
+ "%1 has a position that can't be read, so it was left as it was.": "%1에 읽을 수 없는 위치가 있어 그대로 두었습니다.",
+ "%1 couldn't be changed: %2": "%1을(를) 바꿀 수 없습니다: %2",
+ "%1 can't hold those tags, so it was left as it was.": "%1에는 그 태그를 담을 수 없어 그대로 두었습니다.",
+ "%1 was changed by another program, so it was left alone.": "다른 프로그램이 %1을(를) 바꾸어 건드리지 않았습니다.",
+ "%1 couldn't keep its owner and access, so it was left as it was.": "%1의 소유자와 권한을 유지할 수 없어 그대로 두었습니다.",
+ "Edit Tags…": "태그 편집…",
+ "Tags": "태그",
+ "%1 And %n more: see the log.": {
+  "other": "%1 외 %n개: 기록을 보세요."
+ },
+ "Changed the tags of %n files.": {
+  "other": "파일 %n개의 태그를 바꾸었습니다."
+ },
+ "Changed in %1: %2": "%1에서 바뀜: %2",
+ "this date": "이 날짜",
+ "the date taken (pictures)": "촬영 날짜(사진)",
+ "later, by": "더 늦게",
+ "earlier, by": "더 이르게",
+ "Install ExifTool to see and change the tags of pictures and PDFs.": "사진과 PDF의 태그를 보고 바꾸려면 ExifTool을 설치하세요.",
+ "Several values": "여러 값",
+ "Select music, pictures or PDFs to see and change their tags.": "음악, 사진, PDF를 선택하면 태그를 보고 바꿀 수 있습니다.",
+ "%1 (not %n of another kind)": {
+  "other": "%1 (다른 종류: %n개)"
+ },
+ "%1 (%n couldn't be read)": {
+  "other": "%1 (읽을 수 없음: %n개)"
+ },
+ "%1: saving…": "%1: 저장하는 중…",
+ "%1: changes not saved yet": "%1: 바꾼 내용이 아직 저장되지 않음",
+ "Change the tags of %1": "%1의 태그 바꾸기",
+ "Change the tags of %n files": {
+  "other": "파일 %n개의 태그 바꾸기"
+ },
+ "Tag Changes": "태그 변경",
+ "%1:": "%1:",
+ "Show on Map": "지도에서 보기",
+ "Opens the position on openstreetmap.org in your browser": "브라우저에서 openstreetmap.org의 위치를 엽니다",
+ "Save": "저장",
+ "Revert": "되돌리기"
 }
