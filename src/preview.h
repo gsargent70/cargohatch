@@ -6,6 +6,8 @@
 #include <QSize>
 #include <QString>
 
+#include <functional>
+
 // What the viewer pane shows for one file or folder (VWR-01). Loading reads
 // the disk, perhaps a slow network mount, so it runs on a worker thread and
 // touches nothing that belongs to the GUI.
@@ -18,7 +20,7 @@ struct Preview {
         Animation, // `data` holds the whole file, for QMovie
         Text,      // `text`, the start of the file when `truncated`
         Hex,       // `data` holds the start of the file
-        Pdf,       // `image` is the first page
+        Pdf,       // `image` is the first page, of a PDF or a document
         Media,     // played by Qt Multimedia; `video` or audio
         Info,      // only the details: an empty file, a PDF with no pdftoppm
     };
@@ -35,6 +37,11 @@ struct Preview {
         // Only the name, type, size and date, read without opening the
         // file or folder, where previews are turned off (VWR-12).
         bool detailsOnly = false;
+        // VWR-10: LibreOffice draws the first page of documents, which takes
+        // a second or more; otherwise they're bytes, or text, like the rest.
+        bool documents = false;
+        // Says when nobody waits for it any more, so that can stop.
+        std::function<bool()> wanted;
     };
 
     QString path;

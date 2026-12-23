@@ -195,6 +195,7 @@
 #include "theme.h"
 #include "translator.h"
 #include "preview.h"
+#include "officepages.h"
 #include "batchrename.h"
 #include "labelsdialog.h"
 #include "renamedialog.h"
@@ -13804,6 +13805,91 @@ private slots:
         p = Preview::load(d + "/notes.txt", small);
         QCOMPARE(p.kind, Kind::Text);
         QVERIFY(p.truncated);
+    }
+
+    void previewDrawsTheFirstPageOfDocuments()
+    {
+        if (Preview::pdfRenderer().isEmpty())
+            QSKIP("pdftoppm isn't installed");
+        QTemporaryDir dir;
+        const QString d = dir.path(), file = d + "/a letter.rtf";
+        const QTemporaryDir kept;
+        const QByteArray cache = qgetenv("XDG_CACHE_HOME");
+        const auto cacheBack = qScopeGuard([&] { cache.isNull() ? qunsetenv("XDG_CACHE_HOME") : qputenv("XDG_CACHE_HOME", cache); });
+        qputenv("XDG_CACHE_HOME", QFile::encodeName(kept.path()));
+        write(file, "{\\rtf1 Hello}");
+        {
+            QPdfWriter writer(d + "/made.pdf");
+            QPainter painter(&writer);
+            painter.drawText(QPointF(100, 100), "Hello");
+        }
+        const auto script = [&](const QByteArray &body) {
+            write(d + "/office", "#!/bin/sh\n" + body);
+            QFile::setPermissions(d + "/office", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        };
+        const QString office = OfficePages::program();
+        const auto back = qScopeGuard([&] { OfficePages::setProgram(office); });
+        Preview::Limits limits;
+        // Only where it's asked for: copying the text of files doesn't.
+        QCOMPARE(Preview::load(file, limits).kind, Preview::Kind::Text);
+        limits.documents = true;
+        OfficePages::setProgram({});
+        Preview p = Preview::load(file, limits);
+        QCOMPARE(p.kind, Preview::Kind::Info);
+        QVERIFY(p.note.contains("LibreOffice"));
+
+        OfficePages::setProgram(d + "/office");
+        // $7 is the folder to write to, $8 the document.
+        const QByteArray note = "echo \"$5|$8\" >> '" + QFile::encodeName(d) + "/runs'\n";
+        script(note + "exit 0\n");
+        p = Preview::load(file, limits);
+        QCOMPARE(p.kind, Preview::Kind::Info);
+        QVERIFY2(p.note.contains("password"), qPrintable(p.note));
+        // What failed is tried again; what's drawn is kept.
+        script(note + "cat /proc/net/dev > '" + QFile::encodeName(d) + "/net'\ncp '" + QFile::encodeName(d) +
+               "/made.pdf' \"$7/document.pdf\"\n");
+        for (int i = 0; i < 2; ++i) {
+            p = Preview::load(file, limits);
+            QCOMPARE(p.kind, Preview::Kind::Pdf);
+            QVERIFY(!p.image.isNull());
+        }
+        const QStringList runs = QString::fromUtf8(read(d + "/runs")).trimmed().split('\n');
+        QCOMPARE(runs.size(), 2);
+        QVERIFY2(runs.last().startsWith("pdf:writer_pdf_Export:") && runs.last().endsWith("/document.rtf"), qPrintable(runs.last()));
+
+        if (const QByteArray net = read(d + "/net"); net.count(':') != 1)
+            qInfo("This system lets no one make a network of their own: %s", net.constData());
+
+        // Nobody waiting any more: it's stopped, with what it started.
+        write(file, "{\\rtf1 Hello again}");
+        script("sleep 20 &\necho $! > '" + QFile::encodeName(d) + "/pid'\nwait\n");
+        limits.wanted = [&] { return !QFile::exists(d + "/pid") || QFileInfo(d + "/pid").size() == 0; };
+        QElapsedTimer timer;
+        timer.start();
+        QCOMPARE(Preview::load(file, limits).kind, Preview::Kind::Info);
+        QVERIFY(timer.elapsed() < 5000);
+        const int pid = read(d + "/pid").trimmed().toInt();
+        QVERIFY(pid > 0);
+        QTRY_VERIFY(!read("/proc/" + QString::number(pid) + "/cmdline").contains("sleep"));
+    }
+
+    void realDocumentsAreDrawn()
+    {
+        if (OfficePages::program().isEmpty() || Preview::pdfRenderer().isEmpty())
+            QSKIP("LibreOffice or pdftoppm isn't installed");
+        QTemporaryDir dir;
+        const QTemporaryDir kept;
+        const QByteArray cache = qgetenv("XDG_CACHE_HOME");
+        const auto cacheBack = qScopeGuard([&] { cache.isNull() ? qunsetenv("XDG_CACHE_HOME") : qputenv("XDG_CACHE_HOME", cache); });
+        qputenv("XDG_CACHE_HOME", QFile::encodeName(kept.path()));
+        write(dir.path() + "/letter.rtf", "{\\rtf1 Hello\\page Page two}");
+        Preview::Limits limits;
+        limits.documents = true;
+        const Preview p = Preview::load(dir.path() + "/letter.rtf", limits);
+        QVERIFY2(p.kind == Preview::Kind::Pdf, qPrintable(p.note));
+        QVERIFY(p.image.height() > p.image.width());
+        // Nothing left beside it.
+        QCOMPARE(QDir(dir.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList{"letter.rtf"});
     }
 
     void previewDrawsTheFirstPageOfPdfs()

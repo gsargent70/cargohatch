@@ -8,6 +8,8 @@ license=('MIT')
 depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-multimedia' 'qt6-imageformats' 'libraw' 'libarchive' 'taglib')
 optdepends=('perl-image-exiftool: tags in pictures and PDFs'
             'poppler: previews of PDFs'
+            'libreoffice-fresh: previews of documents, with poppler'
+            'libjpeg-turbo: turning JPEGs without loss'
             'kimageformats: more picture formats, such as AVIF, HEIF, JPEG XL, PCX and Photoshop'
             'imagemagick: previews of pictures nothing else reads'
             '7zip: opening encrypted 7z and rar archives'

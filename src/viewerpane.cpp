@@ -196,7 +196,7 @@ ViewerPane::ViewerPane(QWidget *parent)
 
 ViewerPane::~ViewerPane() {
     // A load still running finds no one to tell.
-    ++m_generation;
+    *m_latest = ++m_generation;
 }
 
 void ViewerPane::showPath(const QString &path, bool force) {
@@ -212,6 +212,7 @@ void ViewerPane::showPath(const QString &path, bool force) {
 
 void ViewerPane::startLoad() {
     const quint64 generation = ++m_generation;
+    *m_latest = generation;
     stop();
     m_changed->stop();
     if (m_path.isEmpty()) {
@@ -236,10 +237,13 @@ void ViewerPane::startLoad() {
     const QString path = m_path;
     const QStringList exclusions = m_exclusions;
     const bool network = m_skipNetwork;
-    watcher->setFuture(QtConcurrent::run(m_pool, [path, exclusions, network] {
-        if (!isExcluded(path, exclusions, network))
-            return Preview::load(path);
+    watcher->setFuture(QtConcurrent::run(m_pool, [path, exclusions, network, latest = m_latest, generation] {
         Preview::Limits limits;
+        if (!isExcluded(path, exclusions, network)) {
+            limits.documents = true;
+            limits.wanted = [latest, generation] { return *latest == generation; };
+            return Preview::load(path, limits);
+        }
         limits.detailsOnly = true;
         Preview p = Preview::load(path, limits);
         if (p.kind == Preview::Kind::Info && p.note.isEmpty())

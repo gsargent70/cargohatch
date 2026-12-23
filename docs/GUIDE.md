@@ -1543,6 +1543,11 @@ side:
   hex dump and back.
 - **A hex dump** of anything else, from the first 64 KB.
 - **The first page of a PDF**, if poppler is installed.
+- **The first page of a document**, spreadsheet or presentation, from Word,
+  Excel, PowerPoint, LibreOffice and others, if LibreOffice and poppler are
+  installed. It takes a second or two the first time. LibreOffice runs out of
+  sight with macros off and no way onto the network, so a file from a stranger
+  can't do anything by being looked at.
 - **Audio and video**, with a play button and a slider to move through it.
   A video shows its first picture until you play it. Music shows its title
   and artist, and its waveform, which fills with colour as it plays; click in

@@ -2,8 +2,10 @@
 
 #include "archives.h"
 #include "imageformats.h"
+#include "officepages.h"
 
 #include <QBuffer>
+#include <QCache>
 #include <QCoreApplication>
 #include <QDir>
 #include <QDirIterator>
@@ -14,6 +16,7 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QStringDecoder>
+#include <QTemporaryDir>
 
 #include <mutex>
 
@@ -128,6 +131,41 @@ void readPdf(const QString &path, const Preview::Limits &limits, Preview *p) {
     }
     p->image = page;
     p->kind = Preview::Kind::Pdf;
+}
+
+// VWR-10. Pages are kept while the program runs, as drawing one takes a
+// second or more, until the file changes.
+void readDocument(const QString &path, const Preview::Limits &limits, Preview *p) {
+    p->kind = Preview::Kind::Info;
+    if (OfficePages::program().isEmpty()) {
+        p->note = tr("Install LibreOffice to see the first page of documents here.");
+        return;
+    }
+    static std::mutex pagesMutex;
+    static QCache<QString, QImage> pages(20);
+    const QString key = path + '\n' + QString::number(p->size) + '\n' + QString::number(p->modified.toMSecsSinceEpoch());
+    {
+        std::lock_guard<std::mutex> lock(pagesMutex);
+        if (const QImage *page = pages.object(key)) {
+            p->image = *page;
+            p->kind = Preview::Kind::Pdf;
+            return;
+        }
+    }
+    const QTemporaryDir folder;
+    bool slow = false;
+    const QString pdf = OfficePages::toPdf(path, p->mimeName, folder.path(),
+                                           limits.wanted ? limits.wanted : [] { return true; }, &slow);
+    if (!pdf.isEmpty()) {
+        readPdf(pdf, limits, p);
+        if (p->kind == Preview::Kind::Pdf) {
+            std::lock_guard<std::mutex> lock(pagesMutex);
+            pages.insert(key, new QImage(p->image));
+        }
+    } else {
+        p->note = slow ? tr("The first page took too long to draw.")
+                       : tr("The first page couldn't be drawn. The document may be damaged, or have a password.");
+    }
 }
 
 // ARC-01: a file or folder inside an archive, read from the archive into
@@ -306,6 +344,10 @@ Preview Preview::load(const QString &path, const Limits &limits) {
         return p;
     if (mime.inherits("application/pdf")) {
         readPdf(path, limits, &p);
+        return p;
+    }
+    if (limits.documents && OfficePages::isDocument(mime.name())) {
+        readDocument(path, limits, &p);
         return p;
     }
     if (mime.name().startsWith("audio/") || mime.name().startsWith("video/")) {

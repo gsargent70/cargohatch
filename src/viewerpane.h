@@ -6,6 +6,9 @@
 #include <QPointer>
 #include <QWidget>
 
+#include <atomic>
+#include <memory>
+
 class QAudioOutput;
 class QFileSystemWatcher;
 class QBuffer;
@@ -143,6 +146,8 @@ private:
     bool m_priming = false;
     int m_shownPerRow = 0;
     quint64 m_generation = 0;
+    // The same, for the worker threads to see.
+    std::shared_ptr<std::atomic<quint64>> m_latest = std::make_shared<std::atomic<quint64>>(0);
 
     QFileSystemWatcher *m_watcher;
     QTimer *m_changed;

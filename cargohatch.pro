@@ -39,7 +39,7 @@ HEADERS += \
     src/updates.h \
     src/appimage.h \
     src/pathcompleter.h \
-    src/preview.h \
+    src/preview.h src/officepages.h \
     src/batchrename.h \
     src/renamedialog.h \
     src/viewerpane.h src/imageview.h src/imageviewer.h src/archives.h src/archivedialog.h src/checkouts.h src/zipdirectory.h src/devices.h src/foldersize.h src/typesummary.h src/listing.h src/attributes.h src/checksums.h src/checksumdialog.h src/applications.h src/openwithdialog.h src/trash.h src/trashdialog.h src/instance.h src/propertiesdialog.h src/preferencesdialog.h src/folderhistory.h src/autostart.h src/tabcolorsdialog.h src/passwordprompt.h src/imageformats.h src/imageconvert.h src/convertdialog.h src/splitjoin.h src/splitdialog.h src/imageconverters.h src/soundplayer.h src/quickshow.h src/finder.h src/findpanel.h src/utilitypanel.h src/duplicates.h src/duplicatespanel.h src/sync.h src/syncpanel.h src/collections.h src/leftbehind.h src/operationlog.h src/logpanel.h src/jobs.h src/jobsbar.h src/thumbnails.h \
@@ -123,7 +123,7 @@ SOURCES += \
     src/updates.cpp \
     src/appimage.cpp \
     src/pathcompleter.cpp \
-    src/preview.cpp \
+    src/preview.cpp src/officepages.cpp \
     src/batchrename.cpp \
     src/renamedialog.cpp \
     src/viewerpane.cpp src/imageview.cpp src/imageviewer.cpp src/archives.cpp src/archivedialog.cpp src/checkouts.cpp src/zipdirectory.cpp src/devices.cpp src/foldersize.cpp src/typesummary.cpp src/listing.cpp src/attributes.cpp src/checksums.cpp src/checksumdialog.cpp src/applications.cpp src/openwithdialog.cpp src/trash.cpp src/trashdialog.cpp src/instance.cpp src/propertiesdialog.cpp src/preferencesdialog.cpp src/folderhistory.cpp src/autostart.cpp src/tabcolorsdialog.cpp src/preferencepages.cpp src/passwordprompt.cpp src/imageformats.cpp src/imageconvert.cpp src/convertdialog.cpp src/splitjoin.cpp src/splitdialog.cpp src/imageconverters.cpp src/soundplayer.cpp src/quickshow.cpp src/finder.cpp src/findpanel.cpp src/utilitypanel.cpp src/duplicates.cpp src/duplicatespanel.cpp src/sync.cpp src/syncpanel.cpp src/collections.cpp src/leftbehind.cpp src/operationlog.cpp src/logpanel.cpp src/jobs.cpp src/jobsbar.cpp src/thumbnails.cpp \
