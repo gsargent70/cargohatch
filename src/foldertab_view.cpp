@@ -467,6 +467,10 @@ void FolderTab::setOwnTextSize(int percent) {
     emit formatChanged();
 }
 
+bool FolderTab::showsHidden() const {
+    return m_proxy->globalFilter().showHidden || m_proxy->showsEverything();
+}
+
 void FolderTab::setFlat(ViewFormat::Flat flat) {
     if (flat == m_format.flat)
         return;
@@ -500,7 +504,7 @@ void FolderTab::applyFlat() {
     const ViewFormat::Flat wanted = m_inArchive ? ViewFormat::Flat::Off : m_format.flat;
     if (wanted != m_model->flat())
         m_itemCount = -1;
-    m_model->setFlat(wanted, m_proxy->globalFilter().showHidden || m_proxy->showsEverything());
+    m_model->setFlat(wanted, showsHidden());
 }
 
 void FolderTab::setViewMode(ViewFormat::Mode mode) {
@@ -1603,8 +1607,26 @@ bool FolderTab::renameItems(const QList<BatchRename::Item> &items) {
     const QStringList errors = BatchRename::perform(m_path, items, &renamed, &moves);
     if (!moves.isEmpty())
         emit this->renamed(m_path, moves);
+    // Where they are now, if the folder they're in was renamed after them;
+    // in sub-folders only Flat View lists them.
+    QStringList now;
+    QSet<QString> folders;
+    for (const BatchRename::Item &item : items)
+        if (item.isDir)
+            folders.insert(item.oldName);
+    QList<QPair<QString, QString>> movedFolders;
+    for (const auto &move : std::as_const(moves))
+        if (folders.contains(move.first))
+            movedFolders << move;
+    for (QString name : std::as_const(renamed)) {
+        for (const auto &[from, to] : std::as_const(movedFolders))
+            if (name.startsWith(from + '/'))
+                name.replace(0, from.size(), to);
+        if (m_model->isFlat() || !name.contains('/'))
+            now << name;
+    }
     // The list is read again, which also picks up names that traded places.
-    selectNew(renamed);
+    selectNew(now);
     if (errors.isEmpty()) {
         clearError();
         return true;

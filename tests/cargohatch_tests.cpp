@@ -21228,6 +21228,181 @@ private slots:
         QCOMPARE(dialog.rules().script, QString("isFolder ? undefined : stem.toLowerCase()"));
     }
 
+    // REN-08, IDEA-41: in sub-folders, folders too, and files that belong
+    // together.
+    void renameSeveralReachesIntoFolders()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkpath("old one/old two"));
+        for (const char *name : {"/old a.txt", "/old one/old a.txt", "/old one/.old b", "/old one/new c.txt", "/old one/old two/old a.txt"})
+            write(d + name, name);
+        QVERIFY(QFile::link(d, d + "/old one/old loop"));
+        const RenameScope::Items chosen{{"old a.txt", false}, {"old one", true}};
+        RenameScope scope = RenameScope::gather(d, chosen, true, false, false);
+        QStringList names;
+        for (const auto &item : scope.items)
+            names << item.first;
+        QCOMPARE(names, (QStringList{"old a.txt", "old one", "old one/new c.txt", "old one/old a.txt", "old one/old loop", "old one/old two",
+                                     "old one/old two/old a.txt"}));
+        QCOMPARE(scope.others, QSet<QString>{"old one/.old b"});
+
+        BatchRename r;
+        r.find = "old";
+        r.replace = "new";
+        QStringList renamed;
+        QList<QPair<QString, QString>> moves;
+        QCOMPARE(BatchRename::perform(d, r.plan(scope.items, scope.others), &renamed, &moves), QStringList());
+        QCOMPARE(read(d + "/new one/new two/new a.txt"), QByteArray("/old one/old two/old a.txt"));
+        QCOMPARE(read(d + "/new one/new a.txt"), QByteArray("/old one/old a.txt"));
+        QVERIFY(QFile::exists(d + "/new one/.old b"));
+        // Undo, redo and undo again go through the folders in the right order.
+        QList<LoggedStep> steps = LoggedStep::renamedIn(d, moves), back;
+        for (const char *there : {"/old one/old two/old a.txt", "/new one/new two/new a.txt", "/old one/old two/old a.txt"}) {
+            QStringList problems;
+            back.clear();
+            OperationLog::invert(steps, &back, &problems);
+            QCOMPARE(problems, QStringList());
+            QCOMPARE(read(d + there), QByteArray("/old one/old two/old a.txt"));
+            steps = back;
+        }
+        // A clash is only with what's in the same folder.
+        r.find = "old a";
+        r.replace = "new c";
+        const auto plan = r.plan(RenameScope::gather(d, chosen, true, false, false).items, {});
+        QCOMPARE(plan.at(0).problem, QString());
+        QCOMPARE(plan.at(0).newName, QString("new c.txt"));
+        QVERIFY(!plan.at(3).problem.isEmpty());
+        QCOMPARE(plan.at(6).problem, QString());
+        // Two names trade places inside a folder that's renamed too.
+        const QList<BatchRename::Item> trade{{"old one", true, "x", true, {}}, {"old one/old a.txt", false, "old one/new c.txt", true, {}},
+                                             {"old one/new c.txt", false, "old one/old a.txt", true, {}}};
+        QCOMPARE(BatchRename::perform(d, trade), QStringList());
+        QCOMPARE(read(d + "/x/new c.txt"), QByteArray("/old one/old a.txt"));
+    }
+
+    void filesWithOneNameStayTogether()
+    {
+        const auto names = [](const BatchRename &r, const QStringList &files) {
+            QList<QPair<QString, bool>> items;
+            for (const QString &file : files)
+                items << qMakePair(file, false);
+            QStringList out;
+            for (const BatchRename::Item &item : r.plan(items, {}))
+                out << item.newName + (item.problem.isEmpty() ? QString() : "!");
+            return out;
+        };
+        BatchRename r;
+        r.replace = "Trip [##]";
+        r.together = true;
+        const QStringList files{"a.jpg", "a.cr2", "b.jpg", "a.xmp", "b.jpg.xmp", "sub/a.jpg"};
+        QCOMPARE(names(r, files), (QStringList{"Trip 01.jpg", "Trip 01.cr2", "Trip 02.jpg", "Trip 01.xmp", "Trip 02.jpg.xmp", "sub/Trip 03.jpg"}));
+        r.together = false;
+        QCOMPARE(names(r, {"a.jpg", "a.cr2"}), (QStringList{"Trip 01.jpg", "Trip 02.cr2"}));
+        // The one that knows its date names the others, wherever it is.
+        r.together = true;
+        r.replace = "{taken} [#]";
+        r.details = {{"a.jpg", {{"taken", "2025-07-04 10:00:00"}}}, {"b.jpg", {{"taken", "2025-07-05 10:00:00"}}}};
+        QCOMPARE(names(r, {"a.cr2", "a.jpg", "b.jpg"}), (QStringList{"2025-07-04 1.cr2", "2025-07-04 1.jpg", "2025-07-05 2.jpg"}));
+        QCOMPARE(names(r, {"c.cr2", "a.jpg"}), (QStringList{"c.cr2!", "2025-07-04 1.jpg"}));
+        // Each keeps its own extension, or gets what the pattern says.
+        r.details.clear();
+        r.mode = BatchRename::Mode::Wildcards;
+        r.find = "*.jpeg";
+        r.replace = "New *.jpg";
+        QCOMPARE(names(r, {"a.cr2", "a.jpeg", "z.cr2"}), (QStringList{"New a.cr2", "New a.jpg", "z.cr2"}));
+
+        // What isn't selected comes along, from the folder.
+        QTemporaryDir dir;
+        for (const char *name : {"/a.jpg", "/a.cr2", "/a.jpg.xmp", "/ab.jpg", "/.a.jpg"})
+            write(dir.path() + name, "x");
+        QVERIFY(QDir(dir.path()).mkdir("a"));
+        RenameDialog dialog(BatchRename(), {{"a.jpg", false}}, {"a.cr2", "a.jpg.xmp", "ab.jpg", "a"});
+        dialog.setFolder(dir.path());
+        QVERIFY(!dialog.hasOwnItems());
+        dialog.replaceField()->setText("Beach");
+        QCOMPARE(dialog.plan().size(), 1);
+        dialog.togetherBox()->setChecked(true);
+        QVERIFY(!dialog.canRename());
+        QTRY_COMPARE(dialog.plan().size(), 3);
+        QVERIFY(dialog.canRename());
+        QVERIFY(dialog.hasOwnItems());
+        QCOMPARE(BatchRename::perform(dir.path(), dialog.plan()), QStringList());
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files, QDir::Name), (QStringList{"Beach.cr2", "Beach.jpg", "Beach.jpg.xmp", "ab.jpg"}));
+    }
+
+    void renameSeveralInFlatView()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkpath("one/two"));
+        write(d + "/one/a.txt", "1");
+        write(d + "/one/two/a.txt", "2");
+        write(d + "/one/two/taken.txt", "3");
+        MainWindow w(d);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&w));
+        FolderTab *tab = w.activeTab();
+        tab->setFlat(ViewFormat::Flat::FilesOnly);
+        QTRY_COMPARE(tab->itemCount(), 3);
+        OperationLog::instance()->clear();
+        QAction *undo = menuEntry(w, {"Edit", "Undo"});
+        QVERIFY(undo);
+        // F2 in a sub-folder, undone.
+        QVERIFY(tab->renameItem("one/two/a.txt", "one/two/b.txt"));
+        undo->trigger();
+        QTRY_VERIFY(QFile::exists(d + "/one/two/a.txt"));
+        // Once the list has caught up.
+        QTRY_VERIFY(tab->itemNames().contains("one/two/a.txt") && !tab->itemNames().contains("one/two/b.txt"));
+        tab->selectAll();
+        QTRY_COMPARE(tab->selectedItems().size(), 3);
+        RenameDialog dialog(BatchRename(), tab->selectedItems(), {});
+        QVERIFY(dialog.insideBox()->isHidden());
+        dialog.setFolder(d);
+        dialog.findField()->setText("a");
+        dialog.replaceField()->setText("x");
+        QTRY_VERIFY(dialog.canRename());
+        QVERIFY(tab->renameItems(dialog.plan()));
+        QCOMPARE(read(d + "/one/x.txt"), QByteArray("1"));
+        QCOMPARE(read(d + "/one/two/x.txt"), QByteArray("2"));
+        QTRY_COMPARE(tab->selectedPaths().size(), 3);
+        undo->trigger();
+        QTRY_VERIFY(QFile::exists(d + "/one/a.txt"));
+        QCOMPARE(read(d + "/one/two/a.txt"), QByteArray("2"));
+    }
+
+    void renameSeveralChoosesItsItems()
+    {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkpath("f/g"));
+        write(dir.path() + "/f/a.txt", "a");
+        write(dir.path() + "/f/.b.txt", "b");
+        RenameDialog dialog(BatchRename(), {{"f", true}}, {});
+        dialog.show();
+        QVERIFY(!dialog.insideBox()->isVisible());
+        dialog.setFolder(dir.path());
+        QVERIFY(dialog.insideBox()->isVisible());
+        QVERIFY(!dialog.insideBox()->isChecked());
+        QVERIFY(!dialog.kindsBox()->isVisible());
+        dialog.insideBox()->setChecked(true);
+        QTRY_COMPARE(dialog.items().size(), 3);
+        QVERIFY(dialog.kindsBox()->isVisible());
+        QCOMPARE(dialog.listField()->toPlainText(), QString("f\na.txt\ng"));
+        dialog.kindsBox()->setCurrentIndex(1);
+        QCOMPARE(dialog.items(), (RenameScope::Items{{"f/a.txt", false}}));
+        dialog.replaceField()->setText("g");
+        dialog.modeBox()->setCurrentIndex(0);
+        QVERIFY(dialog.canRename());
+        // Without its extension it's the name of the folder beside it.
+        BatchRename r;
+        r.ignoreExtension = false;
+        r.replace = "g";
+        dialog.loadRules(r);
+        QVERIFY(!dialog.canRename());
+        dialog.kindsBox()->setCurrentIndex(2);
+        QCOMPARE(dialog.items().size(), 2);
+    }
+
     // REN-07: names from what the files say.
     void namesComeFromTags()
     {

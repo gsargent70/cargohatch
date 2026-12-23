@@ -1,6 +1,7 @@
 #pragma once
 
 #include "batchrename.h"
+#include "renamescope.h"
 
 #include <QDialog>
 #include <QMap>
@@ -38,7 +39,14 @@ public:
 
     // Where the items are, for the codes that say something of a file
     // (REN-07); without it, as in an archive, there are none of those.
-    void setFolder(const QString &folder);
+    // Also what's in sub-folders and beside the items is looked for there,
+    // hidden files only when `hidden`.
+    void setFolder(const QString &folder, bool hidden = false);
+    // The items now chosen, and the other names around them (REN-08).
+    QList<QPair<QString, bool>> items() const { return m_items; }
+    QSet<QString> others() const { return m_others; }
+    // Whether those are more than was given.
+    bool hasOwnItems() const { return m_gathered; }
 
     BatchRename rules() const;
     // Sets every choice but the list of names.
@@ -68,8 +76,11 @@ public:
     void pasteNames();
     // Works out the preview now, rather than once typing pauses.
     void refresh() { updatePreview(); }
+    QCheckBox *insideBox() const { return m_inside; }
+    QCheckBox *togetherBox() const { return m_together; }
+    QComboBox *kindsBox() const { return m_kinds; }
     QMenu *codesMenu() const { return m_codesMenu; }
-    bool isReading() const { return m_reading; }
+    bool isReading() const { return m_reading || m_gathering; }
     QString summary() const;
     bool canRename() const;
 
@@ -86,8 +97,15 @@ private:
     // Reads what the codes in Replace need, if that isn't known yet; false
     // while they can't be filled in.
     bool haveDetails(const BatchRename &rules);
+    // Finds the items again, after a choice of which ones.
+    void gather();
+    void chooseKinds();
 
+    // As they were given, all that were found, and those of the kind chosen.
+    const RenameScope::Items m_selected;
+    RenameScope m_scope;
     QList<QPair<QString, bool>> m_items;
+    QSet<QString> m_given;
     QSet<QString> m_others;
     QList<BatchRename::Item> m_plan;
     QString m_error;
@@ -95,6 +113,15 @@ private:
     QHash<QString, NameCodes::Values> m_details;
     QStringList m_known;
     bool m_reading = false;
+    bool m_hidden = false;
+    bool m_gathered = false;
+    bool m_gathering = false;
+    // Which of the reads begun last counts.
+    int m_request = 0;
+    QCheckBox *m_inside;
+    QCheckBox *m_together;
+    QComboBox *m_kinds;
+    bool m_listTouched = false;
     QToolButton *m_insert;
     QHBoxLayout *m_replaceRow;
     QMenu *m_codesMenu;

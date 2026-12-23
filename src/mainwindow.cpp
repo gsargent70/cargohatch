@@ -270,7 +270,7 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
                     // FCMD-15: Undo puts the names back.
                     OperationLog::instance()->record(
                         moves.size() > 1 ? tr("Rename of %n Items", "", int(moves.size())) : tr("Rename"),
-                        {LoggedStep::renamed(folder, moves)}, {}, false,
+                        LoggedStep::renamedIn(folder, moves), {}, false,
                         moves.size() > 1
                             ? tr("Rename %n items in %1", "", int(moves.size())).arg(OperationLog::nameOf(folder))
                             : tr("Rename %1 to %2").arg(moves.first().first, moves.first().second));

@@ -675,12 +675,6 @@ void MainWindow::renameSeveral() {
     const QList<QPair<QString, bool>> items = tab->selectedItems();
     if (items.isEmpty())
         return;
-    // VIEW-14: the rules and the clashes they check are for one folder.
-    if (std::any_of(items.cbegin(), items.cend(), [](const auto &item) { return item.first.contains('/'); })) {
-        tab->showError(tr("In Flat View, several items can only be renamed together when they're all directly in "
-                          "this folder. Rename items in sub-folders one at a time (F2)."));
-        return;
-    }
     QSet<QString> others = tab->itemNames();
     for (const auto &item : items)
         others.remove(item.first);
@@ -688,7 +682,7 @@ void MainWindow::renameSeveral() {
     dialog.setPresets(m_options.renamePresets);
     dialog.setRecent(m_options.renameRecent);
     if (!tab->isInArchive())
-        dialog.setFolder(tab->currentPath());
+        dialog.setFolder(tab->currentPath(), tab->showsHidden());
     const bool accepted = dialog.exec() == QDialog::Accepted;
     TabOptions options = m_options;
     options.renamePresets = dialog.presets();
@@ -713,11 +707,15 @@ void MainWindow::renameSeveral() {
         setTabOptions(options);
     if (!accepted)
         return;
+    if (dialog.hasOwnItems()) {
+        tab->renameItems(dialog.plan());
+        return;
+    }
     // The folder may have changed while the dialog was open.
     QSet<QString> now = tab->itemNames();
-    for (const auto &item : items)
+    for (const auto &item : dialog.items())
         now.remove(item.first);
-    tab->renameItems(chosen.plan(items, now));
+    tab->renameItems(chosen.plan(dialog.items(), now));
 }
 
 namespace {

@@ -150,6 +150,19 @@ LoggedStep LoggedStep::trashed(const QString &from, const QString &inTrash) {
     return s;
 }
 
+QList<LoggedStep> LoggedStep::renamedIn(const QString &folder, const QList<QPair<QString, QString>> &names) {
+    QList<LoggedStep> steps;
+    QString last;
+    for (const auto &[from, to] : names) {
+        const QString in = from.left(from.lastIndexOf('/') + 1);
+        if (steps.isEmpty() || in != last)
+            steps << renamed(in.isEmpty() ? folder : folder + '/' + in.chopped(1), {});
+        last = in;
+        steps.last().names << qMakePair(from.mid(in.size()), to.mid(in.size()));
+    }
+    return steps;
+}
+
 LoggedStep LoggedStep::renamed(const QString &folder, const QList<QPair<QString, QString>> &names) {
     LoggedStep s;
     s.kind = Kind::Renamed;
@@ -282,11 +295,10 @@ void OperationLog::invert(const QList<LoggedStep> &steps, QList<LoggedStep> *inv
                 item.newName = from;
                 item.matched = true;
                 items << item;
-                back << qMakePair(to, from);
             }
-            const QStringList errors = BatchRename::perform(s.from, items);
-            *problems << errors;
-            if (errors.isEmpty())
+            *problems << BatchRename::perform(s.from, items, nullptr, &back);
+            // Those that did go back can be done again.
+            if (!back.isEmpty())
                 inverse->append(LoggedStep::renamed(s.from, back));
             break;
         }

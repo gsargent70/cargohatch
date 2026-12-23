@@ -32,6 +32,8 @@ struct BatchRename {
     enum class Case { Keep, Lower, Upper, FirstWord, EveryWord };
     enum class ExtensionCase { Keep, Lower, Upper };
 
+    // A name can be one in a sub-folder, "Summer/a.jpg", and is then renamed
+    // there: the rules are only for what comes after the last /.
     struct Item {
         QString oldName;
         bool isDir = false;
@@ -74,6 +76,10 @@ struct BatchRename {
     // A name that's taken gets " (2)", " (3)"… before its extension rather
     // than stopping the rename.
     bool numberClashes = false;
+    // REN-08: files with one name but for their extensions (a.jpg, a.cr2,
+    // a.xmp, and a.jpg.xmp) stay together: they get the new name, and the
+    // number, of the first that Find matches.
+    bool together = false;
 
     // The new name for `name`, the `number`th item, and whether Find matched
     // it. Rules that can't be used (see plan()) leave it as it is.
@@ -91,7 +97,8 @@ struct BatchRename {
     // that trade places, or differ only in case, go by way of a temporary
     // name. Returns an error for each item that couldn't be renamed (those
     // keep their old names); `renamed` gets the new names of those that were.
-    // `moves` gets the old and new name of each item that was renamed.
+    // `moves` gets the old and new name of each item that was renamed, in
+    // the order it was done: what's inside a folder before the folder.
     static QStringList perform(const QString &folder, const QList<Item> &items, QStringList *renamed = nullptr,
                                QList<QPair<QString, QString>> *moves = nullptr);
 

@@ -193,6 +193,8 @@ public:
     // How many more there are that the global filters hide, and that the
     // filter bar leaves out.
     int hiddenCount() const { return m_hidden; }
+    // Whether hidden files show, by the filters or for now.
+    bool showsHidden() const;
     int filteredOutCount() const { return m_filteredOut; }
     void setGlobalFilter(const GlobalFilter &filter);
 

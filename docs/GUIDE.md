@@ -1226,8 +1226,8 @@ Files added or removed in the sub-folders show up by themselves, for the
 first 500 sub-folders; in a bigger tree, **View → Refresh** (Ctrl+R) reads
 it again.
 
-Renaming one item (F2) renames it in its own sub-folder. **Rename
-Several** works only on items directly in the folder. When you copy or
+Renaming one item (F2) or many (**Rename Several**) renames each in its own
+sub-folder. When you copy or
 move items from sub-folders, whether to the other side, with **Copy To**,
 by pasting them or by dragging them, CargoHatch asks whether to **Keep
 Their Folders**, making the same sub-folders where they go, or put them
@@ -2313,6 +2313,19 @@ The options below apply to them all:
 - **Add (2), (3)… to names that are taken**: a new name that's already
   there, or that two items would share, gets a number rather than stopping
   the rename.
+- **Keep files with one name together**: files that differ only in their
+  extensions, such as a photo's `a.jpg`, `a.cr2` and `a.xmp` (and
+  `a.jpg.xmp`), get the same new name and number, each with its own
+  extension. Those that aren't selected come along, and show in the list.
+- **Also rename what's in the selected folders**: everything inside them,
+  at every level, each in its own folder. Links to folders and other drives
+  aren't followed, and hidden files only come along while they show. It's
+  off each time the dialog opens.
+- **Rename**: with both kinds in the list, **Files and folders**, **Only
+  files** or **Only folders**.
+
+One rename can change up to 20,000 items. Inside an archive, only the
+selected items are renamed.
 
 ### Numbering
 

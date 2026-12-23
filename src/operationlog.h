@@ -45,6 +45,9 @@ struct LoggedStep {
     static LoggedStep created(const QString &path);
     static LoggedStep trashed(const QString &from, const QString &inTrash);
     static LoggedStep renamed(const QString &folder, const QList<QPair<QString, QString>> &names);
+    // The same for names in sub-folders, in the order they were renamed: a
+    // step for each folder, so Undo goes back through them.
+    static QList<LoggedStep> renamedIn(const QString &folder, const QList<QPair<QString, QString>> &names);
     static LoggedStep tagged(const QString &path, const FileTags::Values &before);
     static LoggedStep replaced(const QString &path);
     static LoggedStep deleted(const QString &path);

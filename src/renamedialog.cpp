@@ -25,8 +25,13 @@
 RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, bool>> &items,
                            const QSet<QString> &others, QWidget *parent)
     : QDialog(parent),
+      m_selected(items),
       m_items(items),
+      m_given(others),
       m_others(others),
+      m_inside(new QCheckBox(tr("Also rename what's in the selected folders"), this)),
+      m_together(new QCheckBox(tr("Keep files with one name together"), this)),
+      m_kinds(new QComboBox(this)),
       m_insert(new QToolButton(this)),
       m_codesMenu(new QMenu(this)),
       m_form(new QFormLayout),
@@ -105,10 +110,20 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
                              "extensions are left out. Use return when it runs to more than one line."));
     m_scriptHelp->setForegroundRole(QPalette::PlaceholderText);
 
-    QStringList names;
-    for (const auto &item : items)
-        names << item.first;
-    m_list->setPlainText(names.join('\n'));
+    m_scope.items = items;
+    m_scope.others = others;
+    m_together->setToolTip(tr("Files that differ only in their extensions, such as a photo's .jpg, .cr2 and .xmp, get the "
+                              "same new name, even those that aren't selected"));
+    m_kinds->addItem(tr("Files and folders"));
+    m_kinds->addItem(tr("Only files"));
+    m_kinds->addItem(tr("Only folders"));
+    const auto currentNames = [this] {
+        QStringList names;
+        for (const auto &item : std::as_const(m_items))
+            names << item.first.mid(item.first.lastIndexOf('/') + 1);
+        return names.join('\n');
+    };
+    m_list->setPlainText(currentNames());
     m_list->setTabChangesFocus(true);
     m_list->setLineWrapMode(QPlainTextEdit::NoWrap);
     m_list->setFixedHeight(m_list->fontMetrics().lineSpacing() * 7 + 12);
@@ -124,7 +139,7 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
     paste->setToolTip(tr("Replaces the list with the names on the clipboard, one per line"));
     copy->setToolTip(tr("Copies the names as they are now, to edit somewhere else and paste back"));
     connect(paste, &QPushButton::clicked, this, &RenameDialog::pasteNames);
-    connect(copy, &QPushButton::clicked, this, [names] { QApplication::clipboard()->setText(names.join('\n')); });
+    connect(copy, &QPushButton::clicked, this, [currentNames] { QApplication::clipboard()->setText(currentNames()); });
     listHelp->addWidget(listText, 1);
     listHelp->addWidget(paste);
     listHelp->addWidget(copy);
@@ -136,6 +151,7 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
     connect(m_typingPause, &QTimer::timeout, this, &RenameDialog::updatePreview);
     for (QPlainTextEdit *field : {m_script, m_list})
         connect(field, &QPlainTextEdit::textChanged, m_typingPause, qOverload<>(&QTimer::start));
+    connect(m_list, &QPlainTextEdit::textChanged, this, [this] { m_listTouched = true; });
 
     m_preview->setColumnCount(2);
     m_preview->setHeaderLabels({tr("Name"), tr("New Name")});
@@ -171,6 +187,12 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
     form->addRow(tr("Extensions:"), m_extensionCase);
     form->addRow(QString(), m_applyWithoutMatch);
     form->addRow(QString(), m_numberClashes);
+    form->addRow(QString(), m_together);
+    form->addRow(QString(), m_inside);
+    form->addRow(tr("Rename:"), m_kinds);
+    const bool folders = std::any_of(items.cbegin(), items.cend(), [](const auto &item) { return item.second; });
+    m_form->setRowVisible(m_inside, false);
+    m_form->setRowVisible(m_kinds, folders && std::any_of(items.cbegin(), items.cend(), [](const auto &item) { return !item.second; }));
 
     auto *bottom = new QHBoxLayout;
     bottom->addWidget(m_presetsButton);
@@ -191,6 +213,9 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
         connect(box, &QCheckBox::toggled, this, &RenameDialog::updatePreview);
     for (QComboBox *box : {m_mode, m_case, m_extensionCase})
         connect(box, &QComboBox::currentIndexChanged, this, &RenameDialog::updatePreview);
+    connect(m_inside, &QCheckBox::toggled, this, &RenameDialog::gather);
+    connect(m_together, &QCheckBox::toggled, this, &RenameDialog::gather);
+    connect(m_kinds, &QComboBox::currentIndexChanged, this, &RenameDialog::chooseKinds);
     for (QSpinBox *box : {m_numberFrom, m_numberStep})
         connect(box, &QSpinBox::valueChanged, this, &RenameDialog::updatePreview);
     if (rules.mode == M::Script)
@@ -213,6 +238,7 @@ void RenameDialog::loadRules(const BatchRename &r) {
     m_ignoreExtension->setChecked(r.ignoreExtension);
     m_applyWithoutMatch->setChecked(r.applyWithoutMatch);
     m_numberClashes->setChecked(r.numberClashes);
+    m_together->setChecked(r.together);
     m_case->setCurrentIndex(m_case->findData(int(r.nameCase)));
     m_extensionCase->setCurrentIndex(m_extensionCase->findData(int(r.extensionCase)));
     m_loading = false;
@@ -233,6 +259,7 @@ BatchRename RenameDialog::rules() const {
     r.ignoreExtension = m_ignoreExtension->isChecked();
     r.applyWithoutMatch = m_applyWithoutMatch->isChecked();
     r.numberClashes = m_numberClashes->isChecked();
+    r.together = m_together->isChecked();
     r.nameCase = BatchRename::Case(m_case->currentData().toInt());
     r.extensionCase = BatchRename::ExtensionCase(m_extensionCase->currentData().toInt());
     return r;
@@ -332,9 +359,13 @@ void RenameDialog::updatePreview() {
     m_typingPause->stop();
     updateMode();
     BatchRename r = rules();
-    if (!haveDetails(r)) {
+    if (m_scope.tooMany || !m_scope.unread.isEmpty()) {
+        m_plan.clear();
+        m_error = m_scope.tooMany ? tr("There are more than %1 items, too many to rename in one go.").arg(QLocale().toString(RenameScope::kMost))
+                                  : tr("%1 can't be read.").arg(m_scope.unread);
+    } else if (m_gathering || !haveDetails(r)) {
         // Nothing changes until they're read.
-        const QString why = m_reading ? tr("Reading the files…") : tr("Files in an archive can't be asked for this.");
+        const QString why = m_reading || m_gathering ? tr("Reading the files…") : tr("Files in an archive can't be asked for this.");
         r.replace.clear();
         r.find.clear();
         m_plan = r.plan(m_items, m_others);
@@ -350,7 +381,16 @@ void RenameDialog::updatePreview() {
     const QColor dim = palette().color(QPalette::PlaceholderText);
     // Red reads on light and dark themes alike.
     const QColor bad(220, 50, 47);
+    // More rows than anyone reads would make each letter typed slow; the
+    // line under the list says what's wrong with any of them.
+    constexpr int kRows = 1000;
+    int rows = 0;
     for (const BatchRename::Item &item : std::as_const(m_plan)) {
+        if (++rows > kRows) {
+            auto *more = new QTreeWidgetItem(m_preview, {tr("And %n more", "", int(m_plan.size()) - kRows)});
+            more->setForeground(0, dim);
+            break;
+        }
         auto *row = new QTreeWidgetItem(m_preview, {item.oldName, item.changes() ? item.newName : QString()});
         if (!item.problem.isEmpty() && !item.changes()) {
             row->setText(1, tr("(can't rename)"));
@@ -371,8 +411,65 @@ void RenameDialog::updatePreview() {
     m_summary->setText(summary());
 }
 
-void RenameDialog::setFolder(const QString &folder) {
+void RenameDialog::setFolder(const QString &folder, bool hidden) {
     m_folder = folder;
+    m_hidden = hidden;
+    m_form->setRowVisible(m_inside, std::any_of(m_selected.cbegin(), m_selected.cend(), [](const auto &item) { return item.second; }));
+    gather();
+}
+
+void RenameDialog::gather() {
+    const bool inside = m_inside->isChecked(), together = m_together->isChecked();
+    const bool wanted = !m_folder.isEmpty() &&
+                        (inside || together || std::any_of(m_selected.cbegin(), m_selected.cend(), [](const auto &item) { return item.first.contains('/'); }));
+    const int request = ++m_request;
+    const auto use = [this, wanted](const RenameScope &scope) {
+        m_scope = scope;
+        m_gathered = wanted;
+        m_gathering = false;
+        // Other items may be there, of which nothing is known.
+        m_details.clear();
+        m_known.clear();
+        chooseKinds();
+    };
+    if (!wanted) {
+        RenameScope given;
+        given.items = m_selected;
+        given.others = m_given;
+        use(given);
+        return;
+    }
+    m_gathering = true;
+    updatePreview();
+    auto *watcher = new QFutureWatcher<RenameScope>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, request, use] {
+        watcher->deleteLater();
+        if (request == m_request)
+            use(watcher->result());
+    });
+    watcher->setFuture(QtConcurrent::run(&RenameScope::gather, m_folder, m_selected, inside, together, m_hidden));
+}
+
+void RenameDialog::chooseKinds() {
+    bool files = false, folders = false;
+    for (const auto &item : std::as_const(m_scope.items))
+        (item.second ? folders : files) = true;
+    m_form->setRowVisible(m_kinds, files && folders);
+    const int kinds = files && folders ? m_kinds->currentIndex() : 0;
+    m_items.clear();
+    m_others = m_scope.others;
+    for (const auto &item : std::as_const(m_scope.items))
+        if (kinds == 0 || (kinds == 2) == item.second)
+            m_items << item;
+        else
+            m_others.insert(item.first);
+    if (!m_listTouched) {
+        QStringList names;
+        for (const auto &item : std::as_const(m_items))
+            names << item.first.mid(item.first.lastIndexOf('/') + 1);
+        m_list->setPlainText(names.join('\n'));
+        m_listTouched = false;
+    }
     updatePreview();
 }
 
@@ -389,16 +486,19 @@ bool RenameDialog::haveDetails(const BatchRename &r) {
     // typed meanwhile.
     m_reading = true;
     QStringList paths;
-    for (const auto &item : std::as_const(m_items))
+    for (const auto &item : std::as_const(m_scope.items))
         paths << m_folder + '/' + item.first;
     using Found = QHash<QString, NameCodes::Values>;
     auto *watcher = new QFutureWatcher<Found>(this);
-    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, missing] {
-        const Found found = watcher->result();
-        for (const auto &item : std::as_const(m_items))
-            m_details[item.first].insert(found.value(m_folder + '/' + item.first));
-        m_known += missing;
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, missing, request = m_request] {
         m_reading = false;
+        // Other items by now: the preview asks for theirs.
+        if (request == m_request) {
+            const Found found = watcher->result();
+            for (auto it = found.cbegin(); it != found.cend(); ++it)
+                m_details[it.key().mid(m_folder.size() + 1)].insert(it.value());
+            m_known += missing;
+        }
         watcher->deleteLater();
         updatePreview();
     });
