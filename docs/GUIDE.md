@@ -1386,8 +1386,11 @@ them.
 The sound or picture itself is never touched: a change is made to a copy, and
 only if everything else in it is still as it was does it take the file's
 place. A file that isn't what its name says, belongs to someone else, or is a
-signed or protected PDF is left alone. The one thing that can go is
-the volume setting (RVAD) in old MP3s, which today's players no longer read.
+signed or protected PDF is left alone. Old MP3s
+can lose what today's players no longer read: the volume setting, and notes
+of the file's size and when it was tagged. FLAC inside an Ogg file can't be
+read. Where a file says a thing in several places, they're all changed, and
+Undo makes them all say what was shown.
 If the file has other names (hard
 links), those keep the old tags. Emptying the position takes out the
 latitude and longitude; anything else a camera wrote, such as the height,

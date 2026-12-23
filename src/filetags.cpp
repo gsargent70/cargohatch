@@ -156,6 +156,24 @@ const char *frameOf(const QString &field) {
     return frames.value(field, "");
 }
 
+// Where a year was before ID3v2.4.
+const QStringList kOldYears{"TYER", "TDAT", "TIME", "TRDA"};
+// Frames of old that say nothing worth keeping a song from being changed for:
+// how many bytes it has, when its tag was made, and its volume.
+const QStringList kDead{"TSIZ", "TSI", "TDA", "RVAD", "RVA", "EQUA", "EQU"};
+// Ones only ID3v2.4 has, which some programs put in older tags too.
+const QStringList kOnlyNew{"ASPI", "EQU2", "RVA2", "SEEK", "SIGN", "TDEN", "TDRL", "TDTG", "TMOO", "TPRO", "TSOA", "TSOP", "TSOT", "TSST"};
+
+QString idOf(const TagLib::ID3v2::Frame *frame) {
+    return QString::fromLatin1(frame->frameID().data(), frame->frameID().size());
+}
+
+// ID3 keeps years only as 2026, 2026-12 and so on.
+bool isYear(const QString &text) {
+    static const QRegularExpression form("^\\d{4}(-\\d{2}(-\\d{2}([T ]\\d{2}(:\\d{2}(:\\d{2})?)?)?)?)?$");
+    return form.match(text).hasMatch();
+}
+
 // The comment people see: the first with no name of its own. There can be
 // others, in other languages or kept by a program for itself.
 TagLib::ID3v2::CommentsFrame *commentOf(TagLib::ID3v2::Tag *tag) {
@@ -173,6 +191,9 @@ FileTags::Values valuesOf(TagLib::Tag *tag) {
             if (const QStringList found = filled(fromTagLib(it->second)); !found.isEmpty())
                 values.insert(field.id, found);
     if (auto *id3 = dynamic_cast<TagLib::ID3v2::Tag *>(tag)) {
+        // The year 0 is how some say there's none.
+        if (values.value("year").value(0).toInt() == 0 && !isYear(values.value("year").value(0)))
+            values.remove("year");
         values.remove("comment");
         if (const auto *comment = commentOf(id3))
             if (const QStringList text = filled(fromTagLib(comment->text())); !text.isEmpty())
@@ -254,7 +275,15 @@ TagLib::StringList secondCopies(TagLib::ASF::Tag *tag, const FileTags::Values &c
 void changeTag(TagLib::Tag *tag, const FileTags::Values &changes) {
     auto *id3 = dynamic_cast<TagLib::ID3v2::Tag *>(tag);
     if (!id3) {
-        tag->setProperties(changed(tag->properties(), changes));
+        FileTags::Values mine = changes;
+        // ID3v1 has room for the number, not for of how many.
+        if (dynamic_cast<TagLib::ID3v1::Tag *>(tag) && mine.contains("track"))
+            for (QString &track : mine["track"])
+                track = track.section('/', 0, 0);
+        tag->setProperties(changed(tag->properties(), mine));
+        // As it's written, not only the year in it.
+        if (auto *riff = dynamic_cast<TagLib::RIFF::Info::Tag *>(tag); riff && changes.contains("year"))
+            riff->setFieldText("ICRD", toTagLib(filled(changes.value("year")).value(0)));
         if (auto *asf = dynamic_cast<TagLib::ASF::Tag *>(tag))
             for (const TagLib::String &name : secondCopies(asf, changes))
                 asf->removeItem(name);
@@ -281,6 +310,12 @@ void changeTag(TagLib::Tag *tag, const FileTags::Values &changes) {
         if (id.isEmpty())
             continue;
         id3->removeFrames(id);
+        if (it.key() == QLatin1String("year")) {
+            for (const QString &old : kOldYears)
+                id3->removeFrames(TagLib::ByteVector(old.toLatin1().constData()));
+            if (!list.isEmpty() && !isYear(filled(it.value()).first()))
+                continue;
+        }
         if (!list.isEmpty()) {
             auto *frame = new TagLib::ID3v2::TextIdentificationFrame(id, TagLib::String::UTF8);
             frame->setText(list);
@@ -301,7 +336,10 @@ QStringList othersIn(TagLib::File *file, const FileTags::Values &changes) {
         if (auto *id3 = dynamic_cast<TagLib::ID3v2::Tag *>(tag)) {
             const TagLib::ID3v2::Frame *comment = commentOf(id3);
             for (const TagLib::ID3v2::Frame *frame : id3->frameList()) {
-                const QString id = QString::fromLatin1(frame->frameID().data(), frame->frameID().size());
+                const QString id = idOf(frame);
+                if (kDead.contains(id) || (kOldYears.contains(id) && changes.contains("year")) ||
+                    ((id == QLatin1String("TDRC") || kOldYears.contains(id)) && frame->toString().toInt() == 0))
+                    continue;
                 if (std::any_of(changes.keyBegin(), changes.keyEnd(), [&](const QString &field) {
                         return id == QLatin1String(frameOf(field)) && (id != QLatin1String("COMM") || frame == comment);
                     }))
@@ -347,8 +385,6 @@ int lengthOf(const TagLib::FileRef &file) {
 // Whether it's the kind of music its name says: TagLib believes the name, and
 // would write an MP3's tag in front of anything called .mp3.
 bool isWhatItSays(const QString &path, const TagLib::FileRef &file) {
-    if (file.isNull() || !file.file()->isValid() || lengthOf(file) <= 0)
-        return false;
     static const QList<QStringList> families{
         {"audio/mpeg"},
         {"audio/flac"},
@@ -438,8 +474,14 @@ bool saveMusic(const QString &path, const FileTags::Values &changes) {
     for (TagLib::Tag *tag : std::as_const(tags))
         changeTag(tag, changes);
     // An ID3v2 tag keeps its version, as some players read only the older.
+    // Unless it holds something only the newer can.
     const auto versionOf = [](const TagLib::ID3v2::Tag *tag) {
-        return tag && tag->header()->majorVersion() < 4 ? TagLib::ID3v2::v3 : TagLib::ID3v2::v4;
+        const auto frames = tag ? tag->frameList() : TagLib::ID3v2::FrameList();
+        const bool newer = std::any_of(frames.begin(), frames.end(), [](const TagLib::ID3v2::Frame *frame) {
+            const QString id = idOf(frame);
+            return kOnlyNew.contains(id) || (id == QLatin1String("TDOR") && frame->toString().size() > 4);
+        });
+        return tag && tag->header()->majorVersion() < 4 && !newer ? TagLib::ID3v2::v3 : TagLib::ID3v2::v4;
     };
     if (mpeg) {
         int kinds = TagLib::MPEG::File::ID3v2;
@@ -549,19 +591,26 @@ struct Letters {
 
 Letters lettersOf(const QString &path) {
     Letters letters;
-    const QStringList exif{"-EXIF:all"}, iptc{"-IPTC:all"};
-    const auto asked = [&](const QStringList &what) { return askExif({path}, letters.arguments() + what).value(path); };
-    const qsizetype exifMarks = questionMarks(asked(exif));
-    letters.exif = "Latin";
-    if (exifMarks == 0 || questionMarks(asked(exif)) >= exifMarks)
-        letters.exif = "UTF8";
-    const QJsonObject said = asked(iptc);
-    letters.hasIptc = said.size() > 1;
-    letters.iptcMarked = said.value("IPTC:CodedCharacterSet").toString() == QLatin1String("\x1b%G");
-    if (letters.iptcMarked)
+    // Once as UTF-8, and only when that leaves question marks once more.
+    const auto asked = [&] {
+        const QJsonObject said = askExif({path}, letters.arguments() + QStringList{"-EXIF:all", "-IPTC:all"}).value(path);
+        QJsonObject exif, iptc;
+        for (auto it = said.begin(); it != said.end(); ++it)
+            (it.key().startsWith("IPTC") ? iptc : exif).insert(it.key(), it.value());
+        exif.remove("SourceFile");
+        return std::pair(exif, iptc);
+    };
+    const auto [exif, iptc] = asked();
+    letters.hasIptc = !iptc.isEmpty();
+    letters.iptcMarked = iptc.value("IPTC:CodedCharacterSet").toString() == QLatin1String("\x1b%G");
+    const qsizetype exifMarks = questionMarks(exif), iptcMarks = letters.iptcMarked ? 0 : questionMarks(iptc);
+    if (exifMarks == 0 && iptcMarks == 0)
         return letters;
-    letters.iptc = "Latin";
-    if (const qsizetype marks = questionMarks(said); marks == 0 || questionMarks(asked(iptc)) >= marks)
+    letters.exif = letters.iptc = "Latin";
+    const auto [latinExif, latinIptc] = asked();
+    if (questionMarks(latinExif) >= exifMarks)
+        letters.exif = "UTF8";
+    if (letters.iptcMarked || questionMarks(latinIptc) >= iptcMarks)
         letters.iptc = "UTF8";
     return letters;
 }
@@ -590,8 +639,10 @@ FileTags::Values exifValues(const QJsonObject &said, FileTags::Kind kind) {
     return values;
 }
 
-QList<FileTags::Result> readExif(const QStringList &paths, FileTags::Kind kind) {
+QList<FileTags::Result> readExif(const QStringList &paths, FileTags::Kind kind, const Letters *known = nullptr) {
     QStringList arguments{"-use", "MWG"};
+    if (known)
+        arguments << known->arguments();
     for (const Field *field : fieldsOf(kind))
         if (*field->key)
             arguments << '-' + QLatin1String(field->key);
@@ -606,7 +657,7 @@ QList<FileTags::Result> readExif(const QStringList &paths, FileTags::Kind kind) 
             result.error = tr("The tags in %1 couldn't be read.").arg(QFileInfo(path).fileName());
         } else {
             // Text that could be in other letters is read as what it is.
-            if (kind == FileTags::Kind::Picture &&
+            if (kind == FileTags::Kind::Picture && !known &&
                 (questionMarks(said) > 0 || (said.contains("File:CurrentIPTCDigest") &&
                                              said.value("IPTC:CodedCharacterSet").toString() != QLatin1String("\x1b%G"))))
                 said = askExif({path}, lettersOf(path).arguments() + arguments).value(path);
@@ -636,8 +687,10 @@ QStringList exifTagsOf(const QString &field) {
 
 // All a file says except the fields in `changes`. Where things are in the
 // file changes with its size, so of those only that they're there counts.
-QMap<QString, QString> othersInExif(const QString &path, const FileTags::Values &changes, const Letters &letters) {
-    static const QRegularExpression left("^(SourceFile|File|System|ExifTool|Composite)\\b|Digest$|XMPToolkit$|CodedCharacterSet$|RecordVersion$");
+QMap<QString, QString> othersInExif(const QString &path, const FileTags::Values &changes, const Letters &letters, QString *mark) {
+    static const QRegularExpression left("^(SourceFile|File|System|ExifTool|Composite)\\b|Digest$|XMPToolkit$|CodedCharacterSet$|RecordVersion$|"
+                                         // How a WebP, long XMP or a PDF for the web is put together.
+                                         "^RIFF:.*(WebP_Flags|ImageWidth|ImageHeight)$|HasExtendedXMP$|Linearized$");
     static const QRegularExpression plain("^(IFD0|IFD1|ExifIFD|GPS|InteropIFD|IPTC|XMP-[^:]*|PDF|PNG)\\d*:");
     static const QRegularExpression place("(Offsets?|Start|Length|ByteCounts?|Pointer|Size)$");
     // Goes with the last tag beside it, and says nothing by itself.
@@ -647,7 +700,9 @@ QMap<QString, QString> othersInExif(const QString &path, const FileTags::Values 
     for (auto it = changes.cbegin(); it != changes.cend(); ++it)
         changing << exifTagsOf(it.key());
     QMap<QString, QString> others;
-    const QJsonObject said = askExif({path}, letters.arguments() + QStringList{"-a", "-G1:4", "-all:all"}).value(path);
+    const QJsonObject said = askExif({path}, letters.arguments() + QStringList{"-a", "-G1:4", "-all:all", "-ImageDataHash"}).value(path);
+    // The picture's own bytes, or how many pages.
+    *mark = said.value("File:ImageDataHash").toString() + ' ' + said.value("PDF:PageCount").toVariant().toString();
     for (auto it = said.begin(); it != said.end(); ++it) {
         const QString tag = it.key().section(':', -1);
         if (it.key().contains(left) || it.key().contains(filler) || changing.contains(tag))
@@ -676,8 +731,27 @@ bool saveExif(const QString &path, FileTags::Kind kind, const FileTags::Values &
                 return false;
         }
         arguments << letters.arguments();
-        // As they're written, EXIF texts are UTF-8 whatever the old ones were.
-        arguments.replaceInStrings("exif=Latin", "exif=UTF8");
+        // EXIF texts are all in the same letters: the old ones while those
+        // do, or else all of them are written again in UTF-8.
+        if (letters.exif == QLatin1String("Latin")) {
+            bool fits = true;
+            for (const char *field : {"description", "creator", "copyright"})
+                for (const QString &value : changes.value(field))
+                    fits = fits && std::all_of(value.cbegin(), value.cend(),
+                                               [](QChar c) { return c.unicode() < 0x7f || (c.unicode() > 0x9f && c.unicode() < 0x100); });
+            if (!fits) {
+                arguments.replaceInStrings("exif=Latin", "exif=UTF8");
+                const QJsonObject said = askExif({path}, letters.arguments() + QStringList{"-EXIF:all"}).value(path);
+                for (auto it = said.begin(); it != said.end(); ++it) {
+                    const QString text = it.value().toString(), tag = it.key().section(':', -1);
+                    // These say themselves which letters they're in.
+                    if (tag == QLatin1String("UserComment") || tag.startsWith("XP") || tag == QLatin1String("SourceFile"))
+                        continue;
+                    if (std::any_of(text.cbegin(), text.cend(), [](QChar c) { return c.unicode() > 0x7e; }))
+                        arguments << '-' + it.key() + '=' + text;
+                }
+            }
+        }
     }
     const bool xmp = kind == FileTags::Kind::Document && askExif({path}, {"-XMP:all"}).value(path).size() > 1;
     for (const Field *field : fieldsOf(kind)) {
@@ -714,6 +788,9 @@ bool saveExif(const QString &path, FileTags::Kind kind, const FileTags::Values &
                 arguments << option + value;
             }
         }
+        // A day on its own: the time there was isn't its.
+        if (field->id == QLatin1String("taken") && values.value(0).size() <= 10)
+            arguments << "-IPTC:TimeCreated=" << "-EXIF:SubSecTimeOriginal=" << "-EXIF:OffsetTimeOriginal=";
         // The same rating as a percentage, which would now be wrong.
         if (field->id == QLatin1String("rating"))
             arguments << "-XMP-microsoft:RatingPercent=" << "-IFD0:RatingPercent=";
@@ -748,8 +825,10 @@ FileTags::Result readMusic(const QString &path) {
     const TagLib::FileRef file = QFileInfo(path).isFile() ? open(path) : TagLib::FileRef();
     if (file.isNull() || !file.file()->isValid())
         result.error = tr("The tags in %1 couldn't be read.").arg(name);
-    else if (!isWhatItSays(path, file))
+    else if (!isWhatItSays(path, file) || (lengthOf(file) <= 0 && dynamic_cast<TagLib::MPEG::File *>(file.file())))
         result.error = tr("%1 isn't the kind of music its name says.").arg(name);
+    else if (lengthOf(file) <= 0) // such as FLAC in an Ogg file
+        result.error = tr("The tags in %1 couldn't be read.").arg(name);
     else
         result.values = valuesOf(file.file());
     return result;
@@ -780,11 +859,8 @@ Seen look(const QString &path, FileTags::Kind kind, const FileTags::Values &chan
     }
     if (kind == FileTags::Kind::Picture)
         seen.letters = lettersOf(path);
-    seen.result = readExif({path}, kind).first();
-    seen.others = othersInExif(path, changes, seen.letters);
-    const QString what = kind == FileTags::Kind::Picture ? "ImageDataHash" : "PageCount";
-    const QJsonObject said = askExif({path}, {'-' + what}).value(path);
-    seen.mark = said.value((kind == FileTags::Kind::Picture ? "File:" : "PDF:") + what).toVariant().toString();
+    seen.result = readExif({path}, kind, &seen.letters).first();
+    seen.others = othersInExif(path, changes, seen.letters, &seen.mark);
     return seen;
 }
 
@@ -921,6 +997,10 @@ bool FileTags::write(const QString &path, const Values &changes, QString *error,
             *error = why;
         return false;
     };
+    // One at a time: two at once could each start from the same old file, and
+    // the second would undo the first.
+    static QMutex writing;
+    const QMutexLocker locker(&writing);
     // The file a link leads to, not the link, is changed.
     const QString target = QFileInfo(path).canonicalFilePath();
     const QFileInfo info(target);
@@ -996,12 +1076,6 @@ bool FileTags::write(const QString &path, const Values &changes, QString *error,
     if (!same)
         return fail(tr("%1 can't hold those tags, so it was left as it was.").arg(name));
 
-    // Not over a change another program made in the meantime.
-    const FileOpsDetail::Stat still = FileOpsDetail::statOf(target);
-    if (!still.ok || still.st.st_ino != was.st.st_ino || still.st.st_size != was.st.st_size ||
-        still.st.st_mtim.tv_sec != was.st.st_mtim.tv_sec || still.st.st_mtim.tv_nsec != was.st.st_mtim.tv_nsec)
-        return fail(tr("%1 was changed by another program, so it was left alone.").arg(name));
-
     FileOperation::Keep keep;
     keep.owner = true;
     keep.notes = true;
@@ -1012,8 +1086,15 @@ bool FileTags::write(const QString &path, const Values &changes, QString *error,
     // Everything but the date: the file has changed.
     ::utimensat(AT_FDCWD, QFile::encodeName(copy.fileName()).constData(), nullptr, 0);
     QFile written(copy.fileName());
-    if (!written.open(QIODevice::ReadOnly) || ::fsync(written.handle()) != 0 ||
-        ::rename(QFile::encodeName(copy.fileName()).constData(), QFile::encodeName(target).constData()) != 0)
+    if (!written.open(QIODevice::ReadOnly) || ::fsync(written.handle()) != 0)
+        return fail(tr("%1 couldn't be changed: %2").arg(name, FileOpsDetail::systemError()));
+
+    // Not over a change another program made in the meantime.
+    const FileOpsDetail::Stat still = FileOpsDetail::statOf(target);
+    if (!still.ok || still.st.st_ino != was.st.st_ino || still.st.st_size != was.st.st_size ||
+        still.st.st_mtim.tv_sec != was.st.st_mtim.tv_sec || still.st.st_mtim.tv_nsec != was.st.st_mtim.tv_nsec)
+        return fail(tr("%1 was changed by another program, so it was left alone.").arg(name));
+    if (::rename(QFile::encodeName(copy.fileName()).constData(), QFile::encodeName(target).constData()) != 0)
         return fail(tr("%1 couldn't be changed: %2").arg(name, FileOpsDetail::systemError()));
     copy.setAutoRemove(false);
     if (before) {

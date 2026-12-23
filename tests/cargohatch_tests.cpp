@@ -9138,13 +9138,13 @@ private slots:
 
     // What ExifTool finds in a file, other than about the file itself and
     // what's worked out from the rest.
-    static QStringList everyTag(const QString &file, const QString &letters = "UTF8")
+    static QStringList everyTag(const QString &file, const QString &letters = "UTF8", const QString &exif = "UTF8")
     {
         QProcess p;
         p.start(QStandardPaths::findExecutable("exiftool", {"/usr/bin/vendor_perl", "/usr/bin"}),
-                {"-config", "", "-a", "-u", "-G1", "-S", "-n", "-charset", "iptc=" + letters, file});
+                {"-config", "", "-a", "-u", "-G1", "-S", "-n", "-charset", "iptc=" + letters, "-charset", "exif=" + exif, file});
         p.waitForFinished();
-        static const QRegularExpression about("^\\[?(ExifTool|System|File|Composite|MPEG)\\b|Digest|XMPToolkit|CodedCharacterSet|ID3Size|"
+        static const QRegularExpression about("^\\[?(ExifTool|System|File|Composite|MPEG|RIFF\\] (WebP_Flags|Image))\\b|Digest|XMPToolkit|CodedCharacterSet|ID3Size|HasExtendedXMP|"
                                               "ModifyDate|MetadataDate|GPSVersionID|EnvelopeRecordVersion|ApplicationRecordVersion|_0x");
         QStringList kept;
         for (const QString &line : QString::fromUtf8(p.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts))
@@ -9174,6 +9174,21 @@ private slots:
         QTest::newRow("position in XMP") << "xmp-gps" << "png" << "position" << "1.000000, 2.000000" << "GPS";
         QTest::newRow("Latin description") << "exif-latin" << "jpg" << "description" << "New" << "Description";
         QTest::newRow("PDF keywords with commas") << "pdf" << "pdf" << "pdfKeywords" << "Smith, John" << "Keywords";
+        QTest::newRow("WebP, a rating") << "webp" << "webp" << "rating" << "3" << "Rating";
+        QTest::newRow("XMP in two parts") << "long-xmp" << "jpg" << "rating" << "3" << "Rating";
+        QTest::newRow("two Latin texts") << "two-latin" << "jpg" << "description" << "New" << "Description";
+        QTest::newRow("two Latin texts, more Latin") << "two-latin" << "jpg" << "description" << "Grüße" << "Description";
+        QTest::newRow("two Latin texts, then not") << "two-latin" << "jpg" << "description" << "日本" << "Description";
+        QTest::newRow("a day with no time") << "iptc-day" << "jpg" << "taken" << "2020-01-02 03:04:05" << "Date|Time";
+        QTest::newRow("mp3, an old year frame in a new tag") << "year-24" << "mp3" << "year" << "2020" << "Year|Time|Date";
+        QTest::newRow("mp3, a year and a day") << "year-23" << "mp3" << "year" << "2020" << "Year|Time|Date";
+        QTest::newRow("mp3, the year 0") << "year-0" << "mp3" << "title" << "New" << "Title|Year|Time|Date";
+        QTest::newRow("mp3, frames of old") << "dead" << "mp3" << "title" << "New" << "Title|ID3_RVAD|Size";
+        QTest::newRow("mp3, a podcast's date") << "podcast" << "mp3" << "title" << "New" << "Title";
+        QTest::newRow("mp3, a track of so many") << "id3v1" << "mp3" << "track" << "5/12" << "Track";
+        QTest::newRow("wav, a date ID3 can't hold") << "wav-date" << "wav" << "title" << "New" << "Title";
+        QTest::newRow("the same, its year") << "wav-date" << "wav" << "year" << "2020" << "Date|Year|Time";
+        QTest::newRow("PDF for the web") << "pdf-web" << "pdf" << "title" << "New" << "Title|Linearized";
         QTest::newRow("PDF with XMP") << "pdf-xmp" << "pdf" << "title" << "New" << "Title";
     }
 
@@ -9231,6 +9246,45 @@ private slots:
             f.InfoTag()->setComment("Hello");
             return f.save(TagLib::RIFF::WAV::File::AllTags, TagLib::File::StripNone);
         }
+        if (what == "webp" || what == "long-xmp")
+            return what == "webp" || exif({"-api", "Compact=NoIndent,NoNewline", "-XMP-dc:Description=" + QString(90000, 'x'), "-XMP-dc:Source=y"});
+        if (what == "two-latin")
+            return exif({"-charset", "exif=Latin", "-EXIF:ImageDescription=Köln", "-EXIF:Artist=Jörg"});
+        if (what == "iptc-day")
+            return exif({"-IPTC:DateCreated=2004:02:26"});
+        if (what == "pdf-web")
+            return exif({"-PDF:Title=Old"}) && QProcess::execute("qpdf", {"--linearize", "--replace-input", file}) == 0;
+        if (what == "wav-date") {
+            TagLib::RIFF::WAV::File f(name.constData());
+            f.InfoTag()->setTitle("Song");
+            f.InfoTag()->setFieldText("ICRD", "2003-01-30 03:28:45 UTC");
+            return f.save(TagLib::RIFF::WAV::File::Info, TagLib::File::StripOthers);
+        }
+        if (what.startsWith("year-") || what == "dead" || what == "podcast") {
+            // Put together by hand: TagLib won't write these.
+            const auto frame = [](const char *id, const QByteArray &data) {
+                return QByteArray(id) + QByteArray(3, 0) + char(data.size()) + QByteArray(2, 0) + data;
+            };
+            QByteArray frames = frame("TIT2", QByteArray("\0Song", 5));
+            if (what == "year-24")
+                frames += frame("TYER", QByteArray("\0" "1999", 5));
+            else if (what == "year-23")
+                frames += frame("TYER", QByteArray("\0" "1999", 5)) + frame("TDAT", QByteArray("\0" "3112", 5));
+            else if (what == "year-0")
+                frames += frame("TYER", QByteArray("\0" "0", 2));
+            else if (what == "podcast")
+                frames += frame("TDRL", QByteArray("\0" "2009-05-06", 11));
+            else
+                frames += frame("RVAD", QByteArray("\0\x10\0\1\0\1\0\0\0\0", 10)) + frame("TSIZ", QByteArray("\0" "1234", 5));
+            QFile f(file);
+            if (!f.open(QIODevice::ReadWrite))
+                return false;
+            QByteArray sound = f.readAll();
+            sound.remove(0, sound.indexOf("\xff\xfb"));
+            const int size = int(frames.size());
+            const QByteArray head = QByteArray("ID3") + char(what == "year-24" ? 4 : 3) + QByteArray(4, 0) + char(size >> 7) + char(size & 127);
+            return f.resize(0) && f.seek(0) && f.write(head + frames + sound) > 0;
+        }
         if (what == "iptc-utf8") // bytes of UTF-8, with nothing saying so
             return exif({"-charset", "iptc=UTF8", "-IPTC:City=Köln", "-IPTC:Keywords=Grüße", "-XMP-dc:Subject=Grüße"});
         if (what == "iptc-long")
@@ -9258,7 +9312,8 @@ private slots:
         QTemporaryDir dir;
         const QString file = dir.filePath("a." + extension);
         QVERIFY(makeAwkward(what, file));
-        const QStringList before = everyTag(file, what == "iptc-long" ? "Latin" : "UTF8");
+        const QStringList before = everyTag(file, what == "iptc-long" ? "Latin" : "UTF8",
+                                            what == "two-latin" && value == "日本" ? "Latin" : "UTF8");
         QVERIFY(!before.isEmpty());
         const auto others = [&](const QStringList &tags) {
             return QStringList(tags).filter(QRegularExpression("^(?!.*(" + mayDiffer + ")[A-Za-z-]*:)"));
@@ -9267,6 +9322,10 @@ private slots:
         FileTags::Values old;
         QVERIFY2(FileTags::write(file, {{field, {value}}}, &error, &old), qPrintable(error));
         QCOMPARE(FileTags::read(file).value(field), QStringList{value});
+        if (value == "5/12") {
+            TagLib::MPEG::File f(QFile::encodeName(file).constData());
+            QCOMPARE(int(f.ID3v1Tag()->track()), 5);
+        }
         const QStringList after = everyTag(file);
         // Nothing's gone or changed; what a new block needs can come along.
         const auto missing = [&](const QStringList &now) {
@@ -9276,7 +9335,7 @@ private slots:
                     gone << tag;
             return gone;
         };
-        QCOMPARE(missing(after), QStringList());
+        QVERIFY2(missing(after).isEmpty(), qPrintable(missing(after).join(", ")));
         QVERIFY(after != before);
         // No place still says the old thing.
         if (what == "pdf-xmp")
@@ -9287,7 +9346,19 @@ private slots:
         QCOMPARE(problems, QStringList());
         QCOMPARE(FileTags::read(file).value(field), old.value(field));
         QCOMPARE(missing(everyTag(file)), QStringList());
-        QVERIFY(!old.value(field).isEmpty() || what == "iptc-utf8");
+        QVERIFY(!old.value(field).isEmpty() || what == "iptc-utf8" || value == "3");
+        // And there and back once more.
+        QList<LoggedStep> again;
+        OperationLog::invert(inverse, &again, &problems);
+        QCOMPARE(problems, QStringList());
+        QCOMPARE(FileTags::read(file).value(field), QStringList{value});
+        OperationLog::invert(again, &inverse, &problems);
+        QCOMPARE(problems, QStringList());
+        QCOMPARE(FileTags::read(file).value(field), old.value(field));
+        if (value == "5/12") {
+            TagLib::MPEG::File f(QFile::encodeName(file).constData());
+            QCOMPARE(int(f.ID3v1Tag()->track()), 7);
+        }
         if (what == "exif-latin")
             QCOMPARE(old.value(field), QStringList{"Köln"});
         if (what == "languages")
