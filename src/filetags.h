@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDateTime>
 #include <QMap>
 #include <QString>
 #include <QStringList>
@@ -34,6 +35,9 @@ struct Result {
 };
 // What the files say, in their order; all of one kind.
 QList<Result> readAll(const QStringList &paths, Kind kind);
+// FCMD-23: when each picture was taken, camera RAW too; not valid for one
+// that doesn't say. A time with no time zone is taken as one here.
+QList<QDateTime> datesTaken(const QStringList &paths);
 // One file, its kind told by its name.
 Values read(const QString &path, QString *error = nullptr);
 

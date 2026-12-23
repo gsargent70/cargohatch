@@ -3,6 +3,7 @@
 #include <QRegularExpression>
 #include <QDesktopServices>
 #include <QProcess>
+#include <QTimeZone>
 #include <QIconEngine>
 #include <QDir>
 #include <QFile>
@@ -14374,6 +14375,68 @@ private slots:
         own.group = groups.first().first;
         QVERIFY(Attributes::apply({dir.path() + "/loose.txt"}, own).isEmpty());
         QCOMPARE(QFileInfo(dir.path() + "/loose.txt").groupId(), uint(groups.first().first));
+    }
+
+    // FCMD-23: each item's own date moves; pictures take the date taken.
+    void modifiedDatesShift()
+    {
+        QTemporaryDir dir;
+        const auto put = [&](const char *name, const QDateTime &date) {
+            QFile f(dir.filePath(name));
+            QVERIFY(f.open(QIODevice::WriteOnly) && f.write("x") == 1 && f.flush());
+            QVERIFY(f.setFileTime(date, QFileDevice::FileModificationTime));
+        };
+        const auto date = [&](const char *name) { return QFileInfo(dir.filePath(name)).lastModified(); };
+        const QDateTime a(QDate(2026, 3, 1), QTime(12, 0, 0, 250)), b(QDate(1960, 1, 1), QTime(0, 30));
+        put("a", a);
+        put("b", b);
+        const QStringList both{dir.filePath("a"), dir.filePath("b")};
+        Attributes::Change shift;
+        shift.shiftSeconds = -3600;
+        QCOMPARE(Attributes::apply(both, shift), QStringList());
+        QCOMPARE(date("a"), a.addSecs(-3600)); // to the millisecond
+        QCOMPARE(date("b"), b.addSecs(-3600));
+        // Thirty days later is the same time of day, over a clock change too.
+        shift = {};
+        shift.shiftDays = 30;
+        QCOMPARE(Attributes::apply(both, shift), QStringList());
+        QCOMPARE(date("a").time(), QTime(11, 0, 0, 250));
+        QCOMPARE(date("a").date(), QDate(2026, 3, 31));
+
+        // From the window.
+        PropertiesDialog dialog({dir.filePath("a")});
+        dialog.show();
+        auto *how = dialog.findChild<QComboBox *>("dateHow");
+        QVERIFY(dialog.dateEdit()->isVisible() && !how->isEnabled());
+        dialog.dateChoice()->setChecked(true);
+        how->setCurrentIndex(how->findData("later"));
+        QVERIFY(!dialog.dateEdit()->isVisible());
+        dialog.findChild<QSpinBox *>("dateBy")->setValue(5);
+        dialog.findChild<QComboBox *>("dateUnit")->setCurrentIndex(0);
+        QSignalSpy applied(&dialog, &PropertiesDialog::applied);
+        const QDateTime was = date("a");
+        dialog.apply();
+        QTRY_COMPARE(applied.size(), 1);
+        QCOMPARE(date("a"), was.addSecs(300));
+        QVERIFY(!dialog.dateChoice()->isChecked()); // pressing Apply again doesn't move it again
+
+        if (!FileTags::canRead(FileTags::Kind::Picture))
+            QSKIP("the rest needs exiftool");
+        QImage picture(16, 16, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        QVERIFY(picture.save(dir.filePath("here.jpg")) && picture.save(dir.filePath("there.jpg")));
+        QString error;
+        QVERIFY(FileTags::write(dir.filePath("here.jpg"), {{"taken", {"2020-05-06 07:08:09"}}}, &error));
+        QVERIFY(FileTags::write(dir.filePath("there.jpg"), {{"taken", {"2020-05-06 07:08:09+09:00"}}}, &error));
+        Attributes::Change taken;
+        taken.taken = true;
+        const QDateTime left = date("a");
+        const QStringList problems = Attributes::apply({dir.filePath("here.jpg"), dir.filePath("a"), dir.filePath("there.jpg")}, taken);
+        QCOMPARE(problems.size(), 1);
+        QVERIFY(problems.first().contains(dir.filePath("a")));
+        QCOMPARE(date("a"), left);
+        QCOMPARE(date("here.jpg"), QDateTime(QDate(2020, 5, 6), QTime(7, 8, 9)));
+        QCOMPARE(date("there.jpg").toUTC(), QDateTime(QDate(2020, 5, 5), QTime(22, 8, 9), QTimeZone::UTC));
     }
 
     void propertiesChangeAccess()

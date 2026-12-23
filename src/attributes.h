@@ -25,6 +25,12 @@ struct Change {
     gid_t group = gid_t(-1);
     // The modified date to set on the items chosen, if valid.
     QDateTime modified;
+    // Or, FCMD-23: how far to move each one's own date, in whole days (which
+    // keep the time of day, whatever the clocks do) and seconds.
+    int shiftDays = 0;
+    qint64 shiftSeconds = 0;
+    // Or the date a picture was taken, as it says itself.
+    bool taken = false;
     // Whether what's inside the folders changes too (not the date).
     bool inside = false;
 };

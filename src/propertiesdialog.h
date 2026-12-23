@@ -14,6 +14,7 @@ class QDateTimeEdit;
 class QFormLayout;
 class QLabel;
 class QPushButton;
+class QSpinBox;
 
 // FCMD-13: what there is to know about the selected items, in a window of
 // its own that can stay open beside the list. Folders are added up on a
@@ -75,6 +76,8 @@ private:
     QComboBox *m_group = nullptr;
     QCheckBox *m_setDate = nullptr;
     QDateTimeEdit *m_date = nullptr;
+    QComboBox *m_dateHow = nullptr, *m_dateUnit = nullptr;
+    QSpinBox *m_dateBy = nullptr;
     QCheckBox *m_inside = nullptr;
     QPushButton *m_apply = nullptr;
     QLabel *m_result = nullptr;

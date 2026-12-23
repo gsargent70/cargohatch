@@ -1428,12 +1428,18 @@ change: **Read**, **Write** and **Run** (**Open** for folders) for you, the
 file's group and everyone else. With several items selected, a box that's
 filled in rather than ticked means some have it and some don't; leave it like
 that to keep each as it is. Below them you can pick the group, from the
-groups you're in, set the modified date, and tick **Change everything inside
+groups you're in, change the modified date, and tick **Change everything inside
 the folders too**. Then press **Apply**. Files inside folders keep whether
 they can be run, so opening a folder to everyone doesn't make its documents
 into programs, and the date changes only on the items you chose. Files that
 belong to someone else, such as system files, show their access in words
 instead.
+
+**Change the modified date to** takes one date for them all, or moves each
+item's own date **later** or **earlier** by minutes, hours or days, for a
+camera whose clock was wrong. For pictures it can be **the date taken**,
+which the camera wrote inside them (this needs ExifTool, as in *Tags in
+files*); one that doesn't say is left alone, and named.
 
 With several items selected it adds them all up. With nothing selected it
 shows the folder you're in, as does **Folder Properties** on the right-click

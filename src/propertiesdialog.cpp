@@ -2,6 +2,7 @@
 
 #include "archives.h"
 #include "attributes.h"
+#include "filetags.h"
 #include "fileicons.h"
 #include "filemodel.h"
 
@@ -19,6 +20,7 @@
 #include <QLabel>
 #include <QLocale>
 #include <QMimeDatabase>
+#include <QSpinBox>
 #include <QVBoxLayout>
 #include <QThreadPool>
 
@@ -236,14 +238,49 @@ void PropertiesDialog::addEditor(QVBoxLayout *layout, bool anyFolder) {
     groupRow->addStretch(1);
     m_form->addRow(tr("Group:"), groupRow);
     m_setDate = new QCheckBox(tr("Change the modified date to"), this);
+    // FCMD-23: a date, the one a picture was taken on, or so much later or
+    // earlier than it is.
+    m_dateHow = new QComboBox(this);
+    m_dateHow->setObjectName("dateHow");
+    m_dateHow->addItem(tr("this date"), QStringLiteral("date"));
+    if (FileTags::canRead(FileTags::Kind::Picture))
+        m_dateHow->addItem(tr("the date taken (pictures)"), QStringLiteral("taken"));
+    m_dateHow->addItem(tr("later, by"), QStringLiteral("later"));
+    m_dateHow->addItem(tr("earlier, by"), QStringLiteral("earlier"));
+    m_dateHow->setEnabled(false);
+    m_dateBy = new QSpinBox(this);
+    m_dateBy->setObjectName("dateBy");
+    m_dateBy->setRange(1, 99999);
+    m_dateBy->setEnabled(false);
+    m_dateUnit = new QComboBox(this);
+    m_dateUnit->setObjectName("dateUnit");
+    m_dateUnit->addItem(tr("minutes"), 60);
+    m_dateUnit->addItem(tr("hours"), 3600);
+    m_dateUnit->addItem(tr("days"), 0);
+    m_dateUnit->setCurrentIndex(1);
+    m_dateUnit->setEnabled(false);
     m_date = new QDateTimeEdit(this);
     m_date->setDisplayFormat(QStringLiteral("yyyy-MM-dd HH:mm:ss"));
     m_date->setCalendarPopup(true);
     m_date->setEnabled(false);
-    connect(m_setDate, &QCheckBox::toggled, m_date, &QWidget::setEnabled);
+    for (QWidget *w : {static_cast<QWidget *>(m_dateHow), static_cast<QWidget *>(m_dateBy), static_cast<QWidget *>(m_dateUnit),
+                       static_cast<QWidget *>(m_date)})
+        connect(m_setDate, &QCheckBox::toggled, w, &QWidget::setEnabled);
+    const auto showHow = [this] {
+        const QString how = m_dateHow->currentData().toString();
+        const bool by = how == QLatin1String("later") || how == QLatin1String("earlier");
+        m_date->setVisible(how == QLatin1String("date"));
+        m_dateBy->setVisible(by);
+        m_dateUnit->setVisible(by);
+    };
+    connect(m_dateHow, &QComboBox::currentIndexChanged, this, showHow);
+    showHow();
     auto *dateRow = new QHBoxLayout;
     dateRow->addWidget(m_setDate);
+    dateRow->addWidget(m_dateHow);
     dateRow->addWidget(m_date);
+    dateRow->addWidget(m_dateBy);
+    dateRow->addWidget(m_dateUnit);
     dateRow->addStretch(1);
     m_form->addRow(QString(), dateRow);
     if (anyFolder) {
@@ -320,8 +357,19 @@ void PropertiesDialog::apply() {
     const QVariant group = m_group->currentData();
     if (group.toInt() != -1)
         change.group = gid_t(group.toUInt());
-    if (m_setDate->isChecked())
-        change.modified = m_date->dateTime();
+    if (m_setDate->isChecked()) {
+        const QString how = m_dateHow->currentData().toString();
+        const int by = m_dateBy->value() * (how == QLatin1String("earlier") ? -1 : 1);
+        const int unit = m_dateUnit->currentData().toInt();
+        if (how == QLatin1String("date"))
+            change.modified = m_date->dateTime();
+        else if (how == QLatin1String("taken"))
+            change.taken = true;
+        else if (unit)
+            change.shiftSeconds = qint64(by) * unit;
+        else
+            change.shiftDays = by;
+    }
     change.inside = m_inside && m_inside->isChecked();
     m_apply->setEnabled(false);
     m_result->setText(tr("Changing…"));

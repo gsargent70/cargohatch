@@ -1,7 +1,9 @@
 #include "attributes.h"
 
 #include "archives.h"
+#include "filetags.h"
 
+#include <QCoreApplication>
 #include <QFile>
 
 #include <cerrno>
@@ -41,13 +43,19 @@ void changeOne(const QString &path, const struct stat &st, bool chosen, const Ch
         errors << failure(path, errno);
     if (c.group != gid_t(-1) && c.group != st.st_gid && lchown(name.constData(), uid_t(-1), c.group) != 0)
         errors << failure(path, errno);
-    if (chosen && c.modified.isValid()) {
-        const qint64 ms = c.modified.toMSecsSinceEpoch();
+    if (chosen && (c.modified.isValid() || c.shiftDays || c.shiftSeconds)) {
+        qint64 ms = c.modified.toMSecsSinceEpoch();
+        long nanoseconds = long(ms % 1000) * 1000000;
+        if (!c.modified.isValid()) {
+            const QDateTime moved = QDateTime::fromSecsSinceEpoch(st.st_mtim.tv_sec).addDays(c.shiftDays).addSecs(c.shiftSeconds);
+            ms = moved.toMSecsSinceEpoch();
+            nanoseconds = st.st_mtim.tv_nsec;
+        }
         struct timespec times[2];
         times[0].tv_sec = 0;
         times[0].tv_nsec = UTIME_OMIT;
         times[1].tv_sec = time_t(ms / 1000);
-        times[1].tv_nsec = long(ms % 1000) * 1000000;
+        times[1].tv_nsec = nanoseconds;
         if (utimensat(AT_FDCWD, name.constData(), times, AT_SYMLINK_NOFOLLOW) != 0)
             errors << failure(path, errno);
     }
@@ -93,13 +101,21 @@ void process(const QString &path, const struct stat &st, bool chosen, const Chan
 
 QStringList apply(const QStringList &paths, const Change &change) {
     QStringList errors;
-    for (const QString &path : paths) {
+    const QList<QDateTime> taken = change.taken ? FileTags::datesTaken(paths) : QList<QDateTime>();
+    for (int i = 0; i < paths.size(); ++i) {
+        const QString &path = paths.at(i);
         struct stat st;
         if (lstat(QFile::encodeName(path).constData(), &st) != 0) {
             errors << failure(path, errno);
             continue;
         }
-        process(path, st, true, change, errors);
+        Change mine = change;
+        if (change.taken) {
+            mine.modified = taken.at(i);
+            if (!mine.modified.isValid())
+                errors << QCoreApplication::translate("Attributes", "%1 doesn't say when it was taken.").arg(path);
+        }
+        process(path, st, true, mine, errors);
     }
     return errors;
 }

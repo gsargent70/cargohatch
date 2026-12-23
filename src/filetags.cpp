@@ -419,6 +419,28 @@ QList<FileTags::Result> FileTags::readAll(const QStringList &paths, Kind kind) {
     return results;
 }
 
+QList<QDateTime> FileTags::datesTaken(const QStringList &paths) {
+    QStringList files;
+    for (const QString &path : paths)
+        if (QFileInfo(path).isFile())
+            files << path;
+    QHash<QString, QDateTime> found;
+    if (!files.isEmpty() && canRead(Kind::Picture)) {
+        const QList<Result> results = readExif(files, Kind::Picture);
+        for (int i = 0; i < files.size(); ++i) {
+            QString text = results.at(i).values.value("taken").value(0);
+            if (text.size() > 10)
+                text[10] = 'T';
+            if (const QDateTime date = QDateTime::fromString(text, Qt::ISODateWithMs); date.isValid())
+                found.insert(files.at(i), date);
+        }
+    }
+    QList<QDateTime> dates;
+    for (const QString &path : paths)
+        dates << found.value(path);
+    return dates;
+}
+
 FileTags::Values FileTags::read(const QString &path, QString *error) {
     const QString absolute = QFileInfo(path).absoluteFilePath();
     const Result result = readAll({absolute}, kindOfFile(path)).first();
