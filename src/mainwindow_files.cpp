@@ -1128,7 +1128,9 @@ OperationRunner *MainWindow::pasteFiles(const QString &folder) {
         // CLIP-02: a picture or text becomes a file.
         const FileClipboard::Content content = FileClipboard::instance()->content();
         if (content.image || (content.text && !files.remote)) {
-            pasteAsFile({}, folder);
+            // With an address, it's a picture from the web, whose text is
+            // that address again.
+            pasteAsFile(files.remote ? QStringLiteral("png") : QString(), folder);
             return nullptr;
         }
         showBriefly(files.remote ? tr("Only files on this computer can be pasted for now.")

@@ -11252,6 +11252,16 @@ private slots:
         QVERIFY(w.pasteAsFile("png", d + "/sub"));
         QCOMPARE(read(d + "/sub/Pasted Picture.png"), bytes);
 
+        // One from the web brings its address, as text too.
+        auto *web = new QMimeData;
+        web->setUrls({QUrl("https://example.com/cat.png")});
+        web->setData("text/plain", "https://example.com/cat.png");
+        web->setImageData(picture);
+        clipboard->setMimeData(web);
+        QVERIFY(QDir(d).mkdir("web"));
+        w.pasteFiles(d + "/web");
+        QCOMPARE(QDir(d + "/web").entryList(QDir::Files), QStringList{"Pasted Picture.png"});
+
         auto *password = new QMimeData;
         password->setText("hunter2");
         password->setData("x-kde-passwordManagerHint", "secret");
@@ -14993,7 +15003,7 @@ private slots:
         write(d + "/b.txt", "two\n");
         SplitDialog split(d + "/a.txt", 5'000'000'000, nullptr);
         QCOMPARE(split.partBytes(), 2'500'000'000);
-        split.sizeBox()->setCurrentIndex(split.sizeBox()->findData(qint64(4'000'000'000)));
+        split.sizeBox()->setCurrentIndex(split.sizeBox()->findData(qint64(4'294'967'295)));
         QVERIFY(split.exampleLabel()->text().contains("a.txt.001") && split.exampleLabel()->text().startsWith("2 parts"));
         split.sizeBox()->setCurrentIndex(1);
         split.megabytesField()->setValue(0.01);

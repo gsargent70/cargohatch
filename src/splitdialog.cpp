@@ -21,6 +21,8 @@ namespace {
 
 // Kinds of size: a number of parts, one's own, or one of these.
 constexpr qint64 kParts = -1, kOwn = -2;
+// As the lists count them.
+constexpr qint64 kMegabyte = 1024 * 1024;
 
 } // namespace
 
@@ -38,10 +40,10 @@ SplitDialog::SplitDialog(const QString &file, qint64 size, QSettings *settings, 
     m_size->addItem(tr("A size of my own"), kOwn);
     // Just under what each will take.
     m_size->addItem(tr("25 MB, for e-mail"), qint64(18'000'000));
-    m_size->addItem(tr("100 MB"), qint64(100'000'000));
-    m_size->addItem(tr("CD (700 MB)"), qint64(700'000'000));
-    m_size->addItem(tr("1 GB"), qint64(1'000'000'000));
-    m_size->addItem(tr("4 GB, for FAT32 sticks and cards"), qint64(4'000'000'000));
+    m_size->addItem(tr("100 MB"), 100 * kMegabyte);
+    m_size->addItem(tr("CD (700 MB)"), 690 * kMegabyte);
+    m_size->addItem(tr("1 GB"), 1024 * kMegabyte);
+    m_size->addItem(tr("4 GB, for FAT32 sticks and cards"), 4096 * kMegabyte - 1);
     m_size->addItem(tr("DVD (4.7 GB)"), qint64(4'690'000'000));
     m_size->setItemData(2, tr("Parts of 18 MB, as files grow by a third in an e-mail"), Qt::ToolTipRole);
     m_megabytes->setRange(0.001, 10'000'000);
@@ -80,7 +82,7 @@ qint64 SplitDialog::partBytes() const {
     const qint64 chosen = m_size->currentData().toLongLong();
     if (chosen == kParts)
         return SplitJoin::bytesFor(m_bytes, m_parts->value());
-    return chosen == kOwn ? qint64(m_megabytes->value() * 1'000'000 + 0.5) : chosen;
+    return chosen == kOwn ? qint64(m_megabytes->value() * kMegabyte + 0.5) : chosen;
 }
 
 void SplitDialog::remember(QSettings &settings) const {
