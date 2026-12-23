@@ -9,11 +9,13 @@ class QCheckBox;
 class QComboBox;
 class QDialogButtonBox;
 class QFormLayout;
+class QHBoxLayout;
 class QLabel;
 class QLineEdit;
 class QMenu;
 class QPlainTextEdit;
 class QPushButton;
+class QToolButton;
 class QSpinBox;
 class QTimer;
 class QTreeWidget;
@@ -33,6 +35,10 @@ public:
     // the rest of the folder's names.
     RenameDialog(const BatchRename &rules, const QList<QPair<QString, bool>> &items, const QSet<QString> &others,
                  QWidget *parent = nullptr);
+
+    // Where the items are, for the codes that say something of a file
+    // (REN-07); without it, as in an archive, there are none of those.
+    void setFolder(const QString &folder);
 
     BatchRename rules() const;
     // Sets every choice but the list of names.
@@ -62,6 +68,8 @@ public:
     void pasteNames();
     // Works out the preview now, rather than once typing pauses.
     void refresh() { updatePreview(); }
+    QMenu *codesMenu() const { return m_codesMenu; }
+    bool isReading() const { return m_reading; }
     QString summary() const;
     bool canRename() const;
 
@@ -75,11 +83,21 @@ private:
     void updatePreview();
     void updateMode();
     void fillPresetsMenu();
+    // Reads what the codes in Replace need, if that isn't known yet; false
+    // while they can't be filled in.
+    bool haveDetails(const BatchRename &rules);
 
     QList<QPair<QString, bool>> m_items;
     QSet<QString> m_others;
     QList<BatchRename::Item> m_plan;
     QString m_error;
+    QString m_folder;
+    QHash<QString, NameCodes::Values> m_details;
+    QStringList m_known;
+    bool m_reading = false;
+    QToolButton *m_insert;
+    QHBoxLayout *m_replaceRow;
+    QMenu *m_codesMenu;
     QMap<QString, BatchRename> m_presets;
     QList<BatchRename> m_recent;
     bool m_loading = false;

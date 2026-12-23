@@ -7,6 +7,7 @@
 #include <QDialogButtonBox>
 #include <QFontDatabase>
 #include <QFormLayout>
+#include <QFutureWatcher>
 #include <QHeaderView>
 #include <QInputDialog>
 #include <QLabel>
@@ -16,14 +17,18 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTimer>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
+#include <QtConcurrentRun>
 
 RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, bool>> &items,
                            const QSet<QString> &others, QWidget *parent)
     : QDialog(parent),
       m_items(items),
       m_others(others),
+      m_insert(new QToolButton(this)),
+      m_codesMenu(new QMenu(this)),
       m_form(new QFormLayout),
       m_mode(new QComboBox(this)),
       m_find(new QLineEdit(this)),
@@ -71,6 +76,23 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
     numbering->addStretch();
     m_numbering->setToolTip(tr("Each item Find matches takes the next number. [###] gives the number three "
                                "digits, as 001."));
+
+    m_insert->setText(tr("Insert"));
+    m_insert->setToolTip(tr("Puts in what each file says about itself, such as its artist or the date taken"));
+    m_insert->setPopupMode(QToolButton::InstantPopup);
+    m_insert->setMenu(m_codesMenu);
+    for (const QString &code : NameCodes::all())
+        m_codesMenu->addAction(QString("%1\t{%2}").arg(NameCodes::title(code), code), this, [this, code] {
+            m_replace->insert('{' + code + '}');
+            m_replace->setFocus();
+        });
+    m_codesMenu->addAction(tr("Number") + "\t[#]", this, [this] {
+        m_replace->insert("[#]");
+        m_replace->setFocus();
+    });
+    m_replaceRow = new QHBoxLayout;
+    m_replaceRow->addWidget(m_replace, 1);
+    m_replaceRow->addWidget(m_insert);
 
     const QFont fixed = QFontDatabase::systemFont(QFontDatabase::FixedFont);
     m_script->setFont(fixed);
@@ -134,7 +156,7 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
     QFormLayout *form = m_form;
     form->addRow(tr("Rename by:"), m_mode);
     form->addRow(tr("Find:"), m_find);
-    form->addRow(tr("Replace with:"), m_replace);
+    form->addRow(tr("Replace with:"), m_replaceRow);
     form->addRow(QString(), m_numbering);
     form->addRow(tr("Script:"), m_script);
     form->addRow(QString(), m_scriptHelp);
@@ -202,6 +224,7 @@ BatchRename RenameDialog::rules() const {
     r.mode = BatchRename::Mode(m_mode->currentData().toInt());
     r.script = m_script->toPlainText();
     r.names = m_list->toPlainText().split('\n');
+    r.details = m_details;
     r.find = m_find->text();
     r.replace = m_replace->text();
     r.numberFrom = m_numberFrom->value();
@@ -218,6 +241,7 @@ BatchRename RenameDialog::rules() const {
 void RenameDialog::savePreset(const QString &name) {
     BatchRename r = rules();
     r.names.clear();
+    r.details.clear();
     m_presets.insert(name, r);
 }
 
@@ -268,8 +292,9 @@ void RenameDialog::updateMode() {
     using M = BatchRename::Mode;
     const M mode = M(m_mode->currentData().toInt());
     const bool findReplace = mode == M::Text || mode == M::Wildcards || mode == M::RegularExpression;
-    for (QWidget *field : {static_cast<QWidget *>(m_find), static_cast<QWidget *>(m_replace), m_numbering})
+    for (QWidget *field : {static_cast<QWidget *>(m_find), m_numbering})
         m_form->setRowVisible(field, findReplace);
+    m_form->setRowVisible(m_replaceRow, findReplace);
     for (QWidget *field : {static_cast<QWidget *>(m_script), static_cast<QWidget *>(m_scriptHelp)})
         m_form->setRowVisible(field, mode == M::Script);
     for (QWidget *field : {static_cast<QWidget *>(m_list), m_listHelp})
@@ -306,8 +331,17 @@ void RenameDialog::updatePreview() {
         return;
     m_typingPause->stop();
     updateMode();
-    const BatchRename r = rules();
-    m_plan = r.plan(m_items, m_others, &m_error);
+    BatchRename r = rules();
+    if (!haveDetails(r)) {
+        // Nothing changes until they're read.
+        const QString why = m_reading ? tr("Reading the files…") : tr("Files in an archive can't be asked for this.");
+        r.replace.clear();
+        r.find.clear();
+        m_plan = r.plan(m_items, m_others);
+        m_error = why;
+    } else {
+        m_plan = r.plan(m_items, m_others, &m_error);
+    }
     // Only matters when there's something to find and a case to change.
     const bool findReplace = r.mode == BatchRename::Mode::Text || r.mode == BatchRename::Mode::Wildcards ||
                              r.mode == BatchRename::Mode::RegularExpression;
@@ -335,6 +369,41 @@ void RenameDialog::updatePreview() {
         if (m_buttons->buttonRole(b) == QDialogButtonBox::AcceptRole)
             b->setEnabled(canRename());
     m_summary->setText(summary());
+}
+
+void RenameDialog::setFolder(const QString &folder) {
+    m_folder = folder;
+    updatePreview();
+}
+
+bool RenameDialog::haveDetails(const BatchRename &r) {
+    QStringList missing;
+    for (const QString &code : r.codes())
+        if (!m_known.contains(code))
+            missing << code;
+    if (missing.isEmpty())
+        return true;
+    if (m_reading || m_folder.isEmpty())
+        return false;
+    // One read at a time; when it ends the preview asks again, for what was
+    // typed meanwhile.
+    m_reading = true;
+    QStringList paths;
+    for (const auto &item : std::as_const(m_items))
+        paths << m_folder + '/' + item.first;
+    using Found = QHash<QString, NameCodes::Values>;
+    auto *watcher = new QFutureWatcher<Found>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, missing] {
+        const Found found = watcher->result();
+        for (const auto &item : std::as_const(m_items))
+            m_details[item.first].insert(found.value(m_folder + '/' + item.first));
+        m_known += missing;
+        m_reading = false;
+        watcher->deleteLater();
+        updatePreview();
+    });
+    watcher->setFuture(QtConcurrent::run(NameCodes::read, paths, missing));
+    return false;
 }
 
 bool RenameDialog::canRename() const {

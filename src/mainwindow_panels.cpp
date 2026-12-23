@@ -687,15 +687,18 @@ void MainWindow::renameSeveral() {
     RenameDialog dialog(m_options.renameRules, items, others, this);
     dialog.setPresets(m_options.renamePresets);
     dialog.setRecent(m_options.renameRecent);
+    if (!tab->isInArchive())
+        dialog.setFolder(tab->currentPath());
     const bool accepted = dialog.exec() == QDialog::Accepted;
     TabOptions options = m_options;
     options.renamePresets = dialog.presets();
     const BatchRename chosen = dialog.rules();
     if (accepted) {
+        // What these files say, and a list of names, are for them only.
         options.renameRules = chosen;
-        // A list of names is for these items only.
+        options.renameRules.details.clear();
         if (chosen.mode != BatchRename::Mode::List)
-            options.rememberRename(chosen);
+            options.rememberRename(options.renameRules);
     }
     auto same = [](const QMap<QString, BatchRename> &a, const QMap<QString, BatchRename> &b) {
         if (a.keys() != b.keys())

@@ -2323,6 +2323,33 @@ negative to count down. So with Finding text, Find empty and Replace with
 `Holiday [##]`, a selection of photos becomes `Holiday 01.jpg`,
 `Holiday 02.jpg` and so on.
 
+### Names from tags and dates
+
+**Insert**, beside Replace with, puts in a code that stands for what each
+file says about itself. With Find empty, `{track} {title}` turns an album
+into `01 Overture.mp3`, `02 …`, and `{taken} {name}` puts the date in front
+of each photo's name.
+
+| Code | Stands for |
+|---|---|
+| `{name}`, `{folder}` | the name now, without its extension, and the name of the folder it's in |
+| `{modified}`, `{taken}` | the date it was modified, or the photo was taken, by the camera's clock |
+| `{width}`, `{height}` | a picture's size |
+| `{title}`, `{artist}`, `{album}`, `{albumArtist}`, `{track}`, `{disc}`, `{year}`, `{genre}`, `{composer}` | the tags in music |
+| `{title}`, `{creator}`, `{rating}` | the tags in pictures |
+| `{title}`, `{author}`, `{subject}` | the tags in PDFs |
+
+- Dates are written like 2026-12-23. For another way, say how after a colon:
+  `{taken:yyyy-MM-dd HH.mm}`, where `yyyy` is the year, `MM` the month, `dd`
+  the day, `HH` the hour, `mm` the minutes and `ss` the seconds.
+- A file that doesn't say is marked in red and stops the rename. Give it
+  something else to use after a bar: `{artist|Unknown}`, or `{artist|}` for
+  nothing.
+- A `/` in a tag becomes a `-`, as names can't have one.
+
+The tags in pictures and PDFs need ExifTool, as in
+[Tags in files](#tags-in-files). Files in an archive can't be asked.
+
 ### Presets
 
 The **Presets** button keeps sets of choices for next time. **Save as

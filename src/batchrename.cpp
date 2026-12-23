@@ -113,6 +113,11 @@ private:
 class BatchRename::Compiled {
 public:
     explicit Compiled(const BatchRename &rules) : r(rules) {
+        // Each code becomes one character that no name has, until the end.
+        m_replace = r.replace;
+        m_codes = r.usesReplace() ? NameCodes::inText(r.replace).mid(0, kMostCodes) : QList<NameCodes::Code>();
+        for (int i = int(m_codes.size()) - 1; i >= 0; --i)
+            m_replace.replace(m_codes.at(i).start, m_codes.at(i).length, QChar(kFirstCode + i));
         if (r.find.isEmpty() && r.mode != Mode::Script)
             return;
         switch (r.mode) {
@@ -227,6 +232,17 @@ public:
         *matched = found;
         if (!found && !r.applyWithoutMatch)
             return name;
+        // What a file says goes in last, as in a tag a * or \1 is just that.
+        for (int i = 0; i < m_codes.size(); ++i) {
+            if (!text.contains(QChar(kFirstCode + i)))
+                continue;
+            const QString words = NameCodes::filled(m_codes.at(i), r.details.value(name));
+            if (words.isEmpty() && !m_codes.at(i).hasOtherwise) {
+                *problem = tr("%1 has nothing for %2.").arg(name, '{' + m_codes.at(i).name + '}');
+                return name;
+            }
+            text.replace(QChar(kFirstCode + i), words);
+        }
 
         QString result;
         if (split) {
@@ -255,11 +271,11 @@ private:
     // takes a number, so it's only called for names Find matched.
     QString numbered() {
         static const QRegularExpression code(QStringLiteral("\\[(#+)\\]"));
-        if (!r.replace.contains(code))
-            return r.replace;
+        if (!m_replace.contains(code))
+            return m_replace;
         const qint64 value = m_next;
         m_next += r.numberStep;
-        QString out = r.replace;
+        QString out = m_replace;
         QRegularExpressionMatch m;
         int from = 0;
         while ((m = code.match(out, from)).hasMatch()) {
@@ -271,7 +287,13 @@ private:
         return out;
     }
 
+    // Unicode keeps these 32 for a program's own use.
+    static constexpr char16_t kFirstCode = 0xfdd0;
+    static constexpr int kMostCodes = 32;
+
     const BatchRename &r;
+    QString m_replace;
+    QList<NameCodes::Code> m_codes;
     qint64 m_next = r.numberFrom;
     QRegularExpression m_expression;
     // Declared after the engine, so it stops watching before the engine goes.
@@ -279,6 +301,19 @@ private:
     std::unique_ptr<Watchdog> m_watchdog;
     QJSValue m_function;
 };
+
+bool BatchRename::usesReplace() const {
+    return mode == Mode::Text || mode == Mode::Wildcards || mode == Mode::RegularExpression;
+}
+
+QStringList BatchRename::codes() const {
+    QStringList names;
+    if (usesReplace())
+        for (const NameCodes::Code &code : NameCodes::inText(replace))
+            if (!names.contains(code.name))
+                names << code.name;
+    return names;
+}
 
 QString BatchRename::apply(const QString &name, bool isDir, bool *matched, int number) const {
     Compiled compiled(*this);

@@ -21228,6 +21228,82 @@ private slots:
         QCOMPARE(dialog.rules().script, QString("isFolder ? undefined : stem.toLowerCase()"));
     }
 
+    // REN-07: names from what the files say.
+    void namesComeFromTags()
+    {
+        const auto named = [](const QString &replace, const NameCodes::Values &values, QString *problem = nullptr,
+                              const QString &find = QString(), BatchRename::Mode mode = BatchRename::Mode::Text) {
+            BatchRename r;
+            r.mode = mode;
+            r.find = find;
+            r.replace = replace;
+            r.details = {{"a.mp3", values}};
+            const BatchRename::Item item = r.plan({{"a.mp3", false}}, {}).first();
+            if (problem)
+                *problem = item.problem;
+            return item.newName;
+        };
+        const NameCodes::Values song{{"artist", "AC/DC"}, {"title", "*\\1 [#] {title}"}, {"track", "5/12"}, {"year", "1980-07-25"},
+                                     {"name", "a"}, {"taken", "2025-07-04 10:09:08"}};
+        QCOMPARE(named("{artist} - {track}", song), QString("AC-DC - 05.mp3"));
+        QCOMPARE(named("{Artist} {YEAR}", song), QString("AC-DC 1980.mp3"));
+        QCOMPARE(named("{taken}", song), QString("2025-07-04.mp3"));
+        QCOMPARE(named("{taken:yyyyMMdd_HHmmss} {name}", song), QString("20250704_100908 a.mp3"));
+        QCOMPARE(named("{taken:yyyy/MM}", song), QString("2025-07.mp3"));
+        QCOMPARE(named("[##] {other} {", song), QString("01 {other} {.mp3"));
+        // Nothing in a tag is a pattern, a number or a code.
+        QCOMPARE(named("{title}", song), QString("*\\1 [#] {title}.mp3"));
+        QCOMPARE(named("{title}*", song, nullptr, "*", BatchRename::Mode::Wildcards), QString("*\\1 [#] {title}a.mp3"));
+        QCOMPARE(named("\\1{title}", song, nullptr, "(a)", BatchRename::Mode::RegularExpression), QString("a*\\1 [#] {title}.mp3"));
+        // What isn't there stops the rename, unless there's something else.
+        QString problem;
+        QCOMPARE(named("{album}", song, &problem), QString("a.mp3"));
+        QCOMPARE(problem, QString("a.mp3 has nothing for {album}."));
+        QCOMPARE(named("{album|Unknown}", song, &problem), QString("Unknown.mp3"));
+        QCOMPARE(problem, QString());
+        QCOMPARE(named("x{album|}", song, &problem), QString("x.mp3"));
+        QCOMPARE(problem, QString());
+        // Only where Find matches is anything asked of a file.
+        QCOMPARE(named("{album}", song, &problem, "zzz"), QString("a.mp3"));
+        QCOMPARE(problem, QString());
+        BatchRename kept;
+        kept.replace = "{artist}{taken:yyyy}{Artist}";
+        QCOMPARE(kept.codes(), (QStringList{"artist", "taken"}));
+        kept.mode = BatchRename::Mode::Script;
+        QCOMPARE(kept.codes(), QStringList());
+
+        // Real files, read in the background by the dialog.
+        if (!FileTags::canRead(FileTags::Kind::Picture))
+            QSKIP("needs exiftool");
+        QTemporaryDir dir;
+        QImage picture(40, 30, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        const QString file = dir.filePath("p.jpg");
+        QVERIFY(picture.save(file));
+        QString error;
+        QVERIFY2(FileTags::write(file, {{"taken", {"2025-07-04 10:09:08"}}, {"title", {"Beach"}}}, &error), qPrintable(error));
+        QVERIFY(picture.save(dir.filePath("q.jpg")));
+        RenameDialog dialog(BatchRename(), {{"p.jpg", false}, {"q.jpg", false}}, {});
+        // As in an archive, where files can't be asked.
+        dialog.replaceField()->setText("{width}");
+        QVERIFY(!dialog.canRename());
+        QVERIFY(!dialog.isReading());
+        dialog.setFolder(dir.path());
+        QVERIFY(dialog.isReading());
+        QVERIFY(!dialog.canRename());
+        dialog.replaceField()->setText("{taken|Undated} {title|None} {width}x{height}");
+        QTRY_VERIFY(dialog.canRename());
+        QCOMPARE(dialog.plan().at(0).newName, QString("2025-07-04 Beach 40x30.jpg"));
+        QCOMPARE(dialog.plan().at(1).newName, QString("Undated None 40x30.jpg"));
+        QCOMPARE(dialog.rules().plan({{"p.jpg", false}}, {}).first().newName, QString("2025-07-04 Beach 40x30.jpg"));
+        dialog.replaceField()->setText("{taken}");
+        QVERIFY(!dialog.canRename());
+        QVERIFY(dialog.summary().contains("q.jpg"));
+        dialog.replaceField()->clear();
+        dialog.codesMenu()->actions().first()->trigger();
+        QCOMPARE(dialog.replaceField()->text(), QString("{name}"));
+    }
+
     void renameSeveralNumbersNames()
     {
         auto names = [](const QList<BatchRename::Item> &plan) {

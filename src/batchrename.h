@@ -1,5 +1,7 @@
 #pragma once
 
+#include "namecodes.h"
+
 #include <QList>
 #include <QSet>
 #include <QString>
@@ -24,7 +26,8 @@ struct BatchRename {
     // - Script: `script` works out each new name in JavaScript.
     // - List: `names` holds the new names, one per item, in order.
     // In Replace, [#] is a number counting from `numberFrom` by `numberStep`
-    // over the items Find matches; [###] pads it to three digits.
+    // over the items Find matches; [###] pads it to three digits. {artist} and
+    // the other NameCodes are what `details` says of the item.
     enum class Mode { Text, Wildcards, RegularExpression, Script, List };
     enum class Case { Keep, Lower, Upper, FirstWord, EveryWord };
     enum class ExtensionCase { Keep, Lower, Upper };
@@ -63,6 +66,9 @@ struct BatchRename {
     // A name that ends in its item's extension, when extensions are left
     // out, doesn't get it twice.
     QStringList names;
+    // What each item says of itself, by its name now, for the codes in
+    // Replace.
+    QHash<QString, NameCodes::Values> details;
     int numberFrom = 1;
     int numberStep = 1;
     // A name that's taken gets " (2)", " (3)"… before its extension rather
@@ -91,10 +97,14 @@ struct BatchRename {
 
     static QString changeCase(const QString &text, Case how);
 
-    // Everything but `names` and the time limit, to keep as a preset.
+    // The NameCodes that `details` has to have for these rules.
+    QStringList codes() const;
+
+    // Everything but `names`, `details` and the time limit, to keep as a preset.
     QVariantMap toMap() const;
     static BatchRename fromMap(const QVariantMap &map);
 
 private:
+    bool usesReplace() const;
     class Compiled;
 };
