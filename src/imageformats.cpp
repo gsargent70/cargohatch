@@ -272,6 +272,9 @@ Result read(const QString &path, const QString &mimeName, int maxSide, Raw raw) 
         }
         if (!r.fullSize.isValid())
             r.fullSize = r.image.size();
+        // Turned as the file says, the sides change places.
+        else if (reader.transformation() & QImageIOHandler::TransformationRotate90)
+            r.fullSize.transpose();
         r.image = fit(r.image, maxSide);
         return r;
     }

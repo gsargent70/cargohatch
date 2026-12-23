@@ -216,6 +216,8 @@ public:
     void setExtractToOwnFolders(bool own) { m_ownFolders = own; }
     // The folder an archive extracts into: "photos" for "photos.tar.gz".
     static QString folderNameFor(const QString &archive);
+    // With setTargetNames(), a picture gets the name given (VWR-18), and
+    // what has that name already goes to the trash: the user has agreed.
     void setConversion(const ImageConvert::Options &options) { m_conversion = options; }
     void setArchiveOptions(const ArchiveOptions &options) { m_archiveOptions = options; }
     // For RenameInArchive: paths inside `archive`, old to new, all at once,
@@ -361,7 +363,7 @@ private:
     bool writeEntry(Archives::Reader &reader, const QString &display, const QString &target, bool append,
                     qint64 size);
     void convertPictures();
-    bool convertPicture(const QString &source, const QString &folder, const QString &scratch);
+    bool convertPicture(const QString &source, const QString &folder, const QString &as, const QString &scratch);
     ImageConvert::Options m_conversion;
     void makeFoldersInArchive();
     void duplicateInArchive();

@@ -8,6 +8,8 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QCloseEvent>
+#include <QFileDialog>
+#include <QMessageBox>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -130,6 +132,7 @@ ImageViewer::ImageViewer(QWidget *parent)
         child->setFocusPolicy(Qt::NoFocus);
     connect(m_view, &ImageView::doubleClicked, this, [this] { setFullScreen(!m_fullScreen); });
     connect(m_view, &ImageView::menuRequested, this, &ImageViewer::showMenu);
+    connect(m_view, &ImageView::cropChanged, this, &ImageViewer::updateDetails);
     connect(m_view, &ImageView::zoomChanged, this, &ImageViewer::updateDetails);
     // Saving often comes as a burst of changes; look once they settle.
     m_changed->setSingleShot(true);
@@ -310,10 +313,12 @@ void ImageViewer::present(const Preview &preview) {
     case Kind::Image:
     case Kind::Animation:
         // A new picture starts upright and fitted.
-        if (!samePath) {
+        if (!samePath || m_startAfresh) {
+            setCropping(false);
             m_view->resetOrientation();
             m_view->setFit(true);
         }
+        m_startAfresh = false;
         m_view->setImage(preview.image);
         if (preview.kind == Kind::Animation) {
             m_movieData = new QBuffer(this);
@@ -361,8 +366,8 @@ void ImageViewer::checkFiles() {
     const QString current = path();
     if (current.isEmpty())
         return;
-    if (m_loading) {
-        m_changed->start(); // look again once it's read
+    if (m_loading || m_saving == current) {
+        m_changed->start(); // look again once it's read, or saved
         return;
     }
     // Neighbours read ahead may be out of date too, or gone.
@@ -434,6 +439,22 @@ void ImageViewer::updateTitle() {
 void ImageViewer::updateDetails() {
     const Preview &p = m_preview;
     QStringList parts;
+    if (!m_saving.isEmpty() && m_saving == p.path)
+        parts << tr("Saving…");
+    if (m_view->isCropping()) {
+        if (m_view->crop().isEmpty()) {
+            parts << tr("Drag over the part to keep; Escape stops");
+        } else {
+            // In the picture's own pixels, even when it's shown from fewer.
+            QSize size = ImageConvert::cropOf(p.imageSize, m_view->uprightCrop()).size();
+            if (m_view->quarterTurns() % 2)
+                size.transpose();
+            parts << tr("Keeping %1 × %2").arg(size.width()).arg(size.height())
+                  << tr("Ctrl+S saves it, Ctrl+Shift+S saves another file, Escape stops");
+        }
+        m_details->setText(parts.join(QStringLiteral(" · ")));
+        return;
+    }
     if (!p.name.isEmpty())
         parts << p.name;
     if (m_paths.size() > 1)
@@ -457,13 +478,121 @@ void ImageViewer::updateDetails() {
     m_details->setText(parts.join(QStringLiteral(" · ")));
 }
 
+bool ImageViewer::canEdit() const {
+    // One inside an archive isn't a file of its own.
+    return m_preview.kind == Preview::Kind::Image && !m_loading && m_preview.path == path() && m_saving.isEmpty() &&
+           QFileInfo::exists(path());
+}
+
+void ImageViewer::setCropping(bool on) {
+    if (on == m_view->isCropping() || (on && !canEdit()))
+        return;
+    if (on)
+        stopSlideshow();
+    m_view->setCropping(on);
+    m_details->setVisible(on || !m_fullScreen);
+    updateDetails();
+}
+
+ImageConvert::Options ImageViewer::edits() const {
+    ImageConvert::Options options;
+    options.quality = 95;
+    options.crop = m_view->uprightCrop();
+    options.turn = m_view->turned();
+    options.keepDate = false;
+    return options;
+}
+
+bool ImageViewer::isEdited() const {
+    return canEdit() && (!m_view->crop().isEmpty() || !m_view->turned().isNone());
+}
+
+void ImageViewer::save() {
+    if (!isEdited())
+        return;
+    ImageConvert::Options options = edits();
+    options.replace = true;
+    m_saving = path();
+    updateDetails();
+    emit saveRequested(path(), options, path());
+}
+
+void ImageViewer::saveAs(const QString &chosen) {
+    if (!canEdit())
+        return;
+    const QString source = path();
+    const ImageConvert::Options wanted = edits();
+    QString target = chosen;
+    if (target.isEmpty()) {
+        QStringList filters;
+        QString first;
+        const QString suffix = QFileInfo(source).suffix().toLower();
+        for (const ImageConvert::Format &format : ImageConvert::formats()) {
+            if (!format.available)
+                continue;
+            filters << QStringLiteral("%1 (%2)").arg(format.title, QStringLiteral("*.") + format.extension);
+            if (format.extension == suffix || (format.id == "jpeg" && suffix == "jpeg"))
+                first = filters.constLast();
+        }
+        const QString start = first.isEmpty() ? QFileInfo(source).path() + '/' + QFileInfo(source).completeBaseName() + ".jpg" : source;
+        QFileDialog dialog(this, tr("Save Picture As"), QFileInfo(start).path());
+        dialog.setAcceptMode(QFileDialog::AcceptSave);
+        dialog.setNameFilters(filters);
+        dialog.selectNameFilter(first.isEmpty() ? filters.first() : first);
+        dialog.selectFile(QFileInfo(start).fileName());
+        if (dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty())
+            return;
+        target = dialog.selectedFiles().constFirst();
+        // Named without an extension: the kind chosen in the list.
+        if (QFileInfo(target).suffix().isEmpty())
+            target += '.' + dialog.selectedNameFilter().section(QStringLiteral("*."), 1).remove(')');
+    }
+    // Stepped on meanwhile, or the picture's gone: nothing to save.
+    if (path() != source || !canEdit())
+        return;
+    const QString suffix = QFileInfo(target).suffix().toLower();
+    ImageConvert::Options options = wanted;
+    for (const ImageConvert::Format &format : ImageConvert::formats())
+        if (format.extension == suffix || (format.id == "jpeg" && suffix == "jpeg") || (format.id == "tiff" && suffix == "tiff"))
+            options.format = format.id;
+    if (options.format.isEmpty()) {
+        QMessageBox::warning(this, tr("Save Picture As"),
+                             tr("%1 doesn't end with a kind of picture CargoHatch can write, such as .jpg or .png.")
+                                 .arg(QFileInfo(target).fileName()));
+        return;
+    }
+    if (QFileInfo(target).absoluteFilePath() == QFileInfo(source).absoluteFilePath()) {
+        options.replace = true;
+        m_saving = source;
+        updateDetails();
+    }
+    emit saveRequested(source, options, target);
+}
+
+void ImageViewer::savingDone(const QString &saved, bool ok) {
+    if (m_saving != saved)
+        return;
+    m_saving.clear();
+    if (ok) {
+        m_cache.remove(saved);
+        if (saved == path()) {
+            m_startAfresh = true;
+            m_loading = true;
+            request(saved);
+            return;
+        }
+    }
+    updateDetails();
+    m_changed->start();
+}
+
 void ImageViewer::setFullScreen(bool on) {
     if (on == m_fullScreen)
         return;
     m_fullScreen = on;
     if (!on)
         stopSlideshow();
-    m_details->setVisible(!on);
+    m_details->setVisible(!on || m_view->isCropping());
     // Nothing but the picture, on black.
     m_view->setBackdrop(on ? QColor(Qt::black) : QColor());
     if (on) {
@@ -514,6 +643,7 @@ void ImageViewer::shuffle() {
 void ImageViewer::startSlideshow() {
     if (m_slideshow || m_paths.isEmpty())
         return;
+    setCropping(false);
     m_slideshow = true;
     m_paused = false;
     m_unshown = m_pages->currentWidget() == m_view ? 0 : 1;
@@ -650,6 +780,13 @@ void ImageViewer::showMenu(const QPoint &at) {
     menu.addAction(tr("Rotate Right"), this, [this] { m_view->rotate(1); });
     menu.addAction(tr("Flip Horizontally"), this, [this] { m_view->flip(true); });
     menu.addAction(tr("Flip Vertically"), this, [this] { m_view->flip(false); });
+    QAction *crop = menu.addAction(tr("Crop"), this, [this](bool on) { setCropping(on); });
+    crop->setCheckable(true);
+    crop->setChecked(m_view->isCropping());
+    crop->setEnabled(canEdit());
+    menu.addSeparator();
+    menu.addAction(tr("Save"), this, &ImageViewer::save)->setEnabled(isEdited());
+    menu.addAction(tr("Save As…"), this, [this] { saveAs(); })->setEnabled(canEdit());
     menu.addSeparator();
     QAction *show = menu.addAction(m_slideshow ? tr("Stop Slideshow") : tr("Start Slideshow"), this,
                                    [this] { m_slideshow ? stopSlideshow() : startSlideshow(); });
@@ -703,6 +840,14 @@ void ImageViewer::keyPressEvent(QKeyEvent *event) {
         close();
         return;
     }
+    if (event->key() == Qt::Key_S && modifiers == Qt::ControlModifier) {
+        save();
+        return;
+    }
+    if (event->key() == Qt::Key_S && modifiers == (Qt::ControlModifier | Qt::ShiftModifier)) {
+        saveAs();
+        return;
+    }
     if (modifiers != Qt::NoModifier && modifiers != Qt::ShiftModifier)
         return QWidget::keyPressEvent(event);
     switch (event->key()) {
@@ -750,6 +895,9 @@ void ImageViewer::keyPressEvent(QKeyEvent *event) {
     case Qt::Key_Enter:
         setFullScreen(!m_fullScreen);
         return;
+    case Qt::Key_C:
+        setCropping(!m_view->isCropping());
+        return;
     case Qt::Key_S:
     case Qt::Key_F5:
         m_slideshow ? stopSlideshow() : startSlideshow();
@@ -767,7 +915,9 @@ void ImageViewer::keyPressEvent(QKeyEvent *event) {
         }
         return;
     case Qt::Key_Escape:
-        if (m_slideshow && !m_slidesFilled)
+        if (m_view->isCropping())
+            setCropping(false);
+        else if (m_slideshow && !m_slidesFilled)
             stopSlideshow();
         else if (m_fullScreen)
             setFullScreen(false);
@@ -793,6 +943,7 @@ void ImageViewer::changeEvent(QEvent *event) {
 void ImageViewer::closeEvent(QCloseEvent *event) {
     // Leave it ready to open again as a window, holding nothing.
     stopSlideshow();
+    setCropping(false);
     setFullScreen(false);
     clearMovie();
     m_cache.clear();

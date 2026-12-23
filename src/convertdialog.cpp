@@ -144,7 +144,7 @@ Options ConvertDialog::options() const {
     o.neverEnlarge = m_neverEnlarge->isChecked();
     o.turn = kTurns[m_turn->currentIndex()];
     o.suffix = m_suffix->text();
-    o.keepDetails = m_details->isChecked();
+    o.keepDetails = m_details->isEnabled() && m_details->isChecked();
     o.keepDate = m_date->isChecked();
     o.replace = m_replace->isChecked();
     return o;
@@ -215,7 +215,9 @@ void ConvertDialog::save(QSettings &settings, const Options &o) {
     settings.setValue(QStringLiteral("height"), o.within.height());
     settings.setValue(QStringLiteral("neverEnlarge"), o.neverEnlarge);
     settings.setValue(QStringLiteral("suffix"), o.suffix);
-    settings.setValue(QStringLiteral("keepDetails"), o.keepDetails);
+    // Off for want of ExifTool, or room for them, isn't a choice.
+    if (o.keepDetails || (FileTags::canRead(FileTags::Kind::Picture) && (o.format.isEmpty() || ImageConvert::formatOf(o.format).details)))
+        settings.setValue(QStringLiteral("keepDetails"), o.keepDetails);
     settings.setValue(QStringLiteral("keepDate"), o.keepDate);
     settings.endGroup();
 }

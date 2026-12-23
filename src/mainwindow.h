@@ -665,6 +665,7 @@ private:
     QAction *m_viewPicture;
     QAction *m_slideshow;
     void applyViewerOptions();
+    void savePicture(const QString &path, const ImageConvert::Options &options, const QString &target);
     QPointer<ImageViewer> m_imageViewer;
     void updateQuickShowText();
     // The window's tree beside everything else.

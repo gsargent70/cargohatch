@@ -1,5 +1,6 @@
 #pragma once
 
+#include "imageconvert.h"
 #include "preview.h"
 
 #include <QHash>
@@ -78,6 +79,18 @@ public:
     // Keeps the screen on while slides show; tests put their own here.
     static void setScreenKeeper(std::function<void(bool on)> keeper);
 
+    // VWR-18: choosing the part of the picture to keep.
+    void setCropping(bool on);
+    // Whether turning, mirroring or cropping has left something to save.
+    bool isEdited() const;
+    // Saves it in the picture's place; the one before goes to the trash.
+    void save();
+    // As another file, of the kind its name says; asks for the name if not
+    // given.
+    void saveAs(const QString &path = {});
+    // The answer to saveRequested(), once it's done or has failed.
+    void savingDone(const QString &path, bool ok);
+
     ImageView *view() const { return m_view; }
     const Preview &preview() const { return m_preview; }
     bool isLoading() const { return m_loading; }
@@ -94,6 +107,9 @@ signals:
     // Changed from the viewer's menu or keys.
     void slidesChanged(const ImageViewer::Slides &slides);
     void slideshowChanged(bool on);
+    // VWR-18: `path` is to be saved as `target`, which is itself for
+    // replacing it.
+    void saveRequested(const QString &path, const ImageConvert::Options &options, const QString &target);
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
@@ -109,6 +125,12 @@ private:
     void showMessage(const QString &text);
     void updateDetails();
     void updateTitle();
+    bool canEdit() const;
+    ImageConvert::Options edits() const;
+    // Being saved in its own place, so what's seen is kept till it's there.
+    QString m_saving;
+    // Saved: it starts upright and whole once it's been read again.
+    bool m_startAfresh = false;
     void showMenu(const QPoint &at);
     void clearMovie();
     // The picture `delta` steps on in the order they're shown, or -1.

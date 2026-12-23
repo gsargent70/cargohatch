@@ -54,6 +54,17 @@ QString kindOf(const QString &path) {
     return format == "jpg" ? QStringLiteral("jpeg") : format == "tif" ? QStringLiteral("tiff") : QString::fromLatin1(format);
 }
 
+// Whether it says anything about itself, as far as can be told without
+// ExifTool: the blocks for that are near the start.
+bool hasDetails(const QString &path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray start = file.read(256 * 1024);
+    return start.contains("Exif") || start.contains("eXIf") || start.contains("http://ns.adobe.com/xap/") ||
+           start.contains("Photoshop 3.0");
+}
+
 // How the picture has to be turned to be upright.
 Turn uprightTurn(const QString &path) {
     switch (int(QImageReader(path).transformation())) {
@@ -133,8 +144,17 @@ QString nameFor(const QString &source, const Options &options) {
     return stem + options.suffix + (extension.isEmpty() || hidden ? QString() : '.' + extension);
 }
 
+QRect cropOf(const QSize &size, const QRectF &crop) {
+    const QRect whole(QPoint(0, 0), size);
+    if (crop.isEmpty())
+        return whole;
+    const QPoint from(qRound(crop.left() * size.width()), qRound(crop.top() * size.height()));
+    const QPoint to(qRound(crop.right() * size.width()), qRound(crop.bottom() * size.height()));
+    return QRect(from, QSize(to.x() - from.x(), to.y() - from.y()).expandedTo(QSize(1, 1))).intersected(whole);
+}
+
 QSize sizeFor(const QSize &size, const Options &options) {
-    QSize now = options.crop.isEmpty() ? size : options.crop.intersected(QRect(QPoint(0, 0), size)).size();
+    QSize now = cropOf(size, options.crop).size();
     if (options.turn.quarters % 2)
         now.transpose();
     QSize to = now;
@@ -186,7 +206,7 @@ QString make(const QString &source, const Options &options, const QString &scrat
     if (image.isNull())
         return fail(read.error.isEmpty() ? tr("%1 isn't a picture CargoHatch can read.").arg(name) : name + ": " + read.error);
     if (!options.crop.isEmpty()) {
-        const QRect crop = options.crop.intersected(image.rect());
+        const QRect crop = cropOf(image.size(), options.crop);
         if (crop.isEmpty())
             return fail(tr("The part chosen isn't in %1.").arg(name));
         image = image.copy(crop);
@@ -233,7 +253,10 @@ QString make(const QString &source, const Options &options, const QString &scrat
             return fail(tr("%1 couldn't be made: %2")
                             .arg(nameFor(source, options), written ? tr("ImageMagick couldn't write it.") : writer.errorString()));
     }
-    if (options.keepDetails && format.details && FileTags::canRead(FileTags::Kind::Picture)) {
+    if (options.keepDetails && format.details && !FileTags::canRead(FileTags::Kind::Picture)) {
+        if (hasDetails(source))
+            *warning = tr("that needs ExifTool (the perl-image-exiftool package).");
+    } else if (options.keepDetails && format.details) {
         QString why;
         if (!FileTags::copyDetails(source, target, &why))
             *warning = why.isEmpty() ? tr("ExifTool couldn't copy them.") : why;

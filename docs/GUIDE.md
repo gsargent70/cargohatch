@@ -1666,6 +1666,9 @@ stepping through is quick.
 | 0 | Fit to the window |
 | 1 | Actual size |
 | R and L | Rotate right and left |
+| C | Crop: choose the part to keep |
+| Ctrl+S | Save the picture as turned and cropped |
+| Ctrl+Shift+S | Save it as another file |
 | F, F11 or Enter (or double-click) | Full screen, on black |
 | S or F5 | Start or stop the slideshow |
 | P | Pause the slideshow, or go on |
@@ -1677,7 +1680,21 @@ Drag a zoomed picture to move it about. Pictures bigger than the window
 are fitted to it; smaller ones stay their own size, unless you turn on
 **Enlarge Small Pictures to Fit** in the right-click menu, which also has
 flipping. See-through parts show a checkerboard. Turning and flipping
-only change how the picture is shown, never the file.
+only change how the picture is shown, until you save it.
+
+To **crop** a picture, press C and drag over the part to keep. Drag its
+edges and corners to adjust it, or its inside to move it; hold Shift to keep
+the picture's shape. The line at the bottom says how many pixels are left.
+
+**Save** (Ctrl+S) puts the turned, flipped or cropped picture in the old
+one's place, and the old one goes to the trash. **Undo** in the main window
+brings it back. **Save As…** (Ctrl+Shift+S) makes another file and leaves
+this one alone; the name's extension says which kind, so `beach.webp` saves
+a WebP. A JPEG that's only turned loses nothing at all, when its size
+allows; otherwise it's saved at quality 95. The date taken and other details
+are kept, which needs ExifTool, as for [converting
+pictures](#converting-pictures); without it, a picture that has them isn't
+replaced. Moving pictures, and pictures inside archives, can't be changed.
 
 If a picture is saved again while it's shown (from a photo editor, say),
 the viewer shows the new version, keeping its zoom and turn. If it's

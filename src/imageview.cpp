@@ -3,6 +3,7 @@
 #include <QContextMenuEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QScrollBar>
 #include <QWheelEvent>
 
@@ -22,6 +23,7 @@ public:
     }
     void resetOrientation() {
         m_turns = 0;
+        m_turned = {};
         m_view = QTransform();
     }
     void setFit(bool fit) {
@@ -47,14 +49,52 @@ public:
     }
     void turn(int quarters) {
         m_turns = ((m_turns + quarters) % 4 + 4) % 4;
+        m_turned = m_turned.then({false, ((quarters % 4) + 4) % 4});
+        const QSize before = m_shown.size();
+        const QRect crop = m_crop;
         m_view = m_view * QTransform().rotate(90 * quarters);
         transform();
+        // The part chosen turns with the picture.
+        if (!crop.isEmpty())
+            setCrop(QImage::trueMatrix(QTransform().rotate(90 * quarters), before.width(), before.height()).mapRect(crop));
     }
     void flip(bool horizontal) {
         m_view = m_view * QTransform().scale(horizontal ? -1 : 1, horizontal ? 1 : -1);
+        m_turned = m_turned.then({true, horizontal ? 0 : 2});
         transform();
+        if (!m_crop.isEmpty())
+            setCrop(horizontal ? QRect(m_shown.width() - m_crop.x() - m_crop.width(), m_crop.y(), m_crop.width(), m_crop.height())
+                               : QRect(m_crop.x(), m_shown.height() - m_crop.y() - m_crop.height(), m_crop.width(), m_crop.height()));
     }
     int turns() const { return m_turns; }
+    ImageConvert::Turn turned() const { return m_turned; }
+    void setCropping(bool on) {
+        m_cropping = on;
+        setMouseTracking(on);
+        if (!on) {
+            unsetCursor();
+            setCrop({});
+        } else {
+            setCursor(Qt::CrossCursor);
+        }
+        update();
+    }
+    bool isCropping() const { return m_cropping; }
+    void setCrop(const QRect &crop) {
+        const QRect fits = crop.intersected(m_shown.rect());
+        if (fits == m_crop)
+            return;
+        m_crop = fits;
+        update();
+        emit cropChanged();
+    }
+    QRect crop() const { return m_crop; }
+    QRectF uprightCrop() const {
+        if (m_crop.isEmpty() || m_image.isNull())
+            return {};
+        const QRectF own = QImage::trueMatrix(m_view, m_image.width(), m_image.height()).inverted().mapRect(QRectF(m_crop));
+        return QRectF(own.x() / m_image.width(), own.y() / m_image.height(), own.width() / m_image.width(), own.height() / m_image.height());
+    }
     QSize shownSize() const { return m_shown.size(); }
     QRect imageRect() const {
         if (!m_fit || m_shown.isNull()) {
@@ -77,6 +117,7 @@ signals:
     // The wheel turned over `at`, by `steps` notches (up is positive).
     void wheeled(double steps, const QPoint &at);
     void dragged(const QPoint &by);
+    void cropChanged();
     void menuRequested(const QPoint &at);
 
 protected:
@@ -102,22 +143,44 @@ protected:
         // Enlarged pixels stay sharp, so detail can be seen.
         painter.setRenderHint(QPainter::SmoothPixmapTransform, scale() < 1.0);
         painter.drawImage(r, m_shown);
+        if (m_cropping && !m_crop.isEmpty()) {
+            // What's cut away is dimmed; the edge shows on any picture.
+            const QRectF part = seen(m_crop);
+            QPainterPath away;
+            away.addRect(r);
+            QPainterPath kept;
+            kept.addRect(part);
+            painter.fillPath(away.subtracted(kept), QColor(0, 0, 0, 150));
+            painter.setPen(QPen(Qt::black, 1));
+            painter.drawRect(part.adjusted(-1, -1, 0, 0));
+            painter.setPen(QPen(Qt::white, 1, Qt::DashLine));
+            painter.drawRect(part.adjusted(-1, -1, 0, 0));
+        }
     }
     void mousePressEvent(QMouseEvent *event) override {
         if (event->button() == Qt::LeftButton) {
             m_pressed = event->globalPosition().toPoint();
             m_last = m_pressed;
             m_moved = false;
+            if (m_cropping)
+                startCrop(event->position());
         }
     }
     void mouseDoubleClickEvent(QMouseEvent *event) override {
         mousePressEvent(event);
-        if (event->button() == Qt::LeftButton)
+        if (event->button() == Qt::LeftButton && !m_cropping)
             emit doubleClicked();
     }
     void mouseMoveEvent(QMouseEvent *event) override {
-        if (!(event->buttons() & Qt::LeftButton))
+        if (!(event->buttons() & Qt::LeftButton)) {
+            if (m_cropping)
+                setCursor(cursorFor(edgesAt(event->position())));
             return;
+        }
+        if (m_cropping) {
+            dragCrop(event->position(), event->modifiers() & Qt::ShiftModifier);
+            return;
+        }
         const QPoint now = event->globalPosition().toPoint();
         if ((now - m_pressed).manhattanLength() > 4)
             m_moved = true;
@@ -127,7 +190,7 @@ protected:
         }
     }
     void mouseReleaseEvent(QMouseEvent *event) override {
-        if (event->button() == Qt::LeftButton && !m_moved)
+        if (event->button() == Qt::LeftButton && !m_moved && !m_cropping)
             emit clicked();
     }
     void wheelEvent(QWheelEvent *event) override {
@@ -139,6 +202,83 @@ protected:
     void contextMenuEvent(QContextMenuEvent *event) override { emit menuRequested(event->globalPos()); }
 
 private:
+    // Where a part of the picture is on the canvas, and back.
+    QRectF seen(const QRect &part) const {
+        const QRectF r = imageRect();
+        const double x = r.width() / m_shown.width(), y = r.height() / m_shown.height();
+        return QRectF(r.x() + part.x() * x, r.y() + part.y() * y, part.width() * x, part.height() * y);
+    }
+    QPoint inPicture(const QPointF &at) const {
+        const QRectF r = imageRect();
+        return QPoint(qBound(0, qRound((at.x() - r.x()) * m_shown.width() / r.width()), m_shown.width()),
+                      qBound(0, qRound((at.y() - r.y()) * m_shown.height() / r.height()), m_shown.height()));
+    }
+    // The edges of the part under the mouse; all of them for its inside.
+    Qt::Edges edgesAt(const QPointF &at) const {
+        if (m_crop.isEmpty())
+            return {};
+        const QRectF part = seen(m_crop);
+        constexpr double reach = 8;
+        if (!part.adjusted(-reach, -reach, reach, reach).contains(at))
+            return {};
+        Qt::Edges edges;
+        if (qAbs(at.x() - part.left()) <= reach)
+            edges |= Qt::LeftEdge;
+        else if (qAbs(at.x() - part.right()) <= reach)
+            edges |= Qt::RightEdge;
+        if (qAbs(at.y() - part.top()) <= reach)
+            edges |= Qt::TopEdge;
+        else if (qAbs(at.y() - part.bottom()) <= reach)
+            edges |= Qt::BottomEdge;
+        return edges ? edges : Qt::LeftEdge | Qt::RightEdge | Qt::TopEdge | Qt::BottomEdge;
+    }
+    static Qt::CursorShape cursorFor(Qt::Edges edges) {
+        const bool x = edges & (Qt::LeftEdge | Qt::RightEdge), y = edges & (Qt::TopEdge | Qt::BottomEdge);
+        if (edges == (Qt::LeftEdge | Qt::RightEdge | Qt::TopEdge | Qt::BottomEdge))
+            return Qt::SizeAllCursor;
+        if (x && y)
+            return bool(edges & Qt::LeftEdge) == bool(edges & Qt::TopEdge) ? Qt::SizeFDiagCursor : Qt::SizeBDiagCursor;
+        return x ? Qt::SizeHorCursor : y ? Qt::SizeVerCursor : Qt::CrossCursor;
+    }
+    void startCrop(const QPointF &at) {
+        m_edges = edgesAt(at);
+        m_from = inPicture(at);
+        m_before = m_crop;
+        if (!m_edges)
+            setCrop({});
+    }
+    void dragCrop(const QPointF &at, bool keepShape) {
+        const QPoint now = inPicture(at);
+        if (m_edges == (Qt::LeftEdge | Qt::RightEdge | Qt::TopEdge | Qt::BottomEdge)) {
+            QPoint to = m_before.topLeft() + now - m_from;
+            to.setX(qBound(0, to.x(), m_shown.width() - m_before.width()));
+            to.setY(qBound(0, to.y(), m_shown.height() - m_before.height()));
+            setCrop(QRect(to, m_before.size()));
+            return;
+        }
+        // The corner that stays, and the one that goes with the mouse.
+        QPoint fixed = m_from, moving = now;
+        if (m_edges) {
+            const QPoint least = m_before.topLeft(), most(m_before.x() + m_before.width(), m_before.y() + m_before.height());
+            fixed = QPoint(m_edges & Qt::LeftEdge ? most.x() : least.x(), m_edges & Qt::TopEdge ? most.y() : least.y());
+            moving = QPoint(m_edges & Qt::LeftEdge    ? now.x()
+                            : m_edges & Qt::RightEdge ? now.x()
+                                                      : most.x(),
+                            m_edges & Qt::TopEdge      ? now.y()
+                            : m_edges & Qt::BottomEdge ? now.y()
+                                                       : most.y());
+        }
+        if (keepShape) {
+            // As big as fits the drag, so it never runs off the picture.
+            const QPoint span = moving - fixed;
+            const double share = qMin(double(qAbs(span.x())) / m_shown.width(), double(qAbs(span.y())) / m_shown.height());
+            moving = fixed + QPoint(qRound(m_shown.width() * share) * (span.x() < 0 ? -1 : 1),
+                                    qRound(m_shown.height() * share) * (span.y() < 0 ? -1 : 1));
+        }
+        setCrop(QRect(QPoint(qMin(fixed.x(), moving.x()), qMin(fixed.y(), moving.y())),
+                      QSize(qAbs(moving.x() - fixed.x()), qAbs(moving.y() - fixed.y()))));
+    }
+
     void transform() {
         m_shown = m_view.isIdentity() ? m_image : m_image.transformed(m_view);
         resizeToScale();
@@ -156,6 +296,11 @@ private:
     bool m_enlarge = false;
     double m_scale = 1.0;
     int m_turns = 0;
+    ImageConvert::Turn m_turned;
+    bool m_cropping = false;
+    QRect m_crop, m_before;
+    Qt::Edges m_edges;
+    QPoint m_from;
     QTransform m_view;
     QColor m_backdrop;
     QPoint m_pressed, m_last;
@@ -169,6 +314,7 @@ ImageView::ImageView(QWidget *parent) : QScrollArea(parent), m_canvas(new ImageC
     setAlignment(Qt::AlignCenter);
     connect(m_canvas, &ImageCanvas::clicked, this, &ImageView::clicked);
     connect(m_canvas, &ImageCanvas::doubleClicked, this, &ImageView::doubleClicked);
+    connect(m_canvas, &ImageCanvas::cropChanged, this, &ImageView::cropChanged);
     connect(m_canvas, &ImageCanvas::menuRequested, this, &ImageView::menuRequested);
     connect(m_canvas, &ImageCanvas::wheeled, this, [this](double steps, const QPoint &at) {
         zoomBy(std::pow(1.25, steps), at);
@@ -240,6 +386,30 @@ void ImageView::flip(bool horizontal) {
 
 int ImageView::quarterTurns() const {
     return m_canvas->turns();
+}
+
+ImageConvert::Turn ImageView::turned() const {
+    return m_canvas->turned();
+}
+
+void ImageView::setCropping(bool on) {
+    m_canvas->setCropping(on);
+}
+
+bool ImageView::isCropping() const {
+    return m_canvas->isCropping();
+}
+
+void ImageView::setCrop(const QRect &crop) {
+    m_canvas->setCrop(crop);
+}
+
+QRect ImageView::crop() const {
+    return m_canvas->crop();
+}
+
+QRectF ImageView::uprightCrop() const {
+    return m_canvas->uprightCrop();
 }
 
 QSize ImageView::shownSize() const {

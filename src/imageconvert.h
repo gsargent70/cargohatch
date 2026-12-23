@@ -1,6 +1,6 @@
 #pragma once
 
-#include <QRect>
+#include <QRectF>
 #include <QSize>
 #include <QString>
 #include <QStringList>
@@ -26,9 +26,9 @@ struct Options {
     // 1 to 100, for the kinds that lose something.
     int quality = 90;
 
-    // In this order: the part kept (as the picture is seen, upright), the
-    // turn, the size.
-    QRect crop;
+    // In this order: the part kept, the turn, the size. The part is of the
+    // picture upright, each side from 0 to 1, so it fits at any size.
+    QRectF crop;
     Turn turn;
     enum class Size { Same, Percent, Within };
     Size size = Size::Same;
@@ -64,6 +64,8 @@ Format formatOf(const QString &id);
 // What the result of `source` is called.
 QString nameFor(const QString &source, const Options &options);
 // The size a picture of `size` gets: cropped, turned and fitted.
+// The part kept of a picture of `size`, in whole pixels.
+QRect cropOf(const QSize &size, const QRectF &crop);
 QSize sizeFor(const QSize &size, const Options &options);
 // Whether the file holds more than one picture (it moves, or has pages):
 // only the first is converted.

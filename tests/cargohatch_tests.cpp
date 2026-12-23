@@ -16,6 +16,7 @@
 #include <QFile>
 #include <QImage>
 #include <QImageReader>
+#include <QImageWriter>
 #include <QCryptographicHash>
 #include <QListView>
 #include <QHeaderView>
@@ -14004,7 +14005,7 @@ private slots:
 
         // The part is chosen upright, then turned, then sized.
         ImageConvert::Options o;
-        o.crop = QRect(0, 0, 32, 16);
+        o.crop = QRectF(0, 0, 0.5, 0.5);
         o.turn = {false, 1};
         o.size = ImageConvert::Options::Size::Within;
         o.within = QSize(100, 100);
@@ -14108,6 +14109,129 @@ private slots:
         QTRY_VERIFY(QFile::exists(dir.path() + "/a.webp"));
         QTRY_COMPARE(w.activeTab()->selectedPaths(), QStringList{dir.path() + "/a.webp"});
         QCOMPARE(OperationLog::instance()->nextUndo()->what, QString("Convert a.png"));
+    }
+
+    void picturesAreCroppedAndSavedInTheViewer()
+    {
+        QTemporaryDir dir(QDir::homePath() + "/.cargohatch-test-XXXXXX");
+        const QString path = dir.path() + "/a.png";
+        QVERIFY(quarters({200, 100}).save(path) && quarters({200, 100}).save(dir.path() + "/b.png"));
+        const QByteArray before = read(path);
+        MainWindow w(dir.path());
+        w.show();
+        QTRY_COMPARE(w.activeTab()->itemCount(), 2);
+        QVERIFY(w.viewPictures(w.activeTab(), path));
+        ImageViewer *viewer = w.imageViewer();
+        viewer->resize(400, 300);
+        QTRY_VERIFY(!viewer->isLoading());
+        QVERIFY(!viewer->isEdited());
+
+        // Dragging over the blue block, bottom left.
+        QTest::keyClick(viewer, Qt::Key_C);
+        QVERIFY(viewer->view()->isCropping());
+        QWidget *canvas = viewer->view()->widget();
+        const QPoint corner = viewer->view()->imageRect().topLeft();
+        const auto drag = [&](QPoint from, QPoint to, Qt::KeyboardModifiers with = {}) {
+            QTest::mousePress(canvas, Qt::LeftButton, with, corner + from);
+            QMouseEvent move(QEvent::MouseMove, corner + to, canvas->mapToGlobal(corner + to), Qt::NoButton, Qt::LeftButton, with);
+            QApplication::sendEvent(canvas, &move);
+            QTest::mouseRelease(canvas, Qt::LeftButton, with, corner + to);
+        };
+        drag({10, 60}, {60, 90});
+        QCOMPARE(viewer->view()->crop(), QRect(10, 60, 50, 30));
+        QVERIFY2(viewer->detailsText().contains("50 × 30"), qPrintable(viewer->detailsText()));
+        // Its inside moves it, its corner resizes it, never off the picture.
+        drag({30, 75}, {50, 60});
+        QCOMPARE(viewer->view()->crop(), QRect(30, 45, 50, 30));
+        drag({30, 60}, {500, 60});
+        QCOMPARE(viewer->view()->crop().left(), 80);
+        drag({140, 60}, {-500, 500});
+        QCOMPARE(viewer->view()->crop(), QRect(0, 70, viewer->view()->crop().width(), 30));
+        viewer->view()->setCrop(QRect(10, 60, 50, 30));
+        drag({60, 90}, {90, 98});
+        QCOMPARE(viewer->view()->crop(), QRect(10, 60, 80, 38));
+        // With Shift it keeps the picture's shape.
+        viewer->view()->setCrop({});
+        drag({0, 0}, {100, 20}, Qt::ShiftModifier);
+        QCOMPARE(viewer->view()->crop(), QRect(0, 0, 40, 20));
+
+        // Turned, the part turns with it, and what's saved is what's seen.
+        viewer->view()->setCrop(QRect(20, 60, 60, 30));
+        QTest::keyClick(viewer, Qt::Key_R);
+        QCOMPARE(viewer->view()->crop(), QRect(10, 20, 30, 60));
+        viewer->view()->flip(true);
+        QCOMPARE(viewer->view()->crop(), QRect(60, 20, 30, 60));
+        viewer->view()->flip(true);
+        const QRectF own = viewer->view()->uprightCrop();
+        QCOMPARE(ImageConvert::cropOf({200, 100}, own), QRect(20, 60, 60, 30));
+        QVERIFY(viewer->isEdited());
+        QTest::keyClick(viewer, Qt::Key_S, Qt::ControlModifier);
+        QTRY_COMPARE(viewer->preview().imageSize, QSize(30, 60));
+        QCOMPARE(corners(QImage(path)), QString("bbbb"));
+        // It starts afresh: not turned again.
+        QVERIFY(!viewer->view()->isCropping() && !viewer->isEdited());
+        QCOMPARE(viewer->view()->shownSize(), QSize(30, 60));
+        QCOMPARE(viewer->index(), 0);
+        QCOMPARE(viewer->paths().size(), 2);
+        // Undo brings the old one back, and the viewer shows it.
+        w.undo();
+        QTRY_COMPARE(read(path), before);
+        QTRY_COMPARE(viewer->preview().imageSize, QSize(200, 100));
+
+        // As another file; one there already goes to the trash.
+        write(dir.path() + "/c.jpg", "old");
+        viewer->view()->rotate(1);
+        viewer->saveAs(dir.path() + "/c.jpg");
+        QTRY_COMPARE(QImage(dir.path() + "/c.jpg").size(), QSize(100, 200));
+        QCOMPARE(corners(QImage(dir.path() + "/c.jpg")), QString("brgw"));
+        QCOMPARE(read(path), before);
+        QTRY_COMPARE(OperationLog::instance()->nextUndo()->steps.size(), 2);
+        w.undo();
+        QTRY_COMPARE(read(dir.path() + "/c.jpg"), QByteArray("old"));
+
+        // A part chosen goes with a step to another picture, and Escape
+        // stops choosing before it closes.
+        QTest::keyClick(viewer, Qt::Key_C);
+        QTest::keyClick(viewer, Qt::Key_Right);
+        QTRY_VERIFY(!viewer->isLoading());
+        QVERIFY(!viewer->view()->isCropping());
+        QTest::keyClick(viewer, Qt::Key_C);
+        QTest::keyClick(viewer, Qt::Key_Escape);
+        QVERIFY(viewer->isVisible() && !viewer->view()->isCropping());
+        // One that can't be saved stays as it's shown.
+        viewer->view()->rotate(1);
+        QVERIFY(QFile::setPermissions(dir.path(), QFile::ReadOwner | QFile::ExeOwner));
+        QTimer answer;
+        answer.setInterval(50);
+        connect(&answer, &QTimer::timeout, this, [] {
+            if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget()))
+                for (QAbstractButton *button : box->buttons())
+                    if (button->text() == "Skip" || button->text() == "OK")
+                        return button->click();
+        });
+        answer.start();
+        viewer->save();
+        QVERIFY(!viewer->isEdited());
+        QTRY_VERIFY(viewer->isEdited());
+        answer.stop();
+        QCOMPARE(viewer->view()->shownSize(), QSize(100, 200));
+        QVERIFY(QFile::setPermissions(dir.path(), QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        viewer->close();
+    }
+
+    void picturesOnTheirSideGiveTheirSizeUpright()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.path() + "/a.tif";
+        QImageWriter writer(path, "tiff");
+        writer.setTransformation(QImageIOHandler::TransformationRotate90);
+        QVERIFY(writer.write(quarters({40, 20})));
+        QImageReader reader(path);
+        if (!(reader.transformation() & QImageIOHandler::TransformationRotate90))
+            QSKIP("this Qt doesn't note the turn");
+        const Preview preview = Preview::load(path);
+        QCOMPARE(preview.image.size(), QSize(20, 40));
+        QCOMPARE(preview.imageSize, QSize(20, 40));
     }
 
     void slidesShowOneAfterAnother()

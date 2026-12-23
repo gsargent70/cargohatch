@@ -851,35 +851,37 @@ void FileOperation::convertPictures() {
         m_steps << LoggedStep::created(to);
         m_steps.last().onlyIfEmpty = true;
     }
-    for (const QString &source : std::as_const(m_sources)) {
+    for (int i = 0; i < m_sources.size(); ++i) {
         if (!waitWhilePaused())
             break;
-        const QString clean = QDir::cleanPath(source);
+        const QString clean = QDir::cleanPath(m_sources.at(i));
         const QString folder = m_destination.isEmpty() ? QFileInfo(clean).path() : QDir::cleanPath(m_destination);
         startFile(clean, 0);
-        attempt([&] { return convertPicture(clean, folder, scratch.path()); });
+        attempt([&] { return convertPicture(clean, folder, m_targetNames.value(i), scratch.path()); });
         advance(1, QFileInfo(clean).fileName());
     }
 }
 
-bool FileOperation::convertPicture(const QString &source, const QString &folder, const QString &scratch) {
+bool FileOperation::convertPicture(const QString &source, const QString &folder, const QString &as, const QString &scratch) {
+    // False only for what trying again could put right, such as a full
+    // drive: for the rest, one message at the end is enough.
     const Stat s = statOf(source);
     const QString name = QFileInfo(source).fileName();
     const bool replace = m_conversion.replace;
     if (!s.ok) {
         fail(tr("%1 is no longer there.").arg(source));
-        return false;
+        return true;
     }
     if (replace && s.isLink()) {
         fail(tr("%1 is a link, so it wasn't replaced.").arg(name));
-        return false;
+        return true;
     }
     if (replace && ImageConvert::hasSeveral(source)) {
         fail(tr("%1 holds more than one picture, and only the first would be kept, so it wasn't replaced.").arg(name));
-        return false;
+        return true;
     }
 
-    QString target = folder + '/' + ImageConvert::nameFor(source, m_conversion);
+    QString target = folder + '/' + (as.isEmpty() ? ImageConvert::nameFor(source, m_conversion) : as);
     const Stat t = statOf(target);
     // The same file, even where "A.JPG" and "A.jpg" are one.
     const bool itself = t.ok && t.st.st_dev == s.st.st_dev && t.st.st_ino == s.st.st_ino &&
@@ -887,6 +889,11 @@ bool FileOperation::convertPicture(const QString &source, const QString &folder,
     const auto useFreeName = [&] { target = folder + '/' + freeName(folder, QFileInfo(target).fileName()); };
     if (itself && !replace) {
         useFreeName();
+    } else if (t.ok && !itself && !as.isEmpty()) {
+        if (t.isDir()) {
+            fail(tr("Couldn't replace the folder %1 with a file.").arg(target));
+            return true;
+        }
     } else if (t.ok && !itself) {
         bool append = false;
         // "a.png" and "a.bmp" both become "a.jpg": one never takes the
@@ -905,12 +912,12 @@ bool FileOperation::convertPicture(const QString &source, const QString &folder,
     });
     if (made.isEmpty()) {
         fail(error);
-        return false;
+        return true;
     }
     // What it says about itself mustn't go with the original.
     if (!warning.isEmpty() && replace) {
         fail(tr("%1 was left as it was, because its details couldn't be kept: %2").arg(name, warning));
-        return false;
+        return true;
     }
     if (m_cancelled)
         return false;
@@ -936,29 +943,32 @@ bool FileOperation::convertPicture(const QString &source, const QString &folder,
                     now.st.st_mtim.tv_sec != s.st.st_mtim.tv_sec || now.st.st_mtim.tv_nsec != s.st.st_mtim.tv_nsec)) {
         fail(tr("%1 was changed by another program, so it was left alone.").arg(name));
         save.cancelWriting();
-        return false;
+        return true;
     }
     // In its own place, the original goes first; otherwise once the new one
     // is there.
     QString original = source;
-    const auto trashOriginal = [&] {
+    const auto trash = [&](const QString &path) {
         QString inTrash;
-        if (!QFile::moveToTrash(source, &inTrash)) {
-            fail(tr("Couldn't move %1 to the trash. The trash may not be available on this drive.").arg(name));
+        if (!QFile::moveToTrash(path, &inTrash)) {
+            fail(tr("Couldn't move %1 to the trash. The trash may not be available on this drive.")
+                     .arg(QFileInfo(path).fileName()));
             return false;
         }
-        m_steps << LoggedStep::trashed(source, inTrash);
-        original = inTrash;
+        m_steps << LoggedStep::trashed(path, inTrash);
+        if (path == source)
+            original = inTrash;
         return true;
     };
-    if (itself && replace && !trashOriginal()) {
+    const bool clears = (itself && replace) || (!itself && !as.isEmpty() && statOf(target).ok);
+    if (clears && !trash(itself ? source : target)) {
         save.cancelWriting();
         return false;
     }
     const bool existed = statOf(target).ok;
     if (!save.commit()) {
         fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
-        if (itself && replace) {
+        if (clears) {
             QList<LoggedStep> back;
             OperationLog::invert({m_steps.takeLast()}, &back, &m_errors);
         }
@@ -974,7 +984,7 @@ bool FileOperation::convertPicture(const QString &source, const QString &folder,
         m_skipped << tr("%1 lost its details, such as the date taken: %2").arg(name, warning);
     // A failure here isn't one to try the whole picture again for.
     if (replace && !itself)
-        trashOriginal();
+        trash(source);
     return true;
 }
 

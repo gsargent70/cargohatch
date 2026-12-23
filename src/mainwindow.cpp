@@ -1562,6 +1562,7 @@ bool MainWindow::viewPictures(FolderTab *tab, const QString &chosen) {
         // Its own window, kept for next time; it floats over this one.
         m_imageViewer = new ImageViewer(this);
         applyViewerOptions();
+        connect(m_imageViewer, &ImageViewer::saveRequested, this, &MainWindow::savePicture);
         connect(m_imageViewer, &ImageViewer::slidesChanged, this, [this](const ImageViewer::Slides &slides) {
             TabOptions options = m_options;
             options.slideSeconds = slides.seconds;
@@ -1581,6 +1582,17 @@ bool MainWindow::viewPictures(FolderTab *tab, const QString &chosen) {
     m_imageViewer->raise();
     m_imageViewer->activateWindow();
     return true;
+}
+
+void MainWindow::savePicture(const QString &path, const ImageConvert::Options &options, const QString &target) {
+    // A job like any other, so Undo puts the old picture back.
+    auto *operation = new FileOperation(FileOperation::Kind::Convert, {path}, QFileInfo(target).absolutePath());
+    operation->setConversion(options);
+    operation->setTargetNames({QFileInfo(target).fileName()});
+    OperationRunner *runner = startOperation(operation, activeTab());
+    connect(runner, &OperationRunner::finished, m_imageViewer, [viewer = m_imageViewer, path](FileOperation *op) {
+        viewer->savingDone(path, op->errors().isEmpty() && !op->isCancelled());
+    });
 }
 
 void MainWindow::applyViewerOptions() {

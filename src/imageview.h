@@ -3,6 +3,8 @@
 #include <QImage>
 #include <QScrollArea>
 
+#include "imageconvert.h"
+
 class ImageCanvas;
 
 // A picture in a scroll area, as the viewer pane, QuickShow and the image
@@ -35,6 +37,18 @@ public:
     void rotate(int quarters);
     void flip(bool horizontal);
     int quarterTurns() const;
+    // Both together, as ImageConvert says it.
+    ImageConvert::Turn turned() const;
+    // VWR-18: dragging chooses a part of the picture, and moves or resizes
+    // the part chosen; with Shift, it keeps the picture's shape.
+    void setCropping(bool on);
+    bool isCropping() const;
+    // The part chosen, of the picture as it's seen, in its pixels; empty for
+    // none.
+    void setCrop(const QRect &crop);
+    QRect crop() const;
+    // The same of the picture upright and unmirrored, each side from 0 to 1.
+    QRectF uprightCrop() const;
     // The picture's size as turned, before scaling.
     QSize shownSize() const;
     // Where the picture is drawn in the canvas.
@@ -49,6 +63,7 @@ signals:
     void menuRequested(const QPoint &globalPos);
     // The scale or fit changed.
     void zoomChanged();
+    void cropChanged();
 
 private:
     ImageCanvas *m_canvas;
