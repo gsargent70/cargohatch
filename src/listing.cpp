@@ -22,6 +22,8 @@
 #include <QTextDocument>
 #include <QVBoxLayout>
 
+#include <algorithm>
+
 namespace {
 
 // Rows shown before saving; enough to see what it'll be like.
@@ -37,17 +39,49 @@ QString csvCell(QString text) {
     return text.contains(special) ? '"' + text.replace('"', QStringLiteral("\"\"")) + '"' : text;
 }
 
-QString inColumns(const QList<QStringList> &lines, const QList<bool> &right) {
+// How many places a text takes in a font where each letter takes one:
+// Chinese, Japanese and Korean ones take two, and accents on their own none.
+qsizetype places(const QString &text) {
+    qsizetype count = 0;
+    for (const char32_t c : text.toUcs4()) {
+        const auto category = QChar::category(c);
+        if (category == QChar::Mark_NonSpacing || category == QChar::Mark_Enclosing || category == QChar::Other_Format)
+            continue;
+        const bool wide = (c >= 0x1100 && c <= 0x115f) || (c >= 0x2e80 && c <= 0xa4cf) || (c >= 0xac00 && c <= 0xd7a3) ||
+                          (c >= 0xf900 && c <= 0xfaff) || (c >= 0xfe30 && c <= 0xfe6f) || (c >= 0xff00 && c <= 0xff60) ||
+                          (c >= 0xffe0 && c <= 0xffe6) || (c >= 0x1f300 && c <= 0x1faff) || (c >= 0x20000 && c <= 0x3fffd);
+        count += wide ? 2 : 1;
+    }
+    return count;
+}
+
+bool hasRightToLeft(const QString &text) {
+    return std::any_of(text.cbegin(), text.cend(), [](QChar c) {
+        return c.direction() == QChar::DirR || c.direction() == QChar::DirAL;
+    });
+}
+
+QString inColumns(QList<QStringList> lines, const QList<bool> &right) {
     QList<qsizetype> widths(right.size(), 0);
-    for (const QStringList &line : lines)
-        for (int c = 0; c < line.size(); ++c)
-            widths[c] = qMax(widths.at(c), line.at(c).size());
-    QString text;
-    for (const QStringList &line : lines) {
-        QString made;
+    bool mixed = false;
+    for (QStringList &line : lines)
         for (int c = 0; c < line.size(); ++c) {
-            const QString cell = onOneLine(line.at(c));
-            made += right.at(c) ? cell.rightJustified(widths.at(c)) : cell.leftJustified(widths.at(c));
+            line[c] = onOneLine(line.at(c));
+            widths[c] = qMax(widths.at(c), places(line.at(c)));
+            mixed = mixed || hasRightToLeft(line.at(c));
+        }
+    // Arabic or Hebrew in cells side by side would run together and trade
+    // places: the line goes from left to right, and each such cell is
+    // isolated, to be read its own way.
+    const QString mark = mixed ? QString(QChar(0x200e)) : QString();
+    QString text;
+    for (const QStringList &line : std::as_const(lines)) {
+        QString made = mark;
+        for (int c = 0; c < line.size(); ++c) {
+            const QString cell = hasRightToLeft(line.at(c)) ? QChar(0x2068) + line.at(c) + QChar(0x2069) : line.at(c);
+            const QString space(widths.at(c) - places(line.at(c)), ' ');
+            // Nothing after the last, unless it's on the right.
+            made += right.at(c) ? space + cell : c + 1 < line.size() ? cell + space : cell;
             if (c + 1 < line.size())
                 made += QStringLiteral("  ");
         }
@@ -143,7 +177,7 @@ ListingDialog::ListingDialog(const Listing &all, const Listing &selected, const 
     m_format->addItem(tr("CSV"));
     m_format->addItem(tr("Web page"));
     auto *form = new QFormLayout;
-    form->addRow(tr("&Kind:"), m_format);
+    form->addRow(tr("&Type:"), m_format);
     form->addRow(m_headings);
     form->addRow(m_top);
     form->addRow(m_onlySelected);

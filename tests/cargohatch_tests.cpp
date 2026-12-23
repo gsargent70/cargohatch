@@ -7269,6 +7269,21 @@ private slots:
         // Sizes are lined up on the right.
         QCOMPARE(all.toText(Listing::Format::Text, true, false),
                  QString("Name            Size\na <b>.txt    5 bytes\nc, d.txt   500 bytes\n"));
+        // Letters twice as wide still line up, and Arabic keeps to its column.
+        Listing other;
+        other.headings = {"A", "B"};
+        other.right = {false, false};
+        other.rows = {{QString::fromUtf8("日本"), "x"}, {"abcd", "y"}};
+        QCOMPARE(other.toText(Listing::Format::Text, false, false), QString::fromUtf8("日本  x\nabcd  y\n"));
+        other.rows = {{QString::fromUtf8("نوع"), QString::fromUtf8("ملف")}};
+        const QString arabic = other.toText(Listing::Format::Text, false, false).trimmed();
+        QTextLayout layout(arabic);
+        layout.beginLayout();
+        QTextLine line = layout.createLine();
+        layout.endLayout();
+        QVERIFY(line.cursorToX(int(arabic.indexOf(QString::fromUtf8("نوع"))) + 1) <
+                line.cursorToX(int(arabic.indexOf(QString::fromUtf8("ملف"))) + 1));
+
         const QString text = all.toText(Listing::Format::Text, false, true);
         QVERIFY2(text.startsWith(dir.path() + '\n') && text.section('\n', 2, 2).isEmpty(), qPrintable(text));
         const QString page = all.toText(Listing::Format::WebPage, true, true);

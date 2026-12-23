@@ -68,6 +68,10 @@ Anything that turns out wrong becomes a bug in [FEATURES.md](FEATURES.md).
       a line shows where it goes, and it lands there. Drag one onto the
       middle of a folder's name: it moves into the folder. Why by hand:
       a real drag with the mouse, which the tests can only make up.
+- [ ] FCMD-14: File → Save or Print List…, then **Print…** to your own
+      printer: the list comes out readable, with the headings at the top of
+      each sheet. Why by hand: it needs a real printer; the test prints to
+      a PDF.
 
 ### Every release
 
