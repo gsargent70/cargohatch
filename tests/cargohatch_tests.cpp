@@ -80,6 +80,7 @@
 #include <archive.h>
 #include <archive_entry.h>
 #include "imageview.h"
+#include "convertdialog.h"
 #include "imageconverters.h"
 #include "fileops_p.h"
 #include "imageformats.h"
@@ -13815,6 +13816,298 @@ private slots:
         QVERIFY(viewer.isVisible());
         QTest::keyClick(&viewer, Qt::Key_Escape);
         QVERIFY(!viewer.isVisible());
+    }
+
+    // Four blocks of colour, so every turn and mirror looks different.
+    static QImage quarters(QSize size)
+    {
+        QImage image(size, QImage::Format_RGB32);
+        QPainter painter(&image);
+        const int w = size.width() / 2, h = size.height() / 2;
+        painter.fillRect(0, 0, w, h, Qt::red);
+        painter.fillRect(w, 0, w, h, Qt::green);
+        painter.fillRect(0, h, w, h, Qt::blue);
+        painter.fillRect(w, h, w, h, Qt::white);
+        return image;
+    }
+    // The colours in the corners, clockwise from the top left: "rgwb".
+    static QString corners(const QImage &image)
+    {
+        QString text;
+        const int w = image.width(), h = image.height();
+        for (const QPoint at : {QPoint(w / 4, h / 4), QPoint(w * 3 / 4, h / 4), QPoint(w * 3 / 4, h * 3 / 4), QPoint(w / 4, h * 3 / 4)}) {
+            const QColor c = image.pixelColor(at);
+            text += c.red() > 128 ? (c.green() > 128 ? 'w' : 'r') : c.green() > 128 ? 'g' : c.blue() > 128 ? 'b' : '?';
+        }
+        return text;
+    }
+    static QImage uprightImage(const QString &path)
+    {
+        QImageReader reader(path);
+        reader.setAutoTransform(true);
+        return reader.read();
+    }
+
+    void picturesConvert()
+    {
+        QTemporaryDir dir;
+        const QString from = dir.path() + "/photo.png";
+        QImage clear(40, 20, QImage::Format_ARGB32);
+        clear.fill(Qt::transparent);
+        QVERIFY(clear.save(from));
+        const QDateTime when(QDate(2020, 5, 4), QTime(3, 2, 1));
+        QFile dated(from);
+        QVERIFY(dated.open(QIODevice::ReadWrite) && dated.setFileTime(when, QFileDevice::FileModificationTime));
+        dated.close();
+        ImageConvert::Options o;
+        o.format = "jpeg";
+        const auto run = [&](const QStringList &sources, const QString &to = {}, WhenExists policy = WhenExists::Skip) {
+            auto op = std::make_unique<FileOperation>(FileOperation::Kind::Convert, sources, to);
+            op->setConversion(o);
+            op->setWhenExists(policy);
+            op->run();
+            return op;
+        };
+        auto op = run({from});
+        QVERIFY2(op->errors().isEmpty(), qPrintable(op->errors().join('\n')));
+        const QString jpg = dir.path() + "/photo.jpg";
+        QCOMPARE(op->created(), QStringList{jpg});
+        // See-through parts come out white; the date and the original stay.
+        QCOMPARE(QImage(jpg).size(), QSize(40, 20));
+        QVERIFY(QImage(jpg).pixelColor(5, 5).lightness() > 250);
+        QCOMPARE(QFileInfo(jpg).lastModified(), when);
+        QVERIFY(QFile::exists(from));
+        QCOMPARE(QImageReader(jpg).format(), QByteArray("jpeg"));
+
+        // Two that would have one name: neither takes the other's place,
+        // even when replacing.
+        QVERIFY(quarters({40, 20}).save(dir.path() + "/photo.bmp"));
+        op = run({from, dir.path() + "/photo.bmp"}, dir.path() + "/out", WhenExists::Replace);
+        QVERIFY2(op->errors().isEmpty(), qPrintable(op->errors().join('\n')));
+        QCOMPARE(op->created(), QStringList({dir.path() + "/out/photo.jpg", dir.path() + "/out/photo (2).jpg"}));
+        QCOMPARE(corners(QImage(dir.path() + "/out/photo (2).jpg")), QString("rgwb"));
+        // A taken name follows the choice.
+        QCOMPARE(run({from}, dir.path() + "/out", WhenExists::Skip)->created(), QStringList());
+        QCOMPARE(run({from}, dir.path() + "/out", WhenExists::Resume)->created(), QStringList{dir.path() + "/out/photo (3).jpg"});
+
+        // Its own kind and folder: a new name, never itself.
+        o.format.clear();
+        o.size = ImageConvert::Options::Size::Percent;
+        o.percent = 50;
+        o.keepDate = false;
+        op = run({from}, {}, WhenExists::Replace);
+        QCOMPARE(op->created(), QStringList{dir.path() + "/photo (2).png"});
+        QCOMPARE(QImage(op->created().first()).size(), QSize(20, 10));
+        QVERIFY(QImage(op->created().first()).hasAlphaChannel());
+        QVERIFY(QFileInfo(op->created().first()).lastModified() > when.addYears(1));
+
+        // Not a picture, a kind that can't be written, and one that's gone.
+        write(dir.path() + "/bad.png", "nothing");
+        QCOMPARE(run({dir.path() + "/bad.png", dir.path() + "/gone.png"})->errors().size(), 2);
+        QCOMPARE(QDir(dir.path()).entryList({"*bad*"}).size(), 1);
+        write(dir.path() + "/a.svg", "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'/>");
+        QVERIFY(run({dir.path() + "/a.svg"})->errors().value(0).contains("another kind"));
+    }
+
+    void convertedPicturesTakeTheOriginalsPlace()
+    {
+        if (!QFile::exists(QDir::homePath()))
+            QSKIP("no home for a trash");
+        QTemporaryDir dir(QDir::homePath() + "/.cargohatch-test-XXXXXX");
+        const QString path = dir.path() + "/one.png";
+        QVERIFY(quarters({40, 20}).save(path));
+        const QByteArray before = read(path);
+        QString error;
+        const bool labelled = FileNotes::write(path, {{"labels", {"Red"}}}, &error);
+        ImageConvert::Options o;
+        o.replace = true;
+        o.turn = {false, 1};
+        FileOperation op(FileOperation::Kind::Convert, {path});
+        op.setConversion(o);
+        op.run();
+        QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+        QCOMPARE(corners(QImage(path)), QString("brgw"));
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files | QDir::Hidden), QStringList{"one.png"});
+        if (labelled)
+            QCOMPARE(FileNotes::read(path).labels, QStringList{"Red"});
+        // Undo puts the very same file back.
+        QList<LoggedStep> inverse;
+        QStringList problems;
+        OperationLog::invert(op.steps(), &inverse, &problems);
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+        QCOMPARE(read(path), before);
+        // To another kind: the original goes once the new one is there.
+        o.format = "webp";
+        FileOperation other(FileOperation::Kind::Convert, {path});
+        other.setConversion(o);
+        other.run();
+        QVERIFY2(other.errors().isEmpty(), qPrintable(other.errors().join('\n')));
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files), QStringList{"one.webp"});
+        inverse.clear();
+        OperationLog::invert(other.steps(), &inverse, &problems);
+        QVERIFY2(problems.isEmpty(), qPrintable(problems.join('\n')));
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files), QStringList{"one.png"});
+
+        // One that fails stays; so do a link, and a picture that moves.
+        const QString bad = dir.path() + "/bad.png";
+        write(bad, "nothing");
+        QVERIFY(QFile::link(path, dir.path() + "/link.png"));
+        write(dir.path() + "/moves.gif",
+              QByteArray::fromHex("47494638396101000100800000ff000000ff0021f90400640000002c00000000010001000002024401"
+                                  "0021f90400640000002c00000000010001000002024401003b"));
+        o.format = "png";
+        FileOperation none(FileOperation::Kind::Convert, {bad, dir.path() + "/link.png", dir.path() + "/moves.gif"});
+        none.setConversion(o);
+        none.run();
+        QCOMPARE(none.errors().size(), 3);
+        QVERIFY(none.steps().isEmpty());
+        QCOMPARE(QDir(dir.path()).entryList(QDir::Files).size(), 4);
+    }
+
+    void picturesTurnEveryWay()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.path() + "/a.jpg";
+        QVERIFY(quarters({64, 32}).save(path, "jpeg", 95));
+        const QImage original(path);
+        const auto usual = qScopeGuard([] { ImageConvert::setJpegTran(QStandardPaths::findExecutable("jpegtran")); });
+        const bool lossless = !QStandardPaths::findExecutable("jpegtran").isEmpty();
+        for (const bool program : {false, true}) {
+            if (program && !lossless)
+                continue;
+            ImageConvert::setJpegTran(program ? QStandardPaths::findExecutable("jpegtran") : QString());
+            for (const bool mirrored : {false, true})
+                for (int quarter = 0; quarter < 4; ++quarter) {
+                    ImageConvert::Options o;
+                    o.turn = {mirrored, quarter};
+                    QString error, warning;
+                    const QString made = ImageConvert::make(path, o, dir.path(), &error, &warning);
+                    QVERIFY2(!made.isEmpty() && warning.isEmpty(), qPrintable(error + warning));
+                    const QImage expected = (mirrored ? original.flipped(Qt::Horizontal) : original).transformed(QTransform().rotate(90 * quarter));
+                    const QImage now(made);
+                    QCOMPARE(now.size(), expected.size());
+                    QCOMPARE(corners(now), corners(expected));
+                }
+        }
+        // One turn after another comes to the same as both at once.
+        const QImage image = quarters({8, 4});
+        const auto turned = [](QImage picture, const ImageConvert::Turn &turn) {
+            if (turn.mirrored)
+                picture = picture.flipped(Qt::Horizontal);
+            return picture.transformed(QTransform().rotate(90 * turn.quarters));
+        };
+        for (int a = 0; a < 8; ++a)
+            for (int b = 0; b < 8; ++b) {
+                const ImageConvert::Turn first{a > 3, a % 4}, second{b > 3, b % 4};
+                QCOMPARE(corners(turned(image, first.then(second))), corners(turned(turned(image, first), second)));
+            }
+
+        // The part is chosen upright, then turned, then sized.
+        ImageConvert::Options o;
+        o.crop = QRect(0, 0, 32, 16);
+        o.turn = {false, 1};
+        o.size = ImageConvert::Options::Size::Within;
+        o.within = QSize(100, 100);
+        QCOMPARE(ImageConvert::sizeFor({64, 32}, o), QSize(16, 32));
+        o.neverEnlarge = false;
+        QCOMPARE(ImageConvert::sizeFor({64, 32}, o), QSize(50, 100));
+        QString error, warning;
+        const QImage part(ImageConvert::make(path, o, dir.path(), &error, &warning));
+        QCOMPARE(part.size(), QSize(50, 100));
+        QCOMPARE(corners(part), QString("rrrr"));
+        QCOMPARE(ImageConvert::nameFor("/x/a.b.png", o), QString("a.b.png"));
+        o.suffix = "-small";
+        QCOMPARE(ImageConvert::nameFor("/x/a.JPG", o), QString("a-small.JPG"));
+        QCOMPARE(ImageConvert::nameFor("/x/.hidden", o), QString(".hidden-small"));
+        o.format = "webp";
+        QCOMPARE(ImageConvert::nameFor("/x/plain", o), QString("plain-small.webp"));
+        QCOMPARE(ImageConvert::nameFor("/x/.hidden", o), QString(".hidden-small.webp"));
+    }
+
+    void convertedPicturesKeepTheirDetails()
+    {
+        if (!FileTags::canRead(FileTags::Kind::Picture))
+            QSKIP("ExifTool isn't installed");
+        QTemporaryDir dir;
+        const QString path = dir.path() + "/a.jpg";
+        QVERIFY(quarters({64, 32}).save(path, "jpeg", 95));
+        QString error;
+        const FileTags::Values tags{{"title", {"The beach"}}, {"taken", {"2021-06-05 10:20:30"}}};
+        QVERIFY2(FileTags::write(path, tags, &error), qPrintable(error));
+        // As a phone saves it: on its side, and saying so.
+        QProcess tool;
+        tool.start(QStandardPaths::findExecutable("exiftool", {"/usr/bin/vendor_perl", "/usr/bin"}),
+                   {"-q", "-n", "-overwrite_original", "-Orientation=6", path});
+        QVERIFY(tool.waitForFinished() && tool.exitCode() == 0);
+        QCOMPARE(corners(uprightImage(path)), QString("brgw"));
+        for (const QString &format : {QString(), QString("png"), QString("webp")})
+            for (const int quarter : {0, 1}) {
+                ImageConvert::Options o;
+                o.format = format;
+                o.turn = {false, quarter};
+                QString warning;
+                const QString made = ImageConvert::make(path, o, dir.path(), &error, &warning);
+                QVERIFY2(!made.isEmpty() && warning.isEmpty(), qPrintable(error + warning));
+                QCOMPARE(corners(uprightImage(made)), QString(quarter ? "wbrg" : "brgw"));
+                QCOMPARE(int(QImageReader(made).transformation()), 0);
+                const FileTags::Values now = FileTags::read(made, &error);
+                QCOMPARE(now.value("title"), tags.value("title"));
+                QCOMPARE(now.value("taken").value(0).left(10), QString("2021-06-05"));
+            }
+    }
+
+    void theConvertWindowSaysWhatItWillDo()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.path() + "/a.png";
+        QVERIFY(quarters({400, 200}).save(path));
+        QTemporaryDir kept;
+        QSettings settings(kept.path() + "/s.conf", QSettings::IniFormat);
+        ConvertDialog dialog({path}, "/other", ConvertDialog::load(settings));
+        dialog.show();
+        QCOMPARE(dialog.formatBox()->currentData().toString(), QString("jpeg"));
+        QVERIFY(dialog.exampleLabel()->text().startsWith("a.png becomes a.jpg"));
+        QVERIFY(!dialog.widthField()->isVisible() && !dialog.percentField()->isVisible());
+        dialog.sizeBox()->setCurrentIndex(2);
+        dialog.widthField()->setValue(100);
+        dialog.heightField()->setValue(100);
+        dialog.turnBox()->setCurrentIndex(1);
+        QVERIFY2(dialog.exampleLabel()->text().contains("400 × 200 becomes 50 × 100"), qPrintable(dialog.exampleLabel()->text()));
+        dialog.formatBox()->setCurrentIndex(dialog.formatBox()->findData("bmp"));
+        QVERIFY(!dialog.qualityField()->isEnabled() && !dialog.detailsBox()->isEnabled());
+        dialog.suffixField()->setText("a/b");
+        QVERIFY(!dialog.convertButton()->isEnabled());
+        dialog.suffixField()->setText("-s");
+        QVERIFY(dialog.convertButton()->isEnabled());
+        QCOMPARE(dialog.destination(), QString());
+        dialog.whereBox()->setCurrentIndex(1);
+        QCOMPARE(dialog.destination(), QString("/other"));
+        dialog.replaceBox()->setChecked(true);
+        ConvertDialog::save(settings, dialog.options());
+        const ImageConvert::Options back = ConvertDialog::load(settings);
+        QVERIFY(back.format == "bmp" && back.suffix == "-s" && back.within == QSize(100, 100));
+        QVERIFY(back.size == ImageConvert::Options::Size::Within && back.turn.isNone());
+        // Never carried over from the last time.
+        QVERIFY(!back.replace);
+    }
+
+    void picturesConvertFromTheMenu()
+    {
+        QTemporaryDir dir;
+        QVERIFY(quarters({40, 20}).save(dir.path() + "/a.png"));
+        write(dir.path() + "/b.txt", "text");
+        MainWindow w(dir.path());
+        w.show();
+        QTRY_COMPARE(w.activeTab()->itemCount(), 2);
+        w.activeTab()->selectNames({"b.txt"});
+        ImageConvert::Options o;
+        o.format = "webp";
+        QVERIFY(!w.convertPictures(&o));
+        w.activeTab()->selectNames({"a.png", "b.txt"});
+        QVERIFY(w.convertPictures(&o));
+        QTRY_VERIFY(QFile::exists(dir.path() + "/a.webp"));
+        QTRY_COMPARE(w.activeTab()->selectedPaths(), QStringList{dir.path() + "/a.webp"});
+        QCOMPARE(OperationLog::instance()->nextUndo()->what, QString("Convert a.png"));
     }
 
     void slidesShowOneAfterAnother()

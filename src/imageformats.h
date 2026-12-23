@@ -47,6 +47,9 @@ bool isCameraRaw(const QString &mimeName);
 // Reads `path`, scaled down to fit `maxSide` if it's bigger. `mimeName`
 // helps pick the way. An empty image with no error means it's not a
 // picture CargoHatch can read.
-Result read(const QString &path, const QString &mimeName, int maxSide);
+// A camera RAW file gives its preview, which is quick, or is developed in
+// full, for making another picture of it. A `maxSide` of 0 is any size.
+enum class Raw { Preview, Developed };
+Result read(const QString &path, const QString &mimeName, int maxSide, Raw raw = Raw::Preview);
 
 } // namespace ImageFormats

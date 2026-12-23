@@ -14,6 +14,7 @@
 #include <QHash>
 #include <QMimeDatabase>
 #include <QSaveFile>
+#include <QScopeGuard>
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSet>
@@ -619,6 +620,11 @@ void FileOperation::work() {
     m_leftFull.clear();
     m_leftEverything = false;
 
+    if (m_kind == Kind::Convert) {
+        convertPictures();
+        emit progress(m_done, m_total, 0, 0, {});
+        return;
+    }
     if (m_kind == Kind::NewFolderInArchive || m_kind == Kind::DuplicateInArchive) {
         if (m_kind == Kind::NewFolderInArchive)
             makeFoldersInArchive();
@@ -829,6 +835,149 @@ void FileOperation::work() {
     emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
 }
 
+void FileOperation::convertPictures() {
+    m_total = m_files = int(m_sources.size());
+    emit progress(0, m_total, 0, 0, {});
+    QTemporaryDir scratch;
+    if (!scratch.isValid()) {
+        fail(scratch.errorString());
+        return;
+    }
+    if (const QString to = QDir::cleanPath(m_destination); !m_destination.isEmpty() && !statOf(to).ok) {
+        if (!QDir().mkpath(to)) {
+            fail(tr("Couldn't create the folder %1.").arg(to));
+            return;
+        }
+        m_steps << LoggedStep::created(to);
+        m_steps.last().onlyIfEmpty = true;
+    }
+    for (const QString &source : std::as_const(m_sources)) {
+        if (!waitWhilePaused())
+            break;
+        const QString clean = QDir::cleanPath(source);
+        const QString folder = m_destination.isEmpty() ? QFileInfo(clean).path() : QDir::cleanPath(m_destination);
+        startFile(clean, 0);
+        attempt([&] { return convertPicture(clean, folder, scratch.path()); });
+        advance(1, QFileInfo(clean).fileName());
+    }
+}
+
+bool FileOperation::convertPicture(const QString &source, const QString &folder, const QString &scratch) {
+    const Stat s = statOf(source);
+    const QString name = QFileInfo(source).fileName();
+    const bool replace = m_conversion.replace;
+    if (!s.ok) {
+        fail(tr("%1 is no longer there.").arg(source));
+        return false;
+    }
+    if (replace && s.isLink()) {
+        fail(tr("%1 is a link, so it wasn't replaced.").arg(name));
+        return false;
+    }
+    if (replace && ImageConvert::hasSeveral(source)) {
+        fail(tr("%1 holds more than one picture, and only the first would be kept, so it wasn't replaced.").arg(name));
+        return false;
+    }
+
+    QString target = folder + '/' + ImageConvert::nameFor(source, m_conversion);
+    const Stat t = statOf(target);
+    // The same file, even where "A.JPG" and "A.jpg" are one.
+    const bool itself = t.ok && t.st.st_dev == s.st.st_dev && t.st.st_ino == s.st.st_ino &&
+                        target.compare(source, Qt::CaseInsensitive) == 0;
+    const auto useFreeName = [&] { target = folder + '/' + freeName(folder, QFileInfo(target).fileName()); };
+    if (itself && !replace) {
+        useFreeName();
+    } else if (t.ok && !itself) {
+        bool append = false;
+        // "a.png" and "a.bmp" both become "a.jpg": one never takes the
+        // place of the other.
+        if (m_created.contains(target))
+            useFreeName();
+        else if (!resolve(source, &target, &append))
+            return true;
+    }
+
+    QString error, warning;
+    const QString made = ImageConvert::make(source, m_conversion, scratch, &error, &warning);
+    const auto tidy = qScopeGuard([&made] {
+        if (!made.isEmpty())
+            QFile::remove(made);
+    });
+    if (made.isEmpty()) {
+        fail(error);
+        return false;
+    }
+    // What it says about itself mustn't go with the original.
+    if (!warning.isEmpty() && replace) {
+        fail(tr("%1 was left as it was, because its details couldn't be kept: %2").arg(name, warning));
+        return false;
+    }
+    if (m_cancelled)
+        return false;
+
+    QFile in(made);
+    NewFile save(target, replace || mustBeSafe(folder));
+    if (!in.open(QIODevice::ReadOnly) || !save.open()) {
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
+        return false;
+    }
+    while (!in.atEnd()) {
+        const QByteArray part = in.read(kChunk);
+        if (part.isEmpty() || save.device().write(part) != part.size()) {
+            fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
+            save.cancelWriting();
+            return false;
+        }
+    }
+
+    // Not over a change made meanwhile by another program.
+    const Stat now = statOf(source);
+    if (replace && (!now.ok || now.st.st_ino != s.st.st_ino || now.st.st_size != s.st.st_size ||
+                    now.st.st_mtim.tv_sec != s.st.st_mtim.tv_sec || now.st.st_mtim.tv_nsec != s.st.st_mtim.tv_nsec)) {
+        fail(tr("%1 was changed by another program, so it was left alone.").arg(name));
+        save.cancelWriting();
+        return false;
+    }
+    // In its own place, the original goes first; otherwise once the new one
+    // is there.
+    QString original = source;
+    const auto trashOriginal = [&] {
+        QString inTrash;
+        if (!QFile::moveToTrash(source, &inTrash)) {
+            fail(tr("Couldn't move %1 to the trash. The trash may not be available on this drive.").arg(name));
+            return false;
+        }
+        m_steps << LoggedStep::trashed(source, inTrash);
+        original = inTrash;
+        return true;
+    };
+    if (itself && replace && !trashOriginal()) {
+        save.cancelWriting();
+        return false;
+    }
+    const bool existed = statOf(target).ok;
+    if (!save.commit()) {
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
+        if (itself && replace) {
+            QList<LoggedStep> back;
+            OperationLog::invert({m_steps.takeLast()}, &back, &m_errors);
+        }
+        return false;
+    }
+    keepAttributes(original, s, target, replace ? Keep{true, true} : m_keep);
+    if (!m_conversion.keepDate)
+        ::utimensat(AT_FDCWD, QFile::encodeName(target).constData(), nullptr, 0);
+    m_steps << (existed ? LoggedStep::replaced(target) : LoggedStep::created(target));
+    m_created << target;
+    settle();
+    if (!warning.isEmpty())
+        m_skipped << tr("%1 lost its details, such as the date taken: %2").arg(name, warning);
+    // A failure here isn't one to try the whole picture again for.
+    if (replace && !itself)
+        trashOriginal();
+    return true;
+}
+
 FileOperation::Resolution FileOperation::ask(const Conflict &conflict) {
     Resolution r;
     if (m_unattended || !m_resolver || m_cancelled) {
@@ -968,6 +1117,11 @@ bool FileOperation::resolve(const Incoming &in, QString *target, bool *append) {
         return true;
     }
     case WhenExists::Resume:
+        // A new picture isn't the rest of an old one.
+        if (m_kind == Kind::Convert) {
+            *target = folder + '/' + freeName(folder, name);
+            return true;
+        }
         if (folders) {
             *append = true;
             return true;

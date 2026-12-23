@@ -1557,6 +1557,41 @@ and `~` for your home folder, so `~/Private` or `/mnt/backup*`. **Add
 Current Folder** adds the folder you're in. **Network drives** treats every
 share from another computer the same way.
 
+### Converting pictures
+
+Select the pictures and choose **File → Convert Pictures…**, or the same in
+their right-click menu, to make them into another kind or size:
+
+- **Type:** JPEG, PNG, WebP, TIFF or BMP, or the kind each one is already.
+  With ImageMagick installed (the `imagemagick` package) there's also GIF,
+  AVIF and JPEG XL.
+- **Quality**, for the kinds that lose a little to save room. At 90 a
+  picture is hard to tell from the original.
+- **Size:** as it is, a percentage, or to fit within a width and height,
+  keeping its shape. **Never make a picture bigger** leaves small ones
+  alone.
+- **Turn:** to the right, to the left or upside down, or mirrored. A JPEG
+  that's only turned loses nothing at all, when its size allows that and
+  `jpegtran` is installed (part of `libjpeg-turbo`).
+- **Put them:** beside each picture, or in the folder on the other side.
+- **Add to the names:** `-small` makes `beach-small.jpg` from `beach.png`.
+
+The lines at the bottom show the first picture's new name and size. The
+choices are remembered, except **Move the originals to the trash**.
+
+The new pictures keep the date taken, the camera, the place, the title and
+the other details of the originals, if ExifTool is installed (the
+`perl-image-exiftool` package) and the kind has room for them: BMP and GIF
+haven't. They keep the file's date too, unless you say otherwise.
+
+When a name is taken, it goes as it does for copying (see [When a name is
+taken](#when-a-name-is-taken)), but a picture never takes the place of
+another made at the same time. **Edit → Undo** takes the new pictures away
+again and brings the originals back from the trash. A camera's RAW files
+are developed in full, which takes a few seconds each. Of a picture that
+moves, or a file with several pages, only the first picture is converted,
+and the original is never moved to the trash.
+
 ### Kinds of pictures
 
 The viewer pane, QuickShow and the picture thumbnails read the same kinds

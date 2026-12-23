@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QIcon>
+#include <QImageReader>
 #include <QSettings>
 #include <QSocketNotifier>
 #include <QStyleFactory>
@@ -42,6 +43,9 @@ int main(int argc, char *argv[]) {
     // program CargoHatch starts.
     AppImage::takeEnvironment();
     QApplication app(argc, argv);
+    // Megabytes for one picture: Qt's own 256 is too few for the biggest
+    // cameras.
+    QImageReader::setAllocationLimit(1024);
     app.setApplicationName("cargohatch");
     app.setApplicationDisplayName("CargoHatch");
     app.setApplicationVersion("1.6.0");

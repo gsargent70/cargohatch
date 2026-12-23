@@ -962,6 +962,8 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         menu->addAction(m_moveIntoNew);
     menu->addAction(m_duplicate);
     addArchiveMenu(menu, tab, paths);
+    if (!tab->isInArchive() && !tab->picturePaths(true).isEmpty())
+        menu->addAction(m_convertPictures);
     // Files as they are; folders go through Archive and Email.
     if (!tab->isInArchive() && std::all_of(paths.cbegin(), paths.cend(), [](const QString &p) { return QFileInfo(p).isFile(); }))
         connect(menu->addAction(tr("Send by Email")), &QAction::triggered, this, [this] { emailSelection(); });

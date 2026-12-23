@@ -196,6 +196,7 @@ QString ProgressWindow::verb() const {
     case FileOperation::Kind::Delete: return tr("Deleting");
     case FileOperation::Kind::Link: return tr("Creating links");
     case FileOperation::Kind::Extract: return tr("Extracting");
+    case FileOperation::Kind::Convert: return tr("Converting");
     case FileOperation::Kind::Archive: return tr("Archiving");
     case FileOperation::Kind::RenameInArchive: return tr("Renaming in the archive");
     case FileOperation::Kind::NewFolderInArchive: return tr("Making folders in the archive");

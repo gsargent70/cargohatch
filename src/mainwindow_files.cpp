@@ -45,6 +45,7 @@
 #include <QLineEdit>
 
 #include "archivedialog.h"
+#include "convertdialog.h"
 #include "checkouts.h"
 #include "devices.h"
 #include "zipdirectory.h"
@@ -1600,6 +1601,45 @@ OperationRunner *MainWindow::createArchive(const ArchiveOptions *chosen) {
     operation->setArchiveOptions(options);
     OperationRunner *runner = startOperation(operation, tab);
     selectCreated(runner, tab);
+    return runner;
+}
+
+OperationRunner *MainWindow::convertPictures(const ImageConvert::Options *chosen, const QString &destination) {
+    FolderTab *tab = activeTab();
+    if (tab->isInArchive()) {
+        tab->showError(tr("Pictures inside an archive can't be converted. Extract them first."));
+        return nullptr;
+    }
+    const QStringList pictures = tab->picturePaths(true);
+    if (pictures.isEmpty()) {
+        tab->showError(tr("Select the pictures to convert first."));
+        return nullptr;
+    }
+    ImageConvert::Options options;
+    QString where = destination;
+    if (chosen) {
+        options = *chosen;
+    } else {
+        // The other side, when it's another folder on the disk.
+        const FolderTab *side = destinationTab();
+        QString other = side && !side->isInArchive() ? side->currentPath() : QString();
+        if (other == tab->currentPath() || !QFileInfo(other).isDir())
+            other.clear();
+        ConvertDialog dialog(pictures, other, m_settings ? ConvertDialog::load(*m_settings) : ImageConvert::Options(), this);
+        if (dialog.exec() != QDialog::Accepted)
+            return nullptr;
+        options = dialog.options();
+        where = dialog.destination();
+        if (m_settings)
+            ConvertDialog::save(*m_settings, options);
+    }
+    if ((where.isEmpty() || options.replace) && tab->refuseIfReadOnly())
+        return nullptr;
+    auto *operation = new FileOperation(FileOperation::Kind::Convert, pictures, where);
+    operation->setConversion(options);
+    OperationRunner *runner = startOperation(operation, tab);
+    if (where.isEmpty())
+        selectCreated(runner, tab);
     return runner;
 }
 

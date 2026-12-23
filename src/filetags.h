@@ -52,4 +52,12 @@ QStringList checked(const QString &field, const QStringList &values, QString *er
 // the changed fields were, for Undo; nothing if the file said that already.
 bool write(const QString &path, const Values &changes, QString *error, Values *before = nullptr);
 
+// FCMD-11: gives the picture `to` everything ExifTool can copy of what
+// `from` says about itself, but not what only fits the old picture: how it
+// was turned, its size and its thumbnail.
+bool copyDetails(const QString &from, const QString &to, QString *error);
+// For a picture whose own data has been turned: it's upright now, and the
+// thumbnail inside it is out of date.
+bool tidyTurned(const QString &path, QString *error);
+
 } // namespace FileTags

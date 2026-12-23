@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QSet>
 
+#include "imageconvert.h"
 #include "operationlog.h"
 #include "updaterule.h"
 #include <QHash>
@@ -104,8 +105,11 @@ public:
         Archive,
         RenameInArchive,
         NewFolderInArchive,
-        DuplicateInArchive
+        DuplicateInArchive,
+        Convert
     };
+    // Convert makes other pictures of the sources (FCMD-11), in the
+    // destination or beside each.
     // What a link made by Kind::Link is.
     enum class LinkType { Symbolic, Relative, Hard };
 
@@ -212,6 +216,7 @@ public:
     void setExtractToOwnFolders(bool own) { m_ownFolders = own; }
     // The folder an archive extracts into: "photos" for "photos.tar.gz".
     static QString folderNameFor(const QString &archive);
+    void setConversion(const ImageConvert::Options &options) { m_conversion = options; }
     void setArchiveOptions(const ArchiveOptions &options) { m_archiveOptions = options; }
     // For RenameInArchive: paths inside `archive`, old to new, all at once,
     // so names can trade places.
@@ -355,6 +360,9 @@ private:
               bool topLevel, Planned &planned);
     bool writeEntry(Archives::Reader &reader, const QString &display, const QString &target, bool append,
                     qint64 size);
+    void convertPictures();
+    bool convertPicture(const QString &source, const QString &folder, const QString &scratch);
+    ImageConvert::Options m_conversion;
     void makeFoldersInArchive();
     void duplicateInArchive();
     bool rewriteArchive(const Rewrite &rewrite);

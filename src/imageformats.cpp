@@ -66,7 +66,7 @@ QImage turn(const QImage &image, int flip) {
     return degrees ? image.transformed(QTransform().rotate(degrees)) : image;
 }
 
-Result readRaw(const QString &path, int maxSide) {
+Result readRaw(const QString &path, int maxSide, Raw how) {
     Result r;
     LibRaw raw;
     if (raw.open_file(QFile::encodeName(path).constData()) != LIBRAW_SUCCESS)
@@ -78,7 +78,7 @@ Result readRaw(const QString &path, int maxSide) {
     r.fullSize = full;
     // The camera's own preview is quick to read; developing the raw data
     // takes seconds, so it's only done when there is no preview.
-    if (raw.unpack_thumb() == LIBRAW_SUCCESS) {
+    if (how == Raw::Preview && raw.unpack_thumb() == LIBRAW_SUCCESS) {
         int error = 0;
         if (libraw_processed_image_t *thumb = raw.dcraw_make_mem_thumb(&error)) {
             QImage image;
@@ -97,7 +97,7 @@ Result readRaw(const QString &path, int maxSide) {
             }
         }
     }
-    raw.imgdata.params.half_size = 1;
+    raw.imgdata.params.half_size = how == Raw::Preview;
     raw.imgdata.params.use_camera_wb = 1;
     if (raw.unpack() != LIBRAW_SUCCESS || raw.dcraw_process() != LIBRAW_SUCCESS) {
         r.error = tr("This camera's RAW files can't be read.");
@@ -117,7 +117,7 @@ Result readRaw(const QString &path, int maxSide) {
     LibRaw::dcraw_clear_mem(developed);
     if (r.image.isNull())
         r.error = tr("This camera's RAW files can't be read.");
-    else
+    else if (how == Raw::Preview)
         r.note = tr("Developed at half size; the file has no preview");
     return r;
 }
@@ -234,7 +234,7 @@ bool isCameraRaw(const QString &mimeName) {
     return raws.contains(mimeName);
 }
 
-Result read(const QString &path, const QString &mimeName, int maxSide) {
+Result read(const QString &path, const QString &mimeName, int maxSide, Raw raw) {
     QList<Converter> converters;
     bool magick;
     {
@@ -250,7 +250,7 @@ Result read(const QString &path, const QString &mimeName, int maxSide) {
             return convert(path, c.command, maxSide, &ran);
         }
     if (isCameraRaw(mimeName)) {
-        Result r = readRaw(path, maxSide);
+        Result r = readRaw(path, maxSide, raw);
         if (!r.image.isNull() || !r.error.isEmpty())
             return r;
     }

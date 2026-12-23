@@ -175,6 +175,7 @@ void MainWindow::createActions() {
     m_extractToOther = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::OtherSide); });
     m_extractTo = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::Chosen); });
     m_createArchive = action(m_fileMenu, {}, [this] { createArchive(); });
+    m_convertPictures = action(m_fileMenu, {}, [this] { convertPictures(); });
     m_fileMenu->addSeparator();
     // FCMD-13: the selection, or the folder itself when nothing is selected.
     m_properties = action(m_fileMenu, {QKeySequence(Qt::ALT | Qt::Key_Return), QKeySequence(Qt::ALT | Qt::Key_Enter)},
@@ -763,6 +764,7 @@ void MainWindow::retranslate() {
     m_extractToOther->setText(tr("To the Other Side"));
     m_extractTo->setText(tr("To a Folder…"));
     m_createArchive->setText(tr("Create Archive…"));
+    m_convertPictures->setText(tr("Convert Pictures…"));
     m_properties->setText(tr("Properties"));
     m_checksums->setText(tr("Checksums…"));
     m_newWindow->setText(tr("New Window"));

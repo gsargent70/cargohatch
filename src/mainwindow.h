@@ -13,6 +13,7 @@
 #include "filedisplay.h"
 #include "filedrag.h"
 #include "fileops.h"
+#include "imageconvert.h"
 #include "history.h"
 #include "listerstate.h"
 #include "operationrunner.h"
@@ -50,6 +51,10 @@ class TabSwitcher;
 
 // A Lister: one window holding one or two file displays (LST-02), with one
 // side the source and the other the destination (LST-03).
+namespace ImageConvert {
+struct Options;
+}
+
 class MainWindow : public QMainWindow, private FavoriteMenus::Receiver, public FileDrag::Receiver {
     Q_OBJECT
 
@@ -315,6 +320,9 @@ public slots:
     // ARC-02: makes an archive of the selection in its folder, with the
     // choices from the Create Archive window, or `chosen` without asking.
     OperationRunner *createArchive(const ArchiveOptions *chosen = nullptr);
+    // FCMD-11: makes the pictures selected into other kinds or sizes, asking
+    // how unless `chosen` says; in `destination`, or beside each.
+    OperationRunner *convertPictures(const ImageConvert::Options *chosen = nullptr, const QString &destination = {});
     // FCMD-01.
     // FCMD-01; in `base`, or the active tab's folder (TREE-10).
     void createFolder(const QString &base = {});
@@ -828,6 +836,7 @@ private:
     QMenu *m_extractMenu = nullptr;
     QAction *m_extractHere, *m_extractToFolder, *m_extractToOther;
     QAction *m_createArchive = nullptr;
+    QAction *m_convertPictures = nullptr;
     QAction *m_properties = nullptr;
     QAction *m_checksums = nullptr;
     QAction *m_openWith = nullptr;

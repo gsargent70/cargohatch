@@ -1,0 +1,81 @@
+#pragma once
+
+#include <QRect>
+#include <QSize>
+#include <QString>
+#include <QStringList>
+
+// FCMD-11, VWR-18: pictures made into other kinds and sizes, turned,
+// mirrored and cropped. Safe on any thread; big pictures take seconds.
+namespace ImageConvert {
+
+// Every way a picture can be turned and mirrored: mirrored left to right
+// first (or not), then turned clockwise.
+struct Turn {
+    bool mirrored = false;
+    int quarters = 0;
+    bool isNone() const { return !mirrored && quarters == 0; }
+    // This, then `next`.
+    Turn then(const Turn &next) const;
+    bool operator==(const Turn &o) const { return mirrored == o.mirrored && quarters == o.quarters; }
+};
+
+struct Options {
+    // An id from formats(), or empty for the kind each picture is.
+    QString format;
+    // 1 to 100, for the kinds that lose something.
+    int quality = 90;
+
+    // In this order: the part kept (as the picture is seen, upright), the
+    // turn, the size.
+    QRect crop;
+    Turn turn;
+    enum class Size { Same, Percent, Within };
+    Size size = Size::Same;
+    int percent = 50;
+    // The space it has to fit in, keeping its shape.
+    QSize within{1920, 1080};
+    bool neverEnlarge = true;
+
+    // The date taken, the camera, the place, and so on; needs ExifTool.
+    bool keepDetails = true;
+    // The file's own date.
+    bool keepDate = true;
+    // Added to the name, before the extension.
+    QString suffix;
+    // The originals go to the trash once theirs is made.
+    bool replace = false;
+};
+
+struct Format {
+    QString id;
+    QString title;
+    QString extension;
+    // Has a quality to choose.
+    bool lossy = false;
+    // Can hold the details keepDetails is about.
+    bool details = false;
+    // Whether this computer can write it: some kinds need ImageMagick.
+    bool available = false;
+};
+QList<Format> formats();
+Format formatOf(const QString &id);
+
+// What the result of `source` is called.
+QString nameFor(const QString &source, const Options &options);
+// The size a picture of `size` gets: cropped, turned and fitted.
+QSize sizeFor(const QSize &size, const Options &options);
+// Whether the file holds more than one picture (it moves, or has pages):
+// only the first is converted.
+bool hasSeveral(const QString &path);
+
+// Makes the new picture in the folder `scratch`, and returns its path;
+// empty, with `error`, if it couldn't. `warning` says why a picture that was
+// made lost its details.
+QString make(const QString &source, const Options &options, const QString &scratch, QString *error, QString *warning);
+
+// The program jpegtran, which turns JPEGs without losing anything; for
+// tests, somewhere it isn't.
+void setJpegTran(const QString &program);
+
+} // namespace ImageConvert

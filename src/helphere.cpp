@@ -48,6 +48,7 @@ QList<QPair<QString, QString>> sections() {
         {"TreeOptionsDialog", "The folder tree"},
         {"UpdateCopyDialog", "Only what's new or changed"},
         {"ImageConvertersDialog", "Kinds of pictures"},
+        {"ConvertDialog", "Converting pictures"},
         {"FolderFormatsDialog", "Folder formats"},
         {"FormatPatternDialog", "Folder formats"},
         {"FormatContentDialog", "Folder formats"},

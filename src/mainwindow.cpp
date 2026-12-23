@@ -1182,6 +1182,7 @@ void MainWindow::updateChrome() {
         a->setEnabled(selected && !tab->isInArchive());
     m_extractMenu->setEnabled(selected);
     m_createArchive->setEnabled(selected && !tab->isInArchive());
+    m_convertPictures->setEnabled(selected && !tab->isInArchive());
     m_checksums->setEnabled(selected && !tab->isInArchive());
     m_openWith->setEnabled(selected);
     m_extractToOther->setEnabled(m_dual);
