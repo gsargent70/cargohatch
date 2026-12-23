@@ -14,6 +14,7 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
+#include "fileops.h"
 #include "filetags.h"
 
 using ImageConvert::Options;
@@ -175,7 +176,12 @@ void ConvertDialog::update() {
     if (!fits) {
         example = tr("A name can't have a / in it.");
     } else if (!m_pictures.isEmpty()) {
-        example = tr("%1 becomes %2").arg(QFileInfo(m_pictures.first()).fileName(), ImageConvert::nameFor(m_pictures.first(), o));
+        const QFileInfo first(m_pictures.first());
+        QString name = ImageConvert::nameFor(first.filePath(), o);
+        // Kept beside the original, it can't have the same name.
+        if (destination().isEmpty() && !m_replace->isChecked() && name.compare(first.fileName(), Qt::CaseInsensitive) == 0)
+            name = FileOperation::freeName(first.path(), name);
+        example = tr("%1 becomes %2").arg(first.fileName(), name);
         if (m_firstSize.isValid()) {
             const QSize size = ImageConvert::sizeFor(m_firstSize, o);
             example += '\n' + tr("%1 × %2 becomes %3 × %4").arg(m_firstSize.width()).arg(m_firstSize.height()).arg(size.width()).arg(size.height());

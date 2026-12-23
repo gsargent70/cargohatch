@@ -14336,6 +14336,14 @@ private slots:
         dialog.show();
         QCOMPARE(dialog.formatBox()->currentData().toString(), QString("jpeg"));
         QVERIFY(dialog.exampleLabel()->text().startsWith("a.png becomes a.jpg"));
+        dialog.formatBox()->setCurrentIndex(dialog.formatBox()->findData("png"));
+        QVERIFY2(dialog.exampleLabel()->text().startsWith("a.png becomes a (2).png"), qPrintable(dialog.exampleLabel()->text()));
+        dialog.formatBox()->setCurrentIndex(dialog.formatBox()->findData("jpeg"));
+        {
+            const auto back = qScopeGuard([was = QLocale()] { QLocale::setDefault(was); });
+            QLocale::setDefault(QLocale(QLocale::Sinhala));
+            QVERIFY2(!FileModel::sizeText(5'000'000).contains('{'), qPrintable(FileModel::sizeText(5'000'000)));
+        }
         QVERIFY(!dialog.widthField()->isVisible() && !dialog.percentField()->isVisible());
         dialog.sizeBox()->setCurrentIndex(2);
         dialog.widthField()->setValue(100);

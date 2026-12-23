@@ -1803,5 +1803,6 @@ QString FileModel::sizeText(qint64 bytes) {
     // Qt says "1 bytes"; small sizes get a proper plural.
     if (bytes < 1000)
         return tr("%n bytes", "", int(bytes));
-    return QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeTraditionalFormat);
+    // Qt's Sinhala units have the "{0}" of a pattern left in them.
+    return QLocale().formattedDataSize(bytes, 1, QLocale::DataSizeTraditionalFormat).remove(QLatin1String("{0}")).trimmed();
 }
