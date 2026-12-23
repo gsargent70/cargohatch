@@ -443,6 +443,12 @@ class CargoHatchTests : public QObject {
     Q_OBJECT
 
 private slots:
+    // Whatever a test points elsewhere, it never leaves at the real thing.
+    void cleanup()
+    {
+        QCOMPARE(Collections::root(), m_state.filePath("collections"));
+    }
+
     void initTestCase()
     {
         // As main() names it, for window titles.
@@ -9066,7 +9072,7 @@ private slots:
         QTemporaryDir dir;
         const QString d = canonical(dir.path());
         Collections::setRoot(d + "/collections");
-        const auto usual = qScopeGuard([] { Collections::setRoot({}); });
+        const auto usual = qScopeGuard([this] { Collections::setRoot(m_state.filePath("collections")); });
         QVERIFY(QDir(d).mkpath("real") && QDir(d).mkpath("there"));
         write(d + "/real/a.txt", "a");
         write(d + "/real/b.txt", "b");
@@ -14463,6 +14469,7 @@ private slots:
         const QString name = "Best";
         const QString folder = w.newCollection(&name);
         QVERIFY(!folder.isEmpty());
+        const auto gone = qScopeGuard([folder] { QDir(folder).removeRecursively(); });
         // From the viewer's own menu.
         bool chosen = false;
         QTimer::singleShot(100, this, [&] {
@@ -14486,6 +14493,65 @@ private slots:
         viewer->clearMarks();
         QVERIFY(viewer->marked().isEmpty() && !viewer->detailsText().contains("marked"));
         viewer->close();
+    }
+
+    void theViewerAndTheListKeepInStep()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkdir("more"));
+        for (const char *name : {"/a.png", "/b.png", "/c.png", "/more/z.png"})
+            QVERIFY(quarters({100, 50}).save(d + name));
+        write(d + "/d.txt", "text");
+        MainWindow w(d);
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 5);
+        QVERIFY(w.viewPictures(tab, d + "/a.png"));
+        ImageViewer *viewer = w.imageViewer();
+        // Not unless it's asked for.
+        tab->focusName("d.txt");
+        viewer->step(1);
+        QTest::qWait(300);
+        QCOMPARE(tab->previewPath(), d + "/d.txt");
+        QCOMPARE(viewer->index(), 1);
+
+        TabOptions options = w.tabOptions();
+        options.viewerLinked = true;
+        w.setTabOptions(options);
+        QVERIFY(viewer->isLinked());
+        viewer->step(1);
+        QCOMPARE(tab->selectedPaths(), QStringList{d + "/c.png"});
+        QCOMPARE(tab->previewPath(), d + "/c.png");
+        tab->focusName("a.png");
+        QTRY_COMPARE(viewer->path(), d + "/a.png");
+        // Something that isn't a picture leaves the viewer be.
+        tab->focusName("d.txt");
+        QTest::qWait(300);
+        QCOMPARE(viewer->path(), d + "/a.png");
+        // Several selected stay so as the cursor goes through them.
+        tab->selectNames({"a.png", "b.png"});
+        QVERIFY(w.viewPictures(tab, d + "/a.png"));
+        QCOMPARE(viewer->paths().size(), 2);
+        viewer->step(1);
+        QCOMPARE(tab->previewPath(), d + "/b.png");
+        QCOMPARE(tab->selectedPaths().size(), 2);
+        // Another folder's pictures take over, once one of them is chosen.
+        tab->openPath(d + "/more");
+        QTRY_COMPARE(tab->itemCount(), 1);
+        tab->focusName("z.png");
+        QTRY_COMPARE(viewer->paths(), QStringList{d + "/more/z.png"});
+        // Pictures that aren't in the list don't get pulled back to it.
+        viewer->open({d + "/a.png", d + "/b.png"}, 0);
+        viewer->step(1);
+        QTest::qWait(300);
+        QCOMPARE(viewer->path(), d + "/b.png");
+        // Closed, it stays closed.
+        viewer->close();
+        tab->selectNames({});
+        tab->focusName("z.png");
+        QTest::qWait(300);
+        QVERIFY(!viewer->isVisible());
     }
 
     void slidesShowOneAfterAnother()

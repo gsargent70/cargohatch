@@ -310,6 +310,8 @@ struct TabOptions {
     int frequentMinimum = 4;
     QStringList frequentExclusions;
     bool imageViewerEnlarge = false;
+    // VWR-03: the viewer and the list's cursor follow each other.
+    bool viewerLinked = false;
     // VWR-06: the viewer's mouse; the clicks by ImageViewer::clickId().
     bool viewerWheelSteps = false;
     bool viewerEdgeClicks = false;

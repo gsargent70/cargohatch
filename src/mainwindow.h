@@ -665,6 +665,13 @@ private:
     QAction *m_viewPicture;
     QAction *m_slideshow;
     void applyViewerOptions();
+    // VWR-03: the list's cursor goes to what the image viewer shows, and
+    // the other way about.
+    void followViewer(const QString &path);
+    void followList();
+    // The tab its pictures came from, and the item last followed there.
+    QPointer<FolderTab> m_viewedTab;
+    QString m_followed;
     // VWR-04: what's marked in the image viewer.
     void collectMarked(const QString &folder);
     void selectMarked();

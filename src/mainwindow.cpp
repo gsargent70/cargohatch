@@ -1520,6 +1520,7 @@ void MainWindow::placeViewer() {
 
 void MainWindow::updatePreview() {
     updateTags();
+    followList();
     if (!m_viewerShown || m_closing || m_viewer->isLocked())
         return;
     FolderTab *tab = activeTab();
@@ -1565,6 +1566,14 @@ bool MainWindow::viewPictures(FolderTab *tab, const QString &chosen) {
         m_imageViewer->setCollectionFiller([this](QMenu *menu) {
             fillCollectionMenu(menu, [this](const QString &folder) { collectMarked(folder); }, false);
         });
+        connect(m_imageViewer, &ImageViewer::pictureChanged, this, &MainWindow::followViewer);
+        connect(m_imageViewer, &ImageViewer::linkedChanged, this, [this](bool on) {
+            TabOptions options = m_options;
+            options.viewerLinked = on;
+            setTabOptions(options);
+            if (on && !m_imageViewer->path().isEmpty())
+                followViewer(m_imageViewer->path());
+        });
         connect(m_imageViewer, &ImageViewer::selectMarkedWanted, this, &MainWindow::selectMarked);
         connect(m_imageViewer, &ImageViewer::saveRequested, this, &MainWindow::savePicture);
         connect(m_imageViewer, &ImageViewer::panelsChanged, this, [this](bool info, bool histogram) {
@@ -1587,6 +1596,8 @@ bool MainWindow::viewPictures(FolderTab *tab, const QString &chosen) {
             setTabOptions(options);
         });
     }
+    m_viewedTab = tab;
+    m_followed = tab == activeTab() ? tab->previewPath() : QString();
     m_imageViewer->open(paths, index);
     m_imageViewer->show();
     m_imageViewer->raise();
@@ -1603,6 +1614,38 @@ void MainWindow::savePicture(const QString &path, const ImageConvert::Options &o
     connect(runner, &OperationRunner::finished, m_imageViewer, [viewer = m_imageViewer, path](FileOperation *op) {
         viewer->savingDone(path, op->errors().isEmpty() && !op->isCancelled());
     });
+}
+
+void MainWindow::followViewer(const QString &path) {
+    // Opened from this tab, unless it has gone.
+    FolderTab *tab = m_viewedTab && m_viewedTab->window() == this ? m_viewedTab.data() : activeTab();
+    if (!m_options.viewerLinked || !tab)
+        return;
+    tab->showItem(path);
+    m_followed = tab == activeTab() ? tab->previewPath() : QString();
+}
+
+void MainWindow::followList() {
+    FolderTab *tab = activeTab();
+    if (!m_options.viewerLinked || !m_imageViewer || !m_imageViewer->isVisible() || m_closing || !tab ||
+        m_imageViewer->isSlideshow())
+        return;
+    const QString path = tab->previewPath();
+    // Only when the cursor has moved: the viewer may be showing something
+    // that isn't in this list.
+    if (path.isEmpty() || path == m_followed)
+        return;
+    m_followed = path;
+    m_viewedTab = tab;
+    if (path == m_imageViewer->path())
+        return;
+    if (const int at = int(m_imageViewer->paths().indexOf(path)); at >= 0) {
+        m_imageViewer->goTo(at);
+        return;
+    }
+    const QStringList pictures = tab->picturePaths(false);
+    if (const int at = int(pictures.indexOf(path)); at >= 0)
+        m_imageViewer->open(pictures, at);
 }
 
 void MainWindow::collectMarked(const QString &folder) {
@@ -1631,6 +1674,7 @@ void MainWindow::selectMarked() {
 
 void MainWindow::applyViewerOptions() {
     m_imageViewer->setEnlarge(m_options.imageViewerEnlarge);
+    m_imageViewer->setLinked(m_options.viewerLinked);
     ImageViewer::Mouse mouse;
     mouse.wheelSteps = m_options.viewerWheelSteps;
     mouse.edgeClicks = m_options.viewerEdgeClicks;

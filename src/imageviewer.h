@@ -94,6 +94,13 @@ public:
     static QString clickId(Click click);
     static Click clickFromId(const QString &id, Click otherwise);
 
+    // VWR-03: goes to the picture at `index`.
+    void goTo(int index);
+    // Whether the list's cursor and the viewer follow each other; the
+    // window sees to it, on pictureChanged().
+    void setLinked(bool on) { m_linked = on; }
+    bool isLinked() const { return m_linked; }
+
     // VWR-04: pictures picked out while looking through them, from any
     // number of folders, in the order they were marked. Kept when the
     // viewer closes, till they're cleared or CargoHatch quits.
@@ -145,6 +152,10 @@ signals:
     // Changed from the viewer's menu or keys.
     void slidesChanged(const ImageViewer::Slides &slides);
     void slideshowChanged(bool on);
+    // Another picture is to be shown; it may still have to be read.
+    void pictureChanged(const QString &path);
+    // From the viewer's menu.
+    void linkedChanged(bool on);
     // The marked pictures are to be selected in the list.
     void selectMarkedWanted();
     void panelsChanged(bool info, bool histogram);
@@ -167,6 +178,7 @@ private:
     void showMessage(const QString &text);
     void updateDetails();
     void updateTitle();
+    bool m_linked = false;
     QStringList m_marked;
     QLabel *m_mark;
     std::function<void(QMenu *)> m_fillCollections;

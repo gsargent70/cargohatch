@@ -1688,6 +1688,11 @@ are fitted to it; smaller ones stay their own size, unless you turn on
 flipping. See-through parts show a checkerboard. Turning and flipping
 only change how the picture is shown, until you save it.
 
+**Keep in Step with the List** in the right-click menu links the viewer to
+the list it came from: the cursor there goes to each picture you look at,
+and the viewer shows the picture you move the cursor to, even in another
+folder. Beside the main window, it's a big preview you can work with.
+
 To pick out the best of a folder, press M on each one you want: a star shows
 that it's **marked**. **Marked Pictures** in the right-click menu then looks
 through just those, selects them in the list, or adds them to a

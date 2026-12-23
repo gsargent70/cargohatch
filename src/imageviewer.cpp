@@ -270,8 +270,18 @@ void ImageViewer::showLast() {
     }
 }
 
+void ImageViewer::goTo(int index) {
+    if (index < 0 || index >= m_paths.size() || index == m_index)
+        return;
+    m_direction = index < m_index ? -1 : 1;
+    m_index = index;
+    showCurrent();
+}
+
 void ImageViewer::showCurrent() {
     updateTitle();
+    if (!path().isEmpty())
+        emit pictureChanged(path());
     const QString current = path();
     if (current.isEmpty()) {
         m_loading = false;
@@ -1084,6 +1094,12 @@ void ImageViewer::showMenu(const QPoint &at) {
         m_fillCollections(marks->addMenu(tr("Add to Collection")));
     marks->addSeparator();
     marks->addAction(tr("Clear Marks"), this, &ImageViewer::clearMarks);
+    QAction *linked = menu.addAction(tr("Keep in Step with the List"), this, [this](bool on) {
+        m_linked = on;
+        emit linkedChanged(on);
+    });
+    linked->setCheckable(true);
+    linked->setChecked(m_linked);
     menu.addSeparator();
     QMenu *look = menu.addMenu(tr("Look Closer"));
     const auto toggle = [look](const QString &text, bool on, auto change) {

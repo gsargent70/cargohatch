@@ -1464,6 +1464,20 @@ QString FolderTab::nameAfterSelection() const {
     return {};
 }
 
+void FolderTab::showItem(const QString &path) {
+    QModelIndex index;
+    for (int row = 0; row < m_proxy->rowCount() && !index.isValid(); ++row)
+        if (const QModelIndex at = m_proxy->index(row, 0); pathAt(at) == path)
+            index = at;
+    if (!index.isValid() || path == previewPath())
+        return;
+    QItemSelectionModel *selection = fileView()->selectionModel();
+    selection->setCurrentIndex(index, selection->isRowSelected(index.row(), QModelIndex())
+                                          ? QItemSelectionModel::NoUpdate
+                                          : QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    fileView()->scrollTo(index);
+}
+
 void FolderTab::focusName(const QString &name) {
     const int row = m_model->rowOf(name);
     if (row < 0)

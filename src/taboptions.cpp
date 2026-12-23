@@ -206,6 +206,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.frequentMinimum = qBound(1, settings.value("history/frequentMinimum", o.frequentMinimum).toInt(), 100);
     o.frequentExclusions = settings.value("history/frequentExclusions").toStringList();
     o.imageViewerEnlarge = settings.value("imageViewer/enlarge", o.imageViewerEnlarge).toBool();
+    o.viewerLinked = settings.value("imageViewer/linked", o.viewerLinked).toBool();
     o.viewerWheelSteps = settings.value("imageViewer/wheelSteps", o.viewerWheelSteps).toBool();
     o.viewerEdgeClicks = settings.value("imageViewer/edgeClicks", o.viewerEdgeClicks).toBool();
     o.viewerDoubleClick = settings.value("imageViewer/doubleClick", o.viewerDoubleClick).toString();
@@ -414,6 +415,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("history/frequentMinimum", frequentMinimum);
     settings.setValue("history/frequentExclusions", frequentExclusions);
     settings.setValue("imageViewer/enlarge", imageViewerEnlarge);
+    settings.setValue("imageViewer/linked", viewerLinked);
     settings.setValue("imageViewer/wheelSteps", viewerWheelSteps);
     settings.setValue("imageViewer/edgeClicks", viewerEdgeClicks);
     settings.setValue("imageViewer/doubleClick", viewerDoubleClick);

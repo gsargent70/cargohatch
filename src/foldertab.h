@@ -388,6 +388,10 @@ public:
     QString nameAfterSelection() const;
     // Puts the cursor on `name` and selects it alone.
     void focusName(const QString &name);
+    // Puts the cursor on `path`, if it's in the list, and in sight. One of
+    // several selected stays so, with the others; any other is selected
+    // alone.
+    void showItem(const QString &path);
 
     // REN-01: renames `oldName` in this folder to `newName`, never over an
     // existing item. False, with the reason in the status bar, if it can't.

@@ -682,6 +682,8 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Open pictures in the image viewer"), &TabOptions::picturesInViewer,
          tr("Rather than in their application"));
     flag(tr("Enlarge small pictures to fit"), &TabOptions::imageViewerEnlarge);
+    flag(tr("Keep the image viewer in step with the list"), &TabOptions::viewerLinked,
+         tr("The list's cursor goes to the picture shown, and the viewer shows the one it's moved to"));
     flag(tr("The wheel goes to the next picture"), &TabOptions::viewerWheelSteps, tr("Ctrl and the wheel still zooms"));
     flag(tr("Clicking near the left or right edge goes back or on"), &TabOptions::viewerEdgeClicks);
     const PreferencesDialog::Items clicks{{tr("Full screen"), QStringLiteral("fullScreen")},
