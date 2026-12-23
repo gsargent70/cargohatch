@@ -1367,6 +1367,8 @@ them.
   with a semicolon between them. An emptied field is taken out of the file.
 - The page follows the selection, but stays with its files while there are
   changes you haven't saved.
+- **Show on Map** opens a picture's position on openstreetmap.org in your
+  browser. CargoHatch sends the position nowhere until you press it.
 - **Edit → Undo** puts the old tags back.
 
 The sound or picture itself is never touched: a change is made to a copy,

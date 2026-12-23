@@ -1,6 +1,7 @@
 #include <QStandardPaths>
 #include <QScopeGuard>
 #include <QRegularExpression>
+#include <QDesktopServices>
 #include <QProcess>
 #include <QIconEngine>
 #include <QDir>
@@ -424,6 +425,17 @@ public:
 
 private:
     QString m_name;
+};
+
+// Hears the web pages that would have opened.
+class UrlCatcher : public QObject {
+    Q_OBJECT
+
+public:
+    QList<QUrl> opened;
+
+public slots:
+    void open(const QUrl &url) { opened << url; }
 };
 
 class CargoHatchTests : public QObject {
@@ -9238,6 +9250,35 @@ private slots:
         panel.reload();
         QTRY_VERIFY(!panel.isBusy());
         QVERIFY(panel.files().isEmpty() && panel.note().contains("couldn't be read"));
+    }
+
+    // VWR-13: the map opens at the picture's position, and only when asked.
+    void mapOpensAtThePosition()
+    {
+        if (!FileTags::canRead(FileTags::Kind::Picture))
+            QSKIP("needs exiftool");
+        QTemporaryDir dir;
+        const QString file = dir.filePath("a.jpg");
+        QImage picture(16, 16, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        QVERIFY(picture.save(file) && picture.save(dir.filePath("b.jpg")));
+        QString error;
+        QVERIFY2(FileTags::write(file, {{"position", {"-33.856800, 151.215300"}}}, &error), qPrintable(error));
+        UrlCatcher catcher;
+        QDesktopServices::setUrlHandler("https", &catcher, "open");
+        const auto done = qScopeGuard([] { QDesktopServices::unsetUrlHandler("https"); });
+        TagsPanel panel;
+        panel.show();
+        auto *map = panel.findChild<QPushButton *>("tagsMap");
+        QVERIFY(!map->isVisible()); // music has no position
+        panel.setFiles({dir.filePath("b.jpg")});
+        QTRY_VERIFY(map->isVisible() && !panel.isBusy());
+        QVERIFY(!map->isEnabled());
+        panel.setFiles({file});
+        QTRY_VERIFY(map->isEnabled());
+        QVERIFY(catcher.opened.isEmpty());
+        map->click();
+        QCOMPARE(catcher.opened, QList<QUrl>{QUrl("https://www.openstreetmap.org/?mlat=-33.856800&mlon=151.215300#map=16/-33.856800/151.215300")});
     }
 
     // LST-10: the Tags page, from the list to the files and back by Undo.

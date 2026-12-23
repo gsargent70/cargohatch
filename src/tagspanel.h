@@ -4,6 +4,7 @@
 
 #include <QHash>
 #include <QStringList>
+#include <QUrl>
 #include <QWidget>
 
 class QGridLayout;
@@ -34,6 +35,8 @@ public:
     void revert();
     QLineEdit *field(const QString &id) const { return m_fields.value(id); }
     QString note() const;
+    // VWR-13: the page of the map for the position shown; empty without one.
+    QUrl mapPage() const;
 
     // Several values of a field in one line, such as two artists.
     static QString joined(const QStringList &values);
@@ -74,5 +77,5 @@ private:
     QHash<QString, QLabel *> m_labels;
     QGridLayout *m_grid;
     QLabel *m_note;
-    QPushButton *m_save, *m_revert;
+    QPushButton *m_map, *m_save, *m_revert;
 };

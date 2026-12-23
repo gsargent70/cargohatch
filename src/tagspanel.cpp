@@ -4,6 +4,7 @@
 #include "operationlog.h"
 
 #include <QCoreApplication>
+#include <QDesktopServices>
 #include <QEvent>
 #include <QFileInfo>
 #include <QFutureWatcher>
@@ -74,12 +75,13 @@ struct Saved {
 } // namespace
 
 TagsPanel::TagsPanel(QWidget *parent)
-    : QWidget(parent), m_note(new QLabel(this)), m_save(new QPushButton(this)), m_revert(new QPushButton(this)) {
+    : QWidget(parent), m_note(new QLabel(this)), m_map(new QPushButton(this)), m_save(new QPushButton(this)), m_revert(new QPushButton(this)) {
     setObjectName("tagsPanel");
     m_note->setObjectName("tagsNote");
+    m_map->setObjectName("tagsMap");
     m_save->setObjectName("tagsSave");
     m_revert->setObjectName("tagsRevert");
-    for (QPushButton *b : {m_save, m_revert})
+    for (QPushButton *b : {m_map, m_save, m_revert})
         b->setAutoDefault(false);
 
     // Two columns of fields, scrolled when the panel is low.
@@ -100,9 +102,12 @@ TagsPanel::TagsPanel(QWidget *parent)
     m_note->setTextFormat(Qt::PlainText);
     m_note->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     bottom->addWidget(m_note, 1);
+    bottom->addWidget(m_map);
     bottom->addWidget(m_save);
     bottom->addWidget(m_revert);
     layout->addLayout(bottom);
+    // Only when it's asked for: it tells the map's website the place.
+    connect(m_map, &QPushButton::clicked, this, [this] { QDesktopServices::openUrl(mapPage()); });
     connect(m_save, &QPushButton::clicked, this, &TagsPanel::save);
     connect(m_revert, &QPushButton::clicked, this, &TagsPanel::revert);
     retranslate();
@@ -157,7 +162,9 @@ void TagsPanel::showFields(FileTags::Kind kind) {
         });
         connect(edit, &QLineEdit::returnPressed, this, &TagsPanel::save);
     }
-    setTabOrder(last, m_save);
+    setTabOrder(last, m_map);
+    setTabOrder(m_map, m_save);
+    m_map->setVisible(m_fields.contains("position"));
     setTabOrder(m_save, m_revert);
     m_grid->setRowStretch(rows, 1);
     retranslate();
@@ -165,6 +172,16 @@ void TagsPanel::showFields(FileTags::Kind kind) {
 
 QString TagsPanel::note() const {
     return m_note->text();
+}
+
+QUrl TagsPanel::mapPage() const {
+    const QLineEdit *edit = m_fields.value("position");
+    QString error;
+    const QString place = edit ? FileTags::checked("position", {edit->text()}, &error).value(0) : QString();
+    const QStringList parts = place.split(", ");
+    if (parts.size() != 2)
+        return {};
+    return QUrl(QStringLiteral("https://www.openstreetmap.org/?mlat=%1&mlon=%2#map=16/%1/%2").arg(parts.at(0), parts.at(1)));
 }
 
 void TagsPanel::setFiles(const QStringList &paths) {
@@ -232,6 +249,7 @@ void TagsPanel::present() {
 void TagsPanel::updateButtons() {
     m_save->setEnabled(isChanged() && !m_saving);
     m_revert->setEnabled(isChanged() && !m_saving);
+    m_map->setEnabled(!mapPage().isEmpty());
     QString text;
     if (m_files.isEmpty())
         text = m_problem.isEmpty() ? tr("Select music, pictures or PDFs to see and change their tags.") : m_problem;
@@ -322,6 +340,8 @@ void TagsPanel::changeEvent(QEvent *event) {
 void TagsPanel::retranslate() {
     for (auto it = m_labels.cbegin(); it != m_labels.cend(); ++it)
         it.value()->setText(tr("%1:").arg(FileTags::title(it.key())));
+    m_map->setText(tr("Show on Map"));
+    m_map->setToolTip(tr("Opens the position on openstreetmap.org in your browser"));
     m_save->setText(tr("Save"));
     m_revert->setText(tr("Revert"));
     updateButtons();
