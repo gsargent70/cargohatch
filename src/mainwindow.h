@@ -29,6 +29,7 @@ class FindPanel;
 class DuplicatesPanel;
 class SyncPanel;
 class LogPanel;
+class TagsPanel;
 class JobsBar;
 class QuickShow;
 class ImageViewer;
@@ -458,6 +459,9 @@ public slots:
     SyncPanel *syncPanel() const { return m_syncPanel; }
     // FCMD-16: the panel's Log page.
     LogPanel *showLog();
+    // LST-10.
+    TagsPanel *showTags();
+    TagsPanel *tagsPanel() const { return m_tagsPanel; }
     // NET-14: mounts the share at `uri` through gio, asking for a login
     // if need be, and opens it in `tab` (the active one if not given).
     void connectToServer(const QString &uri, FolderTab *tab = nullptr);
@@ -759,10 +763,12 @@ private:
     QAction *m_findDuplicates;
     SyncPanel *m_syncPanel;
     LogPanel *m_logPanel;
+    TagsPanel *m_tagsPanel;
+    void updateTags();
     JobsBar *m_jobsBar;
     QAction *m_connect;
     Devices::Answerer m_answerer;
-    QAction *m_showLog;
+    QAction *m_showLog, *m_showTags;
     QAction *m_synchronise, *m_selectMissing, *m_selectShared, *m_selectNewer;
     QMenu *m_addToCollectionMenu, *m_collectionsMenu;
     // Fills `menu` with the collections; `chosen` hears the folder picked.

@@ -81,6 +81,7 @@
 #include "terminal.h"
 #include "theme.h"
 #include "renamedialog.h"
+#include "tagspanel.h"
 #include "viewerpane.h"
 #include "utilitypanel.h"
 #include "findpanel.h"
@@ -920,6 +921,19 @@ void MainWindow::createUtilityPanel() {
     m_utility->addPage(QStringLiteral("log"), m_logPanel);
     connect(m_logPanel, &LogPanel::undoRequested, this, &MainWindow::undo);
     connect(m_logPanel, &LogPanel::redoRequested, this, &MainWindow::redo);
+    m_tagsPanel = new TagsPanel(m_utility);
+    m_utility->addPage(QStringLiteral("tags"), m_tagsPanel);
+    connect(m_tagsPanel, &TagsPanel::saved, this, [this](const QStringList &files, const QStringList &problems) {
+        if (!problems.isEmpty())
+            activeTab()->showError(problems.size() == 1 ? problems.first()
+                                                        : tr("%1 And %n more: see the log.", nullptr, int(problems.size()) - 1)
+                                                              .arg(problems.first()));
+        else if (!files.isEmpty())
+            showBriefly(tr("Changed the tags of %n files.", nullptr, int(files.size())));
+    });
+    // Undo and Redo change tags too.
+    connect(OperationLog::instance(), &OperationLog::changed, m_tagsPanel, &TagsPanel::reload);
+    connect(m_utility, &UtilityPanel::pageChanged, this, &MainWindow::updateTags);
 }
 
 namespace {
@@ -1056,6 +1070,21 @@ void MainWindow::connectToServer(const QString &uri, FolderTab *tab) {
         options.recentServers = options.recentServers.mid(0, 10);
         setTabOptions(options);
     });
+}
+
+TagsPanel *MainWindow::showTags() {
+    m_utility->showPage(QStringLiteral("tags"));
+    setUtilityShown(true);
+    updateTags();
+    return m_tagsPanel;
+}
+
+void MainWindow::updateTags() {
+    // A large selection takes a moment to list, so only when it's wanted.
+    if (m_closing || !m_tagsPanel->isVisible())
+        return;
+    if (FolderTab *tab = activeTab())
+        m_tagsPanel->setFiles(tab->selectedPaths());
 }
 
 LogPanel *MainWindow::showLog() {
@@ -1357,8 +1386,10 @@ void MainWindow::setUtilityShown(bool shown) {
     }
     m_utilityShown = shown;
     m_utility->setVisible(shown);
-    if (shown)
+    if (shown) {
         placeUtility();
+        updateTags();
+    }
     updateChrome();
 }
 

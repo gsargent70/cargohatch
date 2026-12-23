@@ -1341,6 +1341,25 @@ turns the hiding of dotfiles and `.hidden` names on and off. Names under
 **Never show these** (`desktop.ini;Thumbs.db`, say) stay out of sight even
 while hidden files show, and aren't counted as hidden.
 
+### Tags in music
+
+**Edit → Edit Tags…** (Ctrl+Shift+I) opens the Tags page of the utility
+panel: the title, artist, album, track and more of the selected song, to
+read and to change. Press Enter or **Save** to put your changes in the file;
+**Revert** drops them.
+
+- With several songs selected, a field they don't agree on says **Several
+  values**. Only the fields you type in are changed, in all of them.
+- Two artists, genres or composers go in one field with a semicolon between
+  them. An emptied field is taken out of the file.
+- The page follows the selection, but stays with its songs while there are
+  changes you haven't saved.
+- **Edit → Undo** puts the old tags back.
+
+It works for MP3, FLAC, Ogg, Opus, M4A, WAV, AIFF, WMA, APE and WavPack. The
+sound is never touched: a change is made to a copy, checked, and then put in
+the song's place. Songs inside archives have to be taken out first.
+
 ### Checksums
 
 **File → Checksums…**, also on the right-click menu of files, works out a

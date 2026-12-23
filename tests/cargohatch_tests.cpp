@@ -33,6 +33,7 @@
 #include "settingsfile.h"
 #include "filefacts.h"
 #include "filetags.h"
+#include "tagspanel.h"
 #include "operationlog.h"
 #include "listlook.h"
 #include "lookdialogs.h"
@@ -9066,6 +9067,70 @@ private slots:
         QCOMPARE(problems, QStringList());
         QCOMPARE(probed("title"), QString("Käse & 日本"));
         QCOMPARE(sound(), before);
+    }
+
+    // LST-10: the Tags page, from the list to the files and back by Undo.
+    void tagsPanelChangesTheSelection()
+    {
+        const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+        if (ffmpeg.isEmpty())
+            QSKIP("needs ffmpeg");
+        QTemporaryDir dir;
+        for (const char *name : {"a", "b"})
+            QCOMPARE(QProcess::execute(ffmpeg, {"-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-metadata",
+                                                QString("title=Song %1").arg(name), "-metadata", "album=Same", "-c:a", "flac",
+                                                dir.filePath(QString("%1.flac").arg(name))}), 0);
+        QFile text(dir.filePath("notes.txt"));
+        QVERIFY(text.open(QIODevice::WriteOnly) && text.write("x") == 1);
+        text.close();
+        const auto tag = [&](const char *name, const char *field) {
+            return FileTags::read(dir.filePath(QString("%1.flac").arg(name))).value(field);
+        };
+        MainWindow w(dir.path(), nullptr);
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 3);
+        TagsPanel *panel = w.showTags();
+        tab->selectNames({"a.flac", "b.flac", "notes.txt"});
+        QTRY_COMPARE(panel->files().size(), 2);
+        // What they agree on shows, what they don't is said.
+        QCOMPARE(panel->field("album")->text(), QString("Same"));
+        QCOMPARE(panel->field("title")->text(), QString());
+        QCOMPARE(panel->field("title")->placeholderText(), QString("Several values"));
+        QVERIFY(!panel->isChanged());
+
+        panel->field("artist")->setFocus();
+        QTest::keyClicks(panel->field("artist"), "One; Two");
+        QVERIFY(panel->isChanged());
+        // The selection moves on: what's typed stays, for the same files.
+        tab->selectNames({"notes.txt"});
+        QTest::qWait(100);
+        QCOMPARE(panel->files().size(), 2);
+        QCOMPARE(panel->field("artist")->text(), QString("One; Two"));
+        QSignalSpy saved(panel, &TagsPanel::saved);
+        QTest::keyClick(panel->field("artist"), Qt::Key_Return);
+        QTRY_COMPARE(saved.size(), 1);
+        QCOMPARE(saved.at(0).at(1).toStringList(), QStringList());
+        for (const char *name : {"a", "b"}) {
+            QCOMPARE(tag(name, "artist"), QStringList({"One", "Two"}));
+            QCOMPARE(tag(name, "title"), QStringList{QString("Song %1").arg(name)}); // not typed in
+            QCOMPARE(tag(name, "album"), QStringList{"Same"});
+        }
+        // Now it follows the selection.
+        QTRY_VERIFY(panel->files().isEmpty() && !panel->isBusy());
+        QVERIFY(!panel->field("title")->isEnabled());
+
+        tab->selectNames({"a.flac"});
+        QTRY_COMPARE(panel->field("artist")->text(), QString("One; Two"));
+        QVERIFY(w.undo());
+        QTRY_COMPARE(panel->field("artist")->text(), QString());
+        QTRY_COMPARE(tag("b", "artist"), QStringList());
+
+        // Dropped changes don't reach the file.
+        QTest::keyClicks(panel->field("title"), "zzz");
+        panel->revert();
+        QCOMPARE(panel->field("title")->text(), QString("Song a"));
+        QCOMPARE(tag("a", "title"), QStringList{"Song a"});
     }
 
     void musicTagsRefuseWhatTheyCant()

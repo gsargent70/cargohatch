@@ -1,0 +1,275 @@
+#include "tagspanel.h"
+
+#include "archives.h"
+#include "operationlog.h"
+
+#include <QEvent>
+#include <QFileInfo>
+#include <QFutureWatcher>
+#include <QGridLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMimeDatabase>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QSignalBlocker>
+#include <QVBoxLayout>
+#include <QtConcurrentRun>
+
+namespace {
+
+const QLatin1String kBetween("; ");
+
+struct Loaded {
+    QStringList files;
+    QList<FileTags::Values> values;
+    QString problem;
+};
+
+Loaded loadTags(const QStringList &paths) {
+    Loaded out;
+    const QMimeDatabase mimes;
+    for (const QString &path : paths) {
+        if (Archives::isInside(path) || !QFileInfo(path).isFile() ||
+            !FileTags::canEdit(mimes.mimeTypeForFile(path, QMimeDatabase::MatchExtension).name()))
+            continue;
+        QString error;
+        const FileTags::Values values = FileTags::read(path, &error);
+        if (!error.isEmpty()) {
+            out.problem = error;
+            continue;
+        }
+        out.files << path;
+        out.values << values;
+    }
+    return out;
+}
+
+struct Saved {
+    QStringList files;
+    QList<LoggedStep> steps;
+    QStringList problems;
+};
+
+} // namespace
+
+TagsPanel::TagsPanel(QWidget *parent)
+    : QWidget(parent), m_note(new QLabel(this)), m_save(new QPushButton(this)), m_revert(new QPushButton(this)) {
+    setObjectName("tagsPanel");
+    m_note->setObjectName("tagsNote");
+    m_save->setObjectName("tagsSave");
+    m_revert->setObjectName("tagsRevert");
+    for (QPushButton *b : {m_save, m_revert})
+        b->setAutoDefault(false);
+
+    // Two columns of fields, scrolled when the panel is low.
+    auto *form = new QWidget(this);
+    auto *grid = new QGridLayout(form);
+    grid->setContentsMargins(0, 0, 0, 0);
+    const QStringList fields = FileTags::musicFields();
+    const int rows = int(fields.size() + 1) / 2;
+    for (int i = 0; i < fields.size(); ++i) {
+        const QString id = fields.at(i);
+        auto *label = new QLabel(form);
+        auto *edit = new QLineEdit(form);
+        edit->setObjectName("tag-" + id);
+        label->setBuddy(edit);
+        m_labels.insert(id, label);
+        m_fields.insert(id, edit);
+        grid->addWidget(label, i % rows, i / rows * 2);
+        grid->addWidget(edit, i % rows, i / rows * 2 + 1);
+        connect(edit, &QLineEdit::textEdited, this, [this, id] {
+            if (!m_touched.contains(id))
+                m_touched << id;
+            updateButtons();
+        });
+        connect(edit, &QLineEdit::returnPressed, this, &TagsPanel::save);
+    }
+    grid->setColumnStretch(1, 1);
+    grid->setColumnStretch(3, 1);
+    grid->setRowStretch(rows, 1);
+    auto *scroll = new QScrollArea(this);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    scroll->setWidget(form);
+
+    auto *layout = new QVBoxLayout(this);
+    layout->setContentsMargins(6, 4, 6, 4);
+    layout->addWidget(scroll, 1);
+    auto *bottom = new QHBoxLayout;
+    m_note->setTextFormat(Qt::PlainText);
+    m_note->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    bottom->addWidget(m_note, 1);
+    bottom->addWidget(m_save);
+    bottom->addWidget(m_revert);
+    layout->addLayout(bottom);
+    connect(m_save, &QPushButton::clicked, this, &TagsPanel::save);
+    connect(m_revert, &QPushButton::clicked, this, &TagsPanel::revert);
+    retranslate();
+    present();
+}
+
+QString TagsPanel::joined(const QStringList &values) {
+    return values.join(kBetween);
+}
+
+QStringList TagsPanel::split(const QString &field, const QString &text) {
+    static const QStringList several{"artist", "albumArtist", "genre", "composer"};
+    QStringList values;
+    for (const QString &value : several.contains(field) ? text.split(';') : QStringList{text})
+        if (!value.trimmed().isEmpty())
+            values << value.trimmed();
+    return values;
+}
+
+QString TagsPanel::note() const {
+    return m_note->text();
+}
+
+void TagsPanel::setFiles(const QStringList &paths) {
+    if (paths == m_selected)
+        return;
+    m_selected = paths;
+    reload();
+}
+
+void TagsPanel::reload() {
+    m_stale = true;
+    // Read only while it's on show, and never over what's been typed.
+    if (isVisible() && !isChanged() && !m_saving)
+        load();
+}
+
+void TagsPanel::showEvent(QShowEvent *event) {
+    QWidget::showEvent(event);
+    if (m_stale && !isChanged() && !m_saving)
+        load();
+}
+
+void TagsPanel::load() {
+    m_stale = false;
+    m_loading = true;
+    // What's shown is of the last files: not to be typed in now.
+    for (QLineEdit *edit : std::as_const(m_fields))
+        edit->setEnabled(false);
+    const int request = ++m_request;
+    auto *watcher = new QFutureWatcher<Loaded>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, request] {
+        watcher->deleteLater();
+        if (request != m_request)
+            return;
+        const Loaded out = watcher->result();
+        m_loading = false;
+        m_files = out.files;
+        m_values = out.values;
+        m_problem = out.problem;
+        m_touched.clear();
+        present();
+        emit loaded();
+    });
+    watcher->setFuture(QtConcurrent::run(loadTags, m_selected));
+}
+
+void TagsPanel::present() {
+    for (auto it = m_fields.cbegin(); it != m_fields.cend(); ++it) {
+        QLineEdit *edit = it.value();
+        const QSignalBlocker blocker(edit);
+        const QStringList first = m_values.isEmpty() ? QStringList() : m_values.first().value(it.key());
+        const bool same = std::all_of(m_values.cbegin(), m_values.cend(),
+                                      [&](const FileTags::Values &v) { return v.value(it.key()) == first; });
+        edit->setText(same ? joined(first) : QString());
+        edit->setCursorPosition(0);
+        edit->setPlaceholderText(same ? QString() : tr("Several values"));
+        edit->setEnabled(!m_files.isEmpty() && !m_saving);
+    }
+    updateButtons();
+}
+
+void TagsPanel::updateButtons() {
+    m_save->setEnabled(isChanged() && !m_saving);
+    m_revert->setEnabled(isChanged() && !m_saving);
+    QString text;
+    if (m_files.isEmpty())
+        text = m_problem.isEmpty() ? tr("Select music to see and change its tags.") : m_problem;
+    else if (m_files.size() == 1)
+        text = QFileInfo(m_files.first()).fileName();
+    else
+        text = tr("%n files", nullptr, int(m_files.size()));
+    if (m_saving)
+        text = tr("%1: saving…").arg(text);
+    else if (isChanged())
+        text = tr("%1: changes not saved yet").arg(text);
+    m_note->setText(text);
+    m_note->setToolTip(m_files.size() == 1 ? m_files.first() : QString());
+}
+
+void TagsPanel::revert() {
+    if (m_saving)
+        return;
+    m_touched.clear();
+    if (m_stale)
+        load();
+    else
+        present();
+}
+
+void TagsPanel::save() {
+    if (!isChanged() || isBusy())
+        return;
+    FileTags::Values changes;
+    for (const QString &id : std::as_const(m_touched))
+        changes.insert(id, split(id, m_fields.value(id)->text()));
+    m_saving = true;
+    for (QLineEdit *edit : std::as_const(m_fields))
+        edit->setEnabled(false);
+    updateButtons();
+
+    auto *watcher = new QFutureWatcher<Saved>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher] {
+        watcher->deleteLater();
+        const Saved out = watcher->result();
+        const QString what = m_files.size() == 1 ? tr("Change the tags of %1").arg(QFileInfo(m_files.first()).fileName())
+                                                 : tr("Change the tags of %n files", nullptr, int(m_files.size()));
+        OperationLog::instance()->record(tr("Tag Changes"), out.steps, out.problems, false, what);
+        m_saving = false;
+        m_touched.clear();
+        load();
+        emit saved(out.files, out.problems);
+    });
+    watcher->setFuture(QtConcurrent::run([files = m_files, values = m_values, changes] {
+        Saved out;
+        for (int i = 0; i < files.size(); ++i) {
+            // Only what's different: a file that has it already isn't written.
+            FileTags::Values mine;
+            for (auto it = changes.cbegin(); it != changes.cend(); ++it)
+                if (values.at(i).value(it.key()) != it.value())
+                    mine.insert(it.key(), it.value());
+            if (mine.isEmpty())
+                continue;
+            QString error;
+            FileTags::Values before;
+            if (FileTags::write(files.at(i), mine, &error, &before)) {
+                out.files << files.at(i);
+                out.steps << LoggedStep::tagged(files.at(i), before);
+            } else {
+                out.problems << error;
+            }
+        }
+        return out;
+    }));
+}
+
+void TagsPanel::changeEvent(QEvent *event) {
+    if (event->type() == QEvent::LanguageChange)
+        retranslate();
+    QWidget::changeEvent(event);
+}
+
+void TagsPanel::retranslate() {
+    for (auto it = m_labels.cbegin(); it != m_labels.cend(); ++it)
+        it.value()->setText(tr("%1:").arg(FileTags::title(it.key())));
+    m_save->setText(tr("Save"));
+    m_revert->setText(tr("Revert"));
+    updateButtons();
+}

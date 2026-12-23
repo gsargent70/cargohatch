@@ -1489,6 +1489,7 @@ void MainWindow::placeViewer() {
 }
 
 void MainWindow::updatePreview() {
+    updateTags();
     if (!m_viewerShown || m_closing || m_viewer->isLocked())
         return;
     FolderTab *tab = activeTab();

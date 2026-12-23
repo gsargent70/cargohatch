@@ -326,6 +326,7 @@ void MainWindow::createActions() {
     m_findFiles = action(m_editMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_F)}, [this] { findFiles(); });
     m_findDuplicates = action(m_editMenu, {}, [this] { findDuplicates(); });
     m_synchronise = action(m_editMenu, {}, [this] { synchroniseFolders(); });
+    m_showTags = action(m_editMenu, {QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_I)}, [this] { showTags(); });
     m_showLog = action(m_editMenu, {}, [this] { showLog(); });
 
     // View: how the list looks, and how the window is laid out.
@@ -820,6 +821,8 @@ void MainWindow::retranslate() {
     m_connect->setText(tr("Connect to Server…"));
     m_synchronise->setText(tr("Synchronise Folders…"));
     m_showLog->setText(tr("Operations Log"));
+    m_showTags->setText(tr("Edit Tags…"));
+    m_utility->setPageTitle(QStringLiteral("tags"), tr("Tags"));
     m_utility->setPageTitle(QStringLiteral("log"), tr("Log"));
     m_utility->setPageTitle(QStringLiteral("sync"), tr("Synchronise"));
     m_selectMissing->setText(tr("Not on the Other Side"));
