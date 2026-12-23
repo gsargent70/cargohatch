@@ -107,6 +107,12 @@ struct BatchRename {
     // The NameCodes that `details` has to have for these rules.
     QStringList codes() const;
 
+    // REN-11: rules used one after another before these, each on the names
+    // the one before made. Only their find and replace, numbering and
+    // capitalisation count; the rest is for the whole rename.
+    QList<BatchRename> earlier;
+    static constexpr int kMostSteps = 20;
+
     // Everything but `names`, `details` and the time limit, to keep as a preset.
     QVariantMap toMap() const;
     static BatchRename fromMap(const QVariantMap &map);
@@ -114,4 +120,5 @@ struct BatchRename {
 private:
     bool usesReplace() const;
     class Compiled;
+    class Chain;
 };

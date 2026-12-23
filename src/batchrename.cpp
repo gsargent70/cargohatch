@@ -113,7 +113,7 @@ private:
 // the script turned into a function.
 class BatchRename::Compiled {
 public:
-    explicit Compiled(const BatchRename &rules) : r(rules) {
+    Compiled(const BatchRename &rules, const QHash<QString, NameCodes::Values> &details) : r(rules), m_details(details) {
         // Each code becomes one character that no name has, until the end.
         m_replace = r.replace;
         m_codes = r.usesReplace() ? NameCodes::inText(r.replace).mid(0, kMostCodes) : QList<NameCodes::Code>();
@@ -242,7 +242,7 @@ public:
         for (int i = 0; i < m_codes.size(); ++i) {
             if (!text.contains(QChar(kFirstCode + i)))
                 continue;
-            const QString words = NameCodes::filled(m_codes.at(i), r.details.value(whole));
+            const QString words = NameCodes::filled(m_codes.at(i), m_details.value(whole));
             if (words.isEmpty() && !m_codes.at(i).hasOtherwise) {
                 *problem = tr("%1 has nothing for %2.").arg(name, '{' + m_codes.at(i).name + '}');
                 return name;
@@ -298,6 +298,7 @@ private:
     static constexpr int kMostCodes = 32;
 
     const BatchRename &r;
+    const QHash<QString, NameCodes::Values> &m_details;
     QString m_replace;
     QList<NameCodes::Code> m_codes;
     qint64 m_next = r.numberFrom;
@@ -306,6 +307,51 @@ private:
     std::unique_ptr<QJSEngine> m_engine;
     std::unique_ptr<Watchdog> m_watchdog;
     QJSValue m_function;
+};
+
+// Every step of the rules, one after another (REN-11).
+class BatchRename::Chain {
+public:
+    explicit Chain(const BatchRename &rules) {
+        for (const BatchRename &step : rules.earlier)
+            m_steps.push_back(std::make_unique<Compiled>(step, rules.details));
+        m_steps.push_back(std::make_unique<Compiled>(rules, rules.details));
+        for (size_t i = 0; i < m_steps.size() && error.isEmpty(); ++i)
+            if (!m_steps[i]->error.isEmpty())
+                error = m_steps.size() > 1 ? tr("Step %1: %2").arg(i + 1).arg(m_steps[i]->error) : m_steps[i]->error;
+    }
+
+    QList<qint64> nextNumbers() const {
+        QList<qint64> next;
+        for (const auto &step : m_steps)
+            next << step->nextNumber();
+        return next;
+    }
+    void setNextNumbers(const QList<qint64> &next) {
+        for (size_t i = 0; i < m_steps.size(); ++i)
+            m_steps[i]->setNextNumber(next.at(int(i)));
+    }
+
+    // Matched if any step did. A step with a problem leaves the name alone.
+    QString rename(const QString &name, bool isDir, int number, bool *matched, QString *problem, const QString &whole) {
+        *matched = false;
+        if (!error.isEmpty())
+            return name;
+        QString now = name;
+        for (const auto &step : m_steps) {
+            bool found = false;
+            now = step->rename(now, isDir, number, &found, problem, whole);
+            if (!problem->isEmpty())
+                return name;
+            *matched = *matched || found;
+        }
+        return now;
+    }
+
+    QString error;
+
+private:
+    std::vector<std::unique_ptr<Compiled>> m_steps;
 };
 
 bool BatchRename::usesReplace() const {
@@ -318,14 +364,18 @@ QStringList BatchRename::codes() const {
         for (const NameCodes::Code &code : NameCodes::inText(replace))
             if (!names.contains(code.name))
                 names << code.name;
+    for (const BatchRename &step : earlier)
+        for (const QString &name : step.codes())
+            if (!names.contains(name))
+                names << name;
     return names;
 }
 
 QString BatchRename::apply(const QString &name, bool isDir, bool *matched, int number) const {
-    Compiled compiled(*this);
+    Chain chain(*this);
     bool found = false;
     QString problem;
-    const QString result = compiled.rename(name, isDir, number, &found, &problem, name);
+    const QString result = chain.rename(name, isDir, number, &found, &problem, name);
     if (matched)
         *matched = found;
     return result;
@@ -333,9 +383,9 @@ QString BatchRename::apply(const QString &name, bool isDir, bool *matched, int n
 
 QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &items, const QSet<QString> &others,
                                            QString *error) const {
-    Compiled compiled(*this);
+    Chain chain(*this);
     if (error)
-        *error = compiled.error;
+        *error = chain.error;
     QList<Item> out;
     QHash<QString, int> count;
     int number = 0;
@@ -347,7 +397,11 @@ QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &it
         for (const auto &[name, isDir] : items)
             if (!isDir)
                 files.insert(name);
-    const auto follow = [this](Item *item, const Item &leader) {
+    // The last step that has a say in extensions.
+    ExtensionCase extensions = extensionCase;
+    for (int i = int(earlier.size()) - 1; i >= 0 && extensions == ExtensionCase::Keep; --i)
+        extensions = earlier.at(i).extensionCase;
+    const auto follow = [extensions](Item *item, const Item &leader) {
         const auto ownPart = [](const QString &name) { return name.mid(name.lastIndexOf('/') + 1); };
         const auto stem = [](const QString &name) {
             const int dot = RenameDelegate::extensionStart(name);
@@ -355,9 +409,9 @@ QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &it
         };
         QString from = item->matched && item->problem.isEmpty() ? item->newName : ownPart(item->oldName);
         QString extension = from.mid(stem(from).size());
-        if (extensionCase == ExtensionCase::Lower)
+        if (extensions == ExtensionCase::Lower)
             extension = extension.toLower();
-        else if (extensionCase == ExtensionCase::Upper)
+        else if (extensions == ExtensionCase::Upper)
             extension = extension.toUpper();
         item->newName = stem(ownPart(leader.newName)) + extension;
         item->matched = true;
@@ -368,11 +422,11 @@ QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &it
         item.oldName = name;
         item.isDir = isDir;
         const QString folder = name.left(name.lastIndexOf('/') + 1), own = name.mid(folder.size());
-        const qint64 next = compiled.nextNumber();
-        item.newName = compiled.rename(own, isDir, ++number, &item.matched, &item.problem, name).trimmed();
+        const QList<qint64> next = chain.nextNumbers();
+        item.newName = chain.rename(own, isDir, ++number, &item.matched, &item.problem, name).trimmed();
         // Nothing takes a number without being renamed by it.
         if (!item.problem.isEmpty())
-            compiled.setNextNumber(next);
+            chain.setNextNumbers(next);
         if (item.newName == own.trimmed())
             item.newName = own;
         const QString group = together ? RenameScope::group(name, isDir) : QString();
@@ -380,11 +434,11 @@ QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &it
             const int first = leaders.value(group, -1);
             if (files.contains(group) && group != name) {
                 // a.jpg.xmp, which gets its name after a.jpg has.
-                compiled.setNextNumber(next);
+                chain.setNextNumbers(next);
                 --number;
             } else if (first >= 0) {
                 follow(&item, out.at(first));
-                compiled.setNextNumber(next);
+                chain.setNextNumbers(next);
                 --number;
             } else if (item.matched && item.problem.isEmpty()) {
                 leaders.insert(group, int(out.size()));
@@ -471,7 +525,7 @@ QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &it
 }
 
 QVariantMap BatchRename::toMap() const {
-    return {{"mode", int(mode)},
+    QVariantMap map{{"mode", int(mode)},
             {"find", find},
             {"replace", replace},
             {"script", script},
@@ -484,6 +538,12 @@ QVariantMap BatchRename::toMap() const {
             {"numberStep", numberStep},
             {"numberClashes", numberClashes},
             {"together", together}};
+    QVariantList steps;
+    for (const BatchRename &step : earlier)
+        steps << step.toMap();
+    if (!steps.isEmpty())
+        map.insert("steps", steps);
+    return map;
 }
 
 BatchRename BatchRename::fromMap(const QVariantMap &map) {
@@ -501,6 +561,11 @@ BatchRename BatchRename::fromMap(const QVariantMap &map) {
     r.numberStep = map.value("numberStep", r.numberStep).toInt();
     r.numberClashes = map.value("numberClashes", r.numberClashes).toBool();
     r.together = map.value("together", r.together).toBool();
+    for (const QVariant &step : map.value("steps").toList().mid(0, kMostSteps - 1)) {
+        QVariantMap one = step.toMap();
+        one.remove("steps");
+        r.earlier << fromMap(one);
+    }
     return r;
 }
 

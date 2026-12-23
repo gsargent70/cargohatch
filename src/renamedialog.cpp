@@ -12,6 +12,7 @@
 #include <QInputDialog>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMenu>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -32,6 +33,13 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
       m_inside(new QCheckBox(tr("Also rename what's in the selected folders"), this)),
       m_together(new QCheckBox(tr("Keep files with one name together"), this)),
       m_kinds(new QComboBox(this)),
+      m_steps({BatchRename()}),
+      m_stepsRow(new QWidget(this)),
+      m_stepsList(new QListWidget(m_stepsRow)),
+      m_addStep(new QPushButton(tr("Add Step"), this)),
+      m_removeStep(new QPushButton(tr("Remove Step"), m_stepsRow)),
+      m_stepUp(new QPushButton(tr("Move Up"), m_stepsRow)),
+      m_stepDown(new QPushButton(tr("Move Down"), m_stepsRow)),
       m_insert(new QToolButton(this)),
       m_codesMenu(new QMenu(this)),
       m_form(new QFormLayout),
@@ -169,7 +177,35 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
     connect(m_buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
     connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
+    m_stepsList->setFixedHeight(m_stepsList->fontMetrics().lineSpacing() * 6 + 12);
+    m_stepsList->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    m_stepsList->setTextElideMode(Qt::ElideRight);
+    m_stepsList->setToolTip(tr("Each step works on the names the one before it made. The choices below are the highlighted step's"));
+    auto *steps = new QHBoxLayout(m_stepsRow);
+    steps->setContentsMargins(0, 0, 0, 0);
+    steps->addWidget(m_stepsList, 1);
+    auto *stepButtons = new QVBoxLayout;
+    for (QPushButton *button : {m_removeStep, m_stepUp, m_stepDown}) {
+        button->setAutoDefault(false);
+        stepButtons->addWidget(button);
+    }
+    stepButtons->addStretch();
+    steps->addLayout(stepButtons);
+    m_addStep->setAutoDefault(false);
+    m_addStep->setToolTip(tr("Another change to make to the names these choices give, in the same go"));
+    connect(m_addStep, &QPushButton::clicked, this, &RenameDialog::addStep);
+    connect(m_removeStep, &QPushButton::clicked, this, &RenameDialog::removeStep);
+    connect(m_stepUp, &QPushButton::clicked, this, [this] { moveStep(-1); });
+    connect(m_stepDown, &QPushButton::clicked, this, [this] { moveStep(1); });
+    connect(m_stepsList, &QListWidget::currentRowChanged, this, [this](int row) {
+        if (row < 0 || row == m_step || m_loading)
+            return;
+        m_steps[m_step] = fields();
+        showStep(row);
+    });
+
     QFormLayout *form = m_form;
+    form->addRow(tr("Steps:"), m_stepsRow);
     form->addRow(tr("Rename by:"), m_mode);
     form->addRow(tr("Find:"), m_find);
     form->addRow(tr("Replace with:"), m_replaceRow);
@@ -196,6 +232,7 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
 
     auto *bottom = new QHBoxLayout;
     bottom->addWidget(m_presetsButton);
+    bottom->addWidget(m_addStep);
     bottom->addStretch();
     bottom->addWidget(m_buttons);
     auto *layout = new QVBoxLayout(this);
@@ -218,15 +255,78 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
     connect(m_kinds, &QComboBox::currentIndexChanged, this, &RenameDialog::chooseKinds);
     for (QSpinBox *box : {m_numberFrom, m_numberStep})
         connect(box, &QSpinBox::valueChanged, this, &RenameDialog::updatePreview);
-    if (rules.mode == M::Script)
+    const M first = m_steps.first().mode;
+    if (first == M::Script)
         m_script->setFocus();
-    else if (rules.mode == M::List)
+    else if (first == M::List)
         m_list->setFocus();
     else
         m_find->setFocus();
 }
 
 void RenameDialog::loadRules(const BatchRename &r) {
+    m_steps = r.earlier;
+    m_steps << r;
+    m_steps.last().earlier.clear();
+    m_loading = true;
+    m_numberClashes->setChecked(r.numberClashes);
+    m_together->setChecked(r.together);
+    m_loading = false;
+    showStep(0);
+}
+
+void RenameDialog::showStep(int index) {
+    m_step = index;
+    showFields(m_steps.at(index));
+}
+
+void RenameDialog::addStep() {
+    if (m_steps.size() >= BatchRename::kMostSteps)
+        return;
+    m_steps[m_step] = fields();
+    BatchRename next;
+    next.matchCase = m_steps.at(m_step).matchCase;
+    next.ignoreExtension = m_steps.at(m_step).ignoreExtension;
+    m_steps.insert(m_step + 1, next);
+    showStep(m_step + 1);
+    m_find->setFocus();
+}
+
+void RenameDialog::removeStep() {
+    if (m_steps.size() < 2)
+        return;
+    m_steps.removeAt(m_step);
+    showStep(qMin(m_step, int(m_steps.size()) - 1));
+}
+
+void RenameDialog::moveStep(int by) {
+    const int to = m_step + by;
+    if (to < 0 || to >= m_steps.size())
+        return;
+    m_steps[m_step] = fields();
+    m_steps.move(m_step, to);
+    showStep(to);
+}
+
+void RenameDialog::updateSteps() {
+    const bool several = m_steps.size() > 1;
+    m_loading = true;
+    while (m_stepsList->count() > m_steps.size())
+        delete m_stepsList->takeItem(m_stepsList->count() - 1);
+    for (int i = 0; i < m_steps.size(); ++i) {
+        if (i >= m_stepsList->count())
+            m_stepsList->addItem(QString());
+        m_stepsList->item(i)->setText(QStringLiteral("%1. %2").arg(i + 1).arg(describe(i == m_step ? fields() : m_steps.at(i))));
+    }
+    m_stepsList->setCurrentRow(m_step);
+    m_loading = false;
+    m_form->setRowVisible(m_stepsRow, several);
+    m_addStep->setEnabled(m_steps.size() < BatchRename::kMostSteps);
+    m_stepUp->setEnabled(m_step > 0);
+    m_stepDown->setEnabled(m_step + 1 < m_steps.size());
+}
+
+void RenameDialog::showFields(const BatchRename &r) {
     m_loading = true;
     m_mode->setCurrentIndex(m_mode->findData(int(r.mode)));
     m_find->setText(r.find);
@@ -237,8 +337,6 @@ void RenameDialog::loadRules(const BatchRename &r) {
     m_matchCase->setChecked(r.matchCase);
     m_ignoreExtension->setChecked(r.ignoreExtension);
     m_applyWithoutMatch->setChecked(r.applyWithoutMatch);
-    m_numberClashes->setChecked(r.numberClashes);
-    m_together->setChecked(r.together);
     m_case->setCurrentIndex(m_case->findData(int(r.nameCase)));
     m_extensionCase->setCurrentIndex(m_extensionCase->findData(int(r.extensionCase)));
     m_loading = false;
@@ -246,11 +344,23 @@ void RenameDialog::loadRules(const BatchRename &r) {
 }
 
 BatchRename RenameDialog::rules() const {
+    QList<BatchRename> steps = m_steps;
+    steps[m_step] = fields();
+    // There's one list of names, whichever step uses it.
+    for (BatchRename &step : steps)
+        step.names = m_list->toPlainText().split('\n');
+    BatchRename r = steps.takeLast();
+    r.earlier = steps;
+    r.details = m_details;
+    r.numberClashes = m_numberClashes->isChecked();
+    r.together = m_together->isChecked();
+    return r;
+}
+
+BatchRename RenameDialog::fields() const {
     BatchRename r;
     r.mode = BatchRename::Mode(m_mode->currentData().toInt());
     r.script = m_script->toPlainText();
-    r.names = m_list->toPlainText().split('\n');
-    r.details = m_details;
     r.find = m_find->text();
     r.replace = m_replace->text();
     r.numberFrom = m_numberFrom->value();
@@ -258,8 +368,6 @@ BatchRename RenameDialog::rules() const {
     r.matchCase = m_matchCase->isChecked();
     r.ignoreExtension = m_ignoreExtension->isChecked();
     r.applyWithoutMatch = m_applyWithoutMatch->isChecked();
-    r.numberClashes = m_numberClashes->isChecked();
-    r.together = m_together->isChecked();
     r.nameCase = BatchRename::Case(m_case->currentData().toInt());
     r.extensionCase = BatchRename::ExtensionCase(m_extensionCase->currentData().toInt());
     return r;
@@ -268,6 +376,8 @@ BatchRename RenameDialog::rules() const {
 void RenameDialog::savePreset(const QString &name) {
     BatchRename r = rules();
     r.names.clear();
+    for (BatchRename &step : r.earlier)
+        step.names.clear();
     r.details.clear();
     m_presets.insert(name, r);
 }
@@ -358,6 +468,7 @@ void RenameDialog::updatePreview() {
         return;
     m_typingPause->stop();
     updateMode();
+    updateSteps();
     BatchRename r = rules();
     if (m_scope.tooMany || !m_scope.unread.isEmpty()) {
         m_plan.clear();
@@ -368,15 +479,17 @@ void RenameDialog::updatePreview() {
         const QString why = m_reading || m_gathering ? tr("Reading the files…") : tr("Files in an archive can't be asked for this.");
         r.replace.clear();
         r.find.clear();
+        r.earlier.clear();
         m_plan = r.plan(m_items, m_others);
         m_error = why;
     } else {
         m_plan = r.plan(m_items, m_others, &m_error);
     }
     // Only matters when there's something to find and a case to change.
-    const bool findReplace = r.mode == BatchRename::Mode::Text || r.mode == BatchRename::Mode::Wildcards ||
-                             r.mode == BatchRename::Mode::RegularExpression;
-    m_applyWithoutMatch->setEnabled(findReplace && !r.find.isEmpty() && r.nameCase != BatchRename::Case::Keep);
+    const BatchRename showing = fields();
+    const bool findReplace = showing.mode == BatchRename::Mode::Text || showing.mode == BatchRename::Mode::Wildcards ||
+                             showing.mode == BatchRename::Mode::RegularExpression;
+    m_applyWithoutMatch->setEnabled(findReplace && !showing.find.isEmpty() && showing.nameCase != BatchRename::Case::Keep);
     m_preview->clear();
     const QColor dim = palette().color(QPalette::PlaceholderText);
     // Red reads on light and dark themes alike.
@@ -533,7 +646,18 @@ QString RenameDialog::summary() const {
     return tr("%1 of %n items will be renamed.", "", int(m_plan.size())).arg(changing);
 }
 
-QString RenameDialog::describe(const BatchRename &r) {
+QString RenameDialog::describe(const BatchRename &rules) {
+    if (!rules.earlier.isEmpty()) {
+        QStringList steps;
+        for (const BatchRename &step : rules.earlier)
+            steps << describe(step);
+        BatchRename last = rules;
+        last.earlier.clear();
+        steps << describe(last);
+        const QString all = steps.join(QStringLiteral("; "));
+        return all.size() > 120 ? all.left(119) + QChar(0x2026) : all;
+    }
+    const BatchRename &r = rules;
     using M = BatchRename::Mode;
     QString detail;
     switch (r.mode) {

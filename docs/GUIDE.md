@@ -2333,6 +2333,15 @@ The options below apply to them all:
 - **Rename**: with both kinds in the list, **Files and folders**, **Only
   files** or **Only folders**.
 
+**Add Step** makes several changes in one go. Each step has its own choices
+of what to find, replace and capitalise, and works on the names the step
+before it made; the list under **Steps** shows them all, and the choices
+below it are for the highlighted one. The preview shows the names after the
+last step. So one step can turn `_` into spaces, the next take `IMG` off the
+front, and a third number what's left. **Save as Preset** keeps all the
+steps, to use again as one. The options about taken names, files with one
+name and what's renamed are for the whole rename.
+
 One rename can change up to 20,000 items. Inside an archive, only the
 selected items are renamed.
 

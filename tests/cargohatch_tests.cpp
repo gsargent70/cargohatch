@@ -8940,6 +8940,124 @@ private slots:
         QTRY_VERIFY(QFile::exists(dir.path() + "/holly.txt"));
     }
 
+    // REN-11: steps, each on the names the one before made.
+    void renameStepsFollowOneAnother()
+    {
+        BatchRename under;
+        under.find = "_";
+        under.replace = " ";
+        BatchRename drop;
+        drop.mode = BatchRename::Mode::RegularExpression;
+        drop.find = "^IMG ";
+        drop.replace = "Trip [##] ";
+        BatchRename last;
+        last.nameCase = BatchRename::Case::Upper;
+        last.extensionCase = BatchRename::ExtensionCase::Lower;
+        last.earlier = {under, drop};
+        const QList<QPair<QString, bool>> items{{"IMG_a_b.JPG", false}, {"other_c.TXT", false}, {"IMG_d.png", false}};
+        QStringList names;
+        for (const BatchRename::Item &item : last.plan(items, {}))
+            names << item.newName;
+        QCOMPARE(names, QStringList({"TRIP 01 A B.jpg", "OTHER C.txt", "TRIP 02 D.png"}));
+        const BatchRename back = BatchRename::fromMap(last.toMap());
+        QCOMPARE(back.toMap(), last.toMap());
+        QCOMPARE(back.earlier.size(), 2);
+        // A problem in between only matters if it's still there at the end.
+        BatchRename nothing;
+        nothing.find = "a";
+        nothing.earlier = {};
+        BatchRename whole;
+        whole.replace = "new";
+        whole.earlier = {nothing};
+        QCOMPARE(whole.plan({{"a", true}}, {}).first().newName, QString("new"));
+        // A mistake says which step it's in, and nothing changes.
+        BatchRename bad = last;
+        bad.earlier[1].find = "(";
+        QString error;
+        const auto plan = bad.plan(items, {}, &error);
+        QVERIFY2(error.startsWith("Step 2: "), qPrintable(error));
+        QVERIFY(std::none_of(plan.cbegin(), plan.cend(), [](const auto &item) { return item.changes(); }));
+        // Codes go by the name the file has now, in any step.
+        BatchRename artist;
+        artist.replace = "{artist} [#]";
+        BatchRename tidy;
+        tidy.find = "The ";
+        tidy.earlier = {artist};
+        tidy.details = {{"x.mp3", {{"artist", "The Band"}}}};
+        QCOMPARE(tidy.codes(), QStringList{"artist"});
+        const auto songs = tidy.plan({{"y.mp3", false}, {"x.mp3", false}}, {});
+        QVERIFY(!songs.at(0).problem.isEmpty());
+        QCOMPARE(songs.at(1).newName, QString("Band 1.mp3"));
+        // Files that go together do so through all the steps.
+        BatchRename pair;
+        pair.find = "x";
+        pair.replace = "y";
+        BatchRename numbers;
+        numbers.replace = "Pic [#]";
+        numbers.extensionCase = BatchRename::ExtensionCase::Lower;
+        pair.earlier = {numbers};
+        pair.together = true;
+        names.clear();
+        for (const BatchRename::Item &item : pair.plan({{"a.CR2", false}, {"a.JPG", false}, {"b.JPG", false}}, {}))
+            names << item.newName;
+        QCOMPARE(names, QStringList({"Pic 1.cr2", "Pic 1.jpg", "Pic 2.jpg"}));
+    }
+
+    void renameDialogTakesSteps()
+    {
+        RenameDialog dialog({}, {{"a_one.txt", false}, {"b_two.txt", false}}, {});
+        dialog.show();
+        QVERIFY(dialog.stepsList()->isHidden() || !dialog.stepsList()->isVisible());
+        const auto names = [&dialog] {
+            QStringList out;
+            for (const auto &item : dialog.plan())
+                out << item.newName;
+            return out;
+        };
+        dialog.findField()->setText("_");
+        dialog.replaceField()->setText(" ");
+        dialog.addStep();
+        QVERIFY(dialog.stepsList()->isVisible());
+        QCOMPARE(dialog.stepsList()->count(), 2);
+        QVERIFY(dialog.findField()->text().isEmpty());
+        // The first step still counts.
+        QCOMPARE(names(), QStringList({"a one.txt", "b two.txt"}));
+        dialog.findField()->setText("a one");
+        dialog.replaceField()->setText("first");
+        QCOMPARE(names(), QStringList({"first.txt", "b two.txt"}));
+        // Back to the first, and changed there.
+        dialog.stepsList()->setCurrentRow(0);
+        QCOMPARE(dialog.findField()->text(), QString("_"));
+        dialog.replaceField()->setText("-");
+        QCOMPARE(names(), QStringList({"a-one.txt", "b-two.txt"}));
+        QVERIFY(dialog.stepsList()->item(0)->text().contains("_ → -"));
+        dialog.moveStep(1);
+        QCOMPARE(dialog.stepsList()->currentRow(), 1);
+        QCOMPARE(dialog.findField()->text(), QString("_"));
+        dialog.replaceField()->setText(" ");
+        QCOMPARE(names(), QStringList({"a one.txt", "b two.txt"}));
+        dialog.moveStep(-1);
+        QCOMPARE(names(), QStringList({"first.txt", "b two.txt"}));
+        // Kept in a preset, and brought back.
+        dialog.savePreset("both");
+        dialog.removeStep();
+        QVERIFY(!dialog.stepsList()->isVisible());
+        QCOMPARE(dialog.findField()->text(), QString("a one"));
+        QCOMPARE(names(), QStringList({"a_one.txt", "b_two.txt"}));
+        dialog.loadRules(dialog.presets().value("both"));
+        QCOMPARE(dialog.stepsList()->count(), 2);
+        QCOMPARE(names(), QStringList({"first.txt", "b two.txt"}));
+        QCOMPARE(dialog.rules().earlier.size(), 1);
+        // One of the steps taking names from the list.
+        dialog.stepsList()->setCurrentRow(0);
+        dialog.modeBox()->setCurrentIndex(dialog.modeBox()->findData(int(BatchRename::Mode::List)));
+        dialog.listField()->setPlainText("a one\nx");
+        dialog.refresh();
+        QCOMPARE(names(), QStringList({"first.txt", "x.txt"}));
+        dialog.stepsList()->setCurrentRow(1);
+        QCOMPARE(names(), QStringList({"first.txt", "x.txt"}));
+    }
+
     void f2CyclesInTheWindowToo()
     {
         // F2 is also the window's Rename shortcut; inside the editor it must

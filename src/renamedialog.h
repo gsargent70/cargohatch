@@ -13,6 +13,7 @@ class QFormLayout;
 class QHBoxLayout;
 class QLabel;
 class QLineEdit;
+class QListWidget;
 class QMenu;
 class QPlainTextEdit;
 class QPushButton;
@@ -48,7 +49,12 @@ public:
     // Whether those are more than was given.
     bool hasOwnItems() const { return m_gathered; }
 
+    // Every step (REN-11), the last with the others in `earlier`.
     BatchRename rules() const;
+    // Another step after the one showing, with nothing chosen in it yet.
+    void addStep();
+    void removeStep();
+    void moveStep(int by);
     // Sets every choice but the list of names.
     void loadRules(const BatchRename &rules);
     QList<BatchRename::Item> plan() const { return m_plan; }
@@ -79,6 +85,7 @@ public:
     QCheckBox *insideBox() const { return m_inside; }
     QCheckBox *togetherBox() const { return m_together; }
     QComboBox *kindsBox() const { return m_kinds; }
+    QListWidget *stepsList() const { return m_stepsList; }
     QMenu *codesMenu() const { return m_codesMenu; }
     bool isReading() const { return m_reading || m_gathering; }
     QString summary() const;
@@ -93,6 +100,11 @@ public:
 private:
     void updatePreview();
     void updateMode();
+    // The choices showing, for one step.
+    BatchRename fields() const;
+    void showFields(const BatchRename &rules);
+    void showStep(int index);
+    void updateSteps();
     void fillPresetsMenu();
     // Reads what the codes in Replace need, if that isn't known yet; false
     // while they can't be filled in.
@@ -122,6 +134,15 @@ private:
     QCheckBox *m_together;
     QComboBox *m_kinds;
     bool m_listTouched = false;
+    // One at least; what's in the fields is newer than the one showing.
+    QList<BatchRename> m_steps;
+    int m_step = 0;
+    QWidget *m_stepsRow;
+    QListWidget *m_stepsList;
+    QPushButton *m_addStep;
+    QPushButton *m_removeStep;
+    QPushButton *m_stepUp;
+    QPushButton *m_stepDown;
     QToolButton *m_insert;
     QHBoxLayout *m_replaceRow;
     QMenu *m_codesMenu;
