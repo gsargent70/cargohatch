@@ -21,7 +21,7 @@ QList<QPair<QString, QString>> sections() {
         {"SyncPanel", "Synchronising folders"},
         {"DuplicatesPanel", "Finding duplicates"},
         {"LogPanel", "Undo and the log"},
-        {"TagsPanel", "Tags in music"},
+        {"TagsPanel", "Tags in files"},
         {"JobsBar", "The jobs bar and the progress window"},
         {"ProgressWindow", "The jobs bar and the progress window"},
         {"TabSwitcher", "Tabs"},

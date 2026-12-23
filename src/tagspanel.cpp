@@ -3,6 +3,7 @@
 #include "archives.h"
 #include "operationlog.h"
 
+#include <QCoreApplication>
 #include <QEvent>
 #include <QFileInfo>
 #include <QFutureWatcher>
@@ -25,23 +26,41 @@ struct Loaded {
     QStringList files;
     QList<FileTags::Values> values;
     QString problem;
+    FileTags::Kind kind = FileTags::Kind::None;
+    int others = 0;
 };
 
 Loaded loadTags(const QStringList &paths) {
     Loaded out;
     const QMimeDatabase mimes;
+    QStringList chosen;
     for (const QString &path : paths) {
-        if (Archives::isInside(path) || !QFileInfo(path).isFile() ||
-            !FileTags::canEdit(mimes.mimeTypeForFile(path, QMimeDatabase::MatchExtension).name()))
+        const FileTags::Kind kind = Archives::isInside(path)
+                                        ? FileTags::Kind::None
+                                        : FileTags::kindOf(mimes.mimeTypeForFile(path, QMimeDatabase::MatchExtension).name());
+        if (kind == FileTags::Kind::None || !QFileInfo(path).isFile())
             continue;
-        QString error;
-        const FileTags::Values values = FileTags::read(path, &error);
-        if (!error.isEmpty()) {
-            out.problem = error;
+        if (out.kind == FileTags::Kind::None)
+            out.kind = kind;
+        if (kind == out.kind)
+            chosen << path;
+        else
+            ++out.others;
+    }
+    if (chosen.isEmpty())
+        return out;
+    if (!FileTags::canRead(out.kind)) {
+        out.problem = QCoreApplication::translate("TagsPanel", "Install ExifTool to see and change the tags of pictures and PDFs.");
+        return out;
+    }
+    const QList<FileTags::Result> results = FileTags::readAll(chosen, out.kind);
+    for (int i = 0; i < chosen.size(); ++i) {
+        if (!results.at(i).error.isEmpty()) {
+            out.problem = results.at(i).error;
             continue;
         }
-        out.files << path;
-        out.values << values;
+        out.files << chosen.at(i);
+        out.values << results.at(i).values;
     }
     return out;
 }
@@ -65,30 +84,10 @@ TagsPanel::TagsPanel(QWidget *parent)
 
     // Two columns of fields, scrolled when the panel is low.
     auto *form = new QWidget(this);
-    auto *grid = new QGridLayout(form);
-    grid->setContentsMargins(0, 0, 0, 0);
-    const QStringList fields = FileTags::musicFields();
-    const int rows = int(fields.size() + 1) / 2;
-    for (int i = 0; i < fields.size(); ++i) {
-        const QString id = fields.at(i);
-        auto *label = new QLabel(form);
-        auto *edit = new QLineEdit(form);
-        edit->setObjectName("tag-" + id);
-        label->setBuddy(edit);
-        m_labels.insert(id, label);
-        m_fields.insert(id, edit);
-        grid->addWidget(label, i % rows, i / rows * 2);
-        grid->addWidget(edit, i % rows, i / rows * 2 + 1);
-        connect(edit, &QLineEdit::textEdited, this, [this, id] {
-            if (!m_touched.contains(id))
-                m_touched << id;
-            updateButtons();
-        });
-        connect(edit, &QLineEdit::returnPressed, this, &TagsPanel::save);
-    }
-    grid->setColumnStretch(1, 1);
-    grid->setColumnStretch(3, 1);
-    grid->setRowStretch(rows, 1);
+    m_grid = new QGridLayout(form);
+    m_grid->setContentsMargins(0, 0, 0, 0);
+    m_grid->setColumnStretch(1, 1);
+    m_grid->setColumnStretch(3, 1);
     auto *scroll = new QScrollArea(this);
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
@@ -107,6 +106,7 @@ TagsPanel::TagsPanel(QWidget *parent)
     connect(m_save, &QPushButton::clicked, this, &TagsPanel::save);
     connect(m_revert, &QPushButton::clicked, this, &TagsPanel::revert);
     retranslate();
+    showFields(FileTags::Kind::Music);
     present();
 }
 
@@ -115,12 +115,52 @@ QString TagsPanel::joined(const QStringList &values) {
 }
 
 QStringList TagsPanel::split(const QString &field, const QString &text) {
-    static const QStringList several{"artist", "albumArtist", "genre", "composer"};
     QStringList values;
-    for (const QString &value : several.contains(field) ? text.split(';') : QStringList{text})
+    for (const QString &value : FileTags::isList(field) ? text.split(';') : QStringList{text})
         if (!value.trimmed().isEmpty())
             values << value.trimmed();
     return values;
+}
+
+void TagsPanel::showFields(FileTags::Kind kind) {
+    if (kind == m_kind)
+        return;
+    m_kind = kind;
+    qDeleteAll(m_fields);
+    qDeleteAll(m_labels);
+    m_fields.clear();
+    m_labels.clear();
+    const QStringList fields = FileTags::fields(kind);
+    for (int row = 0; row < m_grid->rowCount(); ++row)
+        m_grid->setRowStretch(row, 0);
+    const int rows = int(fields.size() + 1) / 2;
+    QWidget *form = m_grid->parentWidget();
+    QWidget *last = nullptr;
+    for (int i = 0; i < fields.size(); ++i) {
+        const QString id = fields.at(i);
+        auto *label = new QLabel(form);
+        auto *edit = new QLineEdit(form);
+        edit->setObjectName("tag-" + id);
+        label->setBuddy(edit);
+        m_labels.insert(id, label);
+        m_fields.insert(id, edit);
+        m_grid->addWidget(label, i % rows, i / rows * 2);
+        m_grid->addWidget(edit, i % rows, i / rows * 2 + 1);
+        // Tab goes through them in order, then to the buttons.
+        if (last)
+            setTabOrder(last, edit);
+        last = edit;
+        connect(edit, &QLineEdit::textEdited, this, [this, id] {
+            if (!m_touched.contains(id))
+                m_touched << id;
+            updateButtons();
+        });
+        connect(edit, &QLineEdit::returnPressed, this, &TagsPanel::save);
+    }
+    setTabOrder(last, m_save);
+    setTabOrder(m_save, m_revert);
+    m_grid->setRowStretch(rows, 1);
+    retranslate();
 }
 
 QString TagsPanel::note() const {
@@ -164,6 +204,9 @@ void TagsPanel::load() {
         m_files = out.files;
         m_values = out.values;
         m_problem = out.problem;
+        m_others = out.others;
+        if (out.kind != FileTags::Kind::None)
+            showFields(out.kind);
         m_touched.clear();
         present();
         emit loaded();
@@ -180,7 +223,7 @@ void TagsPanel::present() {
                                       [&](const FileTags::Values &v) { return v.value(it.key()) == first; });
         edit->setText(same ? joined(first) : QString());
         edit->setCursorPosition(0);
-        edit->setPlaceholderText(same ? QString() : tr("Several values"));
+        edit->setPlaceholderText(same ? FileTags::hint(it.key()) : tr("Several values"));
         edit->setEnabled(!m_files.isEmpty() && !m_saving);
     }
     updateButtons();
@@ -191,11 +234,13 @@ void TagsPanel::updateButtons() {
     m_revert->setEnabled(isChanged() && !m_saving);
     QString text;
     if (m_files.isEmpty())
-        text = m_problem.isEmpty() ? tr("Select music to see and change its tags.") : m_problem;
+        text = m_problem.isEmpty() ? tr("Select music, pictures or PDFs to see and change their tags.") : m_problem;
     else if (m_files.size() == 1)
         text = QFileInfo(m_files.first()).fileName();
     else
         text = tr("%n files", nullptr, int(m_files.size()));
+    if (!m_files.isEmpty() && m_others > 0)
+        text = tr("%1 (not %n of another kind)", nullptr, m_others).arg(text);
     if (m_saving)
         text = tr("%1: saving…").arg(text);
     else if (isChanged())
@@ -218,8 +263,16 @@ void TagsPanel::save() {
     if (!isChanged() || isBusy())
         return;
     FileTags::Values changes;
-    for (const QString &id : std::as_const(m_touched))
-        changes.insert(id, split(id, m_fields.value(id)->text()));
+    for (const QString &id : std::as_const(m_touched)) {
+        QString error;
+        changes.insert(id, FileTags::checked(id, split(id, m_fields.value(id)->text()), &error));
+        if (!error.isEmpty()) {
+            m_note->setText(error);
+            m_fields.value(id)->setFocus();
+            m_fields.value(id)->selectAll();
+            return;
+        }
+    }
     m_saving = true;
     for (QLineEdit *edit : std::as_const(m_fields))
         edit->setEnabled(false);

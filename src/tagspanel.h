@@ -6,12 +6,13 @@
 #include <QStringList>
 #include <QWidget>
 
+class QGridLayout;
 class QLabel;
 class QLineEdit;
 class QPushButton;
 
-// LST-10: the utility panel's Tags page: the tags of the selected music, to
-// change for one file or for several at once. It follows the selection, but
+// LST-10: the utility panel's Tags page: the tags of the selected music,
+// pictures or PDFs, to change for one file or for several at once. It follows the selection, but
 // keeps its files while there are changes not saved yet.
 class TagsPanel : public QWidget {
     Q_OBJECT
@@ -19,11 +20,13 @@ class TagsPanel : public QWidget {
 public:
     explicit TagsPanel(QWidget *parent = nullptr);
 
-    // The selected files; those with no tags to change are passed over.
+    // The selected files. Those with no tags to change are passed over, and
+    // so are other kinds than the first one's: they have other fields.
     void setFiles(const QStringList &paths);
     // Reads them again: Undo may have changed them.
     void reload();
     QStringList files() const { return m_files; }
+    FileTags::Kind kind() const { return m_kind; }
     bool isChanged() const { return !m_touched.isEmpty(); }
     bool isBusy() const { return m_loading || m_saving; }
     // Saves the changes, on a worker thread; saved() follows.
@@ -47,6 +50,7 @@ protected:
 
 private:
     void load();
+    void showFields(FileTags::Kind kind);
     void present();
     void updateButtons();
     void retranslate();
@@ -56,6 +60,9 @@ private:
     QStringList m_files;
     QList<FileTags::Values> m_values;
     QString m_problem;
+    FileTags::Kind m_kind = FileTags::Kind::None;
+    // Files selected but not shown, of other kinds.
+    int m_others = 0;
     // The fields typed in since they were read.
     QStringList m_touched;
     bool m_loading = false;
@@ -65,6 +72,7 @@ private:
     int m_request = 0;
     QHash<QString, QLineEdit *> m_fields;
     QHash<QString, QLabel *> m_labels;
+    QGridLayout *m_grid;
     QLabel *m_note;
     QPushButton *m_save, *m_revert;
 };

@@ -1,5 +1,6 @@
 #include <QStandardPaths>
 #include <QScopeGuard>
+#include <QRegularExpression>
 #include <QProcess>
 #include <QIconEngine>
 #include <QDir>
@@ -9067,6 +9068,176 @@ private slots:
         QCOMPARE(problems, QStringList());
         QCOMPARE(probed("title"), QString("Käse & 日本"));
         QCOMPARE(sound(), before);
+    }
+
+    // FCMD-06, pictures and PDFs: ExifTool does the work, Qt and pdfinfo say
+    // whether the picture and the PDF are still what they were.
+    void pictureTagsAreChanged_data()
+    {
+        QTest::addColumn<QString>("extension");
+        for (const char *extension : {"jpg", "png", "tiff", "webp"})
+            QTest::newRow(extension) << QString(extension);
+    }
+
+    void pictureTagsAreChanged()
+    {
+        QFETCH(QString, extension);
+        if (!FileTags::canRead(FileTags::Kind::Picture))
+            QSKIP("needs exiftool");
+        QTemporaryDir dir;
+        const QString file = dir.filePath("-odd 'näme'." + extension);
+        QImage picture(40, 30, QImage::Format_RGB32);
+        for (int y = 0; y < 30; ++y)
+            for (int x = 0; x < 40; ++x)
+                picture.setPixel(x, y, qRgb(x * 6, y * 8, 90));
+        if (!picture.save(file))
+            QSKIP("Qt can't write these here");
+        const QImage before(file);
+        QVERIFY(!before.isNull());
+
+        QString error;
+        FileTags::Values old;
+        // A title like a number, and a time zone, are kept to the letter.
+        const FileTags::Values first{{"title", {"1.10"}}, {"keywords", {"007", "two words", "日本"}},
+                                     {"taken", {"2026-01-02 03:04:05.12-05:00"}}, {"rating", {"4"}},
+                                     {"creator", {"A name that's longer than thirty-two letters"}},
+                                     {"position", {"-33.856800, 151.215300"}}, {"description", {"-a=b; \"c\" & <d>"}}};
+        QVERIFY2(FileTags::write(file, first, &error, &old), qPrintable(error));
+        QCOMPARE(FileTags::read(file), first);
+        QCOMPARE(QImage(file), before);
+        QVERIFY(old.contains("title") && old.value("title").isEmpty());
+
+        const FileTags::Values second{{"position", {}}, {"keywords", {}}, {"title", {"Käse"}}, {"taken", {"2025-06-07 08:09:10"}}};
+        QVERIFY2(FileTags::write(file, second, &error, &old), qPrintable(error));
+        FileTags::Values now = FileTags::read(file);
+        QVERIFY(!now.contains("position") && !now.contains("keywords"));
+        QCOMPARE(now.value("title"), QStringList{"Käse"});
+        QCOMPARE(now.value("taken"), QStringList{"2025-06-07 08:09:10"});
+        QCOMPARE(now.value("rating"), QStringList{"4"});
+
+        QList<LoggedStep> inverse;
+        QStringList problems;
+        OperationLog::invert({LoggedStep::tagged(file, old)}, &inverse, &problems);
+        QCOMPARE(problems, QStringList());
+        QCOMPARE(FileTags::read(file), first);
+        QCOMPARE(QImage(file), before);
+        QCOMPARE(QDir(dir.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).size(), 1);
+    }
+
+    // Old IPTC tags in Latin letters don't get question marks, and what was
+    // there in them stays readable.
+    void oldPictureTagsTakeAnyLetters()
+    {
+        const QString exiftool = QStandardPaths::findExecutable("exiftool", {"/usr/bin/vendor_perl", "/usr/bin"});
+        if (exiftool.isEmpty())
+            QSKIP("needs exiftool");
+        QTemporaryDir dir;
+        const QString file = dir.filePath("a.jpg");
+        QImage picture(16, 16, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        QVERIFY(picture.save(file));
+        QCOMPARE(QProcess::execute(exiftool, {"-q", "-overwrite_original", "-IPTC:City=Köln", "-IPTC:Keywords=old", file}), 0);
+        QString error;
+        QVERIFY2(FileTags::write(file, {{"keywords", {"日本"}}}, &error), qPrintable(error));
+        QProcess p;
+        p.start(exiftool, {"-s3", "-IPTC:Keywords", "-IPTC:City", file});
+        QVERIFY(p.waitForFinished());
+        QCOMPARE(QString::fromUtf8(p.readAllStandardOutput()), QString("日本\nKöln\n"));
+    }
+
+    void pdfTagsAreChanged()
+    {
+        const QString pdfinfo = QStandardPaths::findExecutable("pdfinfo");
+        if (!FileTags::canRead(FileTags::Kind::Document) || pdfinfo.isEmpty())
+            QSKIP("needs exiftool and pdfinfo");
+        QTemporaryDir dir;
+        const QString file = dir.filePath("a.pdf");
+        {
+            QPdfWriter writer(file);
+            writer.setTitle("Old");
+            QPainter painter(&writer);
+            painter.drawLine(0, 0, 500, 500);
+            writer.newPage();
+            painter.drawLine(0, 0, 500, 500);
+        }
+        QString error;
+        FileTags::Values old;
+        const FileTags::Values changes{{"title", {"Käse 日本"}}, {"author", {"Me"}}, {"keywords", {"one", "two"}}};
+        QVERIFY2(FileTags::write(file, changes, &error, &old), qPrintable(error));
+        QCOMPARE(FileTags::read(file), changes);
+        QCOMPARE(old.value("title"), QStringList{"Old"});
+        QProcess p;
+        p.start(pdfinfo, {file});
+        QVERIFY(p.waitForFinished());
+        const QString said = QString::fromUtf8(p.readAllStandardOutput());
+        QVERIFY2(said.contains("Käse 日本") && said.contains(QRegularExpression("Pages:\\s+2\\b")), qPrintable(said));
+    }
+
+    void tagValuesAreChecked_data()
+    {
+        QTest::addColumn<QString>("field");
+        QTest::addColumn<QString>("typed");
+        QTest::addColumn<QString>("kept"); // empty: refused
+        QTest::newRow("rating") << "rating" << "5" << "5";
+        QTest::newRow("no such rating") << "rating" << "6" << "";
+        QTest::newRow("half a star") << "rating" << "4.5" << "";
+        QTest::newRow("day") << "taken" << "2026-12-31" << "2026-12-31 00:00:00";
+        QTest::newRow("minutes") << "taken" << "2026:12:31 18:30" << "2026-12-31 18:30:00";
+        QTest::newRow("time zone") << "taken" << "2026-12-31 18:30:01.5+09:30" << "2026-12-31 18:30:01.5+09:30";
+        QTest::newRow("no such day") << "taken" << "2026-02-30" << "";
+        QTest::newRow("no such time") << "taken" << "2026-02-20 25:00" << "";
+        QTest::newRow("position") << "position" << "40.5,-73" << "40.500000, -73.000000";
+        QTest::newRow("too far north") << "position" << "91, 0" << "";
+        QTest::newRow("not a position") << "position" << "Paris" << "";
+    }
+
+    void tagValuesAreChecked()
+    {
+        QFETCH(QString, field);
+        QFETCH(QString, typed);
+        QFETCH(QString, kept);
+        QString error;
+        QCOMPARE(FileTags::checked(field, {typed}, &error), kept.isEmpty() ? QStringList() : QStringList{kept});
+        QCOMPARE(error.isEmpty(), !kept.isEmpty());
+        error.clear();
+        QCOMPARE(FileTags::checked(field, {}, &error), QStringList());
+        QVERIFY(error.isEmpty()); // emptied: taken out
+    }
+
+    // Pictures have their own fields; without ExifTool the page says so.
+    void tagsPanelShowsEachKind()
+    {
+        QTemporaryDir dir;
+        QImage picture(16, 16, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        QVERIFY(picture.save(dir.filePath("a.png")));
+        QFile pdf(dir.filePath("b.pdf"));
+        QVERIFY(pdf.open(QIODevice::WriteOnly));
+        pdf.close();
+        const auto again = qScopeGuard([] { FileTags::setExifTool({}); });
+        TagsPanel panel;
+        panel.show();
+        FileTags::setExifTool({});
+        if (FileTags::canRead(FileTags::Kind::Picture)) {
+            panel.setFiles({dir.filePath("a.png"), dir.filePath("b.pdf")});
+            QTRY_COMPARE(panel.files(), QStringList{dir.filePath("a.png")});
+            QVERIFY(panel.note().contains("not 1 of another kind"));
+            QVERIFY(panel.field("rating") && !panel.field("album"));
+            QTest::keyClicks(panel.field("rating"), "9");
+            panel.save();
+            QVERIFY(!panel.isBusy() && panel.isChanged()); // refused, still there to put right
+            QVERIFY(panel.note().contains("0 to 5"));
+            panel.field("rating")->selectAll();
+            QTest::keyClicks(panel.field("rating"), "3");
+            panel.save();
+            QTRY_COMPARE(FileTags::read(dir.filePath("a.png")).value("rating"), QStringList{"3"});
+            QTRY_VERIFY(!panel.isBusy() && !panel.isChanged());
+        }
+        // One that isn't there any more is said, not waited for.
+        FileTags::setExifTool("/nowhere/exiftool");
+        panel.reload();
+        QTRY_VERIFY(!panel.isBusy());
+        QVERIFY(panel.files().isEmpty() && panel.note().contains("couldn't be read"));
     }
 
     // LST-10: the Tags page, from the list to the files and back by Undo.

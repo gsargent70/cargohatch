@@ -1341,24 +1341,41 @@ turns the hiding of dotfiles and `.hidden` names on and off. Names under
 **Never show these** (`desktop.ini;Thumbs.db`, say) stay out of sight even
 while hidden files show, and aren't counted as hidden.
 
-### Tags in music
+### Tags in files
 
 **Edit → Edit Tags…** (Ctrl+Shift+I) opens the Tags page of the utility
-panel: the title, artist, album, track and more of the selected song, to
-read and to change. Press Enter or **Save** to put your changes in the file;
-**Revert** drops them.
+panel, with what the selected files say about themselves, to read and to
+change:
 
-- With several songs selected, a field they don't agree on says **Several
-  values**. Only the fields you type in are changed, in all of them.
-- Two artists, genres or composers go in one field with a semicolon between
-  them. An emptied field is taken out of the file.
-- The page follows the selection, but stays with its songs while there are
+- **Music:** title, artist, album, album artist, track, disc, year, genre,
+  composer and comment, in MP3, FLAC, Ogg, Opus, M4A, WAV, AIFF, WMA, APE and
+  WavPack.
+- **Pictures:** title, description, keywords, creator, copyright, the date
+  taken, a rating from 0 to 5, and the position as latitude and longitude, in
+  JPEG, PNG, TIFF, WebP, HEIF and AVIF.
+- **PDFs:** title, author, subject and keywords.
+
+Pictures and PDFs need the program ExifTool (`perl-image-exiftool` on Arch).
+
+Press Enter or **Save** to put your changes in the file; **Revert** drops
+them.
+
+- With several files selected, a field they don't agree on says **Several
+  values**. Only the fields you type in are changed, in all of them. When
+  they're of different kinds, those like the first one are shown.
+- Several artists, genres, composers, keywords or creators go in one field
+  with a semicolon between them. An emptied field is taken out of the file.
+- The page follows the selection, but stays with its files while there are
   changes you haven't saved.
 - **Edit → Undo** puts the old tags back.
 
-It works for MP3, FLAC, Ogg, Opus, M4A, WAV, AIFF, WMA, APE and WavPack. The
-sound is never touched: a change is made to a copy, checked, and then put in
-the song's place. Songs inside archives have to be taken out first.
+The sound or picture itself is never touched: a change is made to a copy,
+checked, and then put in the file's place. If the file has other names (hard
+links), those keep the old tags. Emptying the position takes out the
+latitude and longitude; anything else a camera wrote, such as the height,
+stays. In a PDF the old tags can still be dug out of the file, so don't
+count on this to hide something. Files inside archives have to be taken out
+first.
 
 ### Checksums
 
