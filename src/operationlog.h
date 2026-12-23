@@ -6,6 +6,8 @@
 #include <QPair>
 #include <QStringList>
 
+#include "filetags.h"
+
 // One thing a file operation did, in a form that can be turned round.
 struct LoggedStep {
     enum class Kind {
@@ -18,6 +20,8 @@ struct LoggedStep {
         Trashed,
         // Names in the folder `from` were changed, old to new.
         Renamed,
+        // The tags in `from` were changed; `tags` is what they were.
+        Tagged,
         // `from` was written over, or deleted for good: it can't come back.
         Replaced,
         Deleted,
@@ -25,6 +29,7 @@ struct LoggedStep {
     Kind kind = Kind::Created;
     QString from, to;
     QList<QPair<QString, QString>> names;
+    FileTags::Values tags;
     qint64 size = -1;
     QDateTime modified;
     // COPY-19: a folder made to move things into: undone only once they're
@@ -40,6 +45,7 @@ struct LoggedStep {
     static LoggedStep created(const QString &path);
     static LoggedStep trashed(const QString &from, const QString &inTrash);
     static LoggedStep renamed(const QString &folder, const QList<QPair<QString, QString>> &names);
+    static LoggedStep tagged(const QString &path, const FileTags::Values &before);
     static LoggedStep replaced(const QString &path);
     static LoggedStep deleted(const QString &path);
 };

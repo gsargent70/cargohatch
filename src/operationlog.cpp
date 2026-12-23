@@ -143,6 +143,14 @@ LoggedStep LoggedStep::renamed(const QString &folder, const QList<QPair<QString,
     return s;
 }
 
+LoggedStep LoggedStep::tagged(const QString &path, const FileTags::Values &before) {
+    LoggedStep s;
+    s.kind = Kind::Tagged;
+    s.from = path;
+    s.tags = before;
+    return s;
+}
+
 LoggedStep LoggedStep::replaced(const QString &path) {
     LoggedStep s;
     s.kind = Kind::Replaced;
@@ -170,6 +178,12 @@ QString LoggedStep::text() const {
         for (const auto &[a, b] : names)
             parts << tr("%1 to %2").arg(a, b);
         return tr("Renamed in %1: %2").arg(shortPath(from), parts.join(QStringLiteral(", ")));
+    }
+    case Kind::Tagged: {
+        QStringList fields;
+        for (auto it = tags.cbegin(); it != tags.cend(); ++it)
+            fields << FileTags::title(it.key());
+        return tr("Changed in %1: %2").arg(shortPath(from), fields.join(QStringLiteral(", ")));
     }
     case Kind::Replaced:
         return tr("Wrote over %1").arg(shortPath(from));
@@ -259,6 +273,15 @@ void OperationLog::invert(const QList<LoggedStep> &steps, QList<LoggedStep> *inv
             *problems << errors;
             if (errors.isEmpty())
                 inverse->append(LoggedStep::renamed(s.from, back));
+            break;
+        }
+        case LoggedStep::Kind::Tagged: {
+            QString error;
+            FileTags::Values before;
+            if (FileTags::write(s.from, s.tags, &error, &before))
+                inverse->append(LoggedStep::tagged(s.from, before));
+            else
+                *problems << error;
             break;
         }
         case LoggedStep::Kind::Replaced:

@@ -32,6 +32,8 @@
 #include "backgroundsave.h"
 #include "settingsfile.h"
 #include "filefacts.h"
+#include "filetags.h"
+#include "operationlog.h"
 #include "listlook.h"
 #include "lookdialogs.h"
 #include "thumbmakers.h"
@@ -8983,6 +8985,103 @@ private slots:
             QCOMPARE(FileIcons::forFile(name, plain).cacheKey(), usual);
         QVERIFY(FileIcons::setRules({}));
         QVERIFY(colorOf("GAME.D64", plain) != QColor(Qt::red));
+    }
+
+    // FCMD-06: each format's tags changed and put back, checked against
+    // ffprobe, with the sound the same to the last sample.
+    void musicTagsAreChanged_data()
+    {
+        QTest::addColumn<QString>("extension");
+        QTest::addColumn<QStringList>("how");
+        QTest::newRow("mp3") << "mp3" << QStringList{"-c:a", "libmp3lame", "-id3v2_version", "4"};
+        QTest::newRow("mp3, older tag") << "mp3" << QStringList{"-c:a", "libmp3lame", "-id3v2_version", "3", "-write_id3v1", "1"};
+        QTest::newRow("flac") << "flac" << QStringList{"-c:a", "flac"};
+        QTest::newRow("ogg") << "ogg" << QStringList{"-c:a", "libvorbis"};
+        QTest::newRow("opus") << "opus" << QStringList{"-c:a", "libopus"};
+        QTest::newRow("m4a") << "m4a" << QStringList{"-c:a", "aac"};
+        QTest::newRow("wav") << "wav" << QStringList{"-c:a", "pcm_s16le"};
+    }
+
+    void musicTagsAreChanged()
+    {
+        QFETCH(QString, extension);
+        QFETCH(QStringList, how);
+        const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+        const QString ffprobe = QStandardPaths::findExecutable("ffprobe");
+        if (ffmpeg.isEmpty() || ffprobe.isEmpty())
+            QSKIP("needs ffmpeg");
+        QTemporaryDir dir;
+        const QString file = dir.filePath("song." + extension);
+        const auto run = [](const QString &program, const QStringList &arguments) {
+            QProcess p;
+            p.start(program, arguments);
+            return p.waitForFinished(30000) && p.exitCode() == 0 ? p.readAllStandardOutput() : QByteArray();
+        };
+        run(ffmpeg, QStringList{"-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=2", "-metadata", "title=Old Title",
+                                "-metadata", "artist=Someone"} + how + QStringList{file});
+        QVERIFY(QFile::exists(file));
+        const auto sound = [&] { return run(ffmpeg, {"-v", "error", "-i", file, "-map", "0:a", "-f", "md5", "-"}); };
+        // What another program reads.
+        const auto probed = [&](const QString &key) {
+            const QJsonObject all = QJsonDocument::fromJson(
+                run(ffprobe, {"-v", "error", "-show_entries", "format_tags:stream_tags", "-of", "json", file})).object();
+            QJsonObject tags = all["format"].toObject()["tags"].toObject();
+            if (tags.isEmpty() || extension == "ogg" || extension == "opus")
+                tags = all["streams"].toArray().at(0).toObject()["tags"].toObject();
+            for (auto it = tags.begin(); it != tags.end(); ++it)
+                if (it.key().compare(key, Qt::CaseInsensitive) == 0)
+                    return it.value().toString();
+            return QString();
+        };
+        const QByteArray before = sound();
+        QVERIFY(!before.isEmpty());
+        QCOMPARE(probed("title"), QString("Old Title"));
+        QCOMPARE(FileTags::read(file).value("title"), QStringList{"Old Title"});
+        QVERIFY(QFile::setPermissions(file, QFile::ReadOwner | QFile::WriteOwner));
+
+        QString error;
+        FileTags::Values old;
+        const FileTags::Values changes{{"title", {"Käse & 日本"}}, {"artist", {}}, {"album", {"Album"}}, {"track", {"7"}}};
+        QVERIFY2(FileTags::write(file, changes, &error, &old), qPrintable(error));
+        QCOMPARE(old.value("title"), QStringList{"Old Title"});
+        QCOMPARE(old.value("artist"), QStringList{"Someone"});
+        QVERIFY(old.contains("album") && old.value("album").isEmpty());
+        QCOMPARE(probed("title"), QString("Käse & 日本"));
+        QCOMPARE(probed("artist"), QString());
+        QCOMPARE(probed("album"), QString("Album"));
+        QCOMPARE(probed("track"), QString("7"));
+        QCOMPARE(sound(), before);
+        QCOMPARE(QFile::permissions(file) & (QFile::ReadGroup | QFile::ReadOther), QFile::Permissions());
+        QCOMPARE(QDir(dir.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).size(), 1);
+
+        // Undo, then Redo.
+        QList<LoggedStep> inverse, again;
+        QStringList problems;
+        OperationLog::invert({LoggedStep::tagged(file, old)}, &inverse, &problems);
+        QCOMPARE(problems, QStringList());
+        QCOMPARE(probed("title"), QString("Old Title"));
+        QCOMPARE(probed("artist"), QString("Someone"));
+        QCOMPARE(probed("album"), QString());
+        OperationLog::invert(inverse, &again, &problems);
+        QCOMPARE(problems, QStringList());
+        QCOMPARE(probed("title"), QString("Käse & 日本"));
+        QCOMPARE(sound(), before);
+    }
+
+    void musicTagsRefuseWhatTheyCant()
+    {
+        QTemporaryDir dir;
+        const QString fake = dir.filePath("fake.flac");
+        QFile f(fake);
+        QVERIFY(f.open(QIODevice::WriteOnly) && f.write("not music") > 0);
+        f.close();
+        QString error;
+        QVERIFY(!FileTags::write(fake, {{"title", {"x"}}}, &error));
+        QVERIFY2(error.contains("fake.flac"), qPrintable(error));
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(f.readAll(), QByteArray("not music"));
+        QVERIFY(!FileTags::write(dir.filePath("gone.mp3"), {{"title", {"x"}}}, &error));
+        QCOMPARE(QDir(dir.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList{"fake.flac"});
     }
 
     // LOOK-11: which files get an icon for a retro computer's file.

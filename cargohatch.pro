@@ -6,8 +6,9 @@ TEMPLATE = app
 
 # Camera RAW files (VWR-08); the thread-safe build, as previews load on worker
 # threads. libarchive reads archives as folders (ARC-01) and writes new ones (ARC-02).
+# TagLib reads and changes the tags in music (FCMD-06).
 CONFIG += link_pkgconfig
-PKGCONFIG += libraw_r libarchive
+PKGCONFIG += libraw_r libarchive taglib
 
 HEADERS += \
     src/backgroundsave.h \
@@ -75,7 +76,7 @@ HEADERS += \
     src/formatfilter.h \
     src/folderformats.h \
     src/foldertab.h \
-    src/listmouse.h src/listlook.h src/thumbmakers.h src/filefacts.h src/waveform.h src/thumbdelegate.h src/lookdialogs.h \
+    src/listmouse.h src/listlook.h src/thumbmakers.h src/filefacts.h src/filetags.h src/waveform.h src/thumbdelegate.h src/lookdialogs.h \
     src/history.h \
     src/icons.h src/fileicons.h src/fileiconsdialog.h \
     src/listermanager.h \
@@ -159,7 +160,7 @@ SOURCES += \
     src/formatfilter.cpp \
     src/folderformats.cpp \
     src/foldertab.cpp \
-    src/listmouse.cpp src/listlook.cpp src/thumbmakers.cpp src/filefacts.cpp src/waveform.cpp src/thumbdelegate.cpp src/lookdialogs.cpp \
+    src/listmouse.cpp src/listlook.cpp src/thumbmakers.cpp src/filefacts.cpp src/filetags.cpp src/waveform.cpp src/thumbdelegate.cpp src/lookdialogs.cpp \
     src/foldertab_view.cpp \
     src/history.cpp \
     src/icons.cpp src/fileicons.cpp src/fileiconsdialog.cpp \
