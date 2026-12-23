@@ -9309,6 +9309,8 @@ private slots:
         QFETCH(QString, mayDiffer);
         if (!FileTags::canRead(FileTags::Kind::Picture) || QStandardPaths::findExecutable("ffmpeg").isEmpty())
             QSKIP("needs exiftool and ffmpeg");
+        if (what == "pdf-web" && QStandardPaths::findExecutable("qpdf").isEmpty())
+            QSKIP("needs qpdf");
         QTemporaryDir dir;
         const QString file = dir.filePath("a." + extension);
         QVERIFY(makeAwkward(what, file));
