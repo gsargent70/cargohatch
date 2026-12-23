@@ -206,6 +206,9 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.frequentMinimum = qBound(1, settings.value("history/frequentMinimum", o.frequentMinimum).toInt(), 100);
     o.frequentExclusions = settings.value("history/frequentExclusions").toStringList();
     o.imageViewerEnlarge = settings.value("imageViewer/enlarge", o.imageViewerEnlarge).toBool();
+    o.soundVolume = qBound(0, settings.value("soundPlayer/volume", o.soundVolume).toInt(), 100);
+    o.soundsInPlayer = settings.value("soundPlayer/openSounds", o.soundsInPlayer).toBool();
+    o.textInQuickShow = settings.value("viewer/unknownText", o.textInQuickShow).toBool();
     o.viewerLinked = settings.value("imageViewer/linked", o.viewerLinked).toBool();
     o.viewerWheelSteps = settings.value("imageViewer/wheelSteps", o.viewerWheelSteps).toBool();
     o.viewerEdgeClicks = settings.value("imageViewer/edgeClicks", o.viewerEdgeClicks).toBool();
@@ -415,6 +418,9 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("history/frequentMinimum", frequentMinimum);
     settings.setValue("history/frequentExclusions", frequentExclusions);
     settings.setValue("imageViewer/enlarge", imageViewerEnlarge);
+    settings.setValue("soundPlayer/volume", soundVolume);
+    settings.setValue("soundPlayer/openSounds", soundsInPlayer);
+    settings.setValue("viewer/unknownText", textInQuickShow);
     settings.setValue("imageViewer/linked", viewerLinked);
     settings.setValue("imageViewer/wheelSteps", viewerWheelSteps);
     settings.setValue("imageViewer/edgeClicks", viewerEdgeClicks);

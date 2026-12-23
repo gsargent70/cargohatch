@@ -369,6 +369,8 @@ public:
     int selectedCount() const;
     // Selects exactly the items with these names, if they are here.
     void selectNames(const QStringList &names);
+    // FCMD-17: every sound file in the list, or of those selected.
+    QStringList soundPaths(bool selectedOnly) const;
     // The same by path, for lists that show several folders; how many are
     // here.
     int selectPaths(const QSet<QString> &paths);

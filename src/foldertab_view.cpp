@@ -7,6 +7,7 @@
 #include "applications.h"
 #include "archives.h"
 #include "imageviewer.h"
+#include "soundplayer.h"
 #include "listmouse.h"
 
 #include <QApplication>
@@ -1071,6 +1072,21 @@ QStringList FolderTab::picturePaths(bool selectedOnly) const {
         const FileEntry &entry = m_model->entry(m_proxy->mapToSource(index).row());
         const QString path = pathAt(index);
         if (!entry.isDir && ImageViewer::isPicture(path, entry.mimeName))
+            paths << path;
+    }
+    return paths;
+}
+
+QStringList FolderTab::soundPaths(bool selectedOnly) const {
+    const QItemSelectionModel *selection = m_details->selectionModel();
+    QStringList paths;
+    for (int row = 0; row < m_proxy->rowCount(); ++row) {
+        if (selectedOnly && !selection->isRowSelected(row, QModelIndex()))
+            continue;
+        const QModelIndex index = m_proxy->index(row, 0);
+        const FileEntry &entry = m_model->entry(m_proxy->mapToSource(index).row());
+        const QString path = pathAt(index);
+        if (!entry.isDir && SoundPlayer::isSound(entry.mimeName))
             paths << path;
     }
     return paths;

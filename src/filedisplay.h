@@ -137,6 +137,9 @@ signals:
     void archiveRenameRequested(FolderTab *tab, const QList<QPair<QString, QString>> &names);
     // A picture was opened while TabOptions::picturesInViewer is on.
     void viewPictureRequested(FolderTab *tab, const QString &path);
+    // FTYP-04: the same for a sound, and for text no application opens.
+    void playSoundRequested(FolderTab *tab, const QString &path);
+    void showTextRequested(const QString &path);
     // The user asked to link the tab at `index` with the other side's
     // current tab, or to unlink it.
     void linkRequested(int index);

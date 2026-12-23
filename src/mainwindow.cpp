@@ -53,6 +53,7 @@
 #include "folderaliases.h"
 #include "folderpairsdialog.h"
 #include "quickshow.h"
+#include "soundplayer.h"
 #include "imageviewer.h"
 #include "archives.h"
 #include "imageconverters.h"
@@ -274,6 +275,10 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
                 [this](FolderTab *tab, const QList<QPair<QString, QString>> &names) { renameInArchive(tab, names); });
         connect(display, &FileDisplay::viewPictureRequested, this,
                 [this](FolderTab *tab, const QString &path) { viewPictures(tab, path); });
+        connect(display, &FileDisplay::playSoundRequested, this,
+                [this](FolderTab *tab, const QString &path) { playSounds(tab, path); });
+        connect(display, &FileDisplay::showTextRequested, this,
+                [this](const QString &path) { m_quickShow->open(path, this, false); });
         connect(display, &FileDisplay::tabPathChanged, this,
                 [this, side](FolderTab *tab) { sidePathChanged(side, tab); });
         connect(display, &FileDisplay::tabPathChanged, this, &MainWindow::updateChrome);
@@ -1683,6 +1688,42 @@ void MainWindow::applyViewerOptions() {
     m_imageViewer->setMouse(mouse);
     m_imageViewer->setPanels(m_options.viewerInfo, m_options.viewerHistogram);
     m_imageViewer->setSlides({m_options.slideSeconds, m_options.slidesRandom, m_options.slidesRepeat, m_options.slidesFade});
+}
+
+bool MainWindow::playSounds(FolderTab *tab, const QString &chosen) {
+    if (!tab)
+        tab = activeTab();
+    if (!tab)
+        return false;
+    if (tab->isInArchive()) {
+        tab->showError(tr("Sounds inside an archive can't be played. Extract them first."));
+        return false;
+    }
+    const QString path = chosen.isEmpty() ? tab->previewPath() : chosen;
+    QStringList paths = tab->soundPaths(true);
+    if (paths.size() < 2 || !paths.contains(path))
+        paths = tab->soundPaths(false);
+    const int index = path.isEmpty() ? 0 : int(paths.indexOf(path));
+    if (paths.isEmpty() || index < 0) {
+        tab->showError(path.isEmpty() || paths.isEmpty() ? tr("There are no sound files here.")
+                                                         : tr("%1 isn't a sound file.").arg(QFileInfo(path).fileName()));
+        return false;
+    }
+    if (!m_soundPlayer) {
+        m_soundPlayer = new SoundPlayer(this);
+        m_soundPlayer->setVolume(m_options.soundVolume);
+        connect(m_soundPlayer, &SoundPlayer::volumeChanged, this, [this](int percent) {
+            TabOptions options = m_options;
+            options.soundVolume = percent;
+            setTabOptions(options);
+        });
+    }
+    // A collection's members are links to the sounds themselves.
+    m_soundPlayer->open(paths, index);
+    m_soundPlayer->show();
+    m_soundPlayer->raise();
+    m_soundPlayer->activateWindow();
+    return true;
 }
 
 bool MainWindow::showSlides() {

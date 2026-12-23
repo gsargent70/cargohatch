@@ -1,25 +1,30 @@
 #include "filedisplay.h"
 #include "fileicons.h"
+#include "applications.h"
 #include "imageviewer.h"
+#include "preview.h"
+#include "soundplayer.h"
 
 #include "breadcrumb.h"
 
 #include <QApplication>
 #include <QBoxLayout>
 #include <QDir>
-#include <functional>
 #include <QEvent>
+#include <QFile>
 #include <QFileIconProvider>
-#include <QStorageInfo>
 #include <QFileInfo>
 #include <QInputDialog>
 #include <QLabel>
 #include <QMenu>
+#include <QMimeDatabase>
 #include <QMouseEvent>
 #include <QStackedWidget>
+#include <QStorageInfo>
 #include <QStyle>
 #include <QTimer>
 #include <QToolButton>
+#include <functional>
 
 #include "filedrag.h"
 #include "foldertab.h"
@@ -28,6 +33,23 @@
 #include "theme.h"
 
 namespace {
+
+// FTYP-04: whether `path` holds text, and nothing is set up to open it. An
+// empty file is left to be typed into.
+bool isTextNobodyOpens(const QString &path) {
+    const QFileInfo info(path);
+    if (!info.isFile() || info.size() == 0)
+        return false;
+    const QMimeType type = QMimeDatabase().mimeTypeForFile(info);
+    if (Applications::defaultFor(type.name()).isValid())
+        return false;
+    QFile file(path);
+    bool isText = false;
+    if (file.open(QIODevice::ReadOnly))
+        Preview::decodeText(file.read(64 * 1024), &isText);
+    return isText;
+}
+
 
 QString escaped(const QString &text) {
     return QString(text).replace('&', "&&");
@@ -599,10 +621,21 @@ void FileDisplay::connectTab(FolderTab *tab) {
     connect(tab, &FolderTab::archiveRenameRequested, this,
             [this, tab](const QList<QPair<QString, QString>> &names) { emit archiveRenameRequested(tab, names); });
     tab->setFileHandler([this, tab](const QString &path, const QString &mimeName) {
-        if (!m_options.picturesInViewer || !ImageViewer::isPicture(path, mimeName))
+        if (m_options.picturesInViewer && ImageViewer::isPicture(path, mimeName)) {
+            emit viewPictureRequested(tab, path);
+            return true;
+        }
+        if (tab->isInArchive())
             return false;
-        emit viewPictureRequested(tab, path);
-        return true;
+        if (m_options.soundsInPlayer && SoundPlayer::isSound(mimeName)) {
+            emit playSoundRequested(tab, path);
+            return true;
+        }
+        if (m_options.textInQuickShow && isTextNobodyOpens(path)) {
+            emit showTextRequested(path);
+            return true;
+        }
+        return false;
     });
     connect(tab, &FolderTab::newTabRequested, this,
             [this, tab](const QString &path) { openInNewTab(path, indexOf(tab) + 1); });

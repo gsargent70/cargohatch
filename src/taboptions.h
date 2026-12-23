@@ -310,6 +310,12 @@ struct TabOptions {
     int frequentMinimum = 4;
     QStringList frequentExclusions;
     bool imageViewerEnlarge = false;
+    // FCMD-17: how loud the sound player is, 0 to 100.
+    int soundVolume = 100;
+    // FTYP-04: sounds opened in the lists play in CargoHatch, and text that
+    // no application is set up for shows in QuickShow.
+    bool soundsInPlayer = false;
+    bool textInQuickShow = true;
     // VWR-03: the viewer and the list's cursor follow each other.
     bool viewerLinked = false;
     // VWR-06: the viewer's mouse; the clicks by ImageViewer::clickId().

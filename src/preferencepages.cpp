@@ -678,6 +678,11 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Play audio and video when shown"), &TabOptions::viewerAutoPlay);
     d->addButton(tr("Folders Without Previews…"), [this, d] { editViewerExclusions(d); });
     d->addKeywords(QT_TR_NOOP("network exclusions"));
+    flag(tr("Show text that no application opens in QuickShow"), &TabOptions::textInQuickShow,
+         tr("When it's double-clicked, rather than saying it can't be opened"));
+    flag(tr("Play sound files in CargoHatch"), &TabOptions::soundsInPlayer,
+         tr("When they're double-clicked, rather than in their application"));
+    d->addKeywords(QT_TR_NOOP("music audio player double-click"));
     d->addGroup(tr("Pictures"));
     flag(tr("Open pictures in the image viewer"), &TabOptions::picturesInViewer,
          tr("Rather than in their application"));

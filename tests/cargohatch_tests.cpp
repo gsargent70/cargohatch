@@ -69,6 +69,9 @@
 #include "folderaliases.h"
 #include "folderpairs.h"
 #include "quickshow.h"
+#include "soundplayer.h"
+#include <QMediaPlayer>
+#include <QAudioOutput>
 #include "imageviewer.h"
 #include "archives.h"
 #include "archivedialog.h"
@@ -14552,6 +14555,110 @@ private slots:
         tab->focusName("z.png");
         QTest::qWait(300);
         QVERIFY(!viewer->isVisible());
+    }
+
+    void soundsPlayOneAfterAnother()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        for (const char *name : {"/a.wav", "/c.wav", "/e.wav"})
+            writeWav(d + name, 0.3);
+        write(d + "/b.wav", "not sound at all");
+        write(d + "/d.txt", "text");
+        QVERIFY(!SoundPlayer::isSound("audio/midi") && !SoundPlayer::isSound("audio/x-mpegurl"));
+        MainWindow w(d);
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 5);
+        tab->focusName("d.txt");
+        QVERIFY(!w.playSounds());
+        QVERIFY(!w.soundPlayer());
+        tab->focusName("a.wav");
+        menuEntry(w, {"View", "Play Sounds"})->trigger();
+        SoundPlayer *player = w.soundPlayer();
+        QVERIFY(player && player->isVisible());
+        QCOMPARE(player->paths().size(), 4);
+        QCOMPARE(player->index(), 0);
+        player->player()->audioOutput()->setMuted(true);
+        // Each in turn, past the one that can't be played, which it says.
+        QTRY_COMPARE_WITH_TIMEOUT(player->index(), 3, 15000);
+        QTRY_VERIFY_WITH_TIMEOUT(!player->isPlaying(), 15000);
+        QVERIFY(!player->step(1));
+        // Backwards onto the bad one goes on from it, saying why.
+        QVERIFY(player->step(-1));
+        QTRY_COMPARE(player->index(), 2);
+        QVERIFY(player->step(-1));
+        QTRY_VERIFY(player->index() == 2 && player->statusText().contains("b.wav"));
+        player->player()->pause();
+
+        const int before = player->volume();
+        QTest::keyClick(player, Qt::Key_Down);
+        QCOMPARE(player->volume(), before - 5);
+        QCOMPARE(w.tabOptions().soundVolume, before - 5);
+        QTest::keyClick(player, Qt::Key_Escape);
+        QVERIFY(!player->isVisible() && !player->isPlaying() && player->player()->source().isEmpty());
+        // Several selected: just those.
+        tab->selectNames({"c.wav", "e.wav"});
+        QVERIFY(w.playSounds());
+        QCOMPARE(player->paths(), QStringList({d + "/c.wav", d + "/e.wav"}));
+        player->close();
+        // Nothing that plays: it stops rather than going round.
+        player->open({d + "/b.wav"}, 0);
+        QTRY_VERIFY(player->statusText().contains("couldn't be played"));
+        QVERIFY(!player->isPlaying());
+        player->close();
+    }
+
+    void filesOpenInCargoHatchsOwnViewers()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        writeWav(d + "/a.wav", 0.2);
+        writeWav(d + "/b.wav", 0.2);
+        write(d + "/notes.zzqq", "just words\n");
+        write(d + "/data.zzqq", QByteArray("\0\1\2\3", 4));
+        QStringList opened;
+        FolderTab::setOpener([&](const QString &path) {
+            opened << QFileInfo(path).fileName();
+            return true;
+        });
+        const auto usual = qScopeGuard([] {
+            FolderTab::setOpener({});
+            Applications::setFolders({}, {});
+        });
+        // No application for anything.
+        Applications::setFolders({d + "/none"}, d + "/none");
+        MainWindow w(d);
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 4);
+        tab->openName("a.wav");
+        QCOMPARE(opened, QStringList{"a.wav"});
+        opened.clear();
+        TabOptions options = w.tabOptions();
+        options.soundsInPlayer = true;
+        w.setTabOptions(options);
+        tab->openName("a.wav");
+        QVERIFY(w.soundPlayer() && w.soundPlayer()->isVisible());
+        QCOMPARE(w.soundPlayer()->paths().size(), 2);
+        w.soundPlayer()->close();
+        tab->selectNames({"a.wav", "b.wav", "data.zzqq"});
+        w.openSelection(tab);
+        QCOMPARE(w.soundPlayer()->paths().size(), 2);
+        QCOMPARE(opened, QStringList{"data.zzqq"});
+        w.soundPlayer()->close();
+        opened.clear();
+        // Words show here; anything else is still the desktop's to refuse.
+        tab->openName("notes.zzqq");
+        QVERIFY(opened.isEmpty());
+        QVERIFY(w.quickShowPopup()->isVisible());
+        w.quickShowPopup()->hide();
+        tab->openName("data.zzqq");
+        QCOMPARE(opened, QStringList{"data.zzqq"});
+        options.textInQuickShow = false;
+        w.setTabOptions(options);
+        tab->openName("notes.zzqq");
+        QCOMPARE(opened.size(), 2);
     }
 
     void slidesShowOneAfterAnother()

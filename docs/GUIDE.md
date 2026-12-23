@@ -1648,6 +1648,31 @@ under the cursor; with QuickShow it doesn't, but Ctrl+Space still does. If
 you'd rather Space selected, turn off **Preferences → Mouse and keyboard →
 Space opens QuickShow**.
 
+**Text that no application opens** shows in QuickShow when you double-click
+it, instead of a message saying that it can't be opened. **Preferences →
+Viewer** turns that off.
+
+### Playing sounds
+
+**View → Play Sounds** plays the sound file under the cursor in a small
+window of its own, and then the ones after it in the list. If several are
+selected, it plays just those. The window shows the sound's waveform, and
+its title, artist and album when the file has them. Click the waveform to go
+to that place. A file that can't be played is passed over, and the window
+says why.
+
+| Key | What it does |
+|---|---|
+| Space | Play or pause |
+| ← and → | Back or on 5 seconds |
+| Page Up and Page Down | The sound before or after |
+| ↑ and ↓ | Louder or quieter |
+| Home | Back to the start |
+| Escape or Q | Close, which stops the sound |
+
+To have a double-click play sounds here instead of in their application,
+turn on **Preferences → Viewer → Play sound files in CargoHatch**.
+
 ### The image viewer
 
 **View → View Picture** (Shift+Space) opens the picture under the cursor

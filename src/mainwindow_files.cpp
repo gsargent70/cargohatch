@@ -1273,6 +1273,15 @@ void MainWindow::openSelection(FolderTab *tab) {
             files << path;
         }
     }
+    // FTYP-04: the sounds among them play one after another here.
+    if (m_options.soundsInPlayer) {
+        QStringList sounds;
+        for (const QString &sound : tab->soundPaths(true))
+            if (files.removeAll(sound))
+                sounds << sound;
+        if (!sounds.isEmpty())
+            playSounds(tab, sounds.first());
+    }
     FolderTab::openFiles(files, &failed);
     if (!inArchive.isEmpty())
         openFromArchive(tab, inArchive);

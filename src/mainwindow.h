@@ -36,6 +36,7 @@ class TagsPanel;
 class JobsBar;
 class QuickShow;
 class ImageViewer;
+class SoundPlayer;
 class ListerManager;
 class ShortcutsDialog;
 class GuideWindow;
@@ -423,6 +424,10 @@ public slots:
     // selected, otherwise all the list's.
     bool viewPictures(FolderTab *tab = nullptr, const QString &path = {});
     ImageViewer *imageViewer() const;
+    // FCMD-17: plays the sounds selected, or all in the list from the one
+    // under the cursor (or `chosen`) on.
+    bool playSounds(FolderTab *tab = nullptr, const QString &chosen = {});
+    SoundPlayer *soundPlayer() const { return m_soundPlayer; }
     // VWR-17: the same pictures as a slideshow, from the one under the
     // cursor.
     bool showSlides();
@@ -663,7 +668,8 @@ private:
     QuickShow *m_quickShow;
     QAction *m_quickShowAction;
     QAction *m_viewPicture;
-    QAction *m_slideshow;
+    QAction *m_slideshow, *m_playSounds;
+    SoundPlayer *m_soundPlayer = nullptr;
     void applyViewerOptions();
     // VWR-03: the list's cursor goes to what the image viewer shows, and
     // the other way about.
