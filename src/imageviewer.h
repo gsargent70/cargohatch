@@ -101,6 +101,9 @@ public:
     void setLinked(bool on) { m_linked = on; }
     bool isLinked() const { return m_linked; }
 
+    // CLIP-04: the picture as it's shown, on the clipboard.
+    void copyPicture();
+
     // VWR-04: pictures picked out while looking through them, from any
     // number of folders, in the order they were marked. Kept when the
     // viewer closes, till they're cleared or CargoHatch quits.

@@ -55,6 +55,7 @@
 #include "aliasdialog.h"
 #include "folderaliases.h"
 #include "folderpairsdialog.h"
+#include "preview.h"
 #include "quickshow.h"
 #include "imageviewer.h"
 #include "archives.h"
@@ -858,6 +859,73 @@ void MainWindow::copyToClipboard(bool cut) {
                     : tr("%n items copied. Paste puts copies in a folder.", "", int(paths.size())));
 }
 
+void MainWindow::copyContents() {
+    FolderTab *tab = activeTab();
+    const QStringList paths = tab->selectedPaths();
+    if (paths.isEmpty())
+        return;
+    struct Read {
+        QString text;
+        QImage image;
+        QString error;
+        int files = 0;
+    };
+    // A slow drive or a big photo takes a while; the newest request wins.
+    auto *watcher = new QFutureWatcher<Read>(this);
+    const int request = ++m_copyContentsRequest;
+    QPointer<FolderTab> guard = tab;
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, request, guard, paths] {
+        watcher->deleteLater();
+        if (request != m_copyContentsRequest)
+            return;
+        const Read read = watcher->result();
+        const QString name = QFileInfo(paths.first()).fileName();
+        if (!read.error.isEmpty()) {
+            if (guard)
+                guard->showError(read.error);
+        } else if (!read.image.isNull()) {
+            FileClipboard::instance()->setImage(read.image);
+            showBriefly(tr("Copied the picture in %1.").arg(name));
+        } else {
+            FileClipboard::instance()->setText(read.text);
+            showBriefly(read.files == 1 ? tr("Copied the text in %1.").arg(name)
+                                        : tr("Copied the text of %n files.", "", read.files));
+        }
+    });
+    watcher->setFuture(QtConcurrent::run([paths] {
+        Read read;
+        Preview::Limits limits;
+        limits.textBytes = 16 * 1024 * 1024;
+        limits.imageSide = 16384;
+        qint64 left = limits.textBytes;
+        for (const QString &path : paths) {
+            const Preview p = Preview::load(Collections::resolve({path}).value(0, path), limits);
+            const QString name = QFileInfo(path).fileName();
+            if (p.kind == Preview::Kind::Error) {
+                read.error = p.error;
+            } else if (p.kind == Preview::Kind::Text) {
+                left -= p.text.size();
+                if (p.truncated || left < 0)
+                    read.error = tr("There's too much text to copy.");
+                // Each file starts on a line of its own.
+                if (!read.text.isEmpty() && !read.text.endsWith('\n'))
+                    read.text += '\n';
+                read.text += p.text;
+                ++read.files;
+            } else {
+                read.image = p.kind == Preview::Kind::Animation ? QImage::fromData(p.data) : p.image;
+                if (read.image.isNull())
+                    read.error = tr("%1 is neither text nor a picture.").arg(name);
+                else if (paths.size() > 1)
+                    read.error = tr("The clipboard holds one picture at a time. Select just one.");
+            }
+            if (!read.error.isEmpty())
+                break;
+        }
+        return read;
+    }));
+}
+
 OperationRunner *MainWindow::startPaste(FileOperation *operation, FolderTab *tab) {
     OperationRunner *runner = startOperation(operation, tab);
     selectCreated(runner, tab);
@@ -922,23 +990,51 @@ void MainWindow::fillNewFileMenu() {
 }
 
 bool MainWindow::newFile(const QString &templateFile) {
-    FolderTab *tab = activeTab();
-    if (tab->refuseIfReadOnly())
+    return makeFile({}, templateFile, {}, {});
+}
+
+bool MainWindow::pasteAsFile(const QString &format, const QString &into) {
+    const FileClipboard::Content content = FileClipboard::instance()->content();
+    // KDE's hint, which password managers of every desktop give.
+    if (content.secret) {
+        activeTab()->showError(tr("What's on the clipboard is marked as a password, so it isn't saved in a file."));
         return false;
-    const QString folder = tab->currentPath();
+    }
+    const QString kind = !format.isEmpty() ? format : content.text ? QStringLiteral("txt") : QStringLiteral("png");
+    QApplication::setOverrideCursor(Qt::WaitCursor);
+    const QByteArray bytes = FileClipboard::instance()->contentAs(kind);
+    QApplication::restoreOverrideCursor();
+    if (bytes.isEmpty()) {
+        activeTab()->showError(kind == QLatin1String("txt") ? tr("There's no text on the clipboard.")
+                                                            : tr("The picture on the clipboard couldn't be read."));
+        return false;
+    }
+    return makeFile((kind == QLatin1String("txt") ? tr("Pasted Text") : tr("Pasted Picture")) + '.' + kind, {}, bytes, into);
+}
+
+bool MainWindow::makeFile(const QString &called, const QString &templateFile, const QByteArray &contents,
+                          const QString &into) {
+    FolderTab *tab = activeTab();
+    const bool here = into.isEmpty() || into == tab->currentPath();
+    if (here && tab->refuseIfReadOnly())
+        return false;
+    const QString folder = into.isEmpty() ? tab->currentPath() : into;
+    // A new file is opened once it has its name; a pasted one is done.
+    const bool pasted = !called.isEmpty();
     if (Collections::isInside(folder)) {
         tab->showError(tr("A collection only holds what's added to it. Make the file in a folder, then add it."));
         return false;
     }
-    const QString wanted = templateFile.isEmpty() ? tr("New Text File.txt") : QFileInfo(templateFile).fileName();
+    const QString wanted = pasted ? called
+                           : templateFile.isEmpty() ? tr("New Text File.txt") : QFileInfo(templateFile).fileName();
+    const auto write = [&contents](QFile &file) { return file.write(contents) == contents.size() && file.flush(); };
     if (!templateFile.isEmpty() && !QFileInfo(templateFile).isReadable()) {
         tab->showError(tr("The template %1 can't be read.").arg(templateFile));
         return false;
     }
-    if (tab->isInArchive()) {
+    QString archive, inner;
+    if (!QFileInfo(folder).isDir() && Archives::split(folder, &archive, &inner)) {
         // ARC-03: made in a private folder, then added like a copy.
-        QString archive, inner;
-        Archives::split(folder, &archive, &inner);
         QString name = wanted;
         bool found = true;
         for (int n = 2; ; ++n) {
@@ -956,11 +1052,15 @@ bool MainWindow::newFile(const QString &templateFile) {
             return false;
         }
         const QString made = scratch + '/' + name;
-        if (templateFile.isEmpty() ? !QFile(made).open(QIODevice::WriteOnly) : !QFile::copy(templateFile, made)) {
+        QFile file(made);
+        if (templateFile.isEmpty() ? !file.open(QIODevice::WriteOnly) || !write(file) : !QFile::copy(templateFile, made)) {
             tab->showError(tr("%1 couldn't be made.").arg(name));
             return false;
         }
-        selectCreated(startOperation(new FileOperation(FileOperation::Kind::Copy, {made}, folder), tab), tab, true, true);
+        file.close();
+        OperationRunner *runner = startOperation(new FileOperation(FileOperation::Kind::Copy, {made}, folder), tab);
+        if (here)
+            selectCreated(runner, tab, true, !pasted);
         return true;
     }
     const QString name = QFileInfo::exists(folder + '/' + wanted) || QFileInfo(folder + '/' + wanted).isSymLink()
@@ -971,8 +1071,13 @@ bool MainWindow::newFile(const QString &templateFile) {
     if (templateFile.isEmpty()) {
         QFile file(path);
         // NewOnly: never truncates something that appeared meanwhile.
-        if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly))
+        if (!file.open(QIODevice::WriteOnly | QIODevice::NewOnly)) {
             error = file.errorString();
+        } else if (!write(file)) {
+            // Half of it, on a full drive, is worse than none.
+            error = file.errorString();
+            file.remove();
+        }
     } else {
         QFile source(templateFile);
         if (!source.copy(path))
@@ -985,8 +1090,10 @@ bool MainWindow::newFile(const QString &templateFile) {
         tab->showError(tr("%1 couldn't be made: %2").arg(name, error));
         return false;
     }
-    OperationLog::instance()->record(tr("New File"), {LoggedStep::created(path)}, {}, false, tr("New file %1").arg(name));
-    tab->selectNew({name}, true, true);
+    OperationLog::instance()->record(pasted ? tr("Paste as New File") : tr("New File"), {LoggedStep::created(path)}, {},
+                                     false, tr("New file %1").arg(name));
+    if (here)
+        tab->selectNew({name}, true, !pasted);
     return true;
 }
 
@@ -1016,6 +1123,12 @@ OperationRunner *MainWindow::pasteFiles(const QString &folder) {
         return nullptr;
     const FileClipboard::Files files = FileClipboard::instance()->files();
     if (files.paths.isEmpty()) {
+        // CLIP-02: a picture or text becomes a file.
+        const FileClipboard::Content content = FileClipboard::instance()->content();
+        if (content.image || (content.text && !files.remote)) {
+            pasteAsFile({}, folder);
+            return nullptr;
+        }
         showBriefly(files.remote ? tr("Only files on this computer can be pasted for now.")
                                  : tr("There are no files on the clipboard."));
         return nullptr;

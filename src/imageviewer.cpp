@@ -8,6 +8,7 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QBuffer>
+#include <QClipboard>
 #include <QCloseEvent>
 #include <QFileDialog>
 #include <QMessageBox>
@@ -553,6 +554,13 @@ QString ImageViewer::infoText() const {
     return m_info->isHidden() ? QString() : m_info->text();
 }
 
+void ImageViewer::copyPicture() {
+    // As it's shown: turned, and lighter or darker.
+    const QImage picture = m_view->painted();
+    if (!picture.isNull() && !isLoading())
+        QGuiApplication::clipboard()->setImage(picture);
+}
+
 void ImageViewer::setMarked(const QString &picture, bool on) {
     if (picture.isEmpty() || on == isMarked(picture))
         return;
@@ -1092,6 +1100,7 @@ void ImageViewer::showMenu(const QPoint &at) {
     menu.addSeparator();
     menu.addAction(tr("Save"), this, &ImageViewer::save)->setEnabled(isEdited());
     menu.addAction(tr("Save As…"), this, [this] { saveAs(); })->setEnabled(canEdit());
+    menu.addAction(tr("Copy"), this, &ImageViewer::copyPicture)->setEnabled(!m_view->painted().isNull());
     menu.addSeparator();
     QAction *mark = menu.addAction(tr("Mark"), this, [this](bool on) { setMarked(path(), on); });
     mark->setCheckable(true);
@@ -1180,6 +1189,10 @@ void ImageViewer::keyPressEvent(QKeyEvent *event) {
     const Qt::KeyboardModifiers modifiers = event->modifiers() & ~Qt::KeypadModifier;
     if (modifiers == Qt::ControlModifier && event->key() == Qt::Key_W) {
         close();
+        return;
+    }
+    if (modifiers == Qt::ControlModifier && event->key() == Qt::Key_C) {
+        copyPicture();
         return;
     }
     if (event->key() == Qt::Key_S && modifiers == Qt::ControlModifier) {

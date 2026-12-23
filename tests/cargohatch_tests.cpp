@@ -11182,10 +11182,129 @@ private slots:
         QVERIFY(FileClipboard::instance()->files().paths.isEmpty());
 
         // Nothing to paste says so.
-        FileClipboard::instance()->setText("words");
+        FileClipboard::instance()->clear();
         press(Qt::Key_V);
         QVERIFY(w.statusBar()->currentMessage().contains("no files"));
         QVERIFY(!w.pasteLinks(FileOperation::LinkType::Symbolic));
+    }
+
+    void clipboardContentsBecomeFiles()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkdir("sub"));
+        MainWindow w(d);
+        w.show();
+        QTRY_COMPARE(w.activeTab()->itemCount(), 1);
+        auto *clipboard = QGuiApplication::clipboard();
+        const auto endNaming = [&] {
+            QTRY_VERIFY(w.activeTab()->findChild<QLineEdit *>("renameEditor") || QApplication::focusWidget());
+            QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+        };
+        const QString words = QString::fromUtf8("naïve — text\nline two");
+        clipboard->setText(words);
+        QVERIFY(!w.pasteFiles());
+        QTRY_COMPARE(w.activeTab()->selectedPaths(), QStringList{d + "/Pasted Text.txt"});
+        QCOMPARE(QString::fromUtf8(read(d + "/Pasted Text.txt")), words);
+        endNaming();
+        // A second one never replaces the first, and either can be undone.
+        w.pasteFiles();
+        QTRY_COMPARE(QDir(d).entryList(QDir::Files).size(), 2);
+        endNaming();
+
+        QImage picture(40, 30, QImage::Format_ARGB32);
+        picture.fill(Qt::transparent);
+        picture.setPixelColor(5, 5, Qt::red);
+        clipboard->setImage(picture);
+        w.pasteFiles();
+        QVERIFY(QFile::exists(d + "/Pasted Picture.png"));
+        const QImage png(d + "/Pasted Picture.png");
+        QCOMPARE(png.pixelColor(5, 5), QColor(Qt::red));
+        QCOMPARE(png.pixelColor(20, 20).alpha(), 0);
+        endNaming();
+        // Kinds without transparency get white, not black.
+        for (const QString kind : {"jpg", "bmp", "webp"}) {
+            QVERIFY(w.pasteAsFile(kind, d + "/sub"));
+            const QImage made(d + "/sub/Pasted Picture." + kind);
+            QCOMPARE(made.size(), QSize(40, 30));
+            if (kind != "webp")
+                QVERIFY(made.pixelColor(30, 25).lightness() > 240);
+        }
+        QVERIFY(!w.pasteAsFile("txt"));
+
+        // A cell copied in a spreadsheet comes with a picture of it.
+        auto *both = new QMimeData;
+        both->setText("42");
+        both->setImageData(picture);
+        clipboard->setMimeData(both);
+        QVERIFY(w.pasteAsFile({}, d + "/sub"));
+        QCOMPARE(read(d + "/sub/Pasted Text.txt"), QByteArray("42"));
+        // A picture's own bytes are kept as they are.
+        QByteArray bytes;
+        QBuffer buffer(&bytes);
+        buffer.open(QIODevice::WriteOnly);
+        QVERIFY(picture.save(&buffer, "png"));
+        auto *image = new QMimeData;
+        image->setData("image/png", bytes);
+        clipboard->setMimeData(image);
+        QVERIFY(w.pasteAsFile("png", d + "/sub"));
+        QCOMPARE(read(d + "/sub/Pasted Picture.png"), bytes);
+
+        auto *password = new QMimeData;
+        password->setText("hunter2");
+        password->setData("x-kde-passwordManagerHint", "secret");
+        clipboard->setMimeData(password);
+        QVERIFY(!w.pasteAsFile());
+        QVERIFY(!w.pasteAsFile("txt"));
+
+        // Inside an archive they're added to it.
+        makeArchive(d + "/box.zip", "zip", {{"a.txt", "a"}});
+        clipboard->setText("inside");
+        w.activeTab()->openPath(d + "/box.zip");
+        QTRY_COMPARE(w.activeTab()->itemCount(), 1);
+        w.pasteFiles();
+        QTRY_VERIFY(Archives::read(d + "/box.zip", "Pasted Text.txt", 100, nullptr) == "inside");
+        clipboard->clear();
+    }
+
+    void fileContentsAreCopied()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        write(d + "/a.txt", "one");
+        write(d + "/b.txt", "two\n");
+        write(d + "/junk.bin", QByteArray("\0\1\2", 3));
+        QVERIFY(quarters({100, 50}).save(d + "/p.png"));
+        QVERIFY(quarters({100, 50}).save(d + "/q.png"));
+        MainWindow w(d);
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 5);
+        auto *clipboard = QGuiApplication::clipboard();
+        clipboard->clear();
+        tab->selectNames({"a.txt", "b.txt"});
+        w.copyContents();
+        QTRY_COMPARE(clipboard->text(), QString("one\ntwo\n"));
+        tab->selectNames({"p.png"});
+        menuEntry(w, {"Edit", "Copy Contents"})->trigger();
+        QTRY_COMPARE(clipboard->image().size(), QSize(100, 50));
+        QCOMPARE(clipboard->image().pixelColor(5, 5), quarters({100, 50}).pixelColor(5, 5));
+        for (const QStringList &names : {QStringList{"p.png", "q.png"}, QStringList{"junk.bin"}, QStringList{"a.txt", "p.png"}}) {
+            tab->clearError();
+            tab->selectNames(names);
+            w.copyContents();
+            QTRY_VERIFY(tab->errorId() != 0);
+            QCOMPARE(clipboard->image().size(), QSize(100, 50));
+        }
+        // The viewer copies what it shows, turned as it is.
+        QVERIFY(w.viewPictures(tab, d + "/p.png"));
+        ImageViewer *viewer = w.imageViewer();
+        QTRY_VERIFY(!viewer->isLoading());
+        QTest::keyClick(viewer, Qt::Key_R);
+        QTest::keyClick(viewer, Qt::Key_C, Qt::ControlModifier);
+        QCOMPARE(clipboard->image().size(), QSize(50, 100));
+        viewer->close();
+        clipboard->clear();
     }
 
     void cuttingAndPastingInPlaceDoesNothing()

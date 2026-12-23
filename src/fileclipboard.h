@@ -4,6 +4,7 @@
 #include <QSet>
 #include <QStringList>
 
+class QImage;
 class QMimeData;
 
 // Files on the desktop's clipboard (CLIP-01), in the formats other Linux
@@ -30,6 +31,22 @@ public:
     static Files read(const QMimeData *mime);
     void setFiles(const QStringList &paths, bool cut, const QString &root = {});
     void setText(const QString &text);
+    void setImage(const QImage &image);
+
+    // CLIP-02: what else is on the clipboard that can become a file. When
+    // it holds both, `text` is the likelier one to be meant: a spreadsheet
+    // or word processor adds a picture of what was copied, while a picture
+    // copied in a browser comes without plain text.
+    struct Content {
+        bool text = false;
+        bool image = false;
+        // A password manager asked for it not to be kept.
+        bool secret = false;
+    };
+    Content content() const;
+    // The bytes of a file of the clipboard's text or picture. `format` is
+    // "txt", "png", "jpg", "webp" or "bmp"; empty if there's nothing.
+    QByteArray contentAs(const QString &format) const;
     void clear();
 
     // Whether `path` has been cut and not pasted yet, to show it dimmed.

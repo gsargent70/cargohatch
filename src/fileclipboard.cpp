@@ -1,10 +1,13 @@
 #include "fileclipboard.h"
 
+#include <QBuffer>
 #include <QClipboard>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QHash>
+#include <QImage>
 #include <QMimeData>
+#include <QPainter>
 #include <QPointer>
 #include <QUrl>
 
@@ -107,6 +110,55 @@ void FileClipboard::setFiles(const QStringList &paths, bool cut, const QString &
 
 void FileClipboard::setText(const QString &text) {
     QGuiApplication::clipboard()->setText(text);
+}
+
+void FileClipboard::setImage(const QImage &image) {
+    QGuiApplication::clipboard()->setImage(image);
+}
+
+FileClipboard::Content FileClipboard::content() const {
+    Content found;
+    const QMimeData *mime = QGuiApplication::clipboard()->mimeData();
+    if (!mime)
+        return found;
+    // hasText() also says yes to addresses alone.
+    found.text = mime->hasFormat(QStringLiteral("text/plain")) || (mime->hasText() && !mime->hasUrls());
+    found.image = mime->hasImage();
+    found.secret = mime->data(QStringLiteral("x-kde-passwordManagerHint")).startsWith("secret");
+    return found;
+}
+
+QByteArray FileClipboard::contentAs(const QString &format) const {
+    const QMimeData *mime = QGuiApplication::clipboard()->mimeData();
+    if (!mime)
+        return {};
+    if (format == QLatin1String("txt"))
+        return mime->text().toUtf8();
+    // As the other program wrote it, when it's this kind already: nothing
+    // is lost, and it's quicker.
+    const QHash<QString, QString> types{{"png", "image/png"}, {"jpg", "image/jpeg"}, {"webp", "image/webp"}};
+    if (types.contains(format) && mime->hasFormat(types.value(format))) {
+        const QByteArray bytes = mime->data(types.value(format));
+        if (!QImage::fromData(bytes).isNull())
+            return bytes;
+    }
+    QImage image = qvariant_cast<QImage>(mime->imageData());
+    if (image.isNull())
+        return {};
+    if (image.hasAlphaChannel() && (format == QLatin1String("jpg") || format == QLatin1String("bmp"))) {
+        // They have no transparency; it would come out black.
+        QImage flat(image.size(), QImage::Format_RGB32);
+        flat.fill(Qt::white);
+        QPainter(&flat).drawImage(QRectF(flat.rect()), image, QRectF(image.rect()));
+        image = flat;
+    }
+    QByteArray bytes;
+    QBuffer buffer(&bytes);
+    buffer.open(QIODevice::WriteOnly);
+    if (!image.save(&buffer, format == QLatin1String("jpg") ? "jpeg" : format.toLatin1().constData(),
+                    format == QLatin1String("png") ? -1 : 92))
+        return {};
+    return bytes;
 }
 
 void FileClipboard::clear() {

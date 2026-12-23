@@ -330,9 +330,9 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | ID | Feature | Fit | Size | Status | Notes |
 |---|---|---|---|---|---|
 | CLIP-01 | Cut/copy/paste files; paste as link (symlink/hardlink) | L | M | Done v0.2.0 | Paste as link: symbolic, relative, hard |
-| CLIP-02 | **Paste clipboard content as a file**: image (jpg/png/gif/bmp with quality), text (UTF-8/16/ANSI), zip/7z | L | M | Idea |  |
+| CLIP-02 | **Paste clipboard content as a file**: image (jpg/png/gif/bmp with quality), text (UTF-8/16/ANSI), zip/7z | L | M | Done (unreleased) | Paste makes a file of a picture or text on the clipboard; Edit → Paste as New File chooses text, PNG, JPEG, WebP or BMP. Passwords marked by a password manager aren't saved. Copied files as a zip: Archive → Create Archive does it |
 | CLIP-03 | **Copy names**: full path, name, no extension, URL, UNC, quoted, WSL path, hashes, custom format | L | S | Done v0.2.0 | Hashes are FCMD-09; UNC and WSL paths don't apply on Linux |
-| CLIP-04 | Copy file contents as image or text; copy info tips; copy column data | L | M | Idea |  |
+| CLIP-04 | Copy file contents as image or text; copy info tips; copy column data | L | M | Done (unreleased) | Edit → Copy Contents copies a file's picture, or the text of those selected; Ctrl+C in the image viewer. Columns were VIEW-23 |
 | CLIP-05 | **Screenshot** (window/all, save to file, timer, format, quality, name template) | A (Wayland portal) | M | Idea |  |
 | CLIP-06 | Clipboard-change script event | L | S | Idea |  |
 | CLIP-07 | Check cut, copy and paste against Files, Dolphin and Thunar on Wayland | L | S | Done v0.9.0 | A hand check rather than code: cut, copy and paste with the desktop's file manager both ways passed on 2026-12-02 (copies stay copies, cut-and-paste moves). Formats are tested by the suite; in HAND-TESTING.md under everyday work with other programs. Was IDEA-09 |

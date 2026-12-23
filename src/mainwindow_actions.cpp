@@ -215,6 +215,23 @@ void MainWindow::createActions() {
     m_pasteSymlink = action(m_pasteLinkMenu, {}, [this] { pasteLinks(FileOperation::LinkType::Symbolic); });
     m_pasteRelative = action(m_pasteLinkMenu, {}, [this] { pasteLinks(FileOperation::LinkType::Relative); });
     m_pasteHardlink = action(m_pasteLinkMenu, {}, [this] { pasteLinks(FileOperation::LinkType::Hard); });
+    m_pasteFileMenu = m_editMenu->addMenu(QString());
+    for (const char *kind : {"txt", "png", "jpg", "webp", "bmp"}) {
+        const QString format = QString::fromLatin1(kind);
+        m_pasteFileActions.append({action(m_pasteFileMenu, {}, [this, format] { pasteAsFile(format); }), format});
+    }
+    // Looked at only as it opens: asking the clipboard can wait on the
+    // program that filled it.
+    connect(m_pasteFileMenu, &QMenu::aboutToShow, this, [this] {
+        const FileClipboard::Content content = FileClipboard::instance()->content();
+        for (const auto &[a, format] : std::as_const(m_pasteFileActions))
+            a->setEnabled(format == QLatin1String("txt") ? content.text : content.image);
+    });
+    connect(m_pasteFileMenu, &QMenu::aboutToHide, this, [this] {
+        for (const auto &[a, format] : std::as_const(m_pasteFileActions))
+            a->setEnabled(true);
+    }, Qt::QueuedConnection);
+    m_copyContents = action(m_editMenu, {}, [this] { copyContents(); });
     m_copyNamesMenu = m_editMenu->addMenu(QString());
     for (int i = 0; i < int(NameFormat::Style::Count); ++i) {
         const auto style = NameFormat::Style(i);
@@ -778,6 +795,12 @@ void MainWindow::retranslate() {
     m_copy->setText(tr("Copy"));
     m_paste->setText(tr("Paste"));
     m_pasteLinkMenu->setTitle(tr("Paste as Link"));
+    m_pasteFileMenu->setTitle(tr("Paste as New File"));
+    for (const auto &[a, format] : std::as_const(m_pasteFileActions))
+        a->setText(format == QLatin1String("txt") ? tr("Text") : tr("%1 Picture").arg(format == QLatin1String("jpg") ? QStringLiteral("JPEG")
+                                                                                       : format == QLatin1String("webp") ? QStringLiteral("WebP")
+                                                                                                                         : format.toUpper()));
+    m_copyContents->setText(tr("Copy Contents"));
     m_pasteSymlink->setText(tr("Symbolic Link"));
     m_pasteRelative->setText(tr("Relative Symbolic Link"));
     m_pasteHardlink->setText(tr("Hard Link"));

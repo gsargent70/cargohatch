@@ -341,6 +341,12 @@ public slots:
     // with a name that isn't taken, and starts renaming it. False, saying
     // why, if it couldn't be made.
     bool newFile(const QString &templateFile = {});
+    // CLIP-02: the clipboard's text or picture as a file in this folder, or
+    // `into`: as "txt", "png", "jpg", "webp" or "bmp", or what suits it.
+    bool pasteAsFile(const QString &format = {}, const QString &into = {});
+    // CLIP-04: the selected file's picture, or the text of those selected,
+    // on the clipboard.
+    void copyContents();
     // FCMD-02: the user's templates folder, from the desktop's user-dirs
     // file, or ~/Templates.
     static QString templatesFolder();
@@ -629,6 +635,8 @@ private:
     OperationRunner *startOperation(FileOperation *operation, FolderTab *source);
     // Starts `operation`, which puts items into `tab`'s folder, and selects
     // them there afterwards.
+    // Makes a file with a free name: a copy of `templateFile`, or `contents`.
+    bool makeFile(const QString &called, const QString &templateFile, const QByteArray &contents, const QString &into);
     OperationRunner *startPaste(FileOperation *operation, FolderTab *tab);
     // Selects what `runner` makes in `tab`'s folder, unless the user has
     // selected something else meanwhile.
@@ -869,6 +877,10 @@ private:
     QAction *m_linkSymbolic = nullptr, *m_linkRelative = nullptr, *m_linkHard = nullptr, *m_linkTo = nullptr;
     QAction *m_newTextFile = nullptr;
     QMenu *m_newFileMenu = nullptr;
+    QMenu *m_pasteFileMenu = nullptr;
+    QList<QPair<QAction *, QString>> m_pasteFileActions;
+    QAction *m_copyContents = nullptr;
+    int m_copyContentsRequest = 0;
     QAction *m_addUpFolders = nullptr;
     QAction *m_extractTo = nullptr;
     QPointer<OperationRunner> m_lastArchiveRemoval;

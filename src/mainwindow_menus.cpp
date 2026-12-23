@@ -841,6 +841,7 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         menu->addSeparator();
         menu->addAction(m_paste);
         menu->addMenu(m_pasteLinkMenu);
+        menu->addMenu(m_pasteFileMenu);
         const QString folder = tab->currentPath();
         connect(menu->addAction(tr("Copy Folder Path")), &QAction::triggered, this, [this, folder] {
             FileClipboard::instance()->setText(folder);

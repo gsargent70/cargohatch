@@ -2342,6 +2342,18 @@ dropping**:
   both are moved together), or a **Hard Link** (another name for the same
   file, on the same drive).
 
+**A picture or text on the clipboard** becomes a file when you paste it in a
+folder: "Pasted Picture.png" or "Pasted Text.txt", ready to be given a name
+of its own. That's handy for screenshots and pictures copied in a web
+browser. **Edit → Paste as New File** lets you choose: **Text**, **PNG Picture**,
+**JPEG Picture**, **WebP Picture** or **BMP Picture**. Passwords copied in a password manager
+that marks them as such aren't saved.
+
+**Edit → Copy Contents** does the opposite. It copies the picture in the
+selected file, or the text of those selected, one after another, to paste
+into another program. In the image viewer, Ctrl+C copies the picture as you
+see it, turned and lightened.
+
 **Edit → Copy Names** copies the selected items as text:
 
 - **Full Paths** (Ctrl+Shift+C), **Names** (Ctrl+Alt+C), **Names Without
