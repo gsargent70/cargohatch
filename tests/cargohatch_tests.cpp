@@ -14426,6 +14426,68 @@ private slots:
         QCOMPARE(int(ImageViewer::clickFromId("what", ImageViewer::Click::Close)), int(ImageViewer::Click::Close));
     }
 
+    void markedPicturesGoToACollection()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        for (const char *name : {"/a.png", "/b.png", "/c.png"})
+            QVERIFY(quarters({100, 50}).save(d + name));
+        MainWindow w(d);
+        w.show();
+        QTRY_COMPARE(w.activeTab()->itemCount(), 3);
+        QVERIFY(w.viewPictures(w.activeTab(), d + "/a.png"));
+        ImageViewer *viewer = w.imageViewer();
+        QTRY_VERIFY(!viewer->isLoading());
+        auto *mark = viewer->findChild<QLabel *>("pictureMark");
+        QVERIFY(mark && !mark->isVisible());
+        QTest::keyClick(viewer, Qt::Key_M);
+        QVERIFY(mark->isVisible());
+        QVERIFY(viewer->detailsText().contains("1 marked"));
+        viewer->step(1);
+        QTRY_VERIFY(!mark->isVisible());
+        QTest::keyClick(viewer, Qt::Key_M);
+        QTest::keyClick(viewer, Qt::Key_M);
+        QVERIFY(!viewer->isMarked(d + "/b.png"));
+        viewer->step(1);
+        QTRY_VERIFY(!viewer->isLoading());
+        QTest::keyClick(viewer, Qt::Key_M);
+        QCOMPARE(viewer->marked(), QStringList({d + "/a.png", d + "/c.png"}));
+        // They're still there after closing it.
+        viewer->close();
+        QCOMPARE(viewer->marked().size(), 2);
+        emit viewer->selectMarkedWanted();
+        QCOMPARE(w.activeTab()->selectedPaths(), QStringList({d + "/a.png", d + "/c.png"}));
+
+        QVERIFY(w.viewPictures(w.activeTab(), d + "/a.png"));
+        QTRY_VERIFY(!viewer->isLoading());
+        const QString name = "Best";
+        const QString folder = w.newCollection(&name);
+        QVERIFY(!folder.isEmpty());
+        // From the viewer's own menu.
+        bool chosen = false;
+        QTimer::singleShot(100, this, [&] {
+            auto *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+            if (!menu)
+                return;
+            for (QAction *action : menu->findChildren<QAction *>())
+                if (action->text() == "Best") {
+                    chosen = true;
+                    action->trigger();
+                }
+            menu->close();
+        });
+        QContextMenuEvent ask(QContextMenuEvent::Keyboard, QPoint(5, 5), viewer->mapToGlobal(QPoint(5, 5)));
+        QApplication::sendEvent(viewer->view()->widget(), &ask);
+        QVERIFY(chosen);
+        QCOMPARE(QDir(folder).entryList(QDir::Files | QDir::System).size(), 2);
+        // One deleted is no longer marked.
+        QVERIFY(QFile::remove(d + "/a.png"));
+        QTRY_COMPARE(viewer->marked(), QStringList{d + "/c.png"});
+        viewer->clearMarks();
+        QVERIFY(viewer->marked().isEmpty() && !viewer->detailsText().contains("marked"));
+        viewer->close();
+    }
+
     void slidesShowOneAfterAnother()
     {
         QTemporaryDir dir;

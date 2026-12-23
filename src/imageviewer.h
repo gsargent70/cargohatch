@@ -17,6 +17,7 @@ class QTimer;
 class QLabel;
 class QMovie;
 class QStackedWidget;
+class QMenu;
 class QThreadPool;
 class QVariantAnimation;
 class ImageView;
@@ -93,6 +94,16 @@ public:
     static QString clickId(Click click);
     static Click clickFromId(const QString &id, Click otherwise);
 
+    // VWR-04: pictures picked out while looking through them, from any
+    // number of folders, in the order they were marked. Kept when the
+    // viewer closes, till they're cleared or CargoHatch quits.
+    void setMarked(const QString &path, bool on);
+    bool isMarked(const QString &path) const { return m_marked.contains(path); }
+    QStringList marked() const { return m_marked; }
+    void clearMarks();
+    // Fills the menu of collections the marked ones can go to.
+    void setCollectionFiller(std::function<void(QMenu *)> filler) { m_fillCollections = std::move(filler); }
+
     // VWR-19: panels over the picture: what's known about it, and how its
     // light and dark are spread.
     void setPanels(bool info, bool histogram);
@@ -134,6 +145,8 @@ signals:
     // Changed from the viewer's menu or keys.
     void slidesChanged(const ImageViewer::Slides &slides);
     void slideshowChanged(bool on);
+    // The marked pictures are to be selected in the list.
+    void selectMarkedWanted();
     void panelsChanged(bool info, bool histogram);
     // VWR-18: `path` is to be saved as `target`, which is itself for
     // replacing it.
@@ -154,6 +167,9 @@ private:
     void showMessage(const QString &text);
     void updateDetails();
     void updateTitle();
+    QStringList m_marked;
+    QLabel *m_mark;
+    std::function<void(QMenu *)> m_fillCollections;
     // Which way a click at `x`, across the picture's space, goes: 0 for not
     // at an edge.
     int edgeStep(int x) const;

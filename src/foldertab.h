@@ -369,6 +369,9 @@ public:
     int selectedCount() const;
     // Selects exactly the items with these names, if they are here.
     void selectNames(const QStringList &names);
+    // The same by path, for lists that show several folders; how many are
+    // here.
+    int selectPaths(const QSet<QString> &paths);
     // The same for items that were just made: reads the folder again first
     // and scrolls to them. Says so if they are hidden.
     // Selects `names` once they show; `rename` then starts renaming the

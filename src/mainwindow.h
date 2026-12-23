@@ -665,6 +665,9 @@ private:
     QAction *m_viewPicture;
     QAction *m_slideshow;
     void applyViewerOptions();
+    // VWR-04: what's marked in the image viewer.
+    void collectMarked(const QString &folder);
+    void selectMarked();
     void savePicture(const QString &path, const ImageConvert::Options &options, const QString &target);
     QPointer<ImageViewer> m_imageViewer;
     void updateQuickShowText();

@@ -1562,6 +1562,10 @@ bool MainWindow::viewPictures(FolderTab *tab, const QString &chosen) {
         // Its own window, kept for next time; it floats over this one.
         m_imageViewer = new ImageViewer(this);
         applyViewerOptions();
+        m_imageViewer->setCollectionFiller([this](QMenu *menu) {
+            fillCollectionMenu(menu, [this](const QString &folder) { collectMarked(folder); }, false);
+        });
+        connect(m_imageViewer, &ImageViewer::selectMarkedWanted, this, &MainWindow::selectMarked);
         connect(m_imageViewer, &ImageViewer::saveRequested, this, &MainWindow::savePicture);
         connect(m_imageViewer, &ImageViewer::panelsChanged, this, [this](bool info, bool histogram) {
             TabOptions options = m_options;
@@ -1599,6 +1603,30 @@ void MainWindow::savePicture(const QString &path, const ImageConvert::Options &o
     connect(runner, &OperationRunner::finished, m_imageViewer, [viewer = m_imageViewer, path](FileOperation *op) {
         viewer->savingDone(path, op->errors().isEmpty() && !op->isCancelled());
     });
+}
+
+void MainWindow::collectMarked(const QString &folder) {
+    // Some may have been deleted since by something else.
+    QStringList there;
+    for (const QString &path : m_imageViewer->marked())
+        if (Archives::isInside(path) || QFileInfo::exists(path))
+            there << path;
+    if (there.isEmpty()) {
+        activeTab()->showError(tr("The marked pictures aren't there any more."));
+        return;
+    }
+    addToCollection(folder, there);
+}
+
+void MainWindow::selectMarked() {
+    FolderTab *tab = activeTab();
+    const QStringList list = m_imageViewer->marked();
+    const QSet<QString> marked(list.cbegin(), list.cend());
+    const int found = tab->selectPaths(marked);
+    if (found == 0)
+        tab->showError(tr("None of the marked pictures are in this list."));
+    else if (found < marked.size())
+        showBriefly(tr("%1 of the %2 marked pictures are in this list.").arg(found).arg(marked.size()));
 }
 
 void MainWindow::applyViewerOptions() {

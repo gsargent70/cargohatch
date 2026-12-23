@@ -1143,6 +1143,16 @@ void FolderTab::rememberSelection() {
         m_previousSelection << itemName(path);
 }
 
+int FolderTab::selectPaths(const QSet<QString> &paths) {
+    int found = 0;
+    setSelection([this, &paths, &found](int row, bool) {
+        const bool wanted = paths.contains(pathAt(m_proxy->index(row, 0)));
+        found += wanted;
+        return wanted;
+    });
+    return found;
+}
+
 void FolderTab::selectNames(const QStringList &names) {
     const QSet<QString> wanted(names.begin(), names.end());
     setSelection([this, &wanted](int row, bool) {

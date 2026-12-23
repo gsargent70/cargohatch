@@ -110,6 +110,7 @@ ImageViewer::ImageViewer(QWidget *parent)
       m_message(new QLabel(m_pages)),
       m_view(new ImageView(m_pages)),
       m_details(new QLabel(this)),
+      m_mark(new QLabel(this)),
       m_info(new QLabel(this)),
       m_histogram(new QLabel(this)) {
     setObjectName("imageViewer");
@@ -159,12 +160,13 @@ ImageViewer::ImageViewer(QWidget *parent)
     connect(m_watcher, &QFileSystemWatcher::fileChanged, m_changed, qOverload<>(&QTimer::start));
     connect(m_watcher, &QFileSystemWatcher::directoryChanged, m_changed, qOverload<>(&QTimer::start));
 
-    for (QLabel *panel : {m_info, m_histogram}) {
+    for (QLabel *panel : {m_info, m_histogram, m_mark}) {
         // Readable over any picture, whatever the theme.
         panel->setAttribute(Qt::WA_TransparentForMouseEvents);
         panel->setStyleSheet(QStringLiteral("background: rgba(0, 0, 0, 170); color: white; padding: 8px;"));
         panel->hide();
     }
+    m_mark->setObjectName("pictureMark");
     m_info->setTextFormat(Qt::RichText);
     m_info->setObjectName("pictureInfo");
     m_histogram->setObjectName("pictureHistogram");
@@ -414,6 +416,7 @@ void ImageViewer::checkFiles() {
         const QString gone = QFileInfo(current).fileName();
         m_cache.remove(current);
         m_shuffled.removeAll(current);
+        m_marked.removeAll(current);
         m_paths.removeAt(m_index);
         if (m_paths.isEmpty()) {
             m_index = -1;
@@ -502,6 +505,8 @@ void ImageViewer::updateDetails() {
     }
     if (m_view->gamma() != 1.0)
         parts << tr("gamma %1").arg(QLocale().toString(m_view->gamma(), 'f', 1));
+    if (!m_marked.isEmpty())
+        parts << tr("%n marked", nullptr, int(m_marked.size()));
     if (p.size >= 0)
         parts << FileModel::sizeText(p.size);
     if (p.modified.isValid())
@@ -522,6 +527,23 @@ void ImageViewer::setPanels(bool info, bool histogram) {
 
 QString ImageViewer::infoText() const {
     return m_info->isHidden() ? QString() : m_info->text();
+}
+
+void ImageViewer::setMarked(const QString &picture, bool on) {
+    if (picture.isEmpty() || on == isMarked(picture))
+        return;
+    if (on)
+        m_marked << picture;
+    else
+        m_marked.removeAll(picture);
+    updateDetails();
+    updatePanels();
+}
+
+void ImageViewer::clearMarks() {
+    m_marked.clear();
+    updateDetails();
+    updatePanels();
 }
 
 void ImageViewer::setMouse(const Mouse &mouse) {
@@ -626,6 +648,8 @@ void ImageViewer::readFacts(const QString &file) {
 void ImageViewer::updatePanels() {
     const Preview &p = m_preview;
     const bool shown = m_pages->currentWidget() == m_view && !p.image.isNull();
+    m_mark->setText(QStringLiteral("★ ") + tr("Marked"));
+    m_mark->setVisible(isMarked(path()) && !path().isEmpty());
     m_info->setVisible(m_infoShown && shown);
     m_histogram->setVisible(m_histogramShown && shown);
     if (m_infoShown && shown) {
@@ -682,11 +706,12 @@ void ImageViewer::placePanels() {
     constexpr int gap = 12;
     const QRect area = m_pages->geometry();
     m_info->setMaximumWidth(qMax(100, area.width() / 2));
-    for (QLabel *panel : {m_info, m_histogram}) {
+    for (QLabel *panel : {m_info, m_histogram, m_mark}) {
         panel->adjustSize();
         panel->raise();
     }
     m_info->move(area.left() + gap, area.top() + gap);
+    m_mark->move(area.right() - gap - m_mark->width(), area.top() + gap);
     m_histogram->move(area.right() - gap - m_histogram->width(), area.bottom() - gap - m_histogram->height());
 }
 
@@ -1044,6 +1069,22 @@ void ImageViewer::showMenu(const QPoint &at) {
     menu.addAction(tr("Save"), this, &ImageViewer::save)->setEnabled(isEdited());
     menu.addAction(tr("Save As…"), this, [this] { saveAs(); })->setEnabled(canEdit());
     menu.addSeparator();
+    QAction *mark = menu.addAction(tr("Mark"), this, [this](bool on) { setMarked(path(), on); });
+    mark->setCheckable(true);
+    mark->setChecked(isMarked(path()));
+    mark->setEnabled(!path().isEmpty());
+    QMenu *marks = menu.addMenu(tr("Marked Pictures"));
+    marks->setEnabled(!m_marked.isEmpty());
+    marks->addAction(tr("Look Through Them"), this, [this] {
+        const QStringList all = m_marked;
+        open(all, qMax(0, int(all.indexOf(path()))));
+    });
+    marks->addAction(tr("Select Them in the List"), this, &ImageViewer::selectMarkedWanted);
+    if (m_fillCollections)
+        m_fillCollections(marks->addMenu(tr("Add to Collection")));
+    marks->addSeparator();
+    marks->addAction(tr("Clear Marks"), this, &ImageViewer::clearMarks);
+    menu.addSeparator();
     QMenu *look = menu.addMenu(tr("Look Closer"));
     const auto toggle = [look](const QString &text, bool on, auto change) {
         QAction *action = look->addAction(text);
@@ -1165,6 +1206,9 @@ void ImageViewer::keyPressEvent(QKeyEvent *event) {
     case Qt::Key_Return:
     case Qt::Key_Enter:
         setFullScreen(!m_fullScreen);
+        return;
+    case Qt::Key_M:
+        setMarked(path(), !isMarked(path()));
         return;
     case Qt::Key_I:
         setPanels(!m_infoShown, m_histogramShown);

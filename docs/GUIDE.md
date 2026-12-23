@@ -1667,6 +1667,7 @@ stepping through is quick.
 | 1 | Actual size |
 | R and L | Rotate right and left |
 | C | Crop: choose the part to keep |
+| M | Mark the picture, or take the mark off |
 | I | Information about the picture |
 | H | Histogram |
 | Z | Magnifier |
@@ -1686,6 +1687,12 @@ are fitted to it; smaller ones stay their own size, unless you turn on
 **Enlarge Small Pictures to Fit** in the right-click menu, which also has
 flipping. See-through parts show a checkerboard. Turning and flipping
 only change how the picture is shown, until you save it.
+
+To pick out the best of a folder, press M on each one you want: a star shows
+that it's **marked**. **Marked Pictures** in the right-click menu then looks
+through just those, selects them in the list, or adds them to a
+[collection](#collections). You can mark pictures from several folders; the
+marks stay until you clear them or quit CargoHatch.
 
 **Preferences → Viewer** says what the mouse does here. The wheel can go to
 the next picture and back rather than zooming (Ctrl and the wheel still
