@@ -175,6 +175,8 @@ void MainWindow::createActions() {
     m_extractToOther = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::OtherSide); });
     m_extractTo = action(m_extractMenu, {}, [this] { extractSelection(ExtractTo::Chosen); });
     m_createArchive = action(m_fileMenu, {}, [this] { createArchive(); });
+    m_splitFile = action(m_fileMenu, {}, [this] { splitFile(); });
+    m_joinFiles = action(m_fileMenu, {}, [this] { joinFiles(); });
     m_convertPictures = action(m_fileMenu, {}, [this] { convertPictures(); });
     m_fileMenu->addSeparator();
     // FCMD-13: the selection, or the folder itself when nothing is selected.
@@ -782,6 +784,8 @@ void MainWindow::retranslate() {
     m_extractToOther->setText(tr("To the Other Side"));
     m_extractTo->setText(tr("To a Folder…"));
     m_createArchive->setText(tr("Create Archive…"));
+    m_splitFile->setText(tr("Split File…"));
+    m_joinFiles->setText(tr("Join Files…"));
     m_convertPictures->setText(tr("Convert Pictures…"));
     m_properties->setText(tr("Properties"));
     m_checksums->setText(tr("Checksums…"));

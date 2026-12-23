@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QFileDevice>
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QObject>
@@ -74,6 +75,8 @@ struct ArchiveOptions {
     bool dateAsNewest = false;
 };
 
+class QFile;
+
 // Copies, moves, links, trashes or deletes files (COPY-01, COPY-02, DEL-01,
 // CLIP-01), extracts them from archives (ARC-04) or makes archives of them
 // (ARC-02).
@@ -106,8 +109,14 @@ public:
         RenameInArchive,
         NewFolderInArchive,
         DuplicateInArchive,
-        Convert
+        Convert,
+        Split,
+        Join
     };
+    // Split cuts the one source into numbered parts of setPartBytes(), and
+    // Join puts the sources together, in their order, as setJoinedName(),
+    // in the destination (FCMD-07, FCMD-08). Neither replaces anything:
+    // names that are taken get a number.
     // Convert makes other pictures of the sources (FCMD-11), in the
     // destination or beside each.
     // What a link made by Kind::Link is.
@@ -219,6 +228,8 @@ public:
     // With setTargetNames(), a picture gets the name given (VWR-18), and
     // what has that name already goes to the trash: the user has agreed.
     void setConversion(const ImageConvert::Options &options) { m_conversion = options; }
+    void setPartBytes(qint64 bytes) { m_partBytes = bytes; }
+    void setJoinedName(const QString &name) { m_joinedName = name; }
     void setArchiveOptions(const ArchiveOptions &options) { m_archiveOptions = options; }
     // For RenameInArchive: paths inside `archive`, old to new, all at once,
     // so names can trade places.
@@ -362,6 +373,13 @@ private:
               bool topLevel, Planned &planned);
     bool writeEntry(Archives::Reader &reader, const QString &display, const QString &target, bool append,
                     qint64 size);
+    void splitFile();
+    void joinFiles();
+    // Copies up to `most` bytes from one to the other; false, with the
+    // reason noted, if it couldn't or was cancelled.
+    bool pour(QFile &in, const QString &from, QFileDevice &out, const QString &to, qint64 most);
+    qint64 m_partBytes = 0;
+    QString m_joinedName;
     void convertPictures();
     bool convertPicture(const QString &source, const QString &folder, const QString &as, const QString &scratch);
     ImageConvert::Options m_conversion;

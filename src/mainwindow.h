@@ -555,6 +555,11 @@ public slots:
     void editViewerExclusions(QWidget *over = nullptr);
     // VWR-08.
     // `over` is the window the dialog opens over, if not this one.
+    // FCMD-07: the selected file in parts of `partBytes`, or as asked.
+    OperationRunner *splitFile(qint64 partBytes = 0);
+    // FCMD-08: the files selected put together, or, with one part selected,
+    // all of them; as `name`, in this order, or as asked.
+    OperationRunner *joinFiles(const QString &name = {});
     void editImageConverters(QWidget *over = nullptr);
     // SEL-10: selects the empty folders in the active list, and nothing
     // else; false, saying so, if there are none.
@@ -862,6 +867,7 @@ private:
     QAction *m_extractHere, *m_extractToFolder, *m_extractToOther;
     QAction *m_createArchive = nullptr;
     QAction *m_convertPictures = nullptr;
+    QAction *m_splitFile = nullptr, *m_joinFiles = nullptr;
     QAction *m_properties = nullptr;
     QAction *m_checksums = nullptr;
     QAction *m_openWith = nullptr;

@@ -1,4 +1,5 @@
 #include "fileops.h"
+#include "splitjoin.h"
 
 #include "archives.h"
 #include "copynames.h"
@@ -625,6 +626,14 @@ void FileOperation::work() {
         emit progress(m_done, m_total, 0, 0, {});
         return;
     }
+    if (m_kind == Kind::Split || m_kind == Kind::Join) {
+        if (m_kind == Kind::Split)
+            splitFile();
+        else
+            joinFiles();
+        emit progress(m_done, m_total, 0, 0, {});
+        return;
+    }
     if (m_kind == Kind::NewFolderInArchive || m_kind == Kind::DuplicateInArchive) {
         if (m_kind == Kind::NewFolderInArchive)
             makeFoldersInArchive();
@@ -833,6 +842,154 @@ void FileOperation::work() {
            ::rmdir(QFile::encodeName(m_steps.last().to).constData()) == 0)
         m_steps.removeLast();
     emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
+}
+
+bool FileOperation::pour(QFile &in, const QString &from, QFileDevice &out, const QString &to, qint64 most) {
+    const QString name = QFileInfo(to).fileName();
+    for (qint64 left = most; left > 0;) {
+        if (!waitWhilePaused())
+            return false;
+        const QByteArray bytes = in.read(qMin(kChunk, left));
+        if (bytes.isEmpty()) {
+            if (in.error() == QFileDevice::NoError)
+                fail(tr("%1 was changed by another program while it was being read.").arg(from));
+            else
+                fail(tr("Couldn't read %1: %2").arg(from, in.errorString()));
+            return false;
+        }
+        if (out.write(bytes) != bytes.size()) {
+            fail(tr("Couldn't write %1: %2").arg(to, writeError(out, to)));
+            return false;
+        }
+        left -= bytes.size();
+        m_fileDone += bytes.size();
+        advance(bytes.size(), name);
+    }
+    return true;
+}
+
+void FileOperation::splitFile() {
+    const QString source = QDir::cleanPath(m_sources.value(0));
+    const Stat s = statOf(source);
+    QFile in(source);
+    if (!s.isFile() && !s.isLink()) {
+        fail(tr("%1 isn't a file.").arg(source));
+        return;
+    }
+    if (!in.open(QIODevice::ReadOnly)) {
+        fail(tr("Couldn't read %1: %2").arg(source, in.errorString()));
+        return;
+    }
+    struct ::stat before {};
+    ::fstat(in.handle(), &before);
+    const qint64 size = in.size(), parts = SplitJoin::partsFor(size, m_partBytes);
+    const QString folder = QDir::cleanPath(m_destination.isEmpty() ? QFileInfo(source).path() : m_destination);
+    if (parts < 2 || parts > SplitJoin::kMostParts) {
+        fail(parts < 2 ? tr("%1 is no bigger than one part.").arg(source)
+                       : tr("%1 would make more than %2 parts.").arg(source).arg(SplitJoin::kMostParts));
+        return;
+    }
+    // All of them under one name, that no part of has been used.
+    const QString name = QFileInfo(source).fileName();
+    const QStringList there = QDir(folder).entryList(QDir::AllEntries | QDir::Hidden | QDir::System);
+    QString stem = name;
+    const auto taken = [&there](const QString &called) {
+        for (const QString &other : there)
+            if (SplitJoin::isPart(other) && other.startsWith(called + '.', Qt::CaseInsensitive) &&
+                !other.mid(called.size() + 1).contains('.'))
+                return true;
+        return false;
+    };
+    for (int n = 2; taken(stem); ++n) {
+        const int dot = name.lastIndexOf('.');
+        stem = dot > 0 ? QStringLiteral("%1 (%2)%3").arg(name.left(dot)).arg(n).arg(name.mid(dot))
+                       : QStringLiteral("%1 (%2)").arg(name).arg(n);
+    }
+    m_total = size;
+    m_files = int(parts);
+    emit progress(0, m_total, 0, 0, {});
+    QStringList made;
+    bool whole = true;
+    for (int number = 1; number <= parts && whole; ++number) {
+        const QString part = folder + '/' + SplitJoin::partName(stem, number);
+        const qint64 bytes = qMin(m_partBytes, size - in.pos());
+        startFile(part, bytes);
+        NewFile save(part, mustBeSafe(folder));
+        if (!save.open()) {
+            fail(tr("Couldn't write %1: %2").arg(part, writeError(save.device(), part)));
+            whole = false;
+        } else if (!pour(in, source, save.device(), part, bytes)) {
+            save.cancelWriting();
+            whole = false;
+        } else if (!save.commit()) {
+            fail(tr("Couldn't write %1: %2").arg(part, writeError(save.device(), part)));
+            whole = false;
+        } else {
+            made << part;
+        }
+    }
+    // Parts of two different versions wouldn't make either.
+    struct ::stat after {};
+    if (whole && (::fstat(in.handle(), &after) != 0 || after.st_size != before.st_size ||
+                  after.st_mtim.tv_sec != before.st_mtim.tv_sec || after.st_mtim.tv_nsec != before.st_mtim.tv_nsec)) {
+        fail(tr("%1 was changed by another program while it was being read.").arg(source));
+        whole = false;
+    }
+    if (!whole) {
+        // Some of the parts are no use on their own.
+        for (const QString &part : std::as_const(made))
+            QFile::remove(part);
+        return;
+    }
+    for (const QString &part : std::as_const(made)) {
+        m_steps << LoggedStep::created(part);
+        m_created << part;
+    }
+    settle();
+}
+
+void FileOperation::joinFiles() {
+    qint64 total = 0;
+    for (const QString &source : std::as_const(m_sources)) {
+        const QFileInfo info(source);
+        if (!info.isFile()) {
+            fail(info.exists() ? tr("%1 isn't a file.").arg(source) : tr("%1 is no longer there.").arg(source));
+            return;
+        }
+        total += info.size();
+    }
+    const QString folder = QDir::cleanPath(m_destination);
+    QString target = folder + '/' + m_joinedName;
+    if (statOf(target).ok)
+        target = folder + '/' + freeName(folder, m_joinedName);
+    m_total = total;
+    m_files = int(m_sources.size());
+    emit progress(0, m_total, 0, 0, {});
+    NewFile save(target, true);
+    if (!save.open()) {
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
+        return;
+    }
+    for (const QString &source : std::as_const(m_sources)) {
+        QFile in(source);
+        const bool opened = in.open(QIODevice::ReadOnly);
+        startFile(source, opened ? in.size() : 0);
+        if (!opened)
+            fail(tr("Couldn't read %1: %2").arg(source, in.errorString()));
+        if (!opened || !pour(in, source, save.device(), target, in.size())) {
+            save.cancelWriting();
+            return;
+        }
+    }
+    // Made by something else meanwhile: it isn't to be written over.
+    if (statOf(target).ok || !save.commit()) {
+        fail(tr("Couldn't write %1: %2").arg(target, statOf(target).ok ? tr("the name was taken meanwhile") : writeError(save.device(), target)));
+        save.cancelWriting();
+        return;
+    }
+    m_steps << LoggedStep::created(target);
+    m_created << target;
+    settle();
 }
 
 void FileOperation::convertPictures() {

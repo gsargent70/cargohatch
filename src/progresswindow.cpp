@@ -94,7 +94,8 @@ void SpeedGraph::paintEvent(QPaintEvent *) {
 ProgressWindow::ProgressWindow(FileOperation *operation, QWidget *parent)
     : QDialog(parent),
       m_operation(operation),
-      m_bytes(operation->kind() == FileOperation::Kind::Copy || operation->kind() == FileOperation::Kind::Move ||
+      m_bytes(operation->kind() == FileOperation::Kind::Split || operation->kind() == FileOperation::Kind::Join ||
+              operation->kind() == FileOperation::Kind::Copy || operation->kind() == FileOperation::Kind::Move ||
               operation->kind() == FileOperation::Kind::Extract || operation->kind() == FileOperation::Kind::Archive ||
               operation->kind() == FileOperation::Kind::RenameInArchive ||
               operation->kind() == FileOperation::Kind::NewFolderInArchive ||
@@ -197,6 +198,8 @@ QString ProgressWindow::verb() const {
     case FileOperation::Kind::Link: return tr("Creating links");
     case FileOperation::Kind::Extract: return tr("Extracting");
     case FileOperation::Kind::Convert: return tr("Converting");
+    case FileOperation::Kind::Split: return tr("Splitting");
+    case FileOperation::Kind::Join: return tr("Joining");
     case FileOperation::Kind::Archive: return tr("Archiving");
     case FileOperation::Kind::RenameInArchive: return tr("Renaming in the archive");
     case FileOperation::Kind::NewFolderInArchive: return tr("Making folders in the archive");

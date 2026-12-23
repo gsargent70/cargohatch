@@ -81,6 +81,10 @@ QString OperationRunner::title(const FileOperation *op) {
         return tr("Extract");
     case FileOperation::Kind::Convert:
         return tr("Conversion of %n Pictures", "", n);
+    case FileOperation::Kind::Split:
+        return tr("Split");
+    case FileOperation::Kind::Join:
+        return tr("Join");
     case FileOperation::Kind::Archive:
         return tr("Create Archive");
     case FileOperation::Kind::RenameInArchive:
@@ -127,6 +131,10 @@ QString OperationRunner::description(const FileOperation *op) {
         return n == 1 ? tr("Extract %1 to %2").arg(one, where) : tr("Extract %n items to %1", "", n).arg(where);
     case FileOperation::Kind::Convert:
         return n == 1 ? tr("Convert %1").arg(one) : tr("Convert %n pictures", "", n);
+    case FileOperation::Kind::Split:
+        return tr("Split %1").arg(one);
+    case FileOperation::Kind::Join:
+        return tr("Join %n files", "", n);
     case FileOperation::Kind::Archive:
     case FileOperation::Kind::RenameInArchive:
     case FileOperation::Kind::NewFolderInArchive:
@@ -288,6 +296,8 @@ bool OperationRunner::takesTurns() const {
     switch (m_operation->kind()) {
     case FileOperation::Kind::Copy:
     case FileOperation::Kind::Move:
+    case FileOperation::Kind::Split:
+    case FileOperation::Kind::Join:
     case FileOperation::Kind::Extract:
     case FileOperation::Kind::Archive:
         return true;

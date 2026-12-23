@@ -1557,6 +1557,27 @@ and `~` for your home folder, so `~/Private` or `/mnt/backup*`. **Add
 Current Folder** adds the folder you're in. **Network drives** treats every
 share from another computer the same way.
 
+### Splitting and joining files
+
+**File → Split File…** cuts the selected file into parts that fit where the
+whole doesn't: an e-mail, a stick or card formatted as FAT32 (which can't
+hold a file over 4 GB), a CD or a DVD. Choose a number of parts, a size of
+your own or one of the usual ones. The parts of "film.mkv" are called
+"film.mkv.001", "film.mkv.002" and so on, as other programs name them, and
+the file itself stays as it is.
+
+**File → Join Files…** puts them together again. Select any one of the
+parts, and the others in the folder are found; if one between them is
+missing, you're told which. The window shows them in order, with the name
+and size of the new file. Select several files instead to join just those,
+such as text files: drag them, or use **Move Up** and **Move Down**, to
+change the order. The parts stay until you delete them.
+
+Neither replaces a file that's there, and both can be undone. If something
+goes wrong part of the way, such as a full drive, nothing is left behind.
+Parts made here can also be joined without CargoHatch: `cat film.mkv.* >
+film.mkv` on Linux, or 7-Zip on Windows.
+
 ### Converting pictures
 
 Select the pictures and choose **File → Convert Pictures…**, or the same in

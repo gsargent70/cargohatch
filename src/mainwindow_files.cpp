@@ -57,6 +57,8 @@
 #include "folderpairsdialog.h"
 #include "preview.h"
 #include "quickshow.h"
+#include "splitdialog.h"
+#include "splitjoin.h"
 #include "imageviewer.h"
 #include "archives.h"
 #include "imageconverters.h"
@@ -1762,6 +1764,69 @@ OperationRunner *MainWindow::convertPictures(const ImageConvert::Options *chosen
     OperationRunner *runner = startOperation(operation, tab);
     if (where.isEmpty())
         selectCreated(runner, tab);
+    return runner;
+}
+
+OperationRunner *MainWindow::splitFile(qint64 partBytes) {
+    FolderTab *tab = activeTab();
+    const QStringList paths = Collections::resolve(tab->selectedPaths());
+    const QFileInfo info(paths.value(0));
+    if (paths.size() != 1 || tab->isInArchive() || !info.isFile()) {
+        tab->showError(tr("Select one file to split."));
+        return nullptr;
+    }
+    if (tab->refuseIfReadOnly())
+        return nullptr;
+    if (partBytes <= 0) {
+        SplitDialog dialog(info.filePath(), info.size(), m_settings, this);
+        if (dialog.exec() != QDialog::Accepted)
+            return nullptr;
+        partBytes = dialog.partBytes();
+        if (m_settings)
+            dialog.remember(*m_settings);
+    }
+    // A collection's file is split where it is.
+    auto *operation = new FileOperation(FileOperation::Kind::Split, {info.filePath()}, info.path());
+    operation->setPartBytes(partBytes);
+    OperationRunner *runner = startOperation(operation, tab);
+    selectCreated(runner, tab);
+    return runner;
+}
+
+OperationRunner *MainWindow::joinFiles(const QString &name) {
+    FolderTab *tab = activeTab();
+    QStringList files = Collections::resolve(tab->selectedPaths());
+    if (tab->isInArchive() || files.isEmpty())
+        return nullptr;
+    for (const QString &file : std::as_const(files))
+        if (!QFileInfo(file).isFile()) {
+            tab->showError(tr("Only files can be joined."));
+            return nullptr;
+        }
+    if (files.size() == 1) {
+        QString error;
+        files = SplitJoin::partsOf(files.first(), &error);
+        if (files.size() < 2) {
+            tab->showError(error.isEmpty() ? tr("There are no other parts here.") : error);
+            return nullptr;
+        }
+    } else {
+        files = SplitJoin::inOrder(files);
+    }
+    if (tab->refuseIfReadOnly())
+        return nullptr;
+    QString called = name;
+    if (called.isEmpty()) {
+        JoinDialog dialog(files, this);
+        if (dialog.exec() != QDialog::Accepted)
+            return nullptr;
+        files = dialog.files();
+        called = dialog.name();
+    }
+    auto *operation = new FileOperation(FileOperation::Kind::Join, files, QFileInfo(files.first()).path());
+    operation->setJoinedName(called);
+    OperationRunner *runner = startOperation(operation, tab);
+    selectCreated(runner, tab);
     return runner;
 }
 

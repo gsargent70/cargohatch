@@ -70,6 +70,8 @@
 #include "folderpairs.h"
 #include "quickshow.h"
 #include "soundplayer.h"
+#include "splitdialog.h"
+#include "splitjoin.h"
 #include <QMediaPlayer>
 #include <QAudioOutput>
 #include "imageviewer.h"
@@ -14910,6 +14912,122 @@ private slots:
         w.setTabOptions(options);
         tab->openName("notes.zzqq");
         QCOMPARE(opened.size(), 2);
+    }
+
+    void filesSplitAndJoin()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QByteArray bytes(2'500'000, 0);
+        QRandomGenerator random(7);
+        for (char &c : bytes)
+            c = char(random.bounded(256));
+        write(d + "/film.mkv", bytes);
+        const auto split = [&](qint64 each) {
+            FileOperation op(FileOperation::Kind::Split, {d + "/film.mkv"}, d);
+            op.setPartBytes(each);
+            op.run();
+            return std::pair(op.created(), op.errors());
+        };
+        const auto [parts, errors] = split(1'000'000);
+        QCOMPARE(errors, QStringList());
+        QCOMPARE(parts, QStringList({d + "/film.mkv.001", d + "/film.mkv.002", d + "/film.mkv.003"}));
+        QCOMPARE(QFileInfo(parts.at(0)).size(), 1'000'000);
+        QCOMPARE(QFileInfo(parts.at(2)).size(), 500'000);
+        QCOMPARE(read(d + "/film.mkv"), bytes);
+        // As another program puts them together.
+        QProcess cat;
+        cat.start("cat", parts);
+        QVERIFY(cat.waitForFinished());
+        QVERIFY(cat.readAllStandardOutput() == bytes);
+        // And cuts them.
+        if (!QStandardPaths::findExecutable("split").isEmpty()) {
+            QVERIFY(QDir(d).mkdir("theirs"));
+            QCOMPARE(QProcess::execute("split", {"-b", "1000000", "-d", "-a", "3", "--numeric-suffixes=1", d + "/film.mkv",
+                                                 d + "/theirs/film.mkv."}), 0);
+            for (const QString &part : parts)
+                QVERIFY(read(part) == read(d + "/theirs/" + QFileInfo(part).fileName()));
+        }
+        // Again: a set of their own, not mixed with the first.
+        QCOMPARE(split(2'000'000).first, QStringList({d + "/film (2).mkv.001", d + "/film (2).mkv.002"}));
+        QVERIFY(split(2'500'000).first.isEmpty() && split(100).first.isEmpty());
+        QCOMPARE(split(2'500'000).second.size(), 1);
+
+        QString error;
+        QCOMPARE(SplitJoin::partsOf(d + "/film.mkv.002", &error), parts);
+        QCOMPARE(SplitJoin::joinedName(parts), QString("film.mkv"));
+        FileOperation join(FileOperation::Kind::Join, parts, d);
+        join.setJoinedName("film.mkv");
+        join.run();
+        QCOMPARE(join.created(), QStringList{d + "/film (2).mkv"});
+        QVERIFY(read(d + "/film (2).mkv") == bytes);
+        // One gone: said before, and nothing half made after.
+        QVERIFY(QFile::remove(parts.at(1)));
+        QVERIFY(SplitJoin::partsOf(parts.at(0), &error).isEmpty() && error.contains("film.mkv.002"));
+        const QStringList before = QDir(d).entryList(QDir::AllEntries | QDir::Hidden);
+        FileOperation half(FileOperation::Kind::Join, parts, d);
+        half.setJoinedName("half.mkv");
+        half.run();
+        QCOMPARE(half.errors().size(), 1);
+        // Stopped part of the way, the parts made go too.
+        FileOperation stopped(FileOperation::Kind::Split, {d + "/film.mkv"}, d);
+        stopped.setPartBytes(1'000'000);
+        connect(&stopped, &FileOperation::fileStarted, this, [&stopped](int number) {
+            if (number == 3)
+                stopped.cancel();
+        }, Qt::DirectConnection);
+        stopped.run();
+        QCOMPARE(QDir(d).entryList(QDir::AllEntries | QDir::Hidden), before);
+
+        QCOMPARE(SplitJoin::inOrder({"/x/a.1000", "/x/a.999", "/x/a.001"}), QStringList({"/x/a.001", "/x/a.999", "/x/a.1000"}));
+        QCOMPARE(SplitJoin::inOrder({"/x/ch10.txt", "/x/ch2.txt"}), QStringList({"/x/ch2.txt", "/x/ch10.txt"}));
+        QCOMPARE(SplitJoin::joinedName({"/x/ch2.txt"}), QString("ch2 joined.txt"));
+        QVERIFY(!SplitJoin::isPart("/x/notes.12") && !SplitJoin::isPart("/x/.001"));
+    }
+
+    void splittingAndJoiningFromTheMenu()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        write(d + "/a.txt", "one\n");
+        write(d + "/b.txt", "two\n");
+        SplitDialog split(d + "/a.txt", 5'000'000'000, nullptr);
+        QCOMPARE(split.partBytes(), 2'500'000'000);
+        split.sizeBox()->setCurrentIndex(split.sizeBox()->findData(qint64(4'000'000'000)));
+        QVERIFY(split.exampleLabel()->text().contains("a.txt.001") && split.exampleLabel()->text().startsWith("2 parts"));
+        split.sizeBox()->setCurrentIndex(1);
+        split.megabytesField()->setValue(0.01);
+        QVERIFY(!split.splitButton()->isEnabled());
+        split.megabytesField()->setValue(6000);
+        QVERIFY(!split.splitButton()->isEnabled());
+
+        JoinDialog join({d + "/a.txt", d + "/b.txt"});
+        QCOMPARE(join.name(), QString("a joined.txt"));
+        join.move(1);
+        QCOMPARE(join.files(), QStringList({d + "/b.txt", d + "/a.txt"}));
+        join.nameField()->setText("x/y");
+        QVERIFY(!join.joinButton()->isEnabled());
+
+        MainWindow w(d);
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->selectNames({"a.txt", "b.txt"});
+        QVERIFY(!w.splitFile(2));
+        QVERIFY(w.joinFiles("both.txt"));
+        QTRY_COMPARE(read(d + "/both.txt"), QByteArray("one\ntwo\n"));
+        QTRY_COMPARE(tab->selectedPaths(), QStringList{d + "/both.txt"});
+        QVERIFY(w.splitFile(3));
+        QTRY_VERIFY(QFile::exists(d + "/both.txt.003"));
+        QTRY_COMPARE(tab->selectedPaths().size(), 3);
+        // One part selected finds the rest.
+        tab->selectNames({"both.txt.002"});
+        QVERIFY(w.joinFiles("again.txt"));
+        QTRY_COMPARE(read(d + "/again.txt"), QByteArray("one\ntwo\n"));
+        QTRY_VERIFY(OperationLog::instance()->nextUndo() && OperationLog::instance()->nextUndo()->what.contains("Join"));
+        w.undo();
+        QTRY_VERIFY(!QFile::exists(d + "/again.txt"));
+        QVERIFY(QFile::exists(d + "/both.txt.001"));
     }
 
     void slidesShowOneAfterAnother()
