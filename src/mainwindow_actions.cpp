@@ -434,6 +434,7 @@ void MainWindow::createActions() {
     // Space itself is caught in eventFilter, from the file lists only.
     m_quickShowAction = action(m_viewMenu, {}, [this] { quickShow(); });
     m_viewPicture = action(m_viewMenu, {QKeySequence(Qt::SHIFT | Qt::Key_Space)}, [this] { viewPictures(); });
+    m_slideshow = action(m_viewMenu, {}, [this] { showSlides(); });
     // When the file shown goes, the pane follows the selection again, once
     // the list has caught up (VWR-14).
     connect(m_viewer, &ViewerPane::fileRemoved, this, [this] {
@@ -978,6 +979,7 @@ void MainWindow::retranslate() {
     for (const OptionAction &o : std::as_const(m_optionActions))
         o.action->setText(tr(o.text));
     m_viewPicture->setText(tr("View Picture"));
+    m_slideshow->setText(tr("Slideshow"));
     m_locationButtonsMenu->setTitle(tr("Location Bar Buttons"));
     {
         const QStringList names{tr("Back"), tr("Forward"), tr("Up"), tr("Show This Folder on the Other Side"),

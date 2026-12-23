@@ -4,9 +4,14 @@
 #include "imageformats.h"
 #include "imageview.h"
 
+#include <QActionGroup>
 #include <QApplication>
 #include <QBuffer>
 #include <QCloseEvent>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QFutureWatcher>
@@ -15,12 +20,17 @@
 #include <QLocale>
 #include <QMenu>
 #include <QMovie>
+#include <QPainter>
+#include <QRandomGenerator>
 #include <QScreen>
 #include <QStackedWidget>
 #include <QThreadPool>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <QVariantAnimation>
 #include <QtConcurrent>
+
+#include <algorithm>
 
 namespace {
 
@@ -45,6 +55,40 @@ Preview::Limits limits() {
     return l;
 }
 
+// Asks the desktop not to blank or lock the screen while slides show. What
+// it answers with gives the screen back; if we go, it does so by itself.
+void keepScreenOn(bool on) {
+    static quint32 cookie = 0;
+    static bool wanted = false;
+    wanted = on;
+    const auto call = [](const QString &method, const QVariantList &arguments) {
+        QDBusMessage message = QDBusMessage::createMethodCall("org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver",
+                                                              "org.freedesktop.ScreenSaver", method);
+        message.setArguments(arguments);
+        return QDBusConnection::sessionBus().asyncCall(message);
+    };
+    if (on && !cookie) {
+        auto *watcher = new QDBusPendingCallWatcher(call("Inhibit", {QStringLiteral("CargoHatch"), ImageViewer::tr("Slideshow")}), qApp);
+        QObject::connect(watcher, &QDBusPendingCallWatcher::finished, qApp, [watcher, call] {
+            watcher->deleteLater();
+            const QDBusPendingReply<quint32> reply = *watcher;
+            if (reply.isError())
+                return;
+            // Stopped before the answer came, or asked twice.
+            if (!wanted || cookie)
+                call("UnInhibit", {reply.value()});
+            else
+                cookie = reply.value();
+        });
+    } else if (!on && cookie) {
+        call("UnInhibit", {cookie});
+        cookie = 0;
+    }
+}
+
+std::function<void(bool)> s_keepScreen = keepScreenOn;
+int s_slideTime = 0;
+
 } // namespace
 
 ImageViewer::ImageViewer(QWidget *parent)
@@ -52,6 +96,10 @@ ImageViewer::ImageViewer(QWidget *parent)
       m_pool(readPool()),
       m_watcher(new QFileSystemWatcher(this)),
       m_changed(new QTimer(this)),
+      m_slideTimer(new QTimer(this)),
+      m_pointerTimer(new QTimer(this)),
+      m_cover(new QLabel(this)),
+      m_fade(new QVariantAnimation(this)),
       m_pages(new QStackedWidget(this)),
       m_message(new QLabel(m_pages)),
       m_view(new ImageView(m_pages)),
@@ -90,6 +138,31 @@ ImageViewer::ImageViewer(QWidget *parent)
     connect(m_watcher, &QFileSystemWatcher::fileChanged, m_changed, qOverload<>(&QTimer::start));
     connect(m_watcher, &QFileSystemWatcher::directoryChanged, m_changed, qOverload<>(&QTimer::start));
 
+    m_slideTimer->setSingleShot(true);
+    connect(m_slideTimer, &QTimer::timeout, this, &ImageViewer::nextSlide);
+    m_pointerTimer->setSingleShot(true);
+    m_pointerTimer->setInterval(2000);
+    connect(m_pointerTimer, &QTimer::timeout, this, &ImageViewer::hidePointer);
+    m_cover->setAttribute(Qt::WA_TransparentForMouseEvents);
+    m_cover->hide();
+    m_fade->setDuration(700);
+    m_fade->setStartValue(1.0);
+    m_fade->setEndValue(0.0);
+    connect(m_fade, &QVariantAnimation::valueChanged, this, [this](const QVariant &value) {
+        QPixmap faded(m_last.size());
+        faded.setDevicePixelRatio(m_last.devicePixelRatio());
+        faded.fill(Qt::transparent);
+        QPainter painter(&faded);
+        painter.setOpacity(value.toDouble());
+        painter.drawPixmap(0, 0, m_last);
+        painter.end();
+        m_cover->setPixmap(faded);
+    });
+    connect(m_fade, &QVariantAnimation::finished, this, [this] {
+        m_cover->hide();
+        m_last = QPixmap();
+    });
+
     // Most of the screen, to start with.
     if (const QScreen *screen = parent && parent->screen() ? parent->screen() : QApplication::primaryScreen())
         resize(screen->availableGeometry().size() * 4 / 5);
@@ -97,6 +170,8 @@ ImageViewer::ImageViewer(QWidget *parent)
 }
 
 ImageViewer::~ImageViewer() {
+    if (m_slideshow)
+        s_keepScreen(false);
     clearMovie();
 }
 
@@ -110,12 +185,36 @@ void ImageViewer::open(const QStringList &paths, int index) {
     m_direction = 1;
     // Pictures read for another list may have changed since.
     m_cache.clear();
+    m_shuffled.clear();
+    if (m_slideshow && m_slides.random)
+        shuffle();
     showCurrent();
 }
 
+int ImageViewer::indexAt(int delta) const {
+    if (m_paths.isEmpty())
+        return -1;
+    const bool shuffled = !m_shuffled.isEmpty();
+    int at = (shuffled ? int(m_shuffled.indexOf(path())) : m_index) + delta;
+    const int count = int(m_paths.size());
+    // Round and round while slides show.
+    if (m_slideshow && m_slides.repeat)
+        at = ((at % count) + count) % count;
+    if (at < 0 || at >= count)
+        return -1;
+    return shuffled ? int(m_paths.indexOf(m_shuffled.at(at))) : at;
+}
+
+bool ImageViewer::isNear(const QString &file) const {
+    for (const int delta : {0, 1, -1})
+        if (const int at = indexAt(delta); at >= 0 && m_paths.at(at) == file)
+            return true;
+    return false;
+}
+
 bool ImageViewer::step(int delta) {
-    const int to = m_index + delta;
-    if (m_paths.isEmpty() || to < 0 || to >= m_paths.size())
+    const int to = indexAt(delta);
+    if (to < 0)
         return false;
     m_index = to;
     m_direction = delta < 0 ? -1 : 1;
@@ -124,13 +223,19 @@ bool ImageViewer::step(int delta) {
 }
 
 void ImageViewer::showFirst() {
-    if (!m_paths.isEmpty())
-        step(-m_index);
+    if (m_index > 0) {
+        m_index = 0;
+        m_direction = 1;
+        showCurrent();
+    }
 }
 
 void ImageViewer::showLast() {
-    if (!m_paths.isEmpty())
-        step(int(m_paths.size()) - 1 - m_index);
+    if (m_index + 1 < m_paths.size()) {
+        m_index = int(m_paths.size()) - 1;
+        m_direction = -1;
+        showCurrent();
+    }
 }
 
 void ImageViewer::showCurrent() {
@@ -143,8 +248,7 @@ void ImageViewer::showCurrent() {
     }
     // Keep only what's near: the one shown and its neighbours.
     for (auto it = m_cache.begin(); it != m_cache.end();) {
-        const int at = int(m_paths.indexOf(it.key()));
-        if (at < 0 || qAbs(at - m_index) > 1)
+        if (!isNear(it.key()))
             it = m_cache.erase(it);
         else
             ++it;
@@ -171,8 +275,7 @@ void ImageViewer::request(const QString &file) {
     connect(watcher, &QFutureWatcher<Preview>::finished, this, [this, watcher, file] {
         watcher->deleteLater();
         m_reading.remove(file);
-        const int at = int(m_paths.indexOf(file));
-        if (at < 0 || qAbs(at - m_index) > 1)
+        if (!isNear(file))
             return; // moved on too far for it to matter
         m_cache.insert(file, watcher->result());
         if (file == path() && m_loading) {
@@ -191,14 +294,15 @@ void ImageViewer::readAhead() {
     if (m_loading)
         return;
     for (int delta : {m_direction, -m_direction}) {
-        const int at = m_index + delta;
-        if (at >= 0 && at < m_paths.size())
+        if (const int at = indexAt(delta); at >= 0)
             request(m_paths[at]);
     }
 }
 
 void ImageViewer::present(const Preview &preview) {
     const bool samePath = preview.path == m_preview.path && !preview.path.isEmpty();
+    if (!samePath)
+        coverWithLast();
     m_preview = preview;
     clearMovie();
     using Kind = Preview::Kind;
@@ -235,6 +339,8 @@ void ImageViewer::present(const Preview &preview) {
     updateDetails();
     watch();
     readAhead();
+    m_unshown = m_pages->currentWidget() == m_view ? 0 : m_unshown + 1;
+    waitForNextSlide();
     emit loaded();
 }
 
@@ -274,11 +380,13 @@ void ImageViewer::checkFiles() {
         // The next picture takes its place, or the one before at the end.
         const QString gone = QFileInfo(current).fileName();
         m_cache.remove(current);
+        m_shuffled.removeAll(current);
         m_paths.removeAt(m_index);
         if (m_paths.isEmpty()) {
             m_index = -1;
             m_preview = Preview();
             clearMovie();
+            stopSlideshow();
             watch();
             updateTitle();
             updateDetails();
@@ -353,6 +461,8 @@ void ImageViewer::setFullScreen(bool on) {
     if (on == m_fullScreen)
         return;
     m_fullScreen = on;
+    if (!on)
+        stopSlideshow();
     m_details->setVisible(!on);
     // Nothing but the picture, on black.
     m_view->setBackdrop(on ? QColor(Qt::black) : QColor());
@@ -366,6 +476,152 @@ void ImageViewer::setFullScreen(bool on) {
     }
 }
 
+void ImageViewer::setSlideTime(int msecs) {
+    s_slideTime = msecs;
+}
+
+void ImageViewer::setScreenKeeper(std::function<void(bool)> keeper) {
+    s_keepScreen = std::move(keeper);
+}
+
+void ImageViewer::setSlides(const Slides &slides) {
+    if (slides == m_slides)
+        return;
+    const bool order = slides.random != m_slides.random;
+    m_slides = slides;
+    m_slides.seconds = qBound(1, slides.seconds, 3600);
+    if (m_slideshow && order) {
+        m_shuffled.clear();
+        if (m_slides.random)
+            shuffle();
+    }
+    waitForNextSlide();
+}
+
+void ImageViewer::changeSlides(const Slides &slides) {
+    setSlides(slides);
+    emit slidesChanged(m_slides);
+}
+
+void ImageViewer::shuffle() {
+    m_shuffled = m_paths;
+    std::shuffle(m_shuffled.begin(), m_shuffled.end(), *QRandomGenerator::global());
+    // From the one shown.
+    if (const int at = int(m_shuffled.indexOf(path())); at > 0)
+        m_shuffled.move(at, 0);
+}
+
+void ImageViewer::startSlideshow() {
+    if (m_slideshow || m_paths.isEmpty())
+        return;
+    m_slideshow = true;
+    m_paused = false;
+    m_unshown = m_pages->currentWidget() == m_view ? 0 : 1;
+    if (m_slides.random)
+        shuffle();
+    m_slidesFilled = !m_fullScreen;
+    setFullScreen(true);
+    s_keepScreen(true);
+    // Over the picture and its own widgets, so moving the pointer is seen.
+    for (QWidget *child : m_view->findChildren<QWidget *>()) {
+        child->setMouseTracking(true);
+        child->installEventFilter(this);
+    }
+    m_pointerTimer->start();
+    waitForNextSlide();
+    readAhead();
+    emit slideshowChanged(true);
+}
+
+void ImageViewer::stopSlideshow() {
+    if (!m_slideshow)
+        return;
+    m_slideshow = m_paused = false;
+    m_shuffled.clear();
+    m_slideTimer->stop();
+    m_pointerTimer->stop();
+    m_fade->stop();
+    m_cover->hide();
+    m_last = QPixmap();
+    for (QWidget *child : m_view->findChildren<QWidget *>()) {
+        child->removeEventFilter(this);
+        child->unsetCursor();
+    }
+    unsetCursor();
+    s_keepScreen(false);
+    if (m_slidesFilled)
+        setFullScreen(false);
+    readAhead();
+    emit slideshowChanged(false);
+}
+
+void ImageViewer::pauseSlideshow(bool pause) {
+    if (!m_slideshow || pause == m_paused)
+        return;
+    m_paused = pause;
+    s_keepScreen(!pause);
+    waitForNextSlide();
+}
+
+void ImageViewer::waitForNextSlide() {
+    m_slideTimer->stop();
+    if (!m_slideshow || m_paused || m_loading)
+        return;
+    const bool shown = m_preview.kind == Preview::Kind::Image || m_preview.kind == Preview::Kind::Animation;
+    // Nothing here can be shown: no racing round and round.
+    if (!shown && m_unshown >= m_paths.size()) {
+        stopSlideshow();
+        return;
+    }
+    // One that can't be shown is soon passed.
+    const int wait = s_slideTime > 0 ? s_slideTime : m_slides.seconds * 1000;
+    m_slideTimer->start(shown ? wait : qMin(wait, 500));
+}
+
+void ImageViewer::nextSlide() {
+    if (!m_slideshow || m_paused)
+        return;
+    // One picture has nowhere to go, and stays till it's stopped.
+    if (m_paths.size() == 1 && m_slides.repeat)
+        return;
+    // Still busy with a menu or a window of its own.
+    if (QApplication::activePopupWidget() || QApplication::activeModalWidget()) {
+        m_slideTimer->start(500);
+        return;
+    }
+    if (!step(1))
+        stopSlideshow();
+}
+
+void ImageViewer::coverWithLast() {
+    m_fade->stop();
+    m_cover->hide();
+    if (!m_slideshow || !m_slides.fade || !isVisible() || m_pages->currentWidget() != m_view)
+        return;
+    m_last = m_view->grab();
+    m_cover->setPixmap(m_last);
+    m_cover->setGeometry(m_pages->geometry());
+    m_cover->show();
+    m_cover->raise();
+    m_fade->start();
+}
+
+void ImageViewer::hidePointer() {
+    if (!m_slideshow || QApplication::activePopupWidget())
+        return;
+    for (QWidget *child : m_view->findChildren<QWidget *>())
+        child->setCursor(Qt::BlankCursor);
+}
+
+bool ImageViewer::eventFilter(QObject *watched, QEvent *event) {
+    if (m_slideshow && event->type() == QEvent::MouseMove) {
+        for (QWidget *child : m_view->findChildren<QWidget *>())
+            child->unsetCursor();
+        m_pointerTimer->start();
+    }
+    return QWidget::eventFilter(watched, event);
+}
+
 void ImageViewer::setEnlarge(bool enlarge) {
     if (enlarge == m_enlarge)
         return;
@@ -377,9 +633,9 @@ void ImageViewer::setEnlarge(bool enlarge) {
 void ImageViewer::showMenu(const QPoint &at) {
     QMenu menu(this);
     QAction *previous = menu.addAction(tr("Previous Picture"), this, [this] { step(-1); });
-    previous->setEnabled(m_index > 0);
+    previous->setEnabled(indexAt(-1) >= 0);
     QAction *next = menu.addAction(tr("Next Picture"), this, [this] { step(1); });
-    next->setEnabled(m_index + 1 < m_paths.size());
+    next->setEnabled(indexAt(1) >= 0);
     menu.addSeparator();
     menu.addAction(tr("Zoom In"), this, [this] { m_view->zoomBy(1.25); });
     menu.addAction(tr("Zoom Out"), this, [this] { m_view->zoomBy(1 / 1.25); });
@@ -394,6 +650,45 @@ void ImageViewer::showMenu(const QPoint &at) {
     menu.addAction(tr("Rotate Right"), this, [this] { m_view->rotate(1); });
     menu.addAction(tr("Flip Horizontally"), this, [this] { m_view->flip(true); });
     menu.addAction(tr("Flip Vertically"), this, [this] { m_view->flip(false); });
+    menu.addSeparator();
+    QAction *show = menu.addAction(m_slideshow ? tr("Stop Slideshow") : tr("Start Slideshow"), this,
+                                   [this] { m_slideshow ? stopSlideshow() : startSlideshow(); });
+    show->setEnabled(!m_paths.isEmpty());
+    if (m_slideshow) {
+        QAction *pause = menu.addAction(tr("Pause Slideshow"), this, [this](bool on) { pauseSlideshow(on); });
+        pause->setCheckable(true);
+        pause->setChecked(m_paused);
+    }
+    QMenu *slides = menu.addMenu(tr("Slideshow Options"));
+    auto *times = new QActionGroup(slides);
+    QList<int> seconds{2, 3, 5, 10, 20, 30, 60};
+    if (!seconds.contains(m_slides.seconds)) {
+        seconds << m_slides.seconds;
+        std::sort(seconds.begin(), seconds.end());
+    }
+    for (const int each : std::as_const(seconds)) {
+        QAction *time = slides->addAction(tr("%n seconds each", nullptr, each), this, [this, each] {
+            Slides now = m_slides;
+            now.seconds = each;
+            changeSlides(now);
+        });
+        time->setCheckable(true);
+        time->setChecked(each == m_slides.seconds);
+        times->addAction(time);
+    }
+    slides->addSeparator();
+    const auto option = [&](const QString &text, bool Slides::*value) {
+        QAction *choice = slides->addAction(text, this, [this, value](bool on) {
+            Slides now = m_slides;
+            now.*value = on;
+            changeSlides(now);
+        });
+        choice->setCheckable(true);
+        choice->setChecked(m_slides.*value);
+    };
+    option(tr("Random Order"), &Slides::random);
+    option(tr("Start Again After the Last"), &Slides::repeat);
+    option(tr("Fade from One to the Next"), &Slides::fade);
     menu.addSeparator();
     QAction *full = menu.addAction(tr("Full Screen"), this, [this](bool on) { setFullScreen(on); });
     full->setCheckable(true);
@@ -455,8 +750,26 @@ void ImageViewer::keyPressEvent(QKeyEvent *event) {
     case Qt::Key_Enter:
         setFullScreen(!m_fullScreen);
         return;
+    case Qt::Key_S:
+    case Qt::Key_F5:
+        m_slideshow ? stopSlideshow() : startSlideshow();
+        return;
+    case Qt::Key_P:
+        pauseSlideshow(!m_paused);
+        return;
+    case Qt::Key_BracketLeft:
+    case Qt::Key_BracketRight:
+        if (m_slideshow) {
+            // Slower and faster, as the time on the slide.
+            Slides now = m_slides;
+            now.seconds = qBound(1, now.seconds + (event->key() == Qt::Key_BracketRight ? 1 : -1), 60);
+            changeSlides(now);
+        }
+        return;
     case Qt::Key_Escape:
-        if (m_fullScreen)
+        if (m_slideshow && !m_slidesFilled)
+            stopSlideshow();
+        else if (m_fullScreen)
             setFullScreen(false);
         else
             close();
@@ -479,6 +792,7 @@ void ImageViewer::changeEvent(QEvent *event) {
 
 void ImageViewer::closeEvent(QCloseEvent *event) {
     // Leave it ready to open again as a window, holding nothing.
+    stopSlideshow();
     setFullScreen(false);
     clearMovie();
     m_cache.clear();

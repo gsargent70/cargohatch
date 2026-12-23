@@ -682,6 +682,11 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Open pictures in the image viewer"), &TabOptions::picturesInViewer,
          tr("Rather than in their application"));
     flag(tr("Enlarge small pictures to fit"), &TabOptions::imageViewerEnlarge);
+    d->addNumber(tr("Seconds for each picture in a slideshow:"), 1, 3600, QString(), [this] { return m_options.slideSeconds; },
+                 [change](int v) { change([&](TabOptions &o) { o.slideSeconds = v; }); });
+    flag(tr("Show slides in random order"), &TabOptions::slidesRandom);
+    flag(tr("Start the slideshow again after the last picture"), &TabOptions::slidesRepeat);
+    flag(tr("Fade from one slide to the next"), &TabOptions::slidesFade);
     flag(tr("Read other pictures with ImageMagick"), &TabOptions::useImageMagick,
          tr("Those nothing else can read, when ImageMagick is installed"));
     d->addButton(tr("Image Converters…"), [this, d] { editImageConverters(d); });

@@ -665,7 +665,7 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     OperationLog::instance()->setLimit(options.logLimit);
     updateQuickShowText();
     if (m_imageViewer)
-        m_imageViewer->setEnlarge(options.imageViewerEnlarge);
+        applyViewerOptions();
     if (Theme *theme = Theme::app())
         theme->setAppearance(Theme::appearanceFromId(options.appearance));
     placeTrees();
@@ -1560,7 +1560,15 @@ bool MainWindow::viewPictures(FolderTab *tab, const QString &chosen) {
     if (!m_imageViewer) {
         // Its own window, kept for next time; it floats over this one.
         m_imageViewer = new ImageViewer(this);
-        m_imageViewer->setEnlarge(m_options.imageViewerEnlarge);
+        applyViewerOptions();
+        connect(m_imageViewer, &ImageViewer::slidesChanged, this, [this](const ImageViewer::Slides &slides) {
+            TabOptions options = m_options;
+            options.slideSeconds = slides.seconds;
+            options.slidesRandom = slides.random;
+            options.slidesRepeat = slides.repeat;
+            options.slidesFade = slides.fade;
+            setTabOptions(options);
+        });
         connect(m_imageViewer, &ImageViewer::enlargeChanged, this, [this](bool on) {
             TabOptions options = m_options;
             options.imageViewerEnlarge = on;
@@ -1571,6 +1579,18 @@ bool MainWindow::viewPictures(FolderTab *tab, const QString &chosen) {
     m_imageViewer->show();
     m_imageViewer->raise();
     m_imageViewer->activateWindow();
+    return true;
+}
+
+void MainWindow::applyViewerOptions() {
+    m_imageViewer->setEnlarge(m_options.imageViewerEnlarge);
+    m_imageViewer->setSlides({m_options.slideSeconds, m_options.slidesRandom, m_options.slidesRepeat, m_options.slidesFade});
+}
+
+bool MainWindow::showSlides() {
+    if (!viewPictures())
+        return false;
+    m_imageViewer->startSlideshow();
     return true;
 }
 

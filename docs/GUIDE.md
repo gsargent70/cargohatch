@@ -1632,7 +1632,10 @@ stepping through is quick.
 | 1 | Actual size |
 | R and L | Rotate right and left |
 | F, F11 or Enter (or double-click) | Full screen, on black |
-| Escape | Leave full screen, or close |
+| S or F5 | Start or stop the slideshow |
+| P | Pause the slideshow, or go on |
+| [ and ] | Less or more time for each slide |
+| Escape | Stop the slideshow, leave full screen, or close |
 | Q or Ctrl+W | Close |
 
 Drag a zoomed picture to move it about. Pictures bigger than the window
@@ -1644,6 +1647,15 @@ only change how the picture is shown, never the file.
 If a picture is saved again while it's shown (from a photo editor, say),
 the viewer shows the new version, keeping its zoom and turn. If it's
 deleted or moved away, the viewer goes on to the next one.
+
+**View → Slideshow** shows the same pictures full screen, one after
+another, from the one under the cursor; in the viewer, press S. The arrow
+keys still go forward and back. Each picture shows for 5 seconds and fades
+into the next, and after the last it starts again. **Slideshow Options** in
+the right-click menu changes the time, the fading and whether it starts
+again, and can show the pictures in **random order**, each once before any
+comes twice. The same choices are in **Preferences → Viewer**. The pointer
+hides while slides show, and the desktop is asked to keep the screen on.
 
 To open pictures in the viewer when you double-click them or press Enter,
 rather than in their application, turn on **Preferences → Viewer → Open

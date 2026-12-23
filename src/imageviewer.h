@@ -3,9 +3,12 @@
 #include "preview.h"
 
 #include <QHash>
+#include <QPixmap>
 #include <QSet>
 #include <QStringList>
 #include <QWidget>
+
+#include <functional>
 
 class QBuffer;
 class QFileSystemWatcher;
@@ -14,6 +17,7 @@ class QLabel;
 class QMovie;
 class QStackedWidget;
 class QThreadPool;
+class QVariantAnimation;
 class ImageView;
 
 // VWR-02: a window of its own for looking at pictures, one at a time, with
@@ -50,6 +54,30 @@ public:
     void setEnlarge(bool enlarge);
     bool enlarges() const { return m_enlarge; }
 
+    // VWR-17: the pictures one after another by themselves, full screen.
+    struct Slides {
+        int seconds = 5;
+        bool random = false;
+        // Starts again after the last one.
+        bool repeat = true;
+        bool fade = true;
+        bool operator==(const Slides &o) const {
+            return seconds == o.seconds && random == o.random && repeat == o.repeat && fade == o.fade;
+        }
+    };
+    void setSlides(const Slides &slides);
+    Slides slides() const { return m_slides; }
+    void startSlideshow();
+    void stopSlideshow();
+    bool isSlideshow() const { return m_slideshow; }
+    // Holds on the picture shown.
+    void pauseSlideshow(bool pause);
+    bool isPaused() const { return m_paused; }
+    // For tests: how long a slide shows, instead of whole seconds.
+    static void setSlideTime(int msecs);
+    // Keeps the screen on while slides show; tests put their own here.
+    static void setScreenKeeper(std::function<void(bool on)> keeper);
+
     ImageView *view() const { return m_view; }
     const Preview &preview() const { return m_preview; }
     bool isLoading() const { return m_loading; }
@@ -63,11 +91,15 @@ signals:
     // A picture has been shown, or said it can't be.
     void loaded();
     void enlargeChanged(bool enlarge);
+    // Changed from the viewer's menu or keys.
+    void slidesChanged(const ImageViewer::Slides &slides);
+    void slideshowChanged(bool on);
 
 protected:
     void keyPressEvent(QKeyEvent *event) override;
     void changeEvent(QEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
     void showCurrent();
@@ -79,6 +111,16 @@ private:
     void updateTitle();
     void showMenu(const QPoint &at);
     void clearMovie();
+    // The picture `delta` steps on in the order they're shown, or -1.
+    int indexAt(int delta) const;
+    // Worth keeping: the one shown, and those next to it.
+    bool isNear(const QString &path) const;
+    void shuffle();
+    void nextSlide();
+    void waitForNextSlide();
+    void changeSlides(const Slides &slides);
+    void hidePointer();
+    void coverWithLast();
     // VWR-20: the picture shown is watched, and read again when it changes
     // on disk; one deleted or moved away is stepped past.
     void watch();
@@ -100,6 +142,22 @@ private:
     QThreadPool *m_pool;
     QFileSystemWatcher *m_watcher;
     QTimer *m_changed;
+    Slides m_slides;
+    bool m_slideshow = false;
+    bool m_paused = false;
+    // Full screen was the slideshow's doing, so it goes with it.
+    bool m_slidesFilled = false;
+    // Pictures in a row that couldn't be shown.
+    int m_unshown = 0;
+    // The pictures in the order drawn from the hat; empty when it's the
+    // list's.
+    QStringList m_shuffled;
+    QTimer *m_slideTimer;
+    QTimer *m_pointerTimer;
+    // The last slide, fading away over the one shown.
+    QLabel *m_cover;
+    QPixmap m_last;
+    QVariantAnimation *m_fade;
     QStackedWidget *m_pages;
     QLabel *m_message;
     ImageView *m_view;

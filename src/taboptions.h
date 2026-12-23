@@ -310,6 +310,11 @@ struct TabOptions {
     int frequentMinimum = 4;
     QStringList frequentExclusions;
     bool imageViewerEnlarge = false;
+    // VWR-17: the viewer's slideshow.
+    int slideSeconds = 5;
+    bool slidesRandom = false;
+    bool slidesRepeat = true;
+    bool slidesFade = true;
     // VWR-08: "extensions: command" lines, and whether ImageMagick reads
     // the pictures nothing else can.
     QStringList imageConverters;

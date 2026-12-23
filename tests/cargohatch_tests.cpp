@@ -365,6 +365,7 @@ static QStringList s_notified;
 static QList<Sounds::Event> s_sounds;
 static QList<QUrl> s_opened;
 static bool s_browserOpens = true;
+QList<bool> s_screen;
 static QStringList s_power;
 static QSet<int> s_cannot;
 
@@ -461,6 +462,8 @@ private slots:
                                  return QString();
                              }});
         AfterJobs::setQuitter([] { s_power << "quit"; });
+        // Nor is the real screen kept from going dark.
+        ImageViewer::setScreenKeeper([](bool on) { s_screen << on; });
         // Nor are collections made among the real ones.
         Collections::setRoot(m_state.filePath("collections"));
         // Nor are pictures kept among the real icons (FTYP-05).
@@ -13812,6 +13815,139 @@ private slots:
         QVERIFY(viewer.isVisible());
         QTest::keyClick(&viewer, Qt::Key_Escape);
         QVERIFY(!viewer.isVisible());
+    }
+
+    void slidesShowOneAfterAnother()
+    {
+        QTemporaryDir dir;
+        QStringList paths;
+        for (const auto &[name, colour] : QList<QPair<QString, QColor>>{{"a", Qt::red}, {"b", Qt::green}, {"c", Qt::blue}, {"d", Qt::white}}) {
+            QImage picture(60, 40, QImage::Format_RGB32);
+            picture.fill(colour);
+            paths << dir.path() + '/' + name + ".png";
+            QVERIFY(picture.save(paths.constLast()));
+        }
+        write(dir.path() + "/bad.png", "no picture");
+        paths.insert(2, dir.path() + "/bad.png");
+        const auto usual = qScopeGuard([] { ImageViewer::setSlideTime(0); });
+        ImageViewer::setSlideTime(60);
+        s_screen.clear();
+        ImageViewer viewer;
+        viewer.resize(400, 300);
+        viewer.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&viewer));
+        viewer.open(paths, 0);
+        QTRY_COMPARE(viewer.preview().kind, Preview::Kind::Image);
+        QStringList seen;
+        connect(&viewer, &ImageViewer::loaded, &viewer, [&] { seen << QFileInfo(viewer.path()).completeBaseName(); });
+
+        // On through them all, full screen, stopping after the last.
+        ImageViewer::Slides slides;
+        slides.repeat = false;
+        viewer.setSlides(slides);
+        QTest::keyClick(&viewer, Qt::Key_S);
+        QVERIFY(viewer.isSlideshow() && viewer.isFullScreenShown());
+        QTRY_VERIFY(!viewer.isSlideshow());
+        QCOMPARE(seen, QStringList({"b", "bad", "c", "d"}));
+        QVERIFY(!viewer.isFullScreenShown());
+        QCOMPARE(viewer.index(), 4);
+        QCOMPARE(s_screen, QList<bool>({true, false}));
+
+        // Round again; a key moves on at once, and backwards past the start.
+        slides.repeat = true;
+        viewer.setSlides(slides);
+        seen.clear();
+        viewer.startSlideshow();
+        QTRY_VERIFY(seen.size() >= 7);
+        QCOMPARE(seen.mid(0, 6), QStringList({"a", "b", "bad", "c", "d", "a"}));
+        // Held, it stays; the keys still work.
+        QTest::keyClick(&viewer, Qt::Key_P);
+        QVERIFY(viewer.isPaused());
+        QCOMPARE(s_screen.constLast(), false);
+        viewer.showFirst();
+        QTRY_COMPARE(viewer.preview().path, paths[0]);
+        QTest::qWait(200);
+        QCOMPARE(viewer.index(), 0);
+        QTest::keyClick(&viewer, Qt::Key_Left);
+        QTRY_COMPARE(viewer.preview().path, paths[4]);
+        QTest::keyClick(&viewer, Qt::Key_P);
+        seen.clear();
+        QTRY_VERIFY(!seen.isEmpty());
+        // Escape ends it, back in the window it came from.
+        QTest::keyClick(&viewer, Qt::Key_Escape);
+        QVERIFY(!viewer.isSlideshow() && !viewer.isFullScreenShown() && viewer.isVisible());
+
+        // Each once before any comes twice, starting from the one shown.
+        slides.random = true;
+        viewer.setSlides(slides);
+        viewer.showFirst();
+        QTRY_COMPARE(viewer.preview().path, paths[0]);
+        seen = {"a"};
+        viewer.startSlideshow();
+        QTRY_VERIFY(seen.size() >= 10);
+        for (int round : {0, 1}) {
+            QStringList five = seen.mid(round * 5, 5);
+            five.sort();
+            QCOMPARE(five, QStringList({"a", "b", "bad", "c", "d"}));
+        }
+        // One deleted as it shows is left out, wherever it was in the order.
+        QTest::keyClick(&viewer, Qt::Key_P);
+        QTRY_VERIFY(!viewer.isLoading());
+        const QString gone = viewer.path();
+        QVERIFY(QFile::remove(gone));
+        QTRY_VERIFY(!viewer.paths().contains(gone));
+        QTest::keyClick(&viewer, Qt::Key_P);
+        seen.clear();
+        QTRY_VERIFY(seen.size() >= 5);
+        QVERIFY(!seen.contains(QFileInfo(gone).completeBaseName()));
+        // From full screen, it stays full screen after.
+        viewer.stopSlideshow();
+        viewer.setFullScreen(true);
+        viewer.startSlideshow();
+        QTest::keyClick(&viewer, Qt::Key_Escape);
+        QVERIFY(!viewer.isSlideshow() && viewer.isFullScreenShown());
+        viewer.startSlideshow();
+        viewer.close();
+        QVERIFY(!viewer.isSlideshow());
+        QCOMPARE(s_screen.constLast(), false);
+
+        // Nothing that can be shown: it gives up.
+        viewer.show();
+        viewer.open({dir.path() + "/bad.png"}, 0);
+        QTRY_VERIFY(!viewer.isLoading());
+        viewer.startSlideshow();
+        QTRY_VERIFY(!viewer.isSlideshow());
+    }
+
+    void slidesStartFromTheMenuAndKeepTheirSettings()
+    {
+        QTemporaryDir dir;
+        QImage picture(60, 40, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        for (const char *name : {"/a.png", "/b.png", "/c.png"})
+            QVERIFY(picture.save(dir.path() + name));
+        MainWindow w(dir.path());
+        w.show();
+        QTRY_COMPARE(w.activeTab()->itemCount(), 3);
+        w.activeTab()->focusName("b.png");
+        menuEntry(w, {"View", "Slideshow"})->trigger();
+        ImageViewer *viewer = w.imageViewer();
+        QVERIFY(viewer && viewer->isSlideshow());
+        QCOMPARE(viewer->index(), 1);
+        QTRY_VERIFY(!viewer->isLoading());
+        QTest::keyClick(viewer, Qt::Key_BracketRight);
+        QCOMPARE(w.tabOptions().slideSeconds, 6);
+        TabOptions options = w.tabOptions();
+        options.slidesRandom = true;
+        options.slidesFade = false;
+        w.setTabOptions(options);
+        QVERIFY(viewer->slides().random && !viewer->slides().fade);
+        QTemporaryDir kept;
+        QSettings settings(kept.path() + "/s.conf", QSettings::IniFormat);
+        options.save(settings);
+        const TabOptions back = TabOptions::load(settings);
+        QVERIFY(back.slideSeconds == 6 && back.slidesRandom && back.slidesRepeat && !back.slidesFade);
+        viewer->close();
     }
 
     void theImageViewerFollowsChangesOnDisk()

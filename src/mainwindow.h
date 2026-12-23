@@ -415,6 +415,9 @@ public slots:
     // selected, otherwise all the list's.
     bool viewPictures(FolderTab *tab = nullptr, const QString &path = {});
     ImageViewer *imageViewer() const;
+    // VWR-17: the same pictures as a slideshow, from the one under the
+    // cursor.
+    bool showSlides();
     // FAV-01: asks for a name and branch, then adds `path` (or the current
     // folder); `onBar` adds it to the bar without asking.
     void addFavorite(const QString &path = {}, bool onBar = false);
@@ -652,6 +655,8 @@ private:
     QuickShow *m_quickShow;
     QAction *m_quickShowAction;
     QAction *m_viewPicture;
+    QAction *m_slideshow;
+    void applyViewerOptions();
     QPointer<ImageViewer> m_imageViewer;
     void updateQuickShowText();
     // The window's tree beside everything else.
