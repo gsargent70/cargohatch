@@ -301,6 +301,9 @@ public slots:
     // FCMD-09: opens the Checksums window for the selected files; null,
     // saying why, if there are none.
     class ChecksumDialog *showChecksums();
+    // FCMD-18: how many files of each type there are in what's selected, or
+    // in the folder shown when nothing is.
+    class TypeSummaryDialog *showTypeSummary();
     // FCMD-10: adds up the selected folders, or every folder in the list
     // when no folder is selected.
     void addUpFolders();
@@ -870,6 +873,7 @@ private:
     QAction *m_splitFile = nullptr, *m_joinFiles = nullptr;
     QAction *m_properties = nullptr;
     QAction *m_checksums = nullptr;
+    QAction *m_typeSummary = nullptr;
     QAction *m_openWith = nullptr;
     QAction *m_showTrash = nullptr, *m_emptyTrash = nullptr;
     QAction *m_goToTarget = nullptr;

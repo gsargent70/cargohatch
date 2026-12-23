@@ -18,10 +18,11 @@ namespace {
 
 struct Walk {
     Count &count;
+    const Each &each;
     QSet<QPair<dev_t, ino_t>> seenLinks;
 };
 
-void addArchive(const QString &archive, const QString &inner, bool isDir, Count &count) {
+void addArchive(const QString &archive, const QString &inner, bool isDir, Count &count, const Each &each) {
     if (!isDir)
         return;
     const Archives::Listing listing = Archives::list(archive, inner);
@@ -34,15 +35,17 @@ void addArchive(const QString &archive, const QString &inner, bool isDir, Count 
             return;
         if (e.isDir) {
             ++count.folders;
-            addArchive(archive, inner.isEmpty() ? e.name : inner + '/' + e.name, true, count);
+            addArchive(archive, inner.isEmpty() ? e.name : inner + '/' + e.name, true, count, each);
         } else {
             ++count.files;
             count.bytes += e.size;
+            if (each)
+                each(e.name, e.size);
         }
     }
 }
 
-void addFile(const struct stat &st, Walk &walk) {
+void addFile(const char *name, const struct stat &st, Walk &walk) {
     if (st.st_nlink > 1 && !S_ISDIR(st.st_mode)) {
         const QPair<dev_t, ino_t> key(st.st_dev, st.st_ino);
         if (walk.seenLinks.contains(key))
@@ -52,6 +55,8 @@ void addFile(const struct stat &st, Walk &walk) {
     ++walk.count.files;
     walk.count.bytes += st.st_size;
     walk.count.onDisk += qint64(st.st_blocks) * 512;
+    if (walk.each)
+        walk.each(QFile::decodeName(name), st.st_size);
 }
 
 // Reads the folder open as `fd` (and closes it), going down through openat
@@ -72,7 +77,7 @@ void addFolder(int fd, dev_t device, Walk &walk) {
         if (fstatat(dirfd(dir), d->d_name, &st, AT_SYMLINK_NOFOLLOW) != 0)
             continue;
         if (!S_ISDIR(st.st_mode)) {
-            addFile(st, walk);
+            addFile(d->d_name, st, walk);
             continue;
         }
         ++walk.count.folders;
@@ -91,8 +96,8 @@ void addFolder(int fd, dev_t device, Walk &walk) {
 
 } // namespace
 
-void add(const QStringList &paths, Count &count) {
-    Walk walk{count, {}};
+void add(const QStringList &paths, Count &count, const Each &each) {
+    Walk walk{count, each, {}};
     for (const QString &path : paths) {
         if (count.stopped())
             break;
@@ -104,10 +109,12 @@ void add(const QStringList &paths, Count &count) {
                 continue;
             if (e.isDir) {
                 ++count.folders;
-                addArchive(archive, inner, true, count);
+                addArchive(archive, inner, true, count, each);
             } else {
                 ++count.files;
                 count.bytes += e.size;
+                if (each)
+                    each(e.leaf(), e.size);
             }
             continue;
         }
@@ -116,7 +123,7 @@ void add(const QStringList &paths, Count &count) {
         if (lstat(name.constData(), &st) != 0)
             continue;
         if (!S_ISDIR(st.st_mode)) {
-            addFile(st, walk);
+            addFile(name.constData() + name.lastIndexOf('/') + 1, st, walk);
             continue;
         }
         ++count.folders;

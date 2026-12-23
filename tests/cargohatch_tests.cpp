@@ -127,6 +127,7 @@
 #include "foldersize.h"
 #include "attributes.h"
 #include "checksumdialog.h"
+#include "typesummary.h"
 #include "openwithdialog.h"
 #include "applications.h"
 #include "trashdialog.h"
@@ -17403,6 +17404,52 @@ private slots:
         QVERIFY(Checksums::pasted("not one").isEmpty());
         QCOMPARE(Checksums::guess(QString(40, 'a')), Algorithm::Sha1);
         QCOMPARE(Checksums::fromId(Checksums::id(Algorithm::Blake2b512)), Algorithm::Blake2b512);
+    }
+
+    void typesAreSummedUp()
+    {
+        QCOMPARE(TypeSummaryDialog::extensionOf("Photo.JPG"), QString("jpg"));
+        QCOMPARE(TypeSummaryDialog::extensionOf(".bashrc"), QString());
+        QCOMPARE(TypeSummaryDialog::extensionOf("Notes. Final version"), QString());
+        QTemporaryDir dir;
+        QDir().mkpath(dir.path() + "/in/deeper");
+        write(dir.path() + "/a.png", QByteArray(100, 'x'));
+        write(dir.path() + "/in/b.PNG", QByteArray(200, 'x'));
+        write(dir.path() + "/in/deeper/c.jpg", QByteArray(300, 'x'));
+        write(dir.path() + "/in/d.zip", QByteArray(400, 'x'));
+        write(dir.path() + "/plain", "");
+        // One file with two names counts once.
+        QVERIFY(::link(QFile::encodeName(dir.path() + "/a.png"), QFile::encodeName(dir.path() + "/in/same.png")) == 0);
+        MainWindow w(dir.path());
+        w.show();
+        QTRY_COMPARE(w.activeTab()->model()->itemCount(), 3);
+        QPointer<TypeSummaryDialog> dialog = w.showTypeSummary();
+        QTRY_VERIFY(!dialog->isCounting());
+        QCOMPARE(dialog->total(), "5 files, " + FileModel::sizeText(1000));
+        const QTreeWidget *list = dialog->list();
+        QCOMPARE(list->topLevelItemCount(), 3);
+        // The biggest first, by size and not by how the size is written.
+        QCOMPARE(list->topLevelItem(0)->text(0), QString("Pictures"));
+        QCOMPARE(list->topLevelItem(0)->text(1), QString("3"));
+        QCOMPARE(list->topLevelItem(0)->text(3), QString("60.0%"));
+        QCOMPARE(list->topLevelItem(0)->childCount(), 2);
+        QVERIFY(list->topLevelItem(0)->child(0)->text(0).endsWith("(.jpg)") ||
+                list->topLevelItem(0)->child(0)->text(0).endsWith("(.png)"));
+        QCOMPARE(list->topLevelItem(1)->text(0), QString("Archives"));
+        QCOMPARE(list->topLevelItem(2)->text(0), QString("Other"));
+        QCOMPARE(list->topLevelItem(2)->child(0)->text(0), QString("No extension"));
+        const QStringList lines = dialog->copyText().trimmed().split('\n');
+        QCOMPARE(lines.size(), 5);
+        QVERIFY(lines.contains("Other\tNo extension\t1\t0"));
+        QVERIFY(lines.at(3).startsWith("Archives\t") && lines.at(3).endsWith("\t1\t400"));
+        dialog->close();
+
+        // Only what's selected, when something is.
+        w.activeTab()->selectNames({"a.png"});
+        dialog = w.showTypeSummary();
+        QTRY_VERIFY(!dialog->isCounting());
+        QVERIFY2(dialog->total().endsWith(", " + FileModel::sizeText(100)), qPrintable(dialog->total()));
+        dialog->close();
     }
 
     void checksumsWindowCompares()

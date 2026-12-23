@@ -67,6 +67,7 @@
 #include "operationrunner.h"
 #include "propertiesdialog.h"
 #include "checksumdialog.h"
+#include "typesummary.h"
 #include "openwithdialog.h"
 #include "trashdialog.h"
 #include "selectpattern.h"
@@ -2364,6 +2365,22 @@ ChecksumDialog *MainWindow::showChecksums() {
         return nullptr;
     }
     auto *dialog = new ChecksumDialog(files, this);
+    dialog->show();
+    return dialog;
+}
+
+TypeSummaryDialog *MainWindow::showTypeSummary() {
+    FolderTab *tab = activeTab();
+    QStringList paths = tab->selectedPaths();
+    if (paths.isEmpty() && tab->isInArchive()) {
+        // An archive's own path is that of a file, not of what's in it.
+        for (int row = 0; row < tab->model()->itemCount(); ++row)
+            if (tab->model()->entry(row).isItem())
+                paths << tab->model()->filePath(row);
+    } else if (paths.isEmpty()) {
+        paths = {tab->currentPath()};
+    }
+    auto *dialog = new TypeSummaryDialog(paths, this);
     dialog->show();
     return dialog;
 }

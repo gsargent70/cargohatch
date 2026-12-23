@@ -1450,6 +1450,18 @@ or that none does. **Copy** puts the checksums on the clipboard, one
 checksum for one file. Folders are left out; files inside archives need
 extracting first.
 
+### What kinds of files take up the space
+
+**File → Summary of File Types…** counts the files in the selected folders,
+with everything inside them, or in the folder you're in when nothing is
+selected. Each kind, such as Pictures or Archives, has a row with its number
+of files, their size and their share of the whole; open it to see the
+extensions in it. Click a heading to sort. **Copy** puts the figures on the
+clipboard for a spreadsheet, with sizes in bytes.
+
+Files are sorted by their extensions, without looking inside them. Folders on
+another drive aren't entered, and it works inside archives too.
+
 ### Folder sizes
 
 The Size column leaves folders blank until they're added up, as that means

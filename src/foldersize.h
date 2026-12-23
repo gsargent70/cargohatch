@@ -3,6 +3,7 @@
 #include <QStringList>
 
 #include <atomic>
+#include <functional>
 
 // Adding up what's in folders, for Properties (FCMD-13) and the folder
 // sizes in the list (FCMD-10). The count runs on a worker thread; the
@@ -29,8 +30,10 @@ struct Count {
 // count as themselves, never what they point to; a file with several hard
 // links counts once; folders on another drive mounted inside aren't
 // entered, so a network share or phone inside home doesn't stall it. Paths
-// inside archives (ARC-01) add up the archive's listing.
-void add(const QStringList &paths, Count &count);
+// inside archives (ARC-01) add up the archive's listing. `each`, if given,
+// is told the name and size of every file counted, on the same thread.
+using Each = std::function<void(const QString &name, qint64 bytes)>;
+void add(const QStringList &paths, Count &count, const Each &each = {});
 
 // Whether `folder` is on a network share or a FUSE place such as gvfs,
 // sshfs or rclone, where adding up would mean a long wait on the network.
