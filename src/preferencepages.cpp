@@ -678,6 +678,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Play audio and video when shown"), &TabOptions::viewerAutoPlay);
     d->addButton(tr("Folders Without Previews…"), [this, d] { editViewerExclusions(d); });
     d->addKeywords(QT_TR_NOOP("network exclusions"));
+    d->addGroup(tr("Double-clicked files"));
     flag(tr("Show text that no application opens in QuickShow"), &TabOptions::textInQuickShow,
          tr("When it's double-clicked, rather than saying it can't be opened"));
     flag(tr("Play sound files in CargoHatch"), &TabOptions::soundsInPlayer,

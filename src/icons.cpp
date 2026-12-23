@@ -56,6 +56,30 @@ QIcon close(const QPalette &palette) {
     });
 }
 
+QIcon play(const QPalette &palette) {
+    return draw(palette, 4, [](QPainter &p) {
+        p.setBrush(p.pen().color());
+        p.drawPolygon(QPolygonF({QPointF(-9, -13), QPointF(13, 0), QPointF(-9, 13)}));
+    });
+}
+
+QIcon pause(const QPalette &palette) {
+    return draw(palette, 7, [](QPainter &p) {
+        p.drawLine(QPointF(-7, -11), QPointF(-7, 11));
+        p.drawLine(QPointF(7, -11), QPointF(7, 11));
+    });
+}
+
+QIcon skip(bool forward, const QPalette &palette) {
+    return draw(palette, 4, [forward](QPainter &p) {
+        if (!forward)
+            p.rotate(180);
+        p.setBrush(p.pen().color());
+        p.drawPolygon(QPolygonF({QPointF(-12, -11), QPointF(6, 0), QPointF(-12, 11)}));
+        p.drawLine(QPointF(12, -11), QPointF(12, 11));
+    });
+}
+
 QIcon chevron(const QPalette &palette) {
     return draw(palette, 4.5, [](QPainter &p) {
         p.drawPolyline(QPolygonF({QPointF(-14, -6), QPointF(0, 8), QPointF(14, -6)}));

@@ -26,5 +26,10 @@ QIcon star(const QPalette &palette);
 QIcon toOtherSide(const QPalette &palette);
 QIcon swap(const QPalette &palette);
 QIcon panes(const QPalette &palette);
+// The sound player's buttons; `forward` is the next sound's, not the one
+// before.
+QIcon play(const QPalette &palette);
+QIcon pause(const QPalette &palette);
+QIcon skip(bool forward, const QPalette &palette);
 
 } // namespace Icons

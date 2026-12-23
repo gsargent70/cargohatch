@@ -10,13 +10,13 @@
 #include <QMediaPlayer>
 #include <QMimeDatabase>
 #include <QSlider>
-#include <QStyle>
 #include <QToolButton>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <QtConcurrent>
 
 #include "filefacts.h"
+#include "icons.h"
 #include "waveform.h"
 
 SoundPlayer::SoundPlayer(QWidget *parent)
@@ -211,10 +211,10 @@ void SoundPlayer::showText() {
 }
 
 void SoundPlayer::updateButtons() {
-    m_play->setIcon(style()->standardIcon(isPlaying() ? QStyle::SP_MediaPause : QStyle::SP_MediaPlay));
+    m_play->setIcon(isPlaying() ? Icons::pause(palette()) : Icons::play(palette()));
     m_play->setToolTip(isPlaying() ? tr("Pause") : tr("Play"));
-    m_previous->setIcon(style()->standardIcon(QStyle::SP_MediaSkipBackward));
-    m_next->setIcon(style()->standardIcon(QStyle::SP_MediaSkipForward));
+    m_previous->setIcon(Icons::skip(false, palette()));
+    m_next->setIcon(Icons::skip(true, palette()));
     m_play->setEnabled(!m_paths.isEmpty());
     m_previous->setEnabled(m_index > 0);
     m_next->setEnabled(m_index + 1 < m_paths.size());
@@ -282,6 +282,8 @@ void SoundPlayer::changeEvent(QEvent *event) {
     QWidget::changeEvent(event);
     if (event->type() == QEvent::LanguageChange) {
         showText();
+        updateButtons();
+    } else if (event->type() == QEvent::PaletteChange) {
         updateButtons();
     }
 }
