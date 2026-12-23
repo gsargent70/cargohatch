@@ -14997,7 +14997,10 @@ private slots:
 
     void splittingAndJoiningFromTheMenu()
     {
-        QTemporaryDir dir;
+        // Undo puts what was made in the trash: one of its own.
+        const FakeHome home;
+        QVERIFY(QDir().mkpath(home.path() + "/.local/share"));
+        QTemporaryDir dir(home.path() + "/files-XXXXXX");
         const QString d = canonical(dir.path());
         write(d + "/a.txt", "one\n");
         write(d + "/b.txt", "two\n");
