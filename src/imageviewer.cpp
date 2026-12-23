@@ -22,6 +22,7 @@
 #include <QLabel>
 #include <QLocale>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QMovie>
 #include <QPainter>
 #include <QRandomGenerator>
@@ -31,6 +32,7 @@
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QVariantAnimation>
+#include <QWheelEvent>
 #include <QtConcurrent>
 
 #include <algorithm>
@@ -118,6 +120,8 @@ ImageViewer::ImageViewer(QWidget *parent)
     m_message->setMargin(24);
     m_message->setForegroundRole(QPalette::PlaceholderText);
     m_pages->addWidget(m_message);
+    m_message->installEventFilter(this);
+    m_view->viewport()->installEventFilter(this);
     m_pages->addWidget(m_view);
     m_details->setTextFormat(Qt::PlainText);
     m_details->setContentsMargins(8, 3, 8, 4);
@@ -134,7 +138,17 @@ ImageViewer::ImageViewer(QWidget *parent)
     setFocusPolicy(Qt::StrongFocus);
     for (QWidget *child : findChildren<QWidget *>())
         child->setFocusPolicy(Qt::NoFocus);
-    connect(m_view, &ImageView::doubleClicked, this, [this] { setFullScreen(!m_fullScreen); });
+    connect(m_view, &ImageView::doubleClickedAt, this, [this](const QPoint &at) {
+        // At an edge it's two clicks, not one of these.
+        if (edgeStep(at.x()) == 0)
+            act(m_mouse.doubleClick);
+    });
+    connect(m_view, &ImageView::clickedAt, this, [this](const QPoint &at) {
+        if (const int delta = edgeStep(at.x()))
+            step(delta);
+    });
+    connect(m_view, &ImageView::middleClicked, this, [this] { act(m_mouse.middleClick); });
+    connect(m_view, &ImageView::stepWanted, this, &ImageViewer::step);
     connect(m_view, &ImageView::menuRequested, this, &ImageViewer::showMenu);
     connect(m_view, &ImageView::cropChanged, this, &ImageViewer::updateDetails);
     connect(m_view, &ImageView::zoomChanged, this, &ImageViewer::updateDetails);
@@ -510,6 +524,53 @@ QString ImageViewer::infoText() const {
     return m_info->isHidden() ? QString() : m_info->text();
 }
 
+void ImageViewer::setMouse(const Mouse &mouse) {
+    m_mouse = mouse;
+    m_view->setWheelSteps(mouse.wheelSteps);
+}
+
+QString ImageViewer::clickId(Click click) {
+    switch (click) {
+    case Click::Nothing: return QStringLiteral("nothing");
+    case Click::FullScreen: return QStringLiteral("fullScreen");
+    case Click::ActualSize: return QStringLiteral("actualSize");
+    case Click::Close: return QStringLiteral("close");
+    }
+    return {};
+}
+
+ImageViewer::Click ImageViewer::clickFromId(const QString &id, Click otherwise) {
+    for (const Click click : {Click::Nothing, Click::FullScreen, Click::ActualSize, Click::Close})
+        if (clickId(click) == id)
+            return click;
+    return otherwise;
+}
+
+int ImageViewer::edgeStep(int x) const {
+    if (!m_mouse.edgeClicks || m_view->isCropping())
+        return 0;
+    const int width = m_pages->width(), edge = qMax(40, width / 7);
+    return x < edge ? -1 : x >= width - edge ? 1 : 0;
+}
+
+void ImageViewer::act(Click click) {
+    switch (click) {
+    case Click::Nothing:
+        break;
+    case Click::FullScreen:
+        setFullScreen(!m_fullScreen);
+        break;
+    case Click::ActualSize:
+        // And back again.
+        m_view->setFit(!m_view->isFit());
+        break;
+    case Click::Close:
+        // Once the click is over: the view is still busy with it.
+        QTimer::singleShot(0, this, &QWidget::close);
+        break;
+    }
+}
+
 ImageViewer::Histogram ImageViewer::histogramOf(const QImage &image) {
     Histogram h{QList<int>(256), QList<int>(256), QList<int>(256), QList<int>(256)};
     if (image.isNull())
@@ -836,6 +897,7 @@ void ImageViewer::stopSlideshow() {
         child->removeEventFilter(this);
         child->unsetCursor();
     }
+    m_view->viewport()->installEventFilter(this);
     unsetCursor();
     s_keepScreen(false);
     if (m_slidesFilled)
@@ -903,6 +965,41 @@ void ImageViewer::hidePointer() {
 }
 
 bool ImageViewer::eventFilter(QObject *watched, QEvent *event) {
+    // VWR-06: around a small picture, and where one can't be shown, the
+    // mouse does as it does on a picture.
+    if (watched == m_message || watched == m_view->viewport()) {
+        switch (event->type()) {
+        case QEvent::Wheel: {
+            auto *wheel = static_cast<QWheelEvent *>(event);
+            const int turned = wheel->angleDelta().y();
+            if (m_mouse.wheelSteps && !(wheel->modifiers() & Qt::ControlModifier))
+                m_view->turnWheel(turned / 120.0);
+            else if (watched != m_message)
+                m_view->zoomBy(std::pow(1.25, turned / 120.0));
+            return true;
+        }
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseButtonDblClick: {
+            auto *press = static_cast<QMouseEvent *>(event);
+            if (press->button() == Qt::LeftButton) {
+                if (const int edge = edgeStep(int(press->position().x())))
+                    step(edge);
+                else if (event->type() == QEvent::MouseButtonDblClick)
+                    act(m_mouse.doubleClick);
+            } else if (press->button() == Qt::BackButton || press->button() == Qt::ForwardButton) {
+                step(press->button() == Qt::BackButton ? -1 : 1);
+            } else if (press->button() == Qt::MiddleButton) {
+                act(m_mouse.middleClick);
+            }
+            return true;
+        }
+        case QEvent::ContextMenu:
+            showMenu(static_cast<QContextMenuEvent *>(event)->globalPos());
+            return true;
+        default:
+            break;
+        }
+    }
     if (m_slideshow && event->type() == QEvent::MouseMove) {
         for (QWidget *child : m_view->findChildren<QWidget *>())
             child->unsetCursor();

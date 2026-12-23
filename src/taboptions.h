@@ -310,6 +310,11 @@ struct TabOptions {
     int frequentMinimum = 4;
     QStringList frequentExclusions;
     bool imageViewerEnlarge = false;
+    // VWR-06: the viewer's mouse; the clicks by ImageViewer::clickId().
+    bool viewerWheelSteps = false;
+    bool viewerEdgeClicks = false;
+    QString viewerDoubleClick = QStringLiteral("fullScreen");
+    QString viewerMiddleClick = QStringLiteral("nothing");
     // VWR-19: the viewer's panels.
     bool viewerInfo = false;
     bool viewerHistogram = false;

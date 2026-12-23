@@ -79,6 +79,20 @@ public:
     // Keeps the screen on while slides show; tests put their own here.
     static void setScreenKeeper(std::function<void(bool on)> keeper);
 
+    // VWR-06: what the mouse does.
+    enum class Click { Nothing, FullScreen, ActualSize, Close };
+    struct Mouse {
+        // The wheel goes to the next picture and back; Ctrl still zooms.
+        bool wheelSteps = false;
+        // A click near the left or right edge does too.
+        bool edgeClicks = false;
+        Click doubleClick = Click::FullScreen;
+        Click middleClick = Click::Nothing;
+    };
+    void setMouse(const Mouse &mouse);
+    static QString clickId(Click click);
+    static Click clickFromId(const QString &id, Click otherwise);
+
     // VWR-19: panels over the picture: what's known about it, and how its
     // light and dark are spread.
     void setPanels(bool info, bool histogram);
@@ -140,6 +154,11 @@ private:
     void showMessage(const QString &text);
     void updateDetails();
     void updateTitle();
+    // Which way a click at `x`, across the picture's space, goes: 0 for not
+    // at an edge.
+    int edgeStep(int x) const;
+    void act(Click click);
+    Mouse m_mouse;
     void updatePanels();
     void placePanels();
     void changeGamma(int steps);

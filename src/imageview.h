@@ -39,6 +39,12 @@ public:
     int quarterTurns() const;
     // Both together, as ImageConvert says it.
     ImageConvert::Turn turned() const;
+    // VWR-06: the wheel asks for another picture rather than zooming, which
+    // it still does with Ctrl.
+    void setWheelSteps(bool on) { m_wheelSteps = on; }
+    // Adds to what the wheel has turned, and steps once that's a notch.
+    void turnWheel(double notches);
+
     // VWR-19: 1 shows the picture as it is; more is lighter, less darker.
     // From 0.2 to 5.
     void setGamma(double gamma);
@@ -70,6 +76,13 @@ public:
 signals:
     void clicked();
     void doubleClicked();
+    // The same with where, in the visible part.
+    void clickedAt(const QPoint &at);
+    void doubleClickedAt(const QPoint &at);
+    void middleClicked();
+    // The wheel, when it's for that, or the mouse's back and forward
+    // buttons: -1 for the one before, 1 for the next.
+    void stepWanted(int delta);
     void menuRequested(const QPoint &globalPos);
     // The scale or fit changed.
     void zoomChanged();
@@ -77,4 +90,7 @@ signals:
 
 private:
     ImageCanvas *m_canvas;
+    bool m_wheelSteps = false;
+    // Turns too small to count yet, from wheels finer than a notch.
+    double m_turnedBy = 0;
 };

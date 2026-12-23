@@ -14333,6 +14333,99 @@ private slots:
         QVERIFY(viewer.infoText().contains("Beach"));
     }
 
+    void theViewersMouseDoesWhatsChosen()
+    {
+        QTemporaryDir dir;
+        QStringList paths;
+        for (const char *name : {"/a.png", "/b.png", "/c.png", "/d.png"}) {
+            paths << dir.path() + name;
+            if (QByteArray(name) == "/c.png")
+                write(paths.constLast(), "not one");
+            else
+                QVERIFY(quarters({100, 50}).save(paths.constLast()));
+        }
+        ImageViewer viewer;
+        viewer.resize(500, 400);
+        viewer.show();
+        viewer.open(paths, 0);
+        const auto ready = [&] { return !viewer.isLoading() && viewer.preview().path == viewer.path(); };
+        QTRY_VERIFY(ready());
+        const auto wheel = [&](int delta, Qt::KeyboardModifiers with = {}) {
+            QWidget *on = viewer.childAt(250, 200);
+            QWheelEvent event(QPointF(5, 5), on->mapToGlobal(QPointF(5, 5)), {}, QPoint(0, delta), Qt::NoButton, with, Qt::NoScrollPhase, false);
+            QApplication::sendEvent(on, &event);
+        };
+        const auto click = [&](int x, Qt::MouseButton button = Qt::LeftButton) {
+            QWidget *on = viewer.childAt(x, 200);
+            QTest::mouseClick(on, button, {}, on->mapFrom(&viewer, QPoint(x, 200)));
+        };
+        // As it was: the wheel zooms, and an edge is nothing special.
+        wheel(120);
+        QCOMPARE(viewer.view()->scale(), 1.25);
+        click(490);
+        QCOMPARE(viewer.index(), 0);
+        viewer.view()->setFit(true);
+
+        ImageViewer::Mouse mouse;
+        mouse.wheelSteps = mouse.edgeClicks = true;
+        mouse.doubleClick = ImageViewer::Click::ActualSize;
+        mouse.middleClick = ImageViewer::Click::Close;
+        viewer.setMouse(mouse);
+        // A finer wheel's small turns add up to one step.
+        for (int i = 0; i < 4; ++i)
+            wheel(-30);
+        QCOMPARE(viewer.index(), 1);
+        QTRY_VERIFY(ready());
+        wheel(120, Qt::ControlModifier);
+        QCOMPARE(viewer.index(), 1);
+        QCOMPARE(viewer.view()->scale(), 1.25);
+        // On past one that can't be shown, and back over it.
+        click(490);
+        QTRY_VERIFY(ready());
+        QVERIFY(!viewer.messageText().isEmpty());
+        wheel(-120);
+        QCOMPARE(viewer.index(), 3);
+        QTRY_VERIFY(ready());
+        click(10);
+        QTRY_VERIFY(ready());
+        click(10);
+        QCOMPARE(viewer.index(), 1);
+        QTRY_VERIFY(ready());
+        click(250);
+        QCOMPARE(viewer.index(), 1);
+        click(250, Qt::BackButton);
+        QCOMPARE(viewer.index(), 0);
+        QTRY_VERIFY(ready());
+        // Twice at the edge is two steps, not a double click.
+        QWidget *on = viewer.childAt(490, 200);
+        QTest::mouseClick(on, Qt::LeftButton, {}, on->mapFrom(&viewer, QPoint(490, 200)));
+        QTRY_VERIFY(ready());
+        QTest::mouseDClick(on, Qt::LeftButton, {}, on->mapFrom(&viewer, QPoint(490, 200)));
+        QTest::mouseRelease(on, Qt::LeftButton, {}, on->mapFrom(&viewer, QPoint(490, 200)));
+        QVERIFY(viewer.view()->isFit());
+        QCOMPARE(viewer.index(), 2);
+        viewer.showFirst();
+        QTRY_VERIFY(ready());
+        on = viewer.childAt(250, 200);
+        QTest::mouseDClick(on, Qt::LeftButton, {}, on->mapFrom(&viewer, QPoint(250, 200)));
+        QVERIFY(!viewer.view()->isFit() && !viewer.isFullScreenShown());
+        click(250, Qt::MiddleButton);
+        QTRY_VERIFY(!viewer.isVisible());
+
+        QTemporaryDir kept;
+        QSettings settings(kept.path() + "/s.conf", QSettings::IniFormat);
+        TabOptions options;
+        options.viewerWheelSteps = options.viewerEdgeClicks = true;
+        options.viewerDoubleClick = "close";
+        options.viewerMiddleClick = "actualSize";
+        options.save(settings);
+        const TabOptions back = TabOptions::load(settings);
+        QVERIFY(back.viewerWheelSteps && back.viewerEdgeClicks);
+        QCOMPARE(back.viewerDoubleClick, QString("close"));
+        QCOMPARE(back.viewerMiddleClick, QString("actualSize"));
+        QCOMPARE(int(ImageViewer::clickFromId("what", ImageViewer::Click::Close)), int(ImageViewer::Click::Close));
+    }
+
     void slidesShowOneAfterAnother()
     {
         QTemporaryDir dir;

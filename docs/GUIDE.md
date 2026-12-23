@@ -1687,6 +1687,13 @@ are fitted to it; smaller ones stay their own size, unless you turn on
 flipping. See-through parts show a checkerboard. Turning and flipping
 only change how the picture is shown, until you save it.
 
+**Preferences → Viewer** says what the mouse does here. The wheel can go to
+the next picture and back rather than zooming (Ctrl and the wheel still
+zooms), and a click near the left or right edge can do the same. A
+double-click or a middle click can go full screen, switch between actual
+size and fitted, close the viewer or do nothing. A mouse's back and forward
+buttons always step through the pictures.
+
 **Look Closer** in the right-click menu has what helps to judge a photo:
 
 - **Information** (I) shows what's known about the picture in a corner: its

@@ -126,10 +126,12 @@ public:
     }
 
 signals:
-    void clicked();
-    void doubleClicked();
+    void clicked(const QPoint &at);
+    void doubleClicked(const QPoint &at);
+    void middleClicked();
+    void stepWanted(int delta);
     // The wheel turned over `at`, by `steps` notches (up is positive).
-    void wheeled(double steps, const QPoint &at);
+    void wheeled(double steps, const QPoint &at, bool control);
     void dragged(const QPoint &by);
     void cropChanged();
     void menuRequested(const QPoint &at);
@@ -212,7 +214,7 @@ protected:
     void mouseDoubleClickEvent(QMouseEvent *event) override {
         mousePressEvent(event);
         if (event->button() == Qt::LeftButton && !m_cropping)
-            emit doubleClicked();
+            emit doubleClicked(event->position().toPoint());
     }
     void mouseMoveEvent(QMouseEvent *event) override {
         if (m_magnifying) {
@@ -239,12 +241,16 @@ protected:
     }
     void mouseReleaseEvent(QMouseEvent *event) override {
         if (event->button() == Qt::LeftButton && !m_moved && !m_cropping)
-            emit clicked();
+            emit clicked(event->position().toPoint());
+        else if (event->button() == Qt::MiddleButton)
+            emit middleClicked();
+        else if (event->button() == Qt::BackButton || event->button() == Qt::ForwardButton)
+            emit stepWanted(event->button() == Qt::BackButton ? -1 : 1);
     }
     void wheelEvent(QWheelEvent *event) override {
         if (m_shown.isNull())
             return QWidget::wheelEvent(event);
-        emit wheeled(event->angleDelta().y() / 120.0, event->position().toPoint());
+        emit wheeled(event->angleDelta().y() / 120.0, event->position().toPoint(), event->modifiers() & Qt::ControlModifier);
         event->accept();
     }
     void contextMenuEvent(QContextMenuEvent *event) override { emit menuRequested(event->globalPos()); }
@@ -382,17 +388,39 @@ ImageView::ImageView(QWidget *parent) : QScrollArea(parent), m_canvas(new ImageC
     setWidgetResizable(true);
     setFrameShape(QFrame::NoFrame);
     setAlignment(Qt::AlignCenter);
-    connect(m_canvas, &ImageCanvas::clicked, this, &ImageView::clicked);
-    connect(m_canvas, &ImageCanvas::doubleClicked, this, &ImageView::doubleClicked);
+    connect(m_canvas, &ImageCanvas::clicked, this, [this](const QPoint &at) {
+        emit clicked();
+        emit clickedAt(m_canvas->mapTo(viewport(), at));
+    });
+    connect(m_canvas, &ImageCanvas::doubleClicked, this, [this](const QPoint &at) {
+        emit doubleClicked();
+        emit doubleClickedAt(m_canvas->mapTo(viewport(), at));
+    });
+    connect(m_canvas, &ImageCanvas::middleClicked, this, &ImageView::middleClicked);
+    connect(m_canvas, &ImageCanvas::stepWanted, this, &ImageView::stepWanted);
     connect(m_canvas, &ImageCanvas::cropChanged, this, &ImageView::cropChanged);
     connect(m_canvas, &ImageCanvas::menuRequested, this, &ImageView::menuRequested);
-    connect(m_canvas, &ImageCanvas::wheeled, this, [this](double steps, const QPoint &at) {
+    connect(m_canvas, &ImageCanvas::wheeled, this, [this](double steps, const QPoint &at, bool control) {
+        if (m_wheelSteps && !control) {
+            turnWheel(steps);
+            return;
+        }
         zoomBy(std::pow(1.25, steps), at);
     });
     connect(m_canvas, &ImageCanvas::dragged, this, [this](const QPoint &by) {
         horizontalScrollBar()->setValue(horizontalScrollBar()->value() - by.x());
         verticalScrollBar()->setValue(verticalScrollBar()->value() - by.y());
     });
+}
+
+void ImageView::turnWheel(double notches) {
+    // Turned back the other way, it starts afresh.
+    m_turnedBy = m_turnedBy * notches < 0 ? notches : m_turnedBy + notches;
+    if (qAbs(m_turnedBy) < 1)
+        return;
+    const int delta = m_turnedBy > 0 ? -1 : 1;
+    m_turnedBy = 0;
+    emit stepWanted(delta);
 }
 
 void ImageView::setImage(const QImage &image) {

@@ -1603,6 +1603,12 @@ void MainWindow::savePicture(const QString &path, const ImageConvert::Options &o
 
 void MainWindow::applyViewerOptions() {
     m_imageViewer->setEnlarge(m_options.imageViewerEnlarge);
+    ImageViewer::Mouse mouse;
+    mouse.wheelSteps = m_options.viewerWheelSteps;
+    mouse.edgeClicks = m_options.viewerEdgeClicks;
+    mouse.doubleClick = ImageViewer::clickFromId(m_options.viewerDoubleClick, mouse.doubleClick);
+    mouse.middleClick = ImageViewer::clickFromId(m_options.viewerMiddleClick, mouse.middleClick);
+    m_imageViewer->setMouse(mouse);
     m_imageViewer->setPanels(m_options.viewerInfo, m_options.viewerHistogram);
     m_imageViewer->setSlides({m_options.slideSeconds, m_options.slidesRandom, m_options.slidesRepeat, m_options.slidesFade});
 }

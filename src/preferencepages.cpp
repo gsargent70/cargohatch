@@ -682,6 +682,15 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Open pictures in the image viewer"), &TabOptions::picturesInViewer,
          tr("Rather than in their application"));
     flag(tr("Enlarge small pictures to fit"), &TabOptions::imageViewerEnlarge);
+    flag(tr("The wheel goes to the next picture"), &TabOptions::viewerWheelSteps, tr("Ctrl and the wheel still zooms"));
+    flag(tr("Clicking near the left or right edge goes back or on"), &TabOptions::viewerEdgeClicks);
+    const PreferencesDialog::Items clicks{{tr("Full screen"), QStringLiteral("fullScreen")},
+                                          {tr("Actual size, or fitted"), QStringLiteral("actualSize")},
+                                          {tr("Close"), QStringLiteral("close")},
+                                          {tr("Nothing"), QStringLiteral("nothing")}};
+    pick(tr("Double-click in the image viewer:"), &TabOptions::viewerDoubleClick, clicks);
+    pick(tr("Middle click in the image viewer:"), &TabOptions::viewerMiddleClick, clicks);
+    d->addKeywords(QT_TR_NOOP("mouse button scroll"));
     d->addNumber(tr("Seconds for each picture in a slideshow:"), 1, 3600, QString(), [this] { return m_options.slideSeconds; },
                  [change](int v) { change([&](TabOptions &o) { o.slideSeconds = v; }); });
     flag(tr("Show slides in random order"), &TabOptions::slidesRandom);
