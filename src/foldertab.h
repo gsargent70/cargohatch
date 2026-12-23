@@ -251,6 +251,8 @@ public:
     // passes files to xdg-open with it, as the desktop portal there can't
     // ask which program to use.
     static void setDesktopOpener(Opener opener);
+    // In the program the desktop has for it, or the error says there's none.
+    void openInApplication(const QString &path);
     // Asked first when a file is opened, with its type; true if it saw to
     // it, such as a picture shown in the image viewer (VWR-02).
     using FileHandler = std::function<bool(const QString &path, const QString &mimeName)>;

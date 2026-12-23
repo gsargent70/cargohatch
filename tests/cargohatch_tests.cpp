@@ -14065,6 +14065,114 @@ private slots:
             }
     }
 
+    void originalsAreNotLostInConverting()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QString error, warning;
+        ImageConvert::Options o;
+        o.replace = true;
+        o.turn = {false, 1};
+        // A camera's own file starts like a TIFF, but mustn't become one.
+        QVERIFY(quarters({40, 20}).save(d + "/shot.nef", "tiff"));
+        const QByteArray raw = read(d + "/shot.nef");
+        FileOperation own(FileOperation::Kind::Convert, {d + "/shot.nef"});
+        own.setConversion(o);
+        own.run();
+        QCOMPARE(own.errors().size(), 1);
+        QCOMPARE(read(d + "/shot.nef"), raw);
+
+        // The name one gets is that of another still to be done.
+        QVERIFY(QFile::remove(d + "/shot.nef"));
+        QVERIFY(quarters({40, 20}).save(d + "/a.bmp"));
+        QImage blue(40, 20, QImage::Format_RGB32);
+        blue.fill(Qt::blue);
+        QVERIFY(blue.save(d + "/a.jpg"));
+        const QByteArray jpeg = read(d + "/a.jpg");
+        ImageConvert::Options plain;
+        plain.format = "jpeg";
+        FileOperation both(FileOperation::Kind::Convert, {d + "/a.bmp", d + "/a.jpg"});
+        both.setConversion(plain);
+        both.setWhenExists(WhenExists::Replace);
+        both.run();
+        QCOMPARE(both.errors(), QStringList());
+        QCOMPARE(read(d + "/a.jpg"), jpeg);
+        QCOMPARE(QDir(d).entryList(QDir::Files).size(), 4);
+
+        // An animated PNG, which Qt sees as one picture.
+        QByteArray moving;
+        QBuffer buffer(&moving);
+        buffer.open(QIODevice::WriteOnly);
+        QVERIFY(blue.save(&buffer, "png"));
+        const int at = int(moving.indexOf("IDAT")) - 4;
+        moving.insert(at, QByteArray::fromHex("000000086163544c000000020000000000000000"));
+        write(d + "/moving.png", moving);
+        QVERIFY(ImageConvert::hasSeveral(d + "/moving.png"));
+        QVERIFY(blue.save(d + "/still.png"));
+        QVERIFY(!ImageConvert::hasSeveral(d + "/still.png"));
+
+        // The details stay behind when that's what was asked.
+        QImage secret = blue;
+        secret.setText("XML:com.adobe.xmp", "<exif:GPSLatitude>51,30N</exif:GPSLatitude>");
+        QVERIFY(secret.save(d + "/secret.png"));
+        QVERIFY(QImage(d + "/secret.png").text().contains("GPS"));
+        for (const QString &format : {QString("png"), QString("jpeg")}) {
+            ImageConvert::Options bare;
+            bare.format = format;
+            bare.keepDetails = false;
+            const QString made = ImageConvert::make(d + "/secret.png", bare, d, &error, &warning);
+            QVERIFY(!made.isEmpty());
+            QVERIFY2(!read(made).contains("GPS"), qPrintable(format));
+        }
+    }
+
+    void picturesKeepDetailsThatCantBeCopied()
+    {
+        QTemporaryDir dir;
+        FileTags::setExifTool("-");
+        const auto usual = qScopeGuard([] { FileTags::setExifTool({}); });
+        const QString path = dir.path() + "/a.jpg";
+        QVERIFY(quarters({64, 32}).save(path));
+        ImageConvert::Options last;
+        last.format = "jpeg";
+        ConvertDialog dialog({path}, "/other", last);
+        // Without the tool, it still says what's wanted, and can be
+        // turned off.
+        QVERIFY(dialog.options().keepDetails);
+        QVERIFY(dialog.detailsBox()->isEnabled());
+        dialog.detailsBox()->setChecked(false);
+        QVERIFY(!dialog.options().keepDetails);
+    }
+
+    void aReadOnlyTabsPicturesArentSaved()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(quarters({100, 50}).save(d + "/a.png"));
+        const QByteArray before = read(d + "/a.png");
+        MainWindow w(d);
+        w.show();
+        QTRY_COMPARE(w.activeTab()->itemCount(), 1);
+        w.activeTab()->setReadOnly(true);
+        QVERIFY(w.viewPictures(w.activeTab(), d + "/a.png"));
+        ImageViewer *viewer = w.imageViewer();
+        QTRY_VERIFY(!viewer->isLoading());
+        QTest::keyClick(viewer, Qt::Key_R);
+        QString said;
+        QTimer::singleShot(200, this, [&] {
+            if (auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget())) {
+                said = box->text();
+                box->accept();
+            }
+        });
+        QTest::keyClick(viewer, Qt::Key_S, Qt::ControlModifier);
+        QTest::qWait(500);
+        QVERIFY(said.contains("read-only"));
+        QCOMPARE(read(d + "/a.png"), before);
+        QVERIFY(viewer->isEdited());
+        viewer->close();
+    }
+
     void theConvertWindowSaysWhatItWillDo()
     {
         QTemporaryDir dir;
@@ -14633,7 +14741,7 @@ private slots:
         FolderTab *tab = w.activeTab();
         QTRY_COMPARE(tab->itemCount(), 4);
         tab->openName("a.wav");
-        QCOMPARE(opened, QStringList{"a.wav"});
+        QTRY_COMPARE(opened, QStringList{"a.wav"});
         opened.clear();
         TabOptions options = w.tabOptions();
         options.soundsInPlayer = true;
@@ -14650,11 +14758,11 @@ private slots:
         opened.clear();
         // Words show here; anything else is still the desktop's to refuse.
         tab->openName("notes.zzqq");
+        QTRY_VERIFY(w.quickShowPopup()->isVisible());
         QVERIFY(opened.isEmpty());
-        QVERIFY(w.quickShowPopup()->isVisible());
         w.quickShowPopup()->hide();
         tab->openName("data.zzqq");
-        QCOMPARE(opened, QStringList{"data.zzqq"});
+        QTRY_COMPARE(opened, QStringList{"data.zzqq"});
         options.textInQuickShow = false;
         w.setTabOptions(options);
         tab->openName("notes.zzqq");
@@ -15073,7 +15181,7 @@ private slots:
         QVERIFY(tab->openPath(root));
         QTRY_COMPARE(tab->itemCount(), 4);
         tab->openName("photos.zip");
-        QCOMPARE(opened, QStringList({root + "/photos.zip"}));
+        QTRY_COMPARE(opened, QStringList({root + "/photos.zip"}));
         QCOMPARE(tab->currentPath(), root);
         options.browseArchives = true;
         w.setTabOptions(options);
@@ -18665,13 +18773,13 @@ private slots:
         FolderTab::setOpener([&](const QString &path) { opened << path; return true; });
         QTest::mouseClick(port, Qt::LeftButton, {}, at("a"));
         QTest::mouseDClick(port, Qt::LeftButton, {}, at("a"));
-        QCOMPARE(opened, QStringList{canonical(dir.path()) + "/a"});
+        QTRY_COMPARE(opened, QStringList{canonical(dir.path()) + "/a"});
         options.mouse.left = Action::Toggle;
         w.setTabOptions(options);
         tab->selectNames({"c", "d"});
         QTest::mouseClick(port, Qt::LeftButton, {}, at("b"));
         QTest::mouseDClick(port, Qt::LeftButton, {}, at("b"));
-        QCOMPARE(opened.size(), 2);
+        QTRY_COMPARE(opened.size(), 2);
         QVERIFY(opened.last().endsWith("/b"));
         opened.removeLast();
         options.mouse.left = Action::Add;

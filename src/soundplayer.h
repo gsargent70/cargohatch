@@ -48,6 +48,8 @@ protected:
 
 private:
     void play(int index);
+    // `file` couldn't be played: on to the next.
+    void failed(const QString &file, const QString &why);
     void showText();
     void updateButtons();
     void updateTime();

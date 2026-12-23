@@ -11,7 +11,9 @@
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTransform>
+#include <QtEndian>
 
+#include <functional>
 #include <mutex>
 
 #include "filetags.h"
@@ -100,6 +102,58 @@ bool turnJpeg(const QString &source, const QString &target, const Turn &turn) {
     return FileTags::tidyTurned(target, &error);
 }
 
+// A PNG that moves says so before its first picture; readers that don't
+// know about it see that one alone.
+bool isMovingPng(const QString &path) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly) || file.read(8) != QByteArray("\x89PNG\r\n\x1a\n", 8))
+        return false;
+    while (true) {
+        const QByteArray head = file.read(8);
+        if (head.size() < 8 || head.endsWith("IDAT") || head.endsWith("IEND"))
+            return false;
+        if (head.endsWith("acTL"))
+            return true;
+        const qint64 length = qFromBigEndian<quint32>(head.constData());
+        if (!file.seek(file.pos() + length + 4))
+            return false;
+    }
+}
+
+// How many pictures ImageMagick finds in a file Qt can't read; 0 if it
+// doesn't say.
+int countWithMagick(const QString &path) {
+    const QString program = ImageFormats::imageMagick();
+    if (program.isEmpty())
+        return 0;
+    QProcess process;
+    process.setStandardInputFile(QProcess::nullDevice());
+    process.start(program, {"identify", "-format", "x", path});
+    if (!process.waitForStarted() || !process.waitForFinished(120000)) {
+        process.kill();
+        process.waitForFinished();
+        return 0;
+    }
+    return int(process.readAllStandardOutput().count('x'));
+}
+
+// Writes and closes the picture, and makes sure that all of it got there: a
+// full drive can show only as the last of it is written.
+QString writeImage(const QImage &image, const QString &path, const QByteArray &format,
+                   const std::function<void(QImageWriter &)> &setUp) {
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly))
+        return file.errorString();
+    QImageWriter writer(&file, format);
+    setUp(writer);
+    if (!writer.write(image))
+        return file.error() == QFileDevice::NoError ? writer.errorString() : file.errorString();
+    if (!file.flush() || file.error() != QFileDevice::NoError)
+        return file.errorString();
+    file.close();
+    return file.error() == QFileDevice::NoError ? QString() : file.errorString();
+}
+
 } // namespace
 
 Turn Turn::then(const Turn &next) const {
@@ -172,8 +226,10 @@ bool hasSeveral(const QString &path) {
     // An icon's pictures are one, at several sizes.
     if (reader.format() == "ico" || reader.format() == "icns")
         return false;
-    if (reader.imageCount() > 1)
+    if (reader.imageCount() > 1 || isMovingPng(path))
         return true;
+    if (!reader.canRead())
+        return countWithMagick(path) > 1;
     // Some can't say how many there are without going on to the next.
     return reader.supportsAnimation() && reader.canRead() && !reader.read().isNull() && reader.canRead();
 }
@@ -184,6 +240,11 @@ QString make(const QString &source, const Options &options, const QString &scrat
         return QString();
     };
     const QString name = QFileInfo(source).fileName();
+    const QString mime = QMimeDatabase().mimeTypeForFile(source).name();
+    // Many cameras' own files start like a TIFF, and one developed and
+    // written as that would take the place of what the camera saw.
+    if (options.format.isEmpty() && ImageFormats::isCameraRaw(mime))
+        return fail(tr("%1 is a camera's own file, which can't be changed. Save or convert it as another kind of picture.").arg(name));
     const QString kind = kindOf(source);
     const Format format = formatOf(options.format.isEmpty() ? kind : options.format);
     if (format.id.isEmpty())
@@ -201,10 +262,15 @@ QString make(const QString &source, const Options &options, const QString &scrat
     }
 
     const ImageFormats::Result read =
-        ImageFormats::read(source, QMimeDatabase().mimeTypeForFile(source).name(), 0, ImageFormats::Raw::Developed);
+        ImageFormats::read(source, mime, 0, ImageFormats::Raw::Developed);
     QImage image = read.image;
     if (image.isNull())
         return fail(read.error.isEmpty() ? tr("%1 isn't a picture CargoHatch can read.").arg(name) : name + ": " + read.error);
+    // A PNG's texts, which can say where it was taken, come along with the
+    // picture and are written into the new one.
+    if (!options.keepDetails)
+        for (const QString &key : image.textKeys())
+            image.setText(key, QString());
     if (!options.crop.isEmpty()) {
         const QRect crop = cropOf(image.size(), options.crop);
         if (crop.isEmpty())
@@ -233,25 +299,24 @@ QString make(const QString &source, const Options &options, const QString &scrat
 
     static const QList<QByteArray> own = QImageWriter::supportedImageFormats();
     if (own.contains(format.id.toLatin1())) {
-        QImageWriter writer(target, format.id.toLatin1());
-        if (format.lossy) {
-            writer.setQuality(options.quality);
-            writer.setOptimizedWrite(true);
-        }
-        if (format.id == "tiff")
-            writer.setCompression(1); // LZW: smaller, and nothing lost
-        if (!writer.write(image))
-            return fail(tr("%1 couldn't be made: %2").arg(nameFor(source, options), writer.errorString()));
+        const QString why = writeImage(image, target, format.id.toLatin1(), [&](QImageWriter &writer) {
+            if (format.lossy) {
+                writer.setQuality(options.quality);
+                writer.setOptimizedWrite(true);
+            }
+            if (format.id == "tiff")
+                writer.setCompression(1); // LZW: smaller, and nothing lost
+        });
+        if (!why.isEmpty())
+            return fail(tr("%1 couldn't be made: %2").arg(nameFor(source, options), why));
     } else {
         const QString between = scratch + "/between.png";
-        QImageWriter writer(between, "png");
-        writer.setCompression(1);
-        const bool written = writer.write(image);
-        const bool made = written && run(ImageFormats::imageMagick(), {between, "-quality", QString::number(options.quality), target});
+        const QString why = writeImage(image, between, "png", [](QImageWriter &writer) { writer.setCompression(1); });
+        const bool made = why.isEmpty() && run(ImageFormats::imageMagick(), {between, "-quality", QString::number(options.quality), target});
         QFile::remove(between);
         if (!made || QFileInfo(target).size() == 0)
             return fail(tr("%1 couldn't be made: %2")
-                            .arg(nameFor(source, options), written ? tr("ImageMagick couldn't write it.") : writer.errorString()));
+                            .arg(nameFor(source, options), why.isEmpty() ? tr("ImageMagick couldn't write it.") : why));
     }
     if (options.keepDetails && format.details && !FileTags::canRead(FileTags::Kind::Picture)) {
         if (hasDetails(source))

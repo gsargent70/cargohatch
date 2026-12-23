@@ -14,6 +14,7 @@
 #include <QFile>
 #include <QFileIconProvider>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QInputDialog>
 #include <QLabel>
 #include <QMenu>
@@ -24,6 +25,7 @@
 #include <QStyle>
 #include <QTimer>
 #include <QToolButton>
+#include <QtConcurrent>
 #include <functional>
 
 #include "filedrag.h"
@@ -34,20 +36,23 @@
 
 namespace {
 
-// FTYP-04: whether `path` holds text, and nothing is set up to open it. An
-// empty file is left to be typed into.
-bool isTextNobodyOpens(const QString &path) {
+// FTYP-04: what a file no application opens by its listed type turns out to
+// be, read on a worker thread: it may be on a slow drive.
+struct Unknown {
+    QString mimeName;
+    // An empty file isn't: it's left to be typed into.
+    bool isText = false;
+};
+Unknown lookInto(const QString &path) {
+    Unknown found;
     const QFileInfo info(path);
     if (!info.isFile() || info.size() == 0)
-        return false;
-    const QMimeType type = QMimeDatabase().mimeTypeForFile(info);
-    if (Applications::defaultFor(type.name()).isValid())
-        return false;
+        return found;
+    found.mimeName = QMimeDatabase().mimeTypeForFile(info).name();
     QFile file(path);
-    bool isText = false;
     if (file.open(QIODevice::ReadOnly))
-        Preview::decodeText(file.read(64 * 1024), &isText);
-    return isText;
+        Preview::decodeText(file.read(64 * 1024), &found.isText);
+    return found;
 }
 
 
@@ -631,11 +636,19 @@ void FileDisplay::connectTab(FolderTab *tab) {
             emit playSoundRequested(tab, path);
             return true;
         }
-        if (m_options.textInQuickShow && isTextNobodyOpens(path)) {
-            emit showTextRequested(path);
-            return true;
-        }
-        return false;
+        if (!m_options.textInQuickShow || Applications::defaultFor(mimeName).isValid())
+            return false;
+        auto *watcher = new QFutureWatcher<Unknown>(tab);
+        connect(watcher, &QFutureWatcherBase::finished, tab, [this, tab, watcher, path] {
+            watcher->deleteLater();
+            const Unknown found = watcher->result();
+            if (found.isText && !Applications::defaultFor(found.mimeName).isValid())
+                emit showTextRequested(path);
+            else
+                tab->openInApplication(path);
+        });
+        watcher->setFuture(QtConcurrent::run(lookInto, path));
+        return true;
     });
     connect(tab, &FolderTab::newTabRequested, this,
             [this, tab](const QString &path) { openInNewTab(path, indexOf(tab) + 1); });

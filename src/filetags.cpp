@@ -513,7 +513,7 @@ QString exifTool() {
         if (s_exifTool.isEmpty())
             s_exifTool = QStandardPaths::findExecutable("exiftool", {"/usr/bin/vendor_perl"});
     }
-    return s_exifTool;
+    return s_exifTool == QLatin1String("-") ? QString() : s_exifTool;
 }
 
 // Paths have to be absolute, so none looks like an option.

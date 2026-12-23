@@ -1146,6 +1146,10 @@ void FolderTab::activate(const QModelIndex &index, bool alone) {
         emit openFromArchiveRequested({path});
         return;
     }
+    openInApplication(path);
+}
+
+void FolderTab::openInApplication(const QString &path) {
     if (!openFile(path))
         setError(tr("No application is set up to open %1.").arg(QFileInfo(path).fileName()));
 }

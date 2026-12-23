@@ -897,8 +897,16 @@ bool FileOperation::convertPicture(const QString &source, const QString &folder,
     } else if (t.ok && !itself) {
         bool append = false;
         // "a.png" and "a.bmp" both become "a.jpg": one never takes the
-        // place of the other.
-        if (m_created.contains(target))
+        // place of the other. Nor does it take that of one still to be
+        // converted, which would be lost, and not even in the trash.
+        const bool another = std::any_of(m_sources.cbegin(), m_sources.cend(), [&](const QString &path) {
+            // A folder of thousands isn't looked at again for each.
+            if (QFileInfo(path).fileName().compare(QFileInfo(target).fileName(), Qt::CaseInsensitive) != 0)
+                return false;
+            const Stat other = statOf(path);
+            return other.ok && other.st.st_dev == t.st.st_dev && other.st.st_ino == t.st.st_ino;
+        });
+        if (another || m_created.contains(target))
             useFreeName();
         else if (!resolve(source, &target, &append))
             return true;

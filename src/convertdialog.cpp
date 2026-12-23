@@ -144,7 +144,9 @@ Options ConvertDialog::options() const {
     o.neverEnlarge = m_neverEnlarge->isChecked();
     o.turn = kTurns[m_turn->currentIndex()];
     o.suffix = m_suffix->text();
-    o.keepDetails = m_details->isEnabled() && m_details->isChecked();
+    // Even where they can't be: then each picture that has some says so, and
+    // isn't taken away.
+    o.keepDetails = m_details->isChecked();
     o.keepDate = m_date->isChecked();
     o.replace = m_replace->isChecked();
     return o;
@@ -163,10 +165,10 @@ void ConvertDialog::update() {
         field->setVisible(o.size == Options::Size::Within);
     m_neverEnlarge->setEnabled(o.size != Options::Size::Same);
     const bool tool = FileTags::canRead(FileTags::Kind::Picture);
-    m_details->setEnabled(tool && (o.format.isEmpty() || format.details));
-    m_details->setToolTip(!tool                 ? tr("This needs ExifTool (the perl-image-exiftool package).")
-                          : m_details->isEnabled() ? QString()
-                                                   : tr("This kind of picture has no room for them."));
+    m_details->setEnabled(o.format.isEmpty() || format.details);
+    m_details->setToolTip(!m_details->isEnabled() ? tr("This kind of picture has no room for them.")
+                          : tool                  ? QString()
+                                                  : tr("This needs ExifTool (the perl-image-exiftool package)."));
 
     QString example;
     const bool fits = !o.suffix.contains('/') && !o.suffix.contains(QChar(0));

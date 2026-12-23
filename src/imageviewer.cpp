@@ -93,6 +93,20 @@ void keepScreenOn(bool on) {
 }
 
 std::function<void(bool)> s_keepScreen = keepScreenOn;
+
+// The viewers whose slides are moving, in any window: the screen is kept on
+// till the last of them stops.
+void keepScreenFor(const QObject *viewer, bool on) {
+    static QSet<const QObject *> showing;
+    const bool before = !showing.isEmpty();
+    if (on)
+        showing.insert(viewer);
+    else
+        showing.remove(viewer);
+    if (before != !showing.isEmpty())
+        s_keepScreen(!before);
+}
+
 int s_slideTime = 0;
 
 } // namespace
@@ -203,7 +217,7 @@ ImageViewer::ImageViewer(QWidget *parent)
 
 ImageViewer::~ImageViewer() {
     if (m_slideshow)
-        s_keepScreen(false);
+        keepScreenFor(this, false);
     clearMovie();
 }
 
@@ -906,7 +920,7 @@ void ImageViewer::startSlideshow() {
         shuffle();
     m_slidesFilled = !m_fullScreen;
     setFullScreen(true);
-    s_keepScreen(true);
+    keepScreenFor(this, true);
     // Over the picture and its own widgets, so moving the pointer is seen.
     for (QWidget *child : m_view->findChildren<QWidget *>()) {
         child->setMouseTracking(true);
@@ -934,7 +948,7 @@ void ImageViewer::stopSlideshow() {
     }
     m_view->viewport()->installEventFilter(this);
     unsetCursor();
-    s_keepScreen(false);
+    keepScreenFor(this, false);
     if (m_slidesFilled)
         setFullScreen(false);
     readAhead();
@@ -945,7 +959,7 @@ void ImageViewer::pauseSlideshow(bool pause) {
     if (!m_slideshow || pause == m_paused)
         return;
     m_paused = pause;
-    s_keepScreen(!pause);
+    keepScreenFor(this, !pause);
     waitForNextSlide();
 }
 
@@ -1256,7 +1270,7 @@ void ImageViewer::keyPressEvent(QKeyEvent *event) {
         if (m_slideshow) {
             // Slower and faster, as the time on the slide.
             Slides now = m_slides;
-            now.seconds = qBound(1, now.seconds + (event->key() == Qt::Key_BracketRight ? 1 : -1), 60);
+            now.seconds = qBound(1, now.seconds + (event->key() == Qt::Key_BracketRight ? 1 : -1), 3600);
             changeSlides(now);
         }
         return;

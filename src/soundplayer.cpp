@@ -90,22 +90,27 @@ SoundPlayer::SoundPlayer(QWidget *parent)
         if (status == QMediaPlayer::EndOfMedia)
             step(1);
     });
-    // Queued: what it's in the middle of is the file that failed.
+    // Dealt with afterwards, as the player is in the middle of the file that
+    // failed. A second error from it mustn't be blamed on the next one.
     connect(m_player, &QMediaPlayer::errorOccurred, this, [this](QMediaPlayer::Error, const QString &why) {
         const QString file = m_player->source().toLocalFile();
-        if (file != path() || file.isEmpty())
+        QMetaObject::invokeMethod(this, [this, file, why] { failed(file, why); }, Qt::QueuedConnection);
+    });
+    showText();
+    updateButtons();
+}
+
+void SoundPlayer::failed(const QString &file, const QString &why) {
+    if (file != path() || file.isEmpty())
+        return;
+    m_failed.insert(file);
+    m_problem = tr("%1 couldn't be played: %2").arg(QFileInfo(file).fileName(), why);
+    // On to the next that hasn't failed already.
+    for (int next = m_index + 1; next < m_paths.size(); ++next)
+        if (!m_failed.contains(m_paths.at(next))) {
+            play(next);
             return;
-        m_failed.insert(file);
-        m_problem = tr("%1 couldn't be played: %2").arg(QFileInfo(file).fileName(), why);
-        // On to the next that hasn't failed already.
-        for (int next = m_index + 1; next < m_paths.size(); ++next)
-            if (!m_failed.contains(m_paths.at(next))) {
-                play(next);
-                return;
-            }
-        showText();
-        updateButtons();
-    }, Qt::QueuedConnection);
+        }
     showText();
     updateButtons();
 }

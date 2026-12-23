@@ -28,7 +28,8 @@ bool isList(const QString &field);
 QString hint(const QString &field);
 // Whether there's a program for this kind.
 bool canRead(Kind kind);
-// For tests: where ExifTool is, or somewhere it isn't; empty to look again.
+// For tests: where ExifTool is, or somewhere it isn't; empty to look again,
+// "-" for there being none.
 void setExifTool(const QString &program);
 
 struct Result {

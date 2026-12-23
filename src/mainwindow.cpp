@@ -1611,6 +1611,14 @@ bool MainWindow::viewPictures(FolderTab *tab, const QString &chosen) {
 }
 
 void MainWindow::savePicture(const QString &path, const ImageConvert::Options &options, const QString &target) {
+    // Where nothing may be changed, neither may its pictures; a copy
+    // somewhere else is fine.
+    FolderTab *from = m_viewedTab && m_viewedTab->window() == this ? m_viewedTab.data() : nullptr;
+    if (from && QFileInfo(target).absolutePath() == from->currentPath() && from->refuseIfReadOnly()) {
+        m_imageViewer->savingDone(path, false);
+        QMessageBox::warning(m_imageViewer, tr("Save"), tr("The tab this picture is in is read-only, so it can't be saved there."));
+        return;
+    }
     // A job like any other, so Undo puts the old picture back.
     auto *operation = new FileOperation(FileOperation::Kind::Convert, {path}, QFileInfo(target).absolutePath());
     operation->setConversion(options);
