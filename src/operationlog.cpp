@@ -3,6 +3,7 @@
 
 #include "batchrename.h"
 #include "fileops.h"
+#include "labels.h"
 #include "trash.h"
 
 #include <QCoreApplication>
@@ -37,7 +38,7 @@ QString shortPath(const QString &path) {
     return path;
 }
 
-const char *const kKinds[] = {"moved", "created", "trashed", "renamed", "tagged", "replaced", "deleted"};
+const char *const kKinds[] = {"moved", "created", "trashed", "renamed", "tagged", "noted", "replaced", "deleted"};
 static_assert(std::size(kKinds) == size_t(LoggedStep::Kind::Deleted) + 1);
 
 QJsonObject toJson(const LoggedStep &s) {
@@ -179,6 +180,12 @@ LoggedStep LoggedStep::tagged(const QString &path, const FileTags::Values &befor
     return s;
 }
 
+LoggedStep LoggedStep::noted(const QString &path, const FileTags::Values &before) {
+    LoggedStep s = tagged(path, before);
+    s.kind = Kind::Noted;
+    return s;
+}
+
 LoggedStep LoggedStep::replaced(const QString &path) {
     LoggedStep s;
     s.kind = Kind::Replaced;
@@ -213,6 +220,9 @@ QString LoggedStep::text() const {
             fields << FileTags::title(it.key());
         return tr("Changed in %1: %2").arg(shortPath(from), fields.join(QStringLiteral(", ")));
     }
+    case Kind::Noted:
+        return tags.contains("comment") ? tr("Changed the comment of %1").arg(shortPath(from))
+                                        : tr("Changed the labels of %1").arg(shortPath(from));
     case Kind::Replaced:
         return tr("Wrote over %1").arg(shortPath(from));
     case Kind::Deleted:
@@ -308,6 +318,16 @@ void OperationLog::invert(const QList<LoggedStep> &steps, QList<LoggedStep> *inv
             if (FileTags::write(s.from, s.tags, &error, &before))
                 inverse->append(LoggedStep::tagged(s.from, before));
             else
+                *problems << error;
+            break;
+        }
+        case LoggedStep::Kind::Noted: {
+            QString error;
+            FileTags::Values before;
+            const bool done = FileNotes::write(s.from, s.tags, &error, &before);
+            if (!before.isEmpty())
+                inverse->append(LoggedStep::noted(s.from, before));
+            if (!done)
                 *problems << error;
             break;
         }

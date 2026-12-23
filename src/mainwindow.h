@@ -18,6 +18,8 @@
 #include "operationrunner.h"
 #include "quickgo.h"
 #include "taboptions.h"
+#include "filetags.h"
+#include "labels.h"
 
 class DriveEjector;
 class FolderPicker;
@@ -518,6 +520,13 @@ public slots:
     // `over` is the window the dialog opens over, if not this one.
     void editTabSizes(QWidget *over = nullptr);
     // TAB-22.
+    void editLabels(QWidget *over = nullptr);
+    // FCMD-05: puts a label on every selected item, or takes it off when they
+    // all have it already; an empty one takes every label off.
+    void toggleLabel(const QString &name);
+    // FCMD-04: asks for one.
+    void editComment();
+    void setComment(const QString &comment);
     void editTabColors(QWidget *over = nullptr);
     // VWR-12.
     // `over` is the window the dialog opens over, if not this one.
@@ -794,10 +803,17 @@ private:
     QMenu *m_filteredMenu;
     QAction *m_copyFiltered, *m_moveFiltered, *m_deleteFiltered, *m_filterCopiesAction, *m_filterDeletesAction;
     bool m_filterCopies = false, m_filterDeletes = false;
+    QMenu *m_labelMenu;
+    QAction *m_editComment;
     QMenu *m_savedSelections, *m_typeFilterMenu, *m_hideMenu;
     QAction *m_showEverything, *m_hideSelected, *m_hideUnselected, *m_unhide;
     void fillSavedSelections();
     void fillTypeFilterMenu();
+    void fillLabelMenu();
+    bool allLabelled(const QString &name) const;
+    // Changes the labels or comment of the selected items, on a worker
+    // thread, as one step to undo.
+    void changeNotes(const QString &title, const QString &what, const std::function<FileTags::Values(const FileNotes &)> &change);
     QAction *m_firstSelected, *m_nextSelected, *m_previousSelected, *m_lastSelected;
     QList<QAction *> m_whenExistsActions;
     QMenu *m_dropMenu;

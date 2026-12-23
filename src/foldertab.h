@@ -356,6 +356,8 @@ public:
     QString highlightedFolder() const;
     // The selected items' full paths, in display order.
     QStringList selectedPaths() const;
+    // As the list names them: in Flat View, with their sub-folders.
+    QStringList selectedNames() const;
     // The selected items that aren't folders, inside an archive too.
     QStringList selectedFilePaths() const;
     // What the viewer pane shows (LST-09): the item under the cursor when it

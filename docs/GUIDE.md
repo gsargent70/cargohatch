@@ -1007,7 +1007,8 @@ In Details and Power, **View → Columns** shows or hides each column:
 **Name**, **Extension**, **Size**, **Type**, **Modified**, **Created**,
 **Accessed**, **Permissions**, **Owner**, **Group**, **Link Target** (where a
 symbolic link points), **Full Path** and **Date Added** (when a link was
-made, which in a collection is when an item was added to it) and **Rating**.
+made, which in a collection is when an item was added to it), **Rating**,
+**Labels** and **Comment** (see *Labels and comments*).
 Inside archives four more say how
 each file was packed: **Packed Size**, **Ratio** (the packed size as a share
 of the full size, so 30% is small), **CRC** (the checksum stored with it)
@@ -1293,7 +1294,8 @@ remembers the 500 folders you changed last. Turning this off goes back to the sa
 remembered ones wait until you turn it on again.
 
 If you save while the filter bar or **View → Show Only** is in use, the
-filter is saved as well, and comes back each time you go there; press Esc in
+filter is saved as well, and comes back each time you go there, so a folder
+can open showing only what has a certain label; press Esc in
 the filter bar to see everything. The default never has filters. Renaming a
 folder in CargoHatch keeps its format.
 
@@ -1397,6 +1399,40 @@ latitude and longitude; anything else a camera wrote, such as the height,
 stays. In a PDF the old tags can still be dug out of the file, so don't
 count on this to hide something. Files inside archives have to be taken out
 first.
+
+### Labels and comments
+
+**File → Label**, also in the right-click menu, puts a coloured label on the
+selected files and folders. An item can have several. Choose a label the
+items all have to take it off again, or **No Labels** to take them all off.
+Each label is a dot in its colour beside the name, up to three of them, and
+the **Labels** column gives their names. Sort or group by that column to
+bring labelled items together, in the order of your list.
+
+**Edit Labels…** in that menu, or **Preferences → List appearance →
+Labels…**, changes the list: it starts with seven, called by their colours:
+Red, Orange, Yellow, Green, Blue, Purple and Grey.
+Double-click a name to change it, such as Red to Urgent, and files that have
+the label follow. Add more, remove some, choose each one's colour and put
+them in order. Files keep a label you remove from the list, shown as an
+empty ring, until you take it off them.
+
+**File → Comment…** keeps a note with the selected items, up to 2,000
+characters. It shows in the **Comment** column and when you point at it
+there. Leave it empty to take the comment away. **Edit → Undo** works on
+labels and comments.
+
+Both are kept with the file by the file system, not inside it, so the file
+itself doesn't change. They're the same tags and comments that KDE's Dolphin
+uses, so each program shows the other's. They stay when you rename or move
+the file, and when CargoHatch copies it. They can be **lost** when a file goes
+to a drive that can't keep them, such as most USB sticks and memory cards
+(FAT and exFAT) and many network shares, and when it's sent by email,
+uploaded or handled by a program that doesn't keep them. On a drive that
+can't keep them, CargoHatch says so when you try to add one.
+
+To find labelled files, use **View → Show Only**, or a rule for the label or
+comment in a filter (see *Filters*), which Find and Select by Filter use.
 
 ### Checksums
 
@@ -1713,7 +1749,9 @@ over the list says what's happening, with a button to undo it.
 
 - **View → Show Only** lists the kinds of file in the folder (pictures,
   documents and so on) and their extensions, with how many there are of
-  each. Tick one or more; folders always show. **All Files** shows the rest
+  each. Tick one or more; folders always show. The labels in the folder are
+  there too: tick **With Any Label**, or the labels you want, to see only the
+  files and folders that have one of them. **All Files** shows the rest
   again.
 - **View → Hide → Hide Selected** takes the selected items out of the list,
   and **Hide Unselected** leaves only those. **Show All Again** brings
@@ -1793,6 +1831,9 @@ line is one rule: choose what it looks at, how to compare, and with what.
   a day.
 - **Attribute**: hidden, read-only, executable, empty, or a broken link.
 - **Contents**: text in the file, read as UTF-8, or a regular expression.
+- **Label**: one label, or any label at all. **isn't** finds what doesn't
+  have it.
+- **Comment**: text in the comment, or a regular expression.
 - **Saved filter**: whatever another filter you've saved lets through.
 
 **Options** beside a name or text has **Match Case**, and for contents
@@ -1990,8 +2031,8 @@ changed.
 Copies have the dates and permissions of the originals. **Preferences →
 Copying and moving → What copies keep** decides the rest:
 
-- **Tags and comments**: on, as it starts. These and anything else programs
-  have noted on a file or folder, such as where a download came from, are
+- **Tags and comments**: on, as it starts. These, labels, and anything else
+  programs have noted on a file or folder, such as where a download came from, are
   extended attributes.
 - **The owner, group and access list**: off, as it starts. Copies are then
   yours, and in a shared folder they belong to its group. Turn it on for

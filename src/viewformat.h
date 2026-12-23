@@ -36,6 +36,9 @@ enum class Column {
     Location,
     // VIEW-24: the stars a picture says it has, set by clicking them.
     Rating,
+    // FCMD-05, FCMD-04.
+    Labels,
+    Comment,
     Count
 };
 

@@ -14,7 +14,7 @@ namespace {
 const char *const kIds[] = {"name",     "ext",         "size",  "type",  "modified", "created",
                             "accessed", "permissions", "owner", "group", "target",   "path",
                             "packed",   "ratio",       "crc",   "method",   "added",
-                            "location", "rating"};
+                            "location", "rating",      "labels",   "comment"};
 
 } // namespace
 
@@ -55,6 +55,8 @@ QString title(Column column) {
     case Column::Added: return QCoreApplication::translate("Columns", "Date Added");
     case Column::Location: return QCoreApplication::translate("Columns", "Location");
     case Column::Rating: return QCoreApplication::translate("Columns", "Rating");
+    case Column::Labels: return QCoreApplication::translate("Columns", "Labels");
+    case Column::Comment: return QCoreApplication::translate("Columns", "Comment");
     case Column::Count: break;
     }
     return {};
@@ -72,6 +74,8 @@ int defaultWidth(Column column) {
     case Column::LinkTarget:
     case Column::FullPath: return 300;
     case Column::Location: return 200;
+    case Column::Labels: return 120;
+    case Column::Comment: return 250;
     case Column::PackedSize: return 90;
     case Column::Ratio: return 60;
     case Column::Rating: return 100;

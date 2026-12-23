@@ -79,6 +79,7 @@
 #include "nameformat.h"
 #include "savedsets.h"
 #include "tabsizedialog.h"
+#include "labelsdialog.h"
 #include "tabcolorsdialog.h"
 #include "folderhistory.h"
 #include "viewerexclusions.h"
@@ -585,6 +586,10 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
                 tree->view()->applyTextSize();
     }
     FolderAliases::setUser(options.aliases);
+    if (Labels::all() != options.labels) {
+        Labels::setAll(options.labels);
+        FileModel::labelsChanged();
+    }
     // Before the lists read them.
     ListLook::setCurrent(options.look);
     FileIcons::setRules(options.fileIcons);
@@ -1171,6 +1176,8 @@ void MainWindow::updateChrome() {
     updateTransferActions();
     m_rename->setEnabled(items);
     m_renameSeveral->setEnabled(selected);
+    m_labelMenu->setEnabled(selected && !tab->isInArchive());
+    m_editComment->setEnabled(selected && !tab->isInArchive());
     for (QAction *a : {m_selectAll, m_selectFiles, m_selectFolders, m_selectEmpty, m_invertSelection, m_selectMatching,
                        m_selectByFilter})
         a->setEnabled(items);
@@ -1938,6 +1945,15 @@ void MainWindow::editTabSizes(QWidget *over) {
     setTabOptions(options);
 }
 
+void MainWindow::editLabels(QWidget *over) {
+    LabelsDialog dialog(m_options.labels, over ? over : this);
+    if (dialog.exec() != QDialog::Accepted)
+        return;
+    TabOptions options = m_options;
+    options.labels = dialog.labels();
+    setTabOptions(options);
+}
+
 void MainWindow::editTabColors(QWidget *over) {
     TabColorsDialog dialog(m_options.colorRules, activeTab() ? activeTab()->currentPath() : QString(),
                            over ? over : this);
@@ -2341,6 +2357,17 @@ void MainWindow::fillTypeFilterMenu() {
     });
     all->setCheckable(true);
     all->setChecked(now.isEmpty());
+    // FILT-09: the labels here come first.
+    QHash<QString, int> labels;
+    int labelled = 0;
+    for (int row = 0; row < tab->model()->itemCount(); ++row) {
+        const FileEntry &e = tab->model()->entry(row);
+        if (e.isParent || e.notes.labels.isEmpty() || tab->proxy()->isHidden(row))
+            continue;
+        ++labelled;
+        for (const QString &label : Labels::namesNow(e.notes.labels))
+            ++labels[label];
+    }
     // What's here to choose from, and how many of each.
     QHash<QString, int> kinds;
     QMap<QString, int> extensions;
@@ -2372,6 +2399,21 @@ void MainWindow::fillTypeFilterMenu() {
             tab->setTypeFilter(types);
         });
     };
+    m_typeFilterMenu->addSeparator();
+    for (const QString &type : now)
+        if (type.startsWith(QLatin1String("label:")) && type.size() > 6 && !labels.contains(Labels::nameNow(type.mid(6))))
+            labels[type.mid(6)] = 0;
+    if (labelled || now.contains("label:"))
+        add("label:", tr("With Any Label"), labelled);
+    QStringList labelNames = labels.keys();
+    std::sort(labelNames.begin(), labelNames.end(), [](const QString &a, const QString &b) {
+        const int x = Labels::place(a), y = Labels::place(b);
+        return x != y ? x < y : a.localeAwareCompare(b) < 0;
+    });
+    for (const QString &label : std::as_const(labelNames)) {
+        add("label:" + label, label, labels.value(label));
+        m_typeFilterMenu->actions().constLast()->setIcon(Labels::icon(label));
+    }
     m_typeFilterMenu->addSeparator();
     for (const QString &id : FileTypes::ids())
         if (kinds.value(id) || now.contains("type:" + id))

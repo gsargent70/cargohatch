@@ -186,6 +186,7 @@
 #include "translator.h"
 #include "preview.h"
 #include "batchrename.h"
+#include "labelsdialog.h"
 #include "renamedialog.h"
 #include "viewerpane.h"
 #include "testcontrol.h"
@@ -8938,6 +8939,351 @@ private slots:
         QCOMPARE(editor->text(), QString("holly.txt"));
         QTest::keyClick(editor, Qt::Key_Return);
         QTRY_VERIFY(QFile::exists(dir.path() + "/holly.txt"));
+    }
+
+    // Whether files here can have labels at all.
+    static bool keepsNotes(const QString &folder)
+    {
+        const QByteArray path = QFile::encodeName(folder);
+        return ::setxattr(path.constData(), "user.cargohatch.test", "1", 1, 0) == 0 &&
+               ::removexattr(path.constData(), "user.cargohatch.test") == 0;
+    }
+    static QByteArray rawNote(const QString &path, const char *name)
+    {
+        char value[4096];
+        const ssize_t size = ::getxattr(QFile::encodeName(path).constData(), name, value, sizeof value);
+        return size < 0 ? QByteArray("<none>") : QByteArray(value, size);
+    }
+
+    // FCMD-04, FCMD-05: kept as Dolphin keeps them.
+    void notesStayWithTheFile()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path(), file = d + "/a.txt";
+        write(file, "a");
+        if (!keepsNotes(d))
+            QSKIP("no extended attributes here");
+        const QDateTime dated = QFileInfo(file).lastModified();
+        QVERIFY(FileNotes::read(file).sure);
+        QVERIFY(FileNotes::read(file).labels.isEmpty());
+        // As another program writes them.
+        QCOMPARE(::setxattr(QFile::encodeName(file).constData(), "user.xdg.tags", "Red,Från Åsa", 14, 0), 0);
+        QCOMPARE(FileNotes::read(file).labels, QStringList({"Red", "Från Åsa"}));
+        QString error;
+        FileTags::Values before;
+        QVERIFY(FileNotes::write(file, {{"labels", {"Red", "Work"}}, {"comment", {"two\nlines"}}}, &error, &before));
+        QCOMPARE(rawNote(file, "user.xdg.tags"), QByteArray("Red,Work"));
+        QCOMPARE(rawNote(file, "user.xdg.comment"), QByteArray("two\nlines"));
+        QCOMPARE(before.value("labels"), QStringList({"Red", "Från Åsa"}));
+        QVERIFY(before.contains("comment") && before.value("comment").isEmpty());
+        // Undone and redone.
+        QList<LoggedStep> back, again;
+        QStringList problems;
+        OperationLog::invert({LoggedStep::noted(file, before)}, &back, &problems);
+        QCOMPARE(problems, QStringList());
+        QCOMPARE(rawNote(file, "user.xdg.comment"), QByteArray("<none>"));
+        QCOMPARE(FileNotes::read(file).labels, QStringList({"Red", "Från Åsa"}));
+        OperationLog::invert(back, &again, &problems);
+        QCOMPARE(FileNotes::read(file).comment, QString("two\nlines"));
+        // The same again is no change.
+        before.clear();
+        QVERIFY(FileNotes::write(file, {{"labels", {"Red", "Work"}}}, &error, &before));
+        QVERIFY(before.isEmpty());
+        QVERIFY(FileNotes::write(file, {{"labels", {}}}, &error, &before));
+        QCOMPARE(rawNote(file, "user.xdg.tags"), QByteArray("<none>"));
+        // The file itself is as it was.
+        QCOMPARE(QFileInfo(file).lastModified(), dated);
+        QCOMPARE(read(file), QByteArray("a"));
+        // Of a link, what it goes to has them.
+        QVERIFY(QFile::link(file, d + "/link"));
+        QCOMPARE(FileNotes::read(d + "/link").comment, QString("two\nlines"));
+        QVERIFY(!FileNotes::write(d + "/gone", {{"labels", {"Red"}}}, &error));
+        QVERIFY2(error.contains("gone"), qPrintable(error));
+        QVERIFY(!FileNotes::read(d + "/gone").sure);
+        if (::geteuid() != 0) {
+            QFile::setPermissions(file, QFile::ReadOwner);
+            QVERIFY(!FileNotes::write(file, {{"labels", {"Red"}}}, &error));
+            QVERIFY2(error.contains("aren't allowed"), qPrintable(error));
+        }
+        QVERIFY(!FileNotes::write("/proc/version", {{"labels", {"Red"}}}, &error));
+        QVERIFY(!error.isEmpty());
+    }
+
+    void labelsCanBeRenamed()
+    {
+        const QList<Labels::Label> before = Labels::all();
+        const auto put = qScopeGuard([before] { Labels::setAll(before); });
+        QCOMPARE(Labels::starting().size(), 7);
+        LabelsDialog dialog(Labels::starting());
+        dialog.list()->topLevelItem(0)->setText(0, " Urgent, now ");
+        dialog.list()->setCurrentItem(dialog.list()->topLevelItem(1));
+        dialog.removeSelected();
+        dialog.addLabel();
+        QCOMPARE(dialog.list()->topLevelItemCount(), 7);
+        dialog.moveSelected(-1);
+        QList<Labels::Label> now = dialog.labels();
+        QCOMPARE(now.first().name, QString("Urgent now"));
+        QCOMPARE(now.first().was, QStringList{"Red"});
+        QCOMPARE(now.at(5).name, QString("New Label"));
+        QVERIFY(now.at(5).was.isEmpty());
+        QCOMPARE(Labels::fromText(Labels::toText(now)), now);
+        Labels::setAll(now);
+        QCOMPARE(Labels::namesNow({"Red", "Orange", "Urgent now"}), QStringList({"Urgent now", "Orange"}));
+        QVERIFY(Labels::colorOf("Urgent now").isValid());
+        QVERIFY(!Labels::colorOf("Orange").isValid());
+        // Taken off by either name, and put on by the new one.
+        QCOMPARE(Labels::with({"Red", "Blue"}, "Urgent now", false), QStringList{"Blue"});
+        QCOMPARE(Labels::with({"Red", "Blue"}, "Urgent now", true), QStringList({"Red", "Blue"}));
+        QCOMPARE(Labels::with({"Blue"}, "Urgent now", true), QStringList({"Blue", "Urgent now"}));
+        // Back to its old name: nothing left over. Two with one name are one.
+        LabelsDialog again(now);
+        again.list()->topLevelItem(0)->setText(0, "Red");
+        again.list()->topLevelItem(1)->setText(0, "Red");
+        now = again.labels();
+        QCOMPARE(now.size(), 6);
+        QCOMPARE(now.first().name, QString("Red"));
+        QCOMPARE(now.first().was, QStringList{"Urgent now"});
+        // They're kept with the settings, none at all too.
+        QTemporaryDir dir;
+        QSettings settings(dir.path() + "/s.conf", QSettings::IniFormat);
+        TabOptions options;
+        QCOMPARE(TabOptions::load(settings).labels, Labels::starting());
+        options.labels = now;
+        options.save(settings);
+        QCOMPARE(TabOptions::load(settings).labels, now);
+        options.labels.clear();
+        options.save(settings);
+        QCOMPARE(TabOptions::load(settings).labels, QList<Labels::Label>());
+    }
+
+    void labelsShowInTheList()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        for (const char *name : {"/a.txt", "/b.txt", "/c.png", "/d.png"})
+            write(d + name, name);
+        QVERIFY(QDir(d).mkdir("sub"));
+        if (!keepsNotes(d))
+            QSKIP("no extended attributes here");
+        const QList<Labels::Label> before = Labels::all();
+        const auto put = qScopeGuard([before] {
+            Labels::setAll(before);
+            OperationLog::instance()->clear();
+        });
+        Labels::setAll(Labels::starting());
+        OperationLog::instance()->clear();
+        MainWindow w(d);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 5);
+        const auto text = [tab](const QString &name, Column column) {
+            const int row = tab->model()->rowOf(name);
+            return row < 0 ? "no " + name : tab->model()->text(row, column);
+        };
+        tab->selectNames({"a.txt", "c.png"});
+        w.toggleLabel("Blue");
+        QTRY_COMPARE(text("a.txt", Column::Labels), QString("Blue"));
+        QTRY_COMPARE(text("c.png", Column::Labels), QString("Blue"));
+        QCOMPARE(tab->selectedPaths().size(), 2);
+        // Some have it: the rest get it; all have it: it's taken off.
+        tab->selectNames({"a.txt", "sub"});
+        w.toggleLabel("Blue");
+        QTRY_COMPARE(text("sub", Column::Labels), QString("Blue"));
+        QCOMPARE(text("a.txt", Column::Labels), QString("Blue"));
+        w.toggleLabel("Red");
+        QTRY_COMPARE(text("a.txt", Column::Labels), QString("Blue, Red"));
+        QTRY_COMPARE(text("sub", Column::Labels), QString("Blue, Red"));
+        w.toggleLabel("Blue");
+        QTRY_COMPARE(text("a.txt", Column::Labels), QString("Red"));
+        QTRY_COMPARE(text("sub", Column::Labels), QString("Red"));
+        QAction *undo = menuEntry(w, {"Edit", "Undo Labels"});
+        QVERIFY(undo);
+        undo->trigger();
+        QTRY_COMPARE(text("sub", Column::Labels), QString("Blue, Red"));
+        // The menu shows what they have.
+        QAction *red = menuEntry(w, {"File", "Label", "Red"});
+        QVERIFY(red && red->isChecked());
+        QVERIFY(!menuEntry(w, {"File", "Label", "Green"})->isChecked());
+        w.setComment("Mind the gap");
+        QTRY_COMPARE(text("sub", Column::Comment), QString("Mind the gap"));
+        // Another program's, seen as it's written.
+        QCOMPARE(::setxattr(QFile::encodeName(d + "/b.txt").constData(), "user.xdg.tags", "Elsewhere", 9, 0), 0);
+        QTRY_COMPARE(text("b.txt", Column::Labels), QString("Elsewhere"));
+
+        // Only those with a label; then one of them; then of one type too.
+        const auto shown = [tab] {
+            QStringList names;
+            for (int row = 0; row < tab->proxy()->rowCount(); ++row)
+                names << tab->proxy()->index(row, 0).data(FileModel::NameRole).toString();
+            names.sort();
+            return names;
+        };
+        tab->setTypeFilter({"label:"});
+        QCOMPARE(shown(), QStringList({"a.txt", "b.txt", "c.png", "sub"}));
+        tab->setTypeFilter({"label:Red", "label:Elsewhere"});
+        QCOMPARE(shown(), QStringList({"a.txt", "b.txt", "sub"}));
+        tab->setTypeFilter({"label:Blue", "ext:png"});
+        QCOMPARE(shown(), QStringList({"c.png", "sub"}));
+        // FMT-08: a format keeps them.
+        ViewFormat format;
+        format.types = {"label:Red, or not"};
+        QCOMPARE(ViewFormat::fromString(format.toString()).types, format.types);
+        tab->setTypeFilter({});
+        QVERIFY(menuEntry(w, {"View", "Show Only", "Red (2)"}));
+
+        // In the order of the list of labels, those without after them.
+        ViewFormat now = tab->format();
+        now.folderOrder = ViewFormat::FolderOrder::Mixed;
+        now.sortColumn = Column::Labels;
+        tab->setFormat(now);
+        QStringList order;
+        for (int row = 0; row < tab->proxy()->rowCount(); ++row)
+            order << tab->proxy()->index(row, 0).data(FileModel::NameRole).toString();
+        QCOMPARE(order, QStringList({"a.txt", "sub", "c.png", "b.txt", "d.png"}));
+
+        // Kept by a rename, and copied along.
+        QVERIFY(tab->renameItem("a.txt", "z.txt"));
+        QCOMPARE(text("z.txt", Column::Labels), QString("Blue, Red"));
+        QTRY_VERIFY(!tab->model()->isLoading());
+        QCOMPARE(text("z.txt", Column::Labels), QString("Blue, Red"));
+        tab->selectNames({"z.txt"});
+        menuEntry(w, {"File", "Duplicate"})->trigger();
+        QTRY_COMPARE(tab->itemCount(), 6);
+        QTRY_COMPARE(text("z (2).txt", Column::Labels), QString("Blue, Red"));
+    }
+
+    // On a network drive they come after the list.
+    void labelsComeLaterFromANetwork()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        write(d + "/a.txt", "a");
+        if (!keepsNotes(d))
+            QSKIP("no extended attributes here");
+        QString error;
+        FileModel model;
+        QSignalSpy settled(&model, &FileModel::settled);
+        model.setFolder(d);
+        QTRY_VERIFY(!settled.isEmpty());
+        model.pretendNetwork(true);
+        // Two, so more than one new item is read.
+        write(d + "/b.txt", "b");
+        QVERIFY(FileNotes::write(d + "/b.txt", {{"labels", {"Red"}}}, &error));
+        QTRY_VERIFY(model.rowOf("b.txt") >= 0);
+        QTRY_COMPARE(model.text(model.rowOf("b.txt"), Column::Labels), QString("Red"));
+        // Read again, they stay, and aren't asked for.
+        settled.clear();
+        model.refresh();
+        QTRY_VERIFY(!settled.isEmpty());
+        QCOMPARE(model.text(model.rowOf("b.txt"), Column::Labels), QString("Red"));
+        // Until they're changed here.
+        QVERIFY(FileNotes::write(d + "/b.txt", {{"labels", {"Blue"}}}, &error));
+        FileModel::noteChanged({d + "/b.txt"});
+        QTRY_COMPARE(model.text(model.rowOf("b.txt"), Column::Labels), QString("Blue"));
+    }
+
+    void rulesGoByLabelAndComment()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        write(d + "/a.txt", "a");
+        write(d + "/b.txt", "b");
+        if (!keepsNotes(d))
+            QSKIP("no extended attributes here");
+        QString error;
+        QVERIFY(FileNotes::write(d + "/a.txt", {{"labels", {"Red"}}, {"comment", {"Holiday in Rome"}}}, &error));
+        const auto matches = [&d](const FileFilter &rule, const QString &name, bool notes) {
+            const QString path = d + '/' + name;
+            return FileFilter::Matcher(rule).matches(FileModel::readEntry(QFileInfo(path), QMimeDatabase(), notes), path);
+        };
+        FileFilter label;
+        label.what = FileFilter::What::Label;
+        label.op = FileFilter::Op::Is;
+        FileFilter comment;
+        comment.what = FileFilter::What::Comment;
+        comment.op = FileFilter::Op::Contains;
+        comment.text = "rome";
+        for (const bool notes : {true, false}) {
+            QVERIFY(matches(label, "a.txt", notes) && !matches(label, "b.txt", notes));
+            FileFilter blue = label;
+            blue.text = "Blue";
+            QVERIFY(!matches(blue, "a.txt", notes));
+            blue.negate = true;
+            QVERIFY(matches(blue, "a.txt", notes) && matches(blue, "b.txt", notes));
+            QVERIFY(matches(comment, "a.txt", notes) && !matches(comment, "b.txt", notes));
+        }
+        // One that isn't there can't be answered, either way.
+        FileFilter none = label;
+        none.negate = true;
+        QVERIFY(!FileFilter::Matcher(none).matches(FileEntry(), d + "/gone"));
+        FileFilter back;
+        label.text = "Red";
+        QVERIFY(FileFilter::fromText(label.toText(), &back));
+        QCOMPARE(back, label);
+        QVERIFY(FileFilter::fromText(comment.toText(), &back));
+        QCOMPARE(back, comment);
+        // And the editor gives back what it was given.
+        FilterEditor editor(nullptr);
+        FileFilter both;
+        both.rules = {label, comment};
+        editor.setFilter(both);
+        QCOMPARE(editor.filter(), both);
+        QCOMPARE(editor.error(), QString());
+    }
+
+    // The dots are beside the name, a long one leaving them room.
+    void labelsAreDrawnBesideNames()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path()), file = QString(120, 'n') + ".txt";
+        write(d + "/a.txt", "a");
+        write(d + "/" + file, "a");
+        if (!keepsNotes(d))
+            QSKIP("no extended attributes here");
+        const QList<Labels::Label> before = Labels::all();
+        const auto put = qScopeGuard([before] { Labels::setAll(before); });
+        Labels::setAll(Labels::starting());
+        FolderTab tab(d);
+        tab.resize(700, 400);
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&tab));
+        QTRY_COMPARE(tab.itemCount(), 2);
+        const QColor red = Labels::color("red");
+        const auto spots = [&](const QString &name) {
+            const QModelIndex index = tab.proxy()->mapFromSource(tab.model()->index(tab.model()->rowOf(name), 0));
+            const QRect cell = tab.fileView()->visualRect(index);
+            const QImage image = tab.fileView()->viewport()->grab(cell).toImage();
+            QPair<int, int> found{0, -1};
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    if (const QColor c = image.pixelColor(x, y);
+                        qAbs(c.red() - red.red()) + qAbs(c.green() - red.green()) + qAbs(c.blue() - red.blue()) < 40) {
+                        ++found.first;
+                        found.second = qMax(found.second, int(x / image.devicePixelRatio()));
+                    }
+            return std::tuple(found.first, found.second, cell.width());
+        };
+        QCOMPARE(std::get<0>(spots("a.txt")), 0);
+        QString error;
+        for (const QString &name : {QString("a.txt"), file})
+            QVERIFY(FileNotes::write(d + '/' + name, {{"labels", {"Red"}}}, &error));
+        for (const ViewFormat::Mode mode : {ViewFormat::Mode::Details, ViewFormat::Mode::List, ViewFormat::Mode::Tiles,
+                                            ViewFormat::Mode::LargeIcons, ViewFormat::Mode::Thumbnails}) {
+            ViewFormat format = tab.format();
+            format.mode = mode;
+            tab.setFormat(format);
+            for (const QString &name : {QString("a.txt"), file}) {
+                QTRY_VERIFY2(std::get<0>(spots(name)) > 15, qPrintable(ViewFormat::modeId(mode) + " " + name.left(5)));
+                const auto [count, right, width] = spots(name);
+                QVERIFY2(right < width, qPrintable(ViewFormat::modeId(mode)));
+            }
+        }
+        // It follows a short name rather than sitting at the end.
+        ViewFormat format = tab.format();
+        format.mode = ViewFormat::Mode::Details;
+        tab.setFormat(format);
+        QTRY_VERIFY(std::get<1>(spots("a.txt")) > 0 && std::get<1>(spots("a.txt")) < 120);
     }
 
     // REN-11: steps, each on the names the one before made.

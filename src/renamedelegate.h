@@ -125,6 +125,17 @@ private:
     std::function<bool(const QModelIndex &, const QString &)> m_renamer;
     std::function<QString(const QModelIndex &)> m_folder;
     static void suggest(QLineEdit *editor, const QModelIndex &index);
+
+protected:
+    // FCMD-05: the dots of the item's labels: how much room they take beside
+    // its name, none without any; and drawing them, from `start` on, in the
+    // middle of a line. At most three, overlapping a little.
+    static QStringList labelsOf(const QModelIndex &index);
+    static int labelRoom(const QStringList &labels, const QFontMetrics &metrics);
+    static void drawLabels(QPainter *painter, const QPointF &start, const QStringList &labels, const QFontMetrics &metrics,
+                           const QColor &edge, double scale = 1);
+
+private:
     mutable int m_nextStart = -1;
     mutable int m_nextLength = 0;
 };

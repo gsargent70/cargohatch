@@ -164,6 +164,9 @@ void MainWindow::createActions() {
     connect(m_newFileMenu, &QMenu::aboutToShow, this, &MainWindow::fillNewFileMenu);
     m_rename = action(m_fileMenu, {QKeySequence(Qt::Key_F2)}, [this] { activeTab()->startRename(); });
     m_renameSeveral = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_F2)}, [this] { renameSeveral(); });
+    m_labelMenu = m_fileMenu->addMenu(QString());
+    connect(m_labelMenu, &QMenu::aboutToShow, this, &MainWindow::fillLabelMenu);
+    m_editComment = action(m_fileMenu, {}, [this] { editComment(); });
     m_duplicate = action(m_fileMenu, {QKeySequence(Qt::CTRL | Qt::Key_D)}, [this] { duplicateSelection(); });
     m_duplicateDated = action(m_fileMenu, {}, [this] { duplicateSelection(true); });
     m_extractMenu = m_fileMenu->addMenu(QString());
@@ -749,6 +752,8 @@ void MainWindow::retranslate() {
     m_newTextFile->setText(tr("Empty Text File"));
     m_rename->setText(tr("Rename"));
     m_renameSeveral->setText(tr("Rename Several…"));
+    m_labelMenu->setTitle(tr("Label"));
+    m_editComment->setText(tr("Comment…"));
     m_duplicate->setText(tr("Duplicate"));
     m_duplicateDated->setText(tr("Duplicate with Date and Time"));
     m_extractMenu->setTitle(tr("Extract"));

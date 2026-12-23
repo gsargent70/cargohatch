@@ -92,6 +92,7 @@ void TileDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, 
     QRect text(iconRect.right() + 8, r.top(), r.right() - iconRect.right() - 8, r.height());
     const int lineHeight = option.fontMetrics.height();
     int y = text.top() + (text.height() - lineHeight * int(lines.size())) / 2;
+    const QStringList labels = labelsOf(index);
     painter->save();
     for (int i = 0; i < lines.size(); ++i) {
         QFont font = option.font;
@@ -99,8 +100,12 @@ void TileDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, 
         font.setUnderline(i == 0 && opt.font.underline());
         painter->setFont(font);
         painter->setPen(i == 0 ? main : dim);
-        const QString shown = QFontMetrics(font).elidedText(lines.at(i), Qt::ElideMiddle, text.width());
-        const QRect line(text.left(), y, text.width(), lineHeight);
+        const int room = i == 0 ? labelRoom(labels, option.fontMetrics) : 0;
+        const QString shown = QFontMetrics(font).elidedText(lines.at(i), Qt::ElideMiddle, text.width() - room);
+        const QRect line(text.left(), y, text.width() - room, lineHeight);
+        if (room)
+            drawLabels(painter, QPointF(text.left() + QFontMetrics(font).horizontalAdvance(shown) + 5, line.center().y() + 0.5), labels,
+                       option.fontMetrics, option.palette.color(selected ? QPalette::Highlight : QPalette::Base));
         painter->drawText(line, Qt::AlignLeft | Qt::AlignVCenter, shown);
         if (i == 0)
             drawMatch(painter, line, index, font, Qt::AlignLeft | Qt::AlignVCenter, Qt::ElideMiddle, false,

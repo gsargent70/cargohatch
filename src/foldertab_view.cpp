@@ -1044,6 +1044,13 @@ QStringList FolderTab::selectedPaths() const {
     return paths;
 }
 
+QStringList FolderTab::selectedNames() const {
+    QStringList names;
+    for (const QModelIndex &index : m_details->selectionModel()->selectedRows(0))
+        names << index.data(FileModel::NameRole).toString();
+    return names;
+}
+
 QStringList FolderTab::selectedFilePaths() const {
     QModelIndexList rows = m_details->selectionModel()->selectedRows(0);
     std::sort(rows.begin(), rows.end(), [](const QModelIndex &a, const QModelIndex &b) { return a.row() < b.row(); });
@@ -1380,14 +1387,19 @@ void FolderTab::updateBanner() {
     } else {
         const QStringList types = m_proxy->typeFilter();
         if (!types.isEmpty()) {
-            QStringList titles;
+            QStringList titles, labels;
             for (const QString &type : types) {
-                if (!type.startsWith(QLatin1String("ext:")))
+                if (type.startsWith(QLatin1String("label:")))
+                    labels << (type.size() > 6 ? Labels::nameNow(type.mid(6)) : tr("any label"));
+                else if (!type.startsWith(QLatin1String("ext:")))
                     titles << FileTypes::title(type.mid(5));
                 else
                     titles << (type.size() > 4 ? "." + type.mid(4) : tr("No extension"));
             }
-            says << tr("Showing only these files: %1.").arg(titles.join(", "));
+            if (!labels.isEmpty())
+                says << tr("Showing only items with these labels: %1.").arg(labels.join(", "));
+            if (!titles.isEmpty())
+                says << tr("Showing only these files: %1.").arg(titles.join(", "));
         }
         int hidden = 0;
         for (const QString &name : m_proxy->hiddenNames())

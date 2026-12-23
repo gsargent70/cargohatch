@@ -967,6 +967,10 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         connect(menu->addAction(tr("Send by Email")), &QAction::triggered, this, [this] { emailSelection(); });
     menu->addSeparator();
     menu->addAction(one ? m_rename : m_renameSeveral);
+    if (!tab->isInArchive()) {
+        menu->addMenu(m_labelMenu);
+        menu->addAction(m_editComment);
+    }
     menu->addAction(m_trash);
     menu->addAction(m_deleteForever);
     if (one) {

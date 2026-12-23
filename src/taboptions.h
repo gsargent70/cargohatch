@@ -12,6 +12,7 @@
 #include "windowstyle.h"
 #include "folderpairs.h"
 #include "globalfilter.h"
+#include "labels.h"
 #include "listlook.h"
 #include "listmouse.h"
 #include "pathcompleter.h"
@@ -262,6 +263,8 @@ struct TabOptions {
     // folder are offered while one is typed.
     bool renameNumbers = false;
     bool renameSuggests = false;
+    // FCMD-05.
+    QList<Labels::Label> labels = Labels::starting();
     // SEL-15: a folder opens with its first item selected; items copied or
     // moved into a folder shown in a tab are selected there.
     bool selectFirst = false;

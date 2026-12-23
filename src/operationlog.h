@@ -22,6 +22,9 @@ struct LoggedStep {
         Renamed,
         // The tags in `from` were changed; `tags` is what they were.
         Tagged,
+        // The labels or comment of `from` were changed; `tags` is what they
+        // were, by "labels" and "comment".
+        Noted,
         // `from` was written over, or deleted for good: it can't come back.
         Replaced,
         Deleted,
@@ -49,6 +52,7 @@ struct LoggedStep {
     // step for each folder, so Undo goes back through them.
     static QList<LoggedStep> renamedIn(const QString &folder, const QList<QPair<QString, QString>> &names);
     static LoggedStep tagged(const QString &path, const FileTags::Values &before);
+    static LoggedStep noted(const QString &path, const FileTags::Values &before);
     static LoggedStep replaced(const QString &path);
     static LoggedStep deleted(const QString &path);
 };

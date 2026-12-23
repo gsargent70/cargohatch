@@ -20,6 +20,7 @@
 #include "filefacts.h"
 #include "filetags.h"
 #include "grouping.h"
+#include "labels.h"
 #include "viewformat.h"
 
 // One item in a folder, read once and kept, so sorting and painting never
@@ -55,6 +56,9 @@ struct FileEntry {
     // group's id, which no file can have; it can't be selected either.
     bool isGroup = false;
     GroupKey group;
+    // FCMD-04, FCMD-05: its labels and comment, once they've been read.
+    FileNotes notes;
+    bool notesRead = false;
     // Neither ".." nor a heading: something in the folder.
     bool isItem() const { return !isParent && !isGroup; }
 
@@ -102,6 +106,8 @@ public:
     static constexpr int NameRole = Qt::UserRole + 4;
     // VIEW-15: the group a heading row stands for; nothing for an item.
     static constexpr int GroupRole = Qt::UserRole + 5;
+    // FCMD-05: the names of the item's labels, as they're called now.
+    static constexpr int LabelsRole = Qt::UserRole + 6;
 
     explicit FileModel(QObject *parent = nullptr);
     // Describes the files' types again in the current language.
@@ -191,6 +197,8 @@ public:
     // folder again (network shares don't say when they change), and the
     // folder sizes holding them are added up again.
     static void noteChanged(const QStringList &paths);
+    // After the list of labels has changed: draws and sorts by them afresh.
+    static void labelsChanged();
     // How often a folder on a network share is looked at for changes, which
     // the system can't report there; 0 stops it. Settable for the tests.
     static void setNetworkCheckInterval(int ms);
@@ -261,6 +269,7 @@ public:
         bool filesOnly = false;
         bool hidden = false;
         int limit = 100000;
+        bool notes = true; // labels and comments
         bool stopped = false;
         int unread = 0;
         QStringList folders; // every sub-folder read
@@ -284,7 +293,8 @@ public:
     // Reads `path` without touching the model; it runs on a worker thread.
     // A path inside an archive lists that folder of it (ARC-01); `error`, if
     // given, says why an archive couldn't be read.
-    static QList<FileEntry> readFolder(const QString &path, QString *error = nullptr);
+    // Labels and comments are only read with `notes`.
+    static QList<FileEntry> readFolder(const QString &path, QString *error = nullptr, bool notes = true);
     // Why the folder at `path` can't be read, or nothing if it can.
     static QString folderError(const QString &path);
     // What went wrong reading the folder last, if anything.
@@ -292,7 +302,7 @@ public:
     // The names in `folder`'s .hidden file, one per line.
     static QSet<QString> hiddenNames(const QString &folder);
     // Reads one item.
-    static FileEntry readEntry(const QFileInfo &info, const QMimeDatabase &mimes);
+    static FileEntry readEntry(const QFileInfo &info, const QMimeDatabase &mimes, bool notes = false);
     // After the item in `row` has been renamed on disk to `newName`: updates
     // it in place, so it keeps its place in the selection (REN-01).
     void renameEntry(int row, const QString &newName);
@@ -388,6 +398,10 @@ private:
     bool m_inArchive = false;
     // FCMD-10: added-up folder sizes by name, and the ones on their way.
     QHash<QString, qint64> m_folderSizes;
+    // On a network drive labels and comments come after the list, as each
+    // takes a moment. By name, the request it's in.
+    void readNotes();
+    QHash<QString, int> m_notesPending;
     void readRatings();
     bool m_wantsRatings = false;
     // -1 to 5, for pictures that have been read, and those being read.

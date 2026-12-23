@@ -24,7 +24,7 @@ namespace {
 constexpr int kDeepest = 32;
 
 const char *const kWhats[] = {"group",   "name",     "kind",      "type",    "size", "modified",
-                              "created", "accessed", "attribute", "content", "saved"};
+                              "created", "accessed", "attribute", "content", "saved", "label", "comment"};
 const char *const kOps[] = {"all",     "any",    "wildcards", "contains", "regex",  "is",   "atleast",
                             "atmost",  "exactly", "inthelast", "on",       "before", "after"};
 const char *const kUnits[] = {"minutes", "hours", "days", "weeks", "months", "years"};
@@ -61,6 +61,7 @@ bool fits(FileFilter::What what, FileFilter::Op op) {
     case What::Type:
     case What::Attribute:
     case What::Saved:
+    case What::Label:
         return op == Op::Is;
     case What::Size:
         return op == Op::AtLeast || op == Op::AtMost || op == Op::Exactly;
@@ -69,6 +70,7 @@ bool fits(FileFilter::What what, FileFilter::Op op) {
     case What::Accessed:
         return op == Op::InTheLast || op == Op::On || op == Op::Before || op == Op::After;
     case What::Content:
+    case What::Comment:
         return op == Op::Contains || op == Op::Regex;
     case What::Count:
         break;
@@ -201,7 +203,10 @@ QString FileFilter::errorWithin(const Lookup &lookup, const QStringList &inside,
                 return tr("The name isn't a valid regular expression: %1").arg(re.errorString());
         }
         return op == Op::Wildcards ? wildcards(*this).error() : QString();
+    case What::Label:
+        return {};
     case What::Content:
+    case What::Comment:
         if (text.isEmpty())
             return tr("Type the text to look for.");
         if (op == Op::Regex) {
@@ -431,6 +436,15 @@ struct FileFilter::Matcher::Node {
                 return {};
             return TextMatch::inFile(patterns.first(), path, stop);
         }
+        case What::Label:
+        case What::Comment: {
+            const FileNotes notes = e.notesRead ? e.notes : FileNotes::read(path);
+            if (!notes.sure)
+                return {};
+            if (rule.what == What::Comment)
+                return patterns.first().match(notes.comment).hasMatch();
+            return rule.text.isEmpty() ? !notes.labels.isEmpty() : Labels::has(notes.labels, Labels::nameNow(rule.text));
+        }
         case What::Saved:
         case What::Count:
             break;
@@ -486,6 +500,13 @@ FileFilter::Matcher::Matcher(const FileFilter &filter, const Lookup &lookup, con
         case What::Content:
             node->patterns << TextMatch{rule.text, rule.op == Op::Regex, rule.matchCase, rule.wholeWords}.pattern();
             node->cost = 2;
+            break;
+        case What::Comment:
+            node->patterns << TextMatch{rule.text, rule.op == Op::Regex, rule.matchCase, rule.wholeWords}.pattern();
+            node->cost = 1;
+            break;
+        case What::Label:
+            node->cost = 1;
             break;
         case What::Attribute:
             if (rule.text == QLatin1String("empty") || rule.text == QLatin1String("broken"))

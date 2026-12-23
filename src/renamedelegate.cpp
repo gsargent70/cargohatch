@@ -17,6 +17,7 @@
 #include "listlook.h"
 #include "theme.h"
 
+#include <cmath>
 #include <tuple>
 
 namespace {
@@ -147,6 +148,8 @@ QRect RenameDelegate::tickRect(const QStyleOptionViewItem &given, const QModelIn
 QSize RenameDelegate::sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const {
     QSize size = QStyledItemDelegate::sizeHint(option, index);
     size.rwidth() += indent(option, index);
+    if (option.decorationPosition != QStyleOptionViewItem::Top)
+        size.rwidth() += labelRoom(labelsOf(index), option.fontMetrics);
     if (m_maximumWidth > 0)
         size.setWidth(qMin(size.width(), m_maximumWidth));
     return size;
@@ -164,6 +167,35 @@ void RenameDelegate::drawCursor(QPainter *painter, const QStyleOptionViewItem &o
     painter->setBrush(Qt::NoBrush);
     painter->drawRoundedRect(QRectF(option.rect).adjusted(1, 1, -1, -1), 3, 3);
     painter->restore();
+}
+
+QStringList RenameDelegate::labelsOf(const QModelIndex &index) {
+    return index.column() == int(Column::Name) ? index.data(FileModel::LabelsRole).toStringList() : QStringList();
+}
+
+namespace {
+
+constexpr int kMostDots = 3;
+
+double dotSize(const QFontMetrics &metrics) {
+    return qMax(7.0, std::round(metrics.height() * 0.5));
+}
+
+} // namespace
+
+int RenameDelegate::labelRoom(const QStringList &labels, const QFontMetrics &metrics) {
+    if (labels.isEmpty())
+        return 0;
+    const double size = dotSize(metrics);
+    return int(std::ceil(size + (qMin<int>(kMostDots, int(labels.size())) - 1) * size * 0.6)) + 8;
+}
+
+void RenameDelegate::drawLabels(QPainter *painter, const QPointF &start, const QStringList &labels, const QFontMetrics &metrics,
+                                const QColor &edge, double scale) {
+    const double size = dotSize(metrics) * scale;
+    // The first on top.
+    for (int i = qMin<int>(kMostDots, int(labels.size())) - 1; i >= 0; --i)
+        Labels::drawDot(painter, QRectF(start.x() + i * size * 0.6, start.y() - size / 2, size, size), Labels::colorOf(labels.at(i)), edge);
 }
 
 void RenameDelegate::paintHeading(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const {
@@ -265,7 +297,49 @@ void RenameDelegate::paint(QPainter *painter, const QStyleOptionViewItem &given,
         else
             option.rect.setWidth(width);
     }
-    QStyledItemDelegate::paint(painter, option, index);
+    const QStringList labels = labelsOf(index);
+    int shorterLeft = 0, shorterRight = 0;
+    if (labels.isEmpty()) {
+        QStyledItemDelegate::paint(painter, option, index);
+    } else {
+        // As that does, but with the name leaving room for the dots.
+        QStyleOptionViewItem opt = option;
+        initStyleOption(&opt, index);
+        const QWidget *widget = opt.widget;
+        QStyle *style = widget ? widget->style() : QApplication::style();
+        const bool marked = opt.state & QStyle::State_Selected;
+        const QColor edge = opt.palette.color(marked ? QPalette::Highlight : QPalette::Base);
+        if (opt.decorationPosition == QStyleOptionViewItem::Top) {
+            // In the corner of the picture.
+            style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, widget);
+            const QRect picture = style->subElementRect(QStyle::SE_ItemViewItemDecoration, &opt, widget);
+            drawLabels(painter, QPointF(picture.left() + 1, picture.top() + dotSize(opt.fontMetrics) * 0.65 + 1), labels, opt.fontMetrics, edge, 1.2);
+        } else {
+            const int margin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, &opt, widget) + 1;
+            const QRect whole = style->subElementRect(QStyle::SE_ItemViewItemText, &opt, widget).adjusted(margin, 0, -margin, 0);
+            const int room = labelRoom(labels, opt.fontMetrics);
+            const QString name = opt.fontMetrics.elidedText(opt.text, opt.textElideMode, qMax(0, whole.width() - room));
+            opt.text = name;
+            style->drawControl(QStyle::CE_ItemViewItem, &opt, painter, widget);
+            const Qt::Alignment way = QStyle::visualAlignment(opt.direction, opt.displayAlignment);
+            const int width = opt.fontMetrics.horizontalAdvance(name);
+            const QRect text = QStyle::alignedRect(Qt::LeftToRight, way, QSize(width, whole.height()), whole);
+            double x = 0;
+            if (way & Qt::AlignRight) {
+                x = text.left() - room + 4;
+                shorterLeft = room;
+            } else {
+                x = qMin(text.right() + 5, whole.right() + 1 - room + 4);
+                const bool middle = way & Qt::AlignHCenter;
+                shorterLeft = middle ? room / 2 : 0;
+                shorterRight = middle ? room / 2 : room;
+            }
+            painter->save();
+            painter->setClipRect(option.rect, Qt::IntersectClip);
+            drawLabels(painter, QPointF(x, whole.center().y() + 0.5), labels, opt.fontMetrics, edge);
+            painter->restore();
+        }
+    }
     drawCursor(painter, option, index);
     if (!m_matcher || index.column() != int(Column::Name))
         return;
@@ -274,7 +348,8 @@ void RenameDelegate::paint(QPainter *painter, const QStyleOptionViewItem &given,
     const QWidget *widget = opt.widget;
     QStyle *style = widget ? widget->style() : QApplication::style();
     const int margin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, &opt, widget) + 1;
-    const QRect text = style->subElementRect(QStyle::SE_ItemViewItemText, &opt, widget).adjusted(margin, 0, -margin, 0);
+    const QRect text = style->subElementRect(QStyle::SE_ItemViewItemText, &opt, widget)
+                           .adjusted(margin + shorterLeft, 0, -margin - shorterRight, 0);
     drawMatch(painter, text, index, opt.font, opt.displayAlignment, opt.textElideMode,
               opt.features & QStyleOptionViewItem::WrapText, opt.palette.color(QPalette::Accent));
 }

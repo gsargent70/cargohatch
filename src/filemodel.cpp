@@ -79,7 +79,7 @@ bool FileEntry::sameAs(const FileEntry &o) const {
     return name == o.name && isDir == o.isDir && isLink == o.isLink &&
            isListedHidden == o.isListedHidden && size == o.size && modified == o.modified &&
            created == o.created && accessed == o.accessed && added == o.added && permissions == o.permissions &&
-           ownerId == o.ownerId && groupId == o.groupId && mimeName == o.mimeName && linkTarget == o.linkTarget;
+           ownerId == o.ownerId && groupId == o.groupId && mimeName == o.mimeName && linkTarget == o.linkTarget && notes == o.notes;
 }
 
 namespace {
@@ -264,9 +264,17 @@ void FileModel::noteTouched(const QStringList &paths) {
         const QString parent = path.section('/', 0, -2);
         if (parent == folder || (deeper && parent.startsWith(folder + '/'))) {
             changedOnDisk();
-            return;
+            break;
         }
     }
+    // Labels and comments there are asked for again.
+    if (isOnNetwork())
+        for (const QString &path : paths)
+            if (path.startsWith(folder + '/'))
+                if (const int row = rowOf(path.mid(folder.size() + 1)); row >= 0) {
+                    m_entries[row].notesRead = false;
+                    m_notesPending.remove(m_entries.at(row).name);
+                }
 }
 
 void FileModel::setPaused(bool paused) {
@@ -305,7 +313,7 @@ QString FileModel::folderError(const QString &path) {
     return message;
 }
 
-QList<FileEntry> FileModel::readFolder(const QString &path, QString *error) {
+QList<FileEntry> FileModel::readFolder(const QString &path, QString *error, bool notes) {
     QString archive, inner;
     if (Archives::split(path, &archive, &inner)) {
         Archives::Listing listing = Archives::list(archive, inner);
@@ -325,7 +333,7 @@ QList<FileEntry> FileModel::readFolder(const QString &path, QString *error) {
     entries.reserve(infos.size());
     const QSet<QString> listed = hiddenNames(path);
     for (const QFileInfo &info : infos) {
-        entries << readEntry(info, mimes);
+        entries << readEntry(info, mimes, notes);
         entries.last().isListedHidden = listed.contains(entries.last().name);
     }
     return entries;
@@ -366,7 +374,7 @@ QList<FileEntry> FileModel::readTree(const QString &root, TreeRead &how,
             dir.entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System, QDir::NoSort);
         const QSet<QString> listed = hiddenNames(path);
         for (const QFileInfo &info : infos) {
-            FileEntry e = readEntry(info, mimes);
+            FileEntry e = readEntry(info, mimes, how.notes);
             e.isListedHidden = listed.contains(e.name);
             const bool hidden = e.isHidden || e.isListedHidden;
             const QString name = rel.isEmpty() ? e.name : rel + '/' + e.name;
@@ -420,7 +428,7 @@ QSet<QString> FileModel::hiddenNames(const QString &folder) {
     return names;
 }
 
-FileEntry FileModel::readEntry(const QFileInfo &info, const QMimeDatabase &mimes) {
+FileEntry FileModel::readEntry(const QFileInfo &info, const QMimeDatabase &mimes, bool notes) {
     {
         FileEntry e;
         e.name = info.fileName();
@@ -443,6 +451,10 @@ FileEntry FileModel::readEntry(const QFileInfo &info, const QMimeDatabase &mimes
         }
         e.mimeName = e.isDir ? QStringLiteral("inode/directory")
                              : mimes.mimeTypeForFile(info, QMimeDatabase::MatchExtension).name();
+        if (notes) {
+            e.notes = FileNotes::read(info.filePath());
+            e.notesRead = true;
+        }
         return e;
     }
 }
@@ -452,7 +464,12 @@ void FileModel::renameEntry(int row, const QString &newName) {
         return;
     forget(m_entries.at(row).name);
     m_rows.remove(m_entries.at(row).name);
+    // They go with it.
+    const FileNotes notes = m_entries.at(row).notes;
+    const bool notesRead = m_entries.at(row).notesRead;
     m_entries[row] = readEntry(QFileInfo(m_folder + '/' + newName), QMimeDatabase());
+    m_entries[row].notes = notes;
+    m_entries[row].notesRead = notesRead;
     // In Flat View the new name keeps its sub-folder.
     m_entries[row].name = newName;
     m_entries[row].isListedHidden =
@@ -569,6 +586,7 @@ void FileModel::setFolder(const QString &path) {
     m_sizing.clear();
     m_ratings.clear();
     m_ratingsPending.clear();
+    m_notesPending.clear();
     m_arrivals.clear();
     endResetModel();
     ++m_generation;
@@ -617,6 +635,7 @@ void FileModel::startRead(bool merge) {
         how.filesOnly = m_flat != ViewFormat::Flat::Mixed;
         how.hidden = m_flatHidden;
         how.limit = s_flatLimit;
+        how.notes = !isOnNetwork();
         const int wantedNow = *m_readWanted;
         QPointer<FileModel> self = this;
         auto *watcher = new QFutureWatcher<Result>(this);
@@ -687,11 +706,11 @@ void FileModel::startRead(bool merge) {
     QStringList open(m_expanded.cbegin(), m_expanded.cend());
     std::sort(open.begin(), open.end());
     const bool stamped = !m_inArchive && isOnNetwork();
-    watcher->setFuture(QtConcurrent::run([folder = m_folder, open, stamp, stamped] {
+    watcher->setFuture(QtConcurrent::run([folder = m_folder, open, stamp, stamped, notes = !isOnNetwork()] {
         if (stamped)
             *stamp = folderSignature(folder);
         QString error;
-        QList<FileEntry> entries = readFolder(folder, &error);
+        QList<FileEntry> entries = readFolder(folder, &error, notes);
         if (!error.isEmpty())
             return Result(entries, error);
         QSet<QString> folders;
@@ -703,7 +722,7 @@ void FileModel::startRead(bool merge) {
             // Not under a folder that has gone.
             if (!folders.contains(name))
                 continue;
-            for (FileEntry e : readFolder(base + name)) {
+            for (FileEntry e : readFolder(base + name, nullptr, notes)) {
                 e.name = name + '/' + e.name;
                 if (e.isDir && !e.isLink)
                     folders.insert(e.name);
@@ -747,12 +766,13 @@ void FileModel::expand(const QString &name, bool allLevels) {
         emit settled();
     });
     const QString path = (m_folder.endsWith('/') ? m_folder : m_folder + '/') + name;
-    watcher->setFuture(QtConcurrent::run([path, name, allLevels, hidden = m_flatHidden] {
+    watcher->setFuture(QtConcurrent::run([path, name, allLevels, hidden = m_flatHidden, notes = !isOnNetwork()] {
         Result result;
         if (allLevels) {
             TreeRead how;
             how.hidden = hidden;
             how.limit = s_flatLimit;
+            how.notes = notes;
             for (FileEntry e : readTree(path, how)) {
                 e.name = name + '/' + e.name;
                 result.entries << e;
@@ -760,7 +780,7 @@ void FileModel::expand(const QString &name, bool allLevels) {
             for (const QString &folder : std::as_const(how.folders))
                 result.folders << name + '/' + folder;
         } else {
-            for (FileEntry e : readFolder(path)) {
+            for (FileEntry e : readFolder(path, nullptr, notes)) {
                 e.name = name + '/' + e.name;
                 result.entries << e;
             }
@@ -782,6 +802,7 @@ void FileModel::addUnder(const QList<FileEntry> &entries) {
     for (int i = first; i < m_entries.size(); ++i)
         m_rows.insert(m_entries.at(i).name, i);
     endInsertRows();
+    readNotes();
 }
 
 void FileModel::collapse(const QString &name) {
@@ -844,6 +865,7 @@ void FileModel::append(const QList<FileEntry> &entries) {
     for (int i = first; i < m_entries.size(); ++i)
         m_rows.insert(m_entries.at(i).name, i);
     endInsertRows();
+    readNotes();
 }
 
 void FileModel::apply(const QList<FileEntry> &read, bool merge) {
@@ -881,6 +903,7 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
         emit loaded();
         addUpIfAutomatic();
         readRatings();
+        readNotes();
         return;
     }
 
@@ -911,9 +934,20 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
 
     // Changed: updated in place.
     for (int row = 0; row < m_entries.size(); ++row) {
-        const FileEntry &now = fresh.at(freshRows.value(m_entries.at(row).name));
-        if (!m_entries.at(row).sameAs(now)) {
-            forget(now.name);
+        FileEntry &now = fresh[freshRows.value(m_entries.at(row).name)];
+        const FileEntry &was = m_entries.at(row);
+        if (!now.notesRead) {
+            // As they were, until they're read again.
+            now.notes = was.notes;
+            now.notesRead = was.notesRead;
+        }
+        if (!was.sameAs(now)) {
+            // Its picture and details stay when only what's noted of it has
+            // changed.
+            FileEntry file = was;
+            file.notes = now.notes;
+            if (!file.sameAs(now))
+                forget(now.name);
             m_entries[row] = now;
             emit dataChanged(index(row, 0), index(row, columnCount() - 1));
         }
@@ -954,6 +988,7 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
         addUpFolders(changed);
     addUpIfAutomatic();
     readRatings();
+    readNotes();
 }
 
 
@@ -969,6 +1004,65 @@ void FileModel::noteChanged(const QStringList &paths) {
         model->noteTouched(paths);
         model->recount(paths);
     }
+}
+
+void FileModel::labelsChanged() {
+    for (FileModel *model : std::as_const(liveModels()))
+        if (!model->m_entries.isEmpty())
+            emit model->dataChanged(model->index(0, 0), model->index(int(model->m_entries.size()) - 1, model->columnCount() - 1));
+}
+
+void FileModel::readNotes() {
+    if (m_inArchive || m_folder.isEmpty() || !isOnNetwork())
+        return;
+    const auto start = [this](const QStringList &names, const QStringList &paths) {
+        const int request = ++m_requests;
+        for (const QString &name : names)
+            m_notesPending.insert(name, request);
+        auto *watcher = new QFutureWatcher<QList<FileNotes>>(this);
+        connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, names, request] {
+            watcher->deleteLater();
+            const QList<FileNotes> notes = watcher->result();
+            for (int i = 0; i < notes.size(); ++i) {
+                // Not of the file as it was, or a folder left since.
+                if (m_notesPending.value(names.at(i)) != request)
+                    continue;
+                m_notesPending.remove(names.at(i));
+                const int row = rowOf(names.at(i));
+                if (row < 0)
+                    continue;
+                m_entries[row].notesRead = true;
+                if (m_entries.at(row).notes == notes.at(i))
+                    continue;
+                m_entries[row].notes = notes.at(i);
+                emit dataChanged(index(row, 0), index(row, columnCount() - 1));
+            }
+        });
+        watcher->setFuture(QtConcurrent::run(sizePool(), [cancel = m_sizeCancel, paths] {
+            QList<FileNotes> notes;
+            for (const QString &path : paths) {
+                if (*cancel)
+                    break;
+                notes << FileNotes::read(path);
+            }
+            return notes;
+        }));
+    };
+    QStringList names, paths;
+    for (int row = 0; row < m_entries.size(); ++row) {
+        const FileEntry &e = m_entries.at(row);
+        if (e.isParent || e.notesRead || m_notesPending.contains(e.name))
+            continue;
+        names << e.name;
+        paths << filePath(row);
+        if (names.size() == 200) {
+            start(names, paths);
+            names.clear();
+            paths.clear();
+        }
+    }
+    if (!names.isEmpty())
+        start(names, paths);
 }
 
 void FileModel::setShowParent(bool on) {
@@ -1278,6 +1372,7 @@ void FileModel::forget(const QString &name) {
     m_factsPending.remove(name);
     m_ratings.remove(name);
     m_ratingsPending.remove(name);
+    m_notesPending.remove(name);
 }
 
 bool FileModel::isOnNetwork() const {
@@ -1598,6 +1693,8 @@ QString FileModel::text(int row, Column column) const {
         const int stars = rating(row);
         return QString(stars, QChar(0x2605)) + QString(5 - stars, QChar(0x2606));
     }
+    case Column::Labels: return Labels::namesNow(e.notes.labels).join(QStringLiteral(", "));
+    case Column::Comment: return QString(e.notes.comment).replace('\n', ' ');
     case Column::Count: break;
     }
     return {};
@@ -1644,9 +1741,14 @@ QVariant FileModel::data(const QModelIndex &index, int role) const {
     }
     case FolderRole:
         return e.isDir;
+    case LabelsRole:
+        return e.notes.labels.isEmpty() ? QVariant() : QVariant(Labels::namesNow(e.notes.labels));
     case CutRole:
         return FileClipboard::instance()->isCut(filePath(index.row()));
     case Qt::ToolTipRole: {
+        // A long one doesn't fit its column.
+        if (column == Column::Comment && !e.notes.comment.isEmpty())
+            return e.notes.comment;
         if (column != Column::Name || e.isParent)
             return {};
         QStringList lines;

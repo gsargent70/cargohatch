@@ -145,6 +145,17 @@ GroupKey keyOf(const FileModel *model, int row, Column column, bool foldersApart
             return {5 - stars, QString::number(stars), QString(stars, QChar(0x2605))};
         return {5, "none", tr("None")};
     }
+    case Column::Labels: {
+        // Under the first of its labels, in the order of the list of them.
+        QString first;
+        for (const QString &label : Labels::namesNow(e.notes.labels))
+            if (first.isEmpty() || Labels::place(label) < Labels::place(first))
+                first = label;
+        if (first.isEmpty())
+            return {1000, "none", tr("No Label")};
+        return {Labels::place(first), "label:" + first, first};
+    }
+    case Column::Comment: return byText(e.notes.comment.section('\n', 0, 0), tr("No Comment"));
     case Column::Type:
     case Column::Permissions:
     case Column::Owner:

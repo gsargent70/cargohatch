@@ -22,6 +22,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include "labels.h"
+
 using What = FileFilter::What;
 using Op = FileFilter::Op;
 
@@ -87,6 +89,8 @@ public:
             {What::Accessed, tr("Date opened")},
             {What::Attribute, tr("Attribute")},
             {What::Content, tr("Contents")},
+            {What::Label, tr("Label")},
+            {What::Comment, tr("Comment")},
             {What::Saved, tr("Saved filter")},
         };
         for (const auto &[what, title] : whats)
@@ -124,7 +128,7 @@ public:
             fresh.what = What(m_what->currentData().toInt());
             fresh.op = opsFor(fresh.what).first().first;
             // What was typed for a name is likely meant for the contents too.
-            fresh.text = fresh.what == What::Name || fresh.what == What::Content ? m_text->text() : QString();
+            fresh.text = usesText(fresh.what) ? m_text->text() : QString();
             fresh.number = fresh.what == What::Size ? 1 << 20 : 7;
             fresh.date = QDate::currentDate();
             fill(fresh);
@@ -155,7 +159,7 @@ public:
         if (usesText(rule.what)) {
             rule.text = m_text->text();
             rule.matchCase = m_matchCase->isChecked();
-            rule.wholeWords = rule.what == What::Content && m_wholeWords->isChecked();
+            rule.wholeWords = rule.what != What::Name && m_wholeWords->isChecked();
         } else if (usesChoice(rule.what)) {
             rule.text = m_choice->currentData().toString();
         } else if (rule.what == What::Size) {
@@ -178,9 +182,10 @@ public:
     }
 
 private:
-    static bool usesText(What what) { return what == What::Name || what == What::Content; }
+    static bool usesText(What what) { return what == What::Name || what == What::Content || what == What::Comment; }
     static bool usesChoice(What what) {
-        return what == What::Kind || what == What::Type || what == What::Attribute || what == What::Saved;
+        return what == What::Kind || what == What::Type || what == What::Attribute || what == What::Saved ||
+               what == What::Label;
     }
 
     static QList<std::pair<Op, QPair<bool, QString>>> opsFor(What what) {
@@ -193,6 +198,7 @@ private:
                     {Op::Regex, {false, tr("matches the regular expression")}},
                     {Op::Regex, {true, tr("doesn't match the regular expression")}}};
         case What::Content:
+        case What::Comment:
             return {{Op::Contains, {false, tr("contains")}},
                     {Op::Contains, {true, tr("doesn't contain")}},
                     {Op::Regex, {false, tr("matches the regular expression")}},
@@ -232,10 +238,12 @@ private:
         m_op->setCurrentIndex(at);
 
         m_text->setText(usesText(rule.what) ? rule.text : QString());
-        m_text->setPlaceholderText(rule.what == What::Name ? tr("*.jpg;*.png") : tr("Text in the file"));
+        m_text->setPlaceholderText(rule.what == What::Name      ? tr("*.jpg;*.png")
+                                   : rule.what == What::Comment ? tr("Text in the comment")
+                                                                : tr("Text in the file"));
         m_matchCase->setChecked(rule.matchCase);
         m_wholeWords->setChecked(rule.wholeWords);
-        m_wholeWords->setVisible(rule.what == What::Content);
+        m_wholeWords->setVisible(rule.what == What::Content || rule.what == What::Comment);
 
         const QSignalBlocker blockChoice(m_choice), blockUnit(m_unit), blockNumber(m_number), blockDate(m_date);
         m_choice->clear();
@@ -252,6 +260,16 @@ private:
             m_choice->addItem(tr("executable"), "executable");
             m_choice->addItem(tr("empty"), "empty");
             m_choice->addItem(tr("a broken link"), "broken");
+        } else if (rule.what == What::Label) {
+            m_choice->addItem(tr("any label"), "");
+            QStringList names;
+            for (const Labels::Label &label : Labels::all())
+                names << label.name;
+            // One that isn't in the list any more can still be on files.
+            if (!rule.text.isEmpty() && !names.contains(Labels::nameNow(rule.text)))
+                names << rule.text;
+            for (const QString &name : std::as_const(names))
+                m_choice->addItem(Labels::icon(name), name, name);
         } else if (rule.what == What::Saved) {
             QStringList names = m_context.savedNames();
             // One that's gone stays in the list, so it's clear what's wrong.
@@ -260,7 +278,7 @@ private:
             for (const QString &name : std::as_const(names))
                 m_choice->addItem(name, name);
         }
-        if (const int chosen = m_choice->findData(rule.text); chosen >= 0)
+        if (const int chosen = m_choice->findData(rule.what == What::Label ? Labels::nameNow(rule.text) : rule.text); chosen >= 0)
             m_choice->setCurrentIndex(chosen);
 
         m_unit->clear();

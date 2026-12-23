@@ -87,6 +87,7 @@
 #include "findpanel.h"
 #include "duplicatespanel.h"
 #include "syncpanel.h"
+#include "labelsdialog.h"
 #include "logpanel.h"
 #include "jobsbar.h"
 #include "jobs.h"
@@ -810,6 +811,123 @@ bool MainWindow::turn(bool undoing) {
         return out;
     }));
     return true;
+}
+
+void MainWindow::changeNotes(const QString &title, const QString &what,
+                             const std::function<FileTags::Values(const FileNotes &)> &change) {
+    FolderTab *tab = activeTab();
+    const QStringList paths = tab->selectedPaths();
+    if (paths.isEmpty() || tab->isInArchive() || tab->refuseIfReadOnly())
+        return;
+    struct Outcome {
+        QList<LoggedStep> steps;
+        QStringList problems;
+    };
+    // It outlives this window, so the change is always there to undo.
+    auto *watcher = new QFutureWatcher<Outcome>;
+    connect(watcher, &QFutureWatcherBase::finished, watcher, [self = QPointer<MainWindow>(this), watcher, title, what, paths] {
+        const Outcome out = watcher->result();
+        watcher->deleteLater();
+        Jobs::instance()->otherWorkFinished(!out.problems.isEmpty());
+        if (!out.steps.isEmpty())
+            OperationLog::instance()->record(title, out.steps, out.problems, false, what);
+        FileModel::noteChanged(paths);
+        if (self && !out.problems.isEmpty())
+            self->activeTab()->showError(out.problems.size() == 1
+                                             ? out.problems.first()
+                                             : tr("%1 (and %n more)", "", int(out.problems.size() - 1)).arg(out.problems.first()));
+    });
+    Jobs::instance()->otherWorkStarted();
+    // One change at a time: a second to the same files waits for the first.
+    static QThreadPool *const pool = [] {
+        auto *p = new QThreadPool(qApp);
+        p->setMaxThreadCount(1);
+        return p;
+    }();
+    watcher->setFuture(QtConcurrent::run(pool, [paths, change] {
+        Outcome out;
+        for (const QString &path : paths) {
+            QString error;
+            FileTags::Values before;
+            const FileNotes now = FileNotes::read(path);
+            if (!FileNotes::write(path, change(now), &error, &before))
+                out.problems << error;
+            if (!before.isEmpty())
+                out.steps << LoggedStep::noted(path, before);
+        }
+        return out;
+    }));
+}
+
+void MainWindow::toggleLabel(const QString &name) {
+    FolderTab *tab = activeTab();
+    const QStringList paths = tab->selectedPaths();
+    const QString what = paths.size() == 1 ? OperationLog::nameOf(paths.first()) : tr("%n items", nullptr, int(paths.size()));
+    if (name.isEmpty()) {
+        changeNotes(tr("Labels"), tr("Take the labels off %1").arg(what), [](const FileNotes &) { return FileTags::Values{{"labels", {}}}; });
+        return;
+    }
+    // Known already from the list, so what the menu showed is what's done.
+    const bool on = !allLabelled(name);
+    changeNotes(tr("Labels"), on ? tr("Label %1 “%2”").arg(what, name) : tr("Take the label “%2” off %1").arg(what, name),
+                [name, on](const FileNotes &now) { return FileTags::Values{{"labels", Labels::with(now.labels, name, on)}}; });
+}
+
+bool MainWindow::allLabelled(const QString &name) const {
+    FolderTab *tab = activeTab();
+    const QStringList names = tab->selectedNames();
+    return !names.isEmpty() && std::all_of(names.cbegin(), names.cend(), [&](const QString &item) {
+        const int row = tab->model()->rowOf(item);
+        return row >= 0 && Labels::has(tab->model()->entry(row).notes.labels, name);
+    });
+}
+
+void MainWindow::fillLabelMenu() {
+    m_labelMenu->clear();
+    FolderTab *tab = activeTab();
+    QStringList names;
+    for (const Labels::Label &label : Labels::all())
+        names << label.name;
+    // Others that are on the files, to take off.
+    bool any = false;
+    for (const QString &item : tab->selectedNames())
+        if (const int row = tab->model()->rowOf(item); row >= 0)
+            for (const QString &label : Labels::namesNow(tab->model()->entry(row).notes.labels)) {
+                any = true;
+                if (!names.contains(label))
+                    names << label;
+            }
+    for (const QString &name : std::as_const(names)) {
+        QAction *a = m_labelMenu->addAction(Labels::icon(name, allLabelled(name)), QString(name).replace('&', "&&"), this, [this, name] { toggleLabel(name); });
+        a->setCheckable(true);
+        a->setChecked(allLabelled(name));
+    }
+    m_labelMenu->addSeparator();
+    m_labelMenu->addAction(tr("No Labels"), this, [this] { toggleLabel({}); })->setEnabled(any);
+    m_labelMenu->addAction(tr("Edit Labels…"), this, [this] { editLabels(); });
+}
+
+void MainWindow::editComment() {
+    FolderTab *tab = activeTab();
+    const QStringList names = tab->selectedNames();
+    if (names.isEmpty() || tab->isInArchive() || tab->refuseIfReadOnly())
+        return;
+    QStringList comments;
+    for (const QString &name : names)
+        if (const int row = tab->model()->rowOf(name); row >= 0)
+            if (const QString comment = tab->model()->entry(row).notes.comment; !comments.contains(comment))
+                comments << comment;
+    const bool differ = comments.size() > 1;
+    CommentDialog dialog(names.size() == 1 ? names.first().section('/', -1) : tr("%n items", nullptr, int(names.size())),
+                         differ ? QString() : comments.value(0), differ, this);
+    if (dialog.exec() == QDialog::Accepted)
+        setComment(dialog.comment());
+}
+
+void MainWindow::setComment(const QString &comment) {
+    const QStringList paths = activeTab()->selectedPaths();
+    changeNotes(tr("Comment"), tr("Comment on %1").arg(paths.size() == 1 ? OperationLog::nameOf(paths.first()) : tr("%n items", nullptr, int(paths.size()))),
+                [comment](const FileNotes &) { return FileTags::Values{{"comment", comment.isEmpty() ? QStringList() : QStringList{comment}}}; });
 }
 
 void MainWindow::updateUndo() {

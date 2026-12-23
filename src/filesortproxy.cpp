@@ -209,6 +209,14 @@ int FileSortProxy::compareGroups(const GroupKey &a, const GroupKey &b) const {
 
 namespace {
 
+// Where the first of its labels is in the list of them.
+int firstLabel(const FileEntry &e) {
+    int first = INT_MAX;
+    for (const QString &label : Labels::namesNow(e.notes.labels))
+        first = qMin(first, Labels::place(label));
+    return first;
+}
+
 // What a bar behind this column's text stands for; less than 0 for nothing.
 double valueOf(const FileModel *model, const FileEntry &e, Column column) {
     const auto date = [](const QDateTime &when) { return when.isValid() ? double(when.toMSecsSinceEpoch()) : -1.0; };
@@ -314,6 +322,14 @@ void FileSortProxy::setTypeFilter(const QStringList &types) {
     beginFilterChange();
     m_countsDirty = true;
     m_types = types;
+    m_labels.clear();
+    m_kinds.clear();
+    for (const QString &type : types) {
+        if (type.startsWith(QLatin1String("label:")))
+            m_labels << type.mid(6);
+        else
+            m_kinds << type;
+    }
     endFilterChange();
 }
 
@@ -389,9 +405,18 @@ bool FileSortProxy::isFilteredOut(int row) const {
         return false;
     if (m_hiddenNames.contains(e.name) || isLeftOut(row))
         return true;
-    if (m_types.isEmpty() || e.isDir)
+    // FILT-09: folders have labels as well. One of the labels, and one of
+    // the types, if there are both.
+    if (!m_labels.isEmpty()) {
+        const QStringList labels = Labels::namesNow(e.notes.labels);
+        if (std::none_of(m_labels.cbegin(), m_labels.cend(), [&labels](const QString &label) {
+                return label.isEmpty() ? !labels.isEmpty() : labels.contains(Labels::nameNow(label));
+            }))
+            return true;
+    }
+    if (m_kinds.isEmpty() || e.isDir)
         return false;
-    return std::none_of(m_types.cbegin(), m_types.cend(), [&e](const QString &type) {
+    return std::none_of(m_kinds.cbegin(), m_kinds.cend(), [&e](const QString &type) {
         return type.startsWith(QLatin1String("ext:"))
                    ? e.extension().compare(QStringView(type).mid(4), Qt::CaseInsensitive) == 0
                    : FileTypes::matches(type.mid(5), e.mimeName);
@@ -520,6 +545,18 @@ bool FileSortProxy::itemLess(int a, int b, int column, bool descending) const {
     case Column::Rating:
         result = m_model->rating(a) - m_model->rating(b);
         break;
+    case Column::Labels:
+    case Column::Comment: {
+        // Those without are after the rest.
+        const QString p = m_model->text(a, Column(column)), q = m_model->text(b, Column(column));
+        if (p.isEmpty() != q.isEmpty())
+            result = p.isEmpty() ? 1 : -1;
+        else if (Column(column) == Column::Labels && !p.isEmpty())
+            result = firstLabel(x) - firstLabel(y);
+        if (result == 0)
+            result = QString::localeAwareCompare(p, q);
+        break;
+    }
     case Column::PackedSize:
         result = x.packedSize < y.packedSize ? -1 : x.packedSize > y.packedSize ? 1 : 0;
         break;

@@ -111,6 +111,8 @@ private:
     bool m_everything = false;
     QSet<QString> m_hiddenNames;
     QStringList m_types;
+    // The two sorts of it.
+    QStringList m_kinds, m_labels;
     FormatFilter m_formatFilter;
     FormatFilter::Matcher m_formatMatcher;
     // The least and the most in each column, until the list changes.

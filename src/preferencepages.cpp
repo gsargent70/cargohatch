@@ -257,6 +257,8 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     d->addButton(tr("Column Appearance…"), [this, d] { editColumnLooks(-1, d); },
                  tr("Each column's heading, colour, alignment and width"));
     d->addKeywords(QT_TR_NOOP("column colour bold italic alignment heading width"));
+    d->addButton(tr("Labels…"), [this, d] { editLabels(d); }, tr("The labels files can have: their names and colours"));
+    d->addKeywords(QT_TR_NOOP("tags coloured dots"));
     lookFlag(tr("Draw graphs behind sizes and dates"), &ListLook::graphs,
              tr("A bar for how big each item is beside the biggest, and how new beside the newest"));
     d->addKeywords(QT_TR_NOOP("graph bar size date"));

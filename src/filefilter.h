@@ -55,6 +55,10 @@ struct FileFilter {
         Content,
         // Whatever the saved filter called `text` lets through.
         Saved,
+        // FILT-09: `text` is the label, or empty for any label at all.
+        Label,
+        // FCMD-04: `text` in the comment: Contains or Regex.
+        Comment,
         Count,
     };
     enum class Op {
