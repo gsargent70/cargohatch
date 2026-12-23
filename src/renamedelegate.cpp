@@ -1,11 +1,13 @@
 #include "renamedelegate.h"
 
+#include "folderaliases.h"
 #include "pathcompleter.h"
 
 #include <QPersistentModelIndex>
 
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QFileInfo>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QPainter>
@@ -534,6 +536,9 @@ void RenameDelegate::setModelData(QWidget *widget, QAbstractItemModel *, const Q
     if (!widget->property(kIndexProperty).isValid())
         return;
     const QString name = static_cast<QLineEdit *>(widget)->text();
+    // REN-14: only Enter moves an item to a path, as this may be half of it.
+    if (name.contains('/') && !widget->property("confirmed").toBool())
+        return;
     if (m_renamer && (name != index.data(Qt::EditRole).toString() || widget->property("confirmed").toBool()))
         m_renamer(index, name);
 }
@@ -601,6 +606,18 @@ bool RenameDelegate::eventFilter(QObject *watched, QEvent *event) {
         // gives this filter the keys before the completer.
         if (const auto *paths = editor->findChild<PathCompleter *>(); paths && editor->text().contains('/')) {
             const int code = key->key();
+            // Nothing to complete: on into the folder, and never on to the
+            // next item, as that would move this one.
+            if (code == Qt::Key_Backtab)
+                return true;
+            if (code == Qt::Key_Tab && !paths->isPopupVisible() && m_folder && editor->cursorPosition() == editor->text().size()) {
+                const QModelIndex at = editor->property(kIndexProperty).value<QPersistentModelIndex>();
+                if (QFileInfo(FolderAliases::expand(editor->text(), m_folder(at))).isDir()) {
+                    if (!editor->text().endsWith('/'))
+                        editor->insert("/");
+                    return true;
+                }
+            }
             if (code == Qt::Key_Tab || code == Qt::Key_Down || code == Qt::Key_Up || (code == Qt::Key_Escape && paths->isPopupVisible()))
                 return false;
         }

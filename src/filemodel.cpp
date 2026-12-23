@@ -936,7 +936,8 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
     for (int row = 0; row < m_entries.size(); ++row) {
         FileEntry &now = fresh[freshRows.value(m_entries.at(row).name)];
         const FileEntry &was = m_entries.at(row);
-        if (!now.notesRead) {
+        const bool later = !now.notesRead;
+        if (later) {
             // As they were, until they're read again.
             now.notes = was.notes;
             now.notesRead = was.notesRead;
@@ -946,8 +947,11 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
             // changed.
             FileEntry file = was;
             file.notes = now.notes;
-            if (!file.sameAs(now))
+            if (!file.sameAs(now)) {
                 forget(now.name);
+                // It may be another file by now.
+                now.notesRead = now.notesRead && !later;
+            }
             m_entries[row] = now;
             emit dataChanged(index(row, 0), index(row, columnCount() - 1));
         }

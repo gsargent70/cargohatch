@@ -10,6 +10,7 @@ class QLabel;
 class QPlainTextEdit;
 class QPushButton;
 class QTreeWidget;
+class QTreeWidgetItem;
 
 // FCMD-05: the labels to choose from, in the order menus have them: their
 // names and colours, more of them, or fewer.
@@ -32,8 +33,13 @@ private:
     void append(const Labels::Label &label);
     QComboBox *colorBox(const QString &color);
     void updateButtons();
+    void check();
+    static Labels::Label asWas(const QTreeWidgetItem *item, const QString &name);
 
     QTreeWidget *m_list;
+    QList<Labels::Label> m_removed; // renamed before that
+    QLabel *m_note;
+    QDialogButtonBox *m_buttons;
     QPushButton *m_remove, *m_up, *m_down;
 };
 

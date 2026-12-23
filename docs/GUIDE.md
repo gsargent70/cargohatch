@@ -1413,8 +1413,9 @@ bring labelled items together, in the order of your list.
 Labels…**, changes the list: it starts with seven, called by their colours:
 Red, Orange, Yellow, Green, Blue, Purple and Grey.
 Double-click a name to change it, such as Red to Urgent, and files that have
-the label follow. Add more, remove some, choose each one's colour and put
-them in order. Files keep a label you remove from the list, shown as an
+the label follow. A name one label used to have can't be given to another,
+as files may still have it. Add more, remove some, choose each one's colour
+and put them in order. Files keep a label you remove from the list, shown as an
 empty ring, until you take it off them.
 
 **File → Comment…** keeps a note with the selected items, up to 2,000
@@ -2303,7 +2304,10 @@ Type a path instead of a name to **move the item as you rename it**:
 `../Old/` puts it in the folder Old beside this one under its own name, and
 `~/Music/song.mp3` gives it a new name there too. Folders are offered as you
 type the path, as in the location bar. The folder must be there already.
-It's a move like any other, with Undo. This isn't for items in archives.
+Press Enter to move it; leaving the field some other way moves nothing.
+It's a move like any other, with Undo. In a collection it moves the file
+itself, and a path into a collection adds the item to it. This isn't for
+items in archives.
 
 CargoHatch never renames over another item: if the name is taken, it says
 so and leaves both alone. With **Preferences → File lists → Add (2), (3)…
@@ -2379,7 +2383,8 @@ of what to find, replace and capitalise, and works on the names the step
 before it made; the list under **Steps** shows them all, and the choices
 below it are for the highlighted one. The preview shows the names after the
 last step. So one step can turn `_` into spaces, the next take `IMG` off the
-front, and a third number what's left. **Save as Preset** keeps all the
+front, and a third number what's left. Codes such as `{name}` and `{taken}`
+always go by the file as it is now, not by an earlier step. **Save as Preset** keeps all the
 steps, to use again as one. The options about taken names, files with one
 name and what's renamed are for the whole rename.
 

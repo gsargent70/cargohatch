@@ -9009,6 +9009,197 @@ private slots:
         QVERIFY(!error.isEmpty());
     }
 
+    // A label taken off the list is still known by the name it had last, and
+    // a name another label's files still have isn't given to a second one.
+    void labelsKeepTheirOldNames()
+    {
+        const QList<Labels::Label> before = Labels::all();
+        const auto put = qScopeGuard([before] { Labels::setAll(before); });
+        LabelsDialog first(Labels::starting());
+        first.list()->topLevelItem(0)->setText(0, "Urgent");
+        const QList<Labels::Label> renamed = first.labels();
+        LabelsDialog second(renamed);
+        second.list()->setCurrentItem(second.list()->topLevelItem(0));
+        second.removeSelected();
+        QList<Labels::Label> now = Labels::fromText(Labels::toText(second.labels()));
+        Labels::setAll(now);
+        QCOMPARE(Labels::nameNow("Red"), QString("Urgent"));
+        QVERIFY(!Labels::colorOf("Urgent").isValid());
+        QCOMPARE(Labels::all().size(), 6);
+        QCOMPARE(Labels::place("Urgent"), 6);
+        // The window doesn't list it, or lose it.
+        LabelsDialog third(now);
+        QCOMPARE(third.list()->topLevelItemCount(), 6);
+        QCOMPARE(third.labels(), now);
+        // Added again, it's the same label; and Red can be a label again.
+        third.addLabel();
+        third.list()->topLevelItem(6)->setText(0, "Urgent");
+        Labels::setAll(third.labels());
+        QCOMPARE(Labels::all().size(), 7);
+        QCOMPARE(Labels::nameNow("Red"), QString("Urgent"));
+        QVERIFY(Labels::colorOf("Urgent").isValid());
+        third.list()->topLevelItem(6)->setText(0, "Red");
+        Labels::setAll(third.labels());
+        QCOMPARE(Labels::nameNow("Red"), QString("Red"));
+
+        LabelsDialog again(renamed);
+        const auto *ok = again.findChild<QDialogButtonBox *>()->button(QDialogButtonBox::Ok);
+        QVERIFY(ok->isEnabled());
+        again.list()->topLevelItem(1)->setText(0, "Red");
+        QVERIFY(!ok->isEnabled());
+        again.list()->topLevelItem(1)->setText(0, "Blue");
+        QVERIFY(!ok->isEnabled());
+        again.list()->topLevelItem(1)->setText(0, "Amber");
+        QVERIFY(ok->isEnabled());
+        again.list()->topLevelItem(0)->setText(0, "Red");
+        QVERIFY(ok->isEnabled());
+    }
+
+    // REN-14: a collection's members stand for their files here too.
+    void typedPathsMindCollections()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        Collections::setRoot(d + "/collections");
+        const auto usual = qScopeGuard([] { Collections::setRoot({}); });
+        QVERIFY(QDir(d).mkpath("real") && QDir(d).mkpath("there"));
+        write(d + "/real/a.txt", "a");
+        write(d + "/real/b.txt", "b");
+        QVERIFY(Collections::create("Trip"));
+        const QString trip = Collections::folderOf("Trip");
+        Collections::add(trip, {d + "/real/a.txt"});
+        MainWindow w(trip);
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_VERIFY(tab->itemNames().contains("a.txt"));
+        QVERIFY(tab->renameTyped("a.txt", d + "/there/"));
+        QTRY_VERIFY(QFileInfo::exists(d + "/there/a.txt"));
+        QVERIFY(!QFileInfo(d + "/there/a.txt").isSymLink());
+        QVERIFY(!QFile::exists(d + "/real/a.txt"));
+        QTRY_VERIFY(!QFileInfo(trip + "/a.txt").isSymLink());
+        // Into one, they're added to it.
+        tab->openPath(d + "/real");
+        QTRY_VERIFY(tab->itemNames().contains("b.txt"));
+        QVERIFY(tab->renameTyped("b.txt", trip + "/"));
+        QTRY_VERIFY(QFileInfo(trip + "/b.txt").isSymLink());
+        QCOMPARE(read(d + "/real/b.txt"), QByteArray("b"));
+    }
+
+    // Only Enter moves a file to a path: not Tab, nor a click elsewhere.
+    void halfAPathMovesNothing()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkpath("here") && QDir(d).mkpath("Old/deeper"));
+        write(d + "/here/a.txt", "a");
+        write(d + "/here/b.txt", "b");
+        MainWindow w(d + "/here");
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        QPointer<QLineEdit> editor;
+        const auto start = [&](const QString &text) {
+            tab->focusName("a.txt");
+            tab->startRename();
+            QTRY_VERIFY((editor = tab->fileView()->viewport()->findChild<QLineEdit *>()));
+            QTest::qWait(20);
+            editor->selectAll();
+            QTest::keyClicks(editor, text);
+        };
+        start("../Old");
+        QTest::qWait(200);
+        QTest::qWait(200);
+        for (int i = 0; i < 3 && editor; ++i) {
+            QTest::keyClick(editor, Qt::Key_Tab);
+            QTest::qWait(150);
+        }
+        QVERIFY(QFile::exists(d + "/here/a.txt"));
+        QVERIFY(editor);
+        QVERIFY2(editor->text().startsWith("../Old/"), qPrintable(editor->text()));
+        QTest::keyClick(editor, Qt::Key_Backtab, Qt::ShiftModifier);
+        QTest::qWait(100);
+        QVERIFY(QFile::exists(d + "/here/a.txt"));
+        QVERIFY(editor);
+        w.setFocus();
+        QTRY_VERIFY(!tab->fileView()->viewport()->findChild<QLineEdit *>());
+        QTest::qWait(200);
+        QVERIFY(QFile::exists(d + "/here/a.txt"));
+        // A name is still kept by leaving it.
+        start("c.txt");
+        w.setFocus();
+        QTRY_VERIFY(QFile::exists(d + "/here/c.txt"));
+    }
+
+    void groupsKeepTheirPlaceAndNumber()
+    {
+        BatchRename r;
+        r.together = true;
+        r.mode = BatchRename::Mode::List;
+        r.names = QStringList{"Beach.cr2", "Beach.jpg", "Cliff.cr2", "Cliff.jpg"};
+        const auto names = [](const QList<BatchRename::Item> &plan) {
+            QStringList all;
+            for (const auto &item : plan)
+                all << item.newName + (item.problem.isEmpty() ? "" : "!");
+            return all;
+        };
+        QCOMPARE(names(r.plan({{"a.cr2", false}, {"a.jpg", false}, {"b.cr2", false}, {"b.jpg", false}}, {})),
+                 QStringList(r.names));
+        // One number for all of a group, free for each of them.
+        BatchRename beach;
+        beach.together = true;
+        beach.numberClashes = true;
+        beach.replace = "Beach";
+        QCOMPARE(names(beach.plan({{"a.cr2", false}, {"a.jpg", false}, {"a.jpg.xmp", false}, {"b.cr2", false}, {"b.jpg", false}},
+                                  {"Beach.jpg", "Beach (3).cr2"})),
+                 QStringList({"Beach (2).cr2", "Beach (2).jpg", "Beach (2).jpg.xmp", "Beach (4).cr2", "Beach (4).jpg"}));
+    }
+
+    // 250 ms after the last key is too late for someone quick.
+    void renameUsesWhatWasJustTyped()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/a.txt", "a");
+        BatchRename rules;
+        rules.mode = BatchRename::Mode::List;
+        RenameDialog dialog(rules, {{"a.txt", false}}, {});
+        dialog.show();
+        QPlainTextEdit *list = nullptr;
+        for (auto *field : dialog.findChildren<QPlainTextEdit *>())
+            if (field->isVisible())
+                list = field;
+        QVERIFY(list);
+        list->setPlainText("b.txt");
+        QTest::qWait(400);
+        QVERIFY(dialog.canRename());
+        list->setPlainText("c.txt");
+        auto *rename = dialog.findChild<QDialogButtonBox *>()->buttons().constFirst();
+        for (auto *button : dialog.findChild<QDialogButtonBox *>()->buttons())
+            if (dialog.findChild<QDialogButtonBox *>()->buttonRole(button) == QDialogButtonBox::AcceptRole)
+                rename = button;
+        rename->click();
+        QCOMPARE(dialog.result(), int(QDialog::Accepted));
+        QCOMPARE(dialog.plan().constFirst().newName, QString("c.txt"));
+    }
+
+    void bigFoldersGatherQuickly()
+    {
+        QTemporaryDir dir;
+        RenameScope::Items chosen;
+        for (int i = 0; i < 12000; ++i) {
+            const QString name = QString::number(i) + ".txt";
+            write(dir.path() + '/' + name, "");
+            chosen.append({name, false});
+        }
+        write(dir.path() + "/other", "");
+        QElapsedTimer time;
+        time.start();
+        const RenameScope scope = RenameScope::gather(dir.path(), chosen, false, true, false);
+        QCOMPARE(scope.others, QSet<QString>{"other"});
+        QVERIFY2(time.elapsed() < 2000, qPrintable(QString::number(time.elapsed())));
+    }
+
     void labelsCanBeRenamed()
     {
         const QList<Labels::Label> before = Labels::all();
@@ -9131,6 +9322,16 @@ private slots:
         QCOMPARE(ViewFormat::fromString(format.toString()).types, format.types);
         tab->setTypeFilter({});
         QVERIFY(menuEntry(w, {"View", "Show Only", "Red (2)"}));
+        // One shown by the name it had is ticked under its new one.
+        tab->setTypeFilter({"label:Red"});
+        QList<Labels::Label> urgent = Labels::starting();
+        urgent.first() = {"Urgent", "red", {"Red"}};
+        Labels::setAll(urgent);
+        QAction *entry = menuEntry(w, {"View", "Show Only", "Urgent (2)"});
+        QVERIFY(entry && entry->isChecked());
+        entry->trigger();
+        QCOMPARE(tab->typeFilter(), QStringList());
+        Labels::setAll(Labels::starting());
 
         // In the order of the list of labels, those without after them.
         ViewFormat now = tab->format();
@@ -9177,6 +9378,10 @@ private slots:
         model.refresh();
         QTRY_VERIFY(!settled.isEmpty());
         QCOMPARE(model.text(model.rowOf("b.txt"), Column::Labels), QString("Red"));
+        // Another file under its name has its own.
+        QVERIFY(QFile::remove(d + "/b.txt"));
+        write(d + "/b.txt", "quite another");
+        QTRY_COMPARE(model.text(model.rowOf("b.txt"), Column::Labels), QString());
         // Until they're changed here.
         QVERIFY(FileNotes::write(d + "/b.txt", {{"labels", {"Blue"}}}, &error));
         FileModel::noteChanged({d + "/b.txt"});

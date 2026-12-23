@@ -253,10 +253,22 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
         connect(display, &FileDisplay::moveAsRequested, this,
                 [this](FolderTab *tab, const QString &path, const QString &folder, const QString &name) {
                     // REN-14: with the questions, progress and Undo of any move.
-                    auto *operation = new FileOperation(FileOperation::Kind::Move, {path}, folder);
+                    // A collection's members stand for their files, and
+                    // what goes into one is added to it.
+                    const QStringList files = Collections::resolve({path});
+                    if (files.isEmpty())
+                        return;
+                    if (Collections::isInside(folder)) {
+                        addToCollection(folder, files);
+                        return;
+                    }
+                    const QString collection = QFileInfo(path).path();
+                    auto *operation = new FileOperation(FileOperation::Kind::Move, files, folder);
                     operation->setTargets({folder});
-                    operation->setTargetNames({name});
-                    startOperation(operation, tab);
+                    operation->setTargetNames({name == QFileInfo(path).fileName() ? QFileInfo(files.constFirst()).fileName() : name});
+                    OperationRunner *runner = startOperation(operation, tab);
+                    if (runner && Collections::isInside(collection))
+                        connect(runner, &OperationRunner::finished, this, [collection] { Collections::prune(collection); });
                 });
         connect(display, &FileDisplay::archiveRenameRequested, this,
                 [this](FolderTab *tab, const QList<QPair<QString, QString>> &names) { renameInArchive(tab, names); });
@@ -2350,7 +2362,14 @@ void MainWindow::fillSavedSelections() {
 void MainWindow::fillTypeFilterMenu() {
     m_typeFilterMenu->clear();
     FolderTab *tab = activeTab();
-    const QStringList now = tab->typeFilter();
+    // A label goes by its name now.
+    const auto filterNow = [](const FolderTab *of) {
+        QStringList types;
+        for (const QString &type : of->typeFilter())
+            types << (type.startsWith(QLatin1String("label:")) && type.size() > 6 ? "label:" + Labels::nameNow(type.mid(6)) : type);
+        return types;
+    };
+    const QStringList now = filterNow(tab);
     QAction *all = m_typeFilterMenu->addAction(tr("All Files"), this, [tab = QPointer(tab)] {
         if (tab)
             tab->setTypeFilter({});
@@ -2389,10 +2408,10 @@ void MainWindow::fillTypeFilterMenu() {
         QAction *a = m_typeFilterMenu->addAction(tr("%1 (%2)").arg(QString(title).replace('&', "&&")).arg(count));
         a->setCheckable(true);
         a->setChecked(now.contains(type));
-        connect(a, &QAction::triggered, this, [tab = QPointer(tab), type](bool on) {
+        connect(a, &QAction::triggered, this, [tab = QPointer(tab), type, filterNow](bool on) {
             if (!tab)
                 return;
-            QStringList types = tab->typeFilter();
+            QStringList types = filterNow(tab);
             types.removeAll(type);
             if (on)
                 types << type;

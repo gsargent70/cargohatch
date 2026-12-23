@@ -21,7 +21,8 @@ constexpr int kWasRole = Qt::UserRole + 1;
 } // namespace
 
 LabelsDialog::LabelsDialog(const QList<Labels::Label> &labels, QWidget *parent)
-    : QDialog(parent), m_list(new QTreeWidget(this)), m_remove(new QPushButton(tr("&Remove"), this)),
+    : QDialog(parent), m_list(new QTreeWidget(this)), m_note(new QLabel(this)),
+      m_buttons(new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this)), m_remove(new QPushButton(tr("&Remove"), this)),
       m_up(new QPushButton(tr("Move &Up"), this)), m_down(new QPushButton(tr("Move &Down"), this)) {
     setWindowTitle(tr("Labels"));
     auto *layout = new QVBoxLayout(this);
@@ -51,10 +52,13 @@ LabelsDialog::LabelsDialog(const QList<Labels::Label> &labels, QWidget *parent)
     side->addStretch(1);
     body->addLayout(side);
     layout->addLayout(body);
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
-    connect(buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
-    connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
-    layout->addWidget(buttons);
+    m_note->setTextFormat(Qt::PlainText);
+    m_note->setWordWrap(true);
+    m_note->setFixedWidth(ch * 64);
+    layout->addWidget(m_note);
+    connect(m_buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    layout->addWidget(m_buttons);
     connect(add, &QPushButton::clicked, this, [this] {
         addLabel();
         m_list->editItem(m_list->currentItem(), 0);
@@ -64,7 +68,12 @@ LabelsDialog::LabelsDialog(const QList<Labels::Label> &labels, QWidget *parent)
     connect(m_down, &QPushButton::clicked, this, [this] { moveSelected(1); });
     connect(m_list, &QTreeWidget::currentItemChanged, this, &LabelsDialog::updateButtons);
     for (const Labels::Label &label : labels)
-        append(label);
+        if (label.removed)
+            m_removed << label;
+        else
+            append(label);
+    connect(m_list, &QTreeWidget::itemChanged, this, &LabelsDialog::check);
+    check();
     m_list->setCurrentItem(m_list->topLevelItem(0));
     updateButtons();
 }
@@ -108,7 +117,12 @@ void LabelsDialog::removeSelected() {
     if (!item)
         return;
     const int row = m_list->indexOfTopLevelItem(item);
+    Labels::Label label = asWas(item, item->data(0, kNameRole).toString());
+    label.removed = true;
+    if (!label.name.isEmpty() && !label.was.isEmpty())
+        m_removed << label;
     delete item;
+    check();
     m_list->setCurrentItem(m_list->topLevelItem(qMin(row, m_list->topLevelItemCount() - 1)));
     updateButtons();
 }
@@ -140,16 +154,58 @@ QList<Labels::Label> LabelsDialog::labels() const {
         if (name.isEmpty() || names.contains(name))
             continue;
         names << name;
-        Labels::Label label{name, static_cast<QComboBox *>(m_list->itemWidget(m_list->topLevelItem(i), 1))->currentData().toString(),
-                            item->data(0, kWasRole).toStringList()};
-        if (!before.isEmpty() && before != name && !label.was.contains(before))
-            label.was << before;
+        Labels::Label label = asWas(item, name);
+        // One of those taken off, back again.
+        for (const Labels::Label &gone : m_removed)
+            if (gone.name == name)
+                for (const QString &was : gone.was)
+                    if (!label.was.contains(was))
+                        label.was << was;
         labels << label;
     }
+    for (const Labels::Label &gone : m_removed)
+        if (!names.contains(gone.name)) {
+            names << gone.name;
+            labels << gone;
+        }
     // A name in use is only its own label's.
     for (Labels::Label &label : labels)
         label.was.removeIf([&names](const QString &was) { return names.contains(was); });
+    labels.removeIf([](const Labels::Label &label) { return label.removed && label.was.isEmpty(); });
     return labels;
+}
+
+Labels::Label LabelsDialog::asWas(const QTreeWidgetItem *item, const QString &name) {
+    const auto *box = static_cast<QComboBox *>(item->treeWidget()->itemWidget(const_cast<QTreeWidgetItem *>(item), 1));
+    Labels::Label label{name, box ? box->currentData().toString() : QStringLiteral("grey"), item->data(0, kWasRole).toStringList()};
+    const QString before = item->data(0, kNameRole).toString();
+    if (!before.isEmpty() && before != name && !label.was.contains(before))
+        label.was << before;
+    return label;
+}
+
+// Files have a label by its name, so two can't share one, nor can one have
+// what files still know another by.
+void LabelsDialog::check() {
+    QString problem;
+    const int count = m_list->topLevelItemCount();
+    for (int i = 0; i < count && problem.isEmpty(); ++i) {
+        const QString name = Labels::cleaned(m_list->topLevelItem(i)->text(0));
+        for (int j = 0; j < count && !name.isEmpty() && problem.isEmpty(); ++j) {
+            if (i == j)
+                continue;
+            const QTreeWidgetItem *other = m_list->topLevelItem(j);
+            const QString called = Labels::cleaned(other->text(0));
+            if (called == name)
+                problem = tr("Two labels can't both be called %1.").arg(name);
+            else if (other->data(0, kNameRole).toString() == name || other->data(0, kWasRole).toStringList().contains(name))
+                problem = tr("%1 is what %2 used to be called. Files may still have it by that name, so another label can't take it.")
+                              .arg(name, called);
+        }
+    }
+    m_note->setText(problem);
+    m_note->setVisible(!problem.isEmpty());
+    m_buttons->button(QDialogButtonBox::Ok)->setEnabled(problem.isEmpty());
 }
 
 void LabelsDialog::updateButtons() {

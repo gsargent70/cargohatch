@@ -174,7 +174,16 @@ RenameDialog::RenameDialog(const BatchRename &rules, const QList<QPair<QString, 
     connect(m_presetsMenu, &QMenu::aboutToShow, this, &RenameDialog::fillPresetsMenu);
     QPushButton *rename = m_buttons->addButton(tr("Rename"), QDialogButtonBox::AcceptRole);
     rename->setDefault(true);
-    connect(m_buttons, &QDialogButtonBox::accepted, this, &QDialog::accept);
+    connect(m_buttons, &QDialogButtonBox::accepted, this, [this] {
+        // What was typed a moment ago counts too.
+        if (m_typingPause->isActive()) {
+            m_typingPause->stop();
+            updatePreview();
+            if (!canRename())
+                return;
+        }
+        accept();
+    });
     connect(m_buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
     m_stepsList->setFixedHeight(m_stepsList->fontMetrics().lineSpacing() * 6 + 12);

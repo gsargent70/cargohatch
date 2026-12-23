@@ -318,5 +318,9 @@
   "Change the tags of %n files": {
     "one": "Change the tags of %n file",
     "other": "Change the tags of %n files"
+  },
+  "And %n more": {
+    "one": "And %n more",
+    "other": "And %n more"
   }
 }

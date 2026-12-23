@@ -43,7 +43,10 @@ struct Label {
     QString color;
     // What it was called before: files given it then still have it.
     QStringList was;
-    bool operator==(const Label &o) const { return name == o.name && color == o.color && was == o.was; }
+    // Taken off the list. One that had been renamed is kept, as files that
+    // have it by an older name still go by the last one.
+    bool removed = false;
+    bool operator==(const Label &o) const { return name == o.name && color == o.color && was == o.was && removed == o.removed; }
 };
 
 QStringList colors();
@@ -52,7 +55,9 @@ QColor color(const QString &color);
 // Red to grey, called by their colours.
 QList<Label> starting();
 
+// Those on the list.
 QList<Label> all();
+// With any that are off it but remembered.
 void setAll(const QList<Label> &labels);
 // What a label on a file is called now.
 QString nameNow(const QString &onFile);

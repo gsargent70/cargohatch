@@ -12,6 +12,7 @@
 
 #include <atomic>
 #include <condition_variable>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <thread>
@@ -158,6 +159,9 @@ public:
         }
     }
 
+    // Where the item is in the list, which has a line for each, while the
+    // files that go with one share its number.
+    int position = 0;
     // For the files that go with one: the number it took, taken again.
     qint64 nextNumber() const { return m_next; }
     void setNextNumber(qint64 next) { m_next = next; }
@@ -226,7 +230,7 @@ public:
             }
             break;
         case Mode::List: {
-            QString line = r.names.value(number - 1).trimmed();
+            QString line = r.names.value((position > 0 ? position : number) - 1).trimmed();
             found = !line.isEmpty();
             if (split && line.size() > extension.size() && line.endsWith(extension, Qt::CaseInsensitive))
                 line.chop(extension.size());
@@ -332,6 +336,11 @@ public:
             m_steps[i]->setNextNumber(next.at(int(i)));
     }
 
+    void setPosition(int position) {
+        for (const auto &step : m_steps)
+            step->position = position;
+    }
+
     // Matched if any step did. A step with a problem leaves the name alone.
     QString rename(const QString &name, bool isDir, int number, bool *matched, QString *problem, const QString &whole) {
         *matched = false;
@@ -423,6 +432,7 @@ QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &it
         item.isDir = isDir;
         const QString folder = name.left(name.lastIndexOf('/') + 1), own = name.mid(folder.size());
         const QList<qint64> next = chain.nextNumbers();
+        chain.setPosition(int(out.size()) + 1);
         item.newName = chain.rename(own, isDir, ++number, &item.matched, &item.problem, name).trimmed();
         // Nothing takes a number without being renamed by it.
         if (!item.problem.isEmpty())
@@ -477,26 +487,60 @@ QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &it
         for (const Item &item : out)
             if (!item.changes())
                 used.insert(item.newName);
-        for (Item &item : out) {
-            if (!item.changes() || !item.problem.isEmpty())
+        QHash<QString, int> byName;
+        for (int i = 0; i < out.size(); ++i)
+            byName.insert(out.at(i).oldName, i);
+        // a.jpg, for a.jpg.xmp; -1 for a file that doesn't go by another.
+        const auto leads = [&](const Item &item) {
+            const int with = together ? byName.value(RenameScope::group(item.oldName, item.isDir), -1) : -1;
+            return with >= 0 && !out.at(with).isDir && out.at(with).oldName != item.oldName ? with : -1;
+        };
+        const std::function<QString(const Item &, int)> numbered = [&](const Item &item, int n) {
+            if (const int with = leads(item); with >= 0)
+                return numbered(out.at(with), n) + item.oldName.mid(out.at(with).oldName.size());
+            const int own = int(item.newName.lastIndexOf('/')) + 1;
+            const int start = item.isDir ? -1 : RenameDelegate::extensionStart(item.newName.mid(own));
+            const int dot = start < 0 ? int(item.newName.size()) : own + start;
+            return QString("%1 (%2)%3").arg(item.newName.left(dot)).arg(n).arg(item.newName.mid(dot));
+        };
+        // Files that go together get one number, free for them all.
+        QList<QList<int>> sets;
+        QHash<QString, int> setOf;
+        for (int i = 0; i < out.size(); ++i) {
+            if (!out.at(i).changes() || !out.at(i).problem.isEmpty())
                 continue;
-            if (used.contains(item.newName)) {
-                const int own = int(item.newName.lastIndexOf('/')) + 1;
-                const int start = item.isDir ? -1 : RenameDelegate::extensionStart(item.newName.mid(own));
-                const int dot = start < 0 ? -1 : own + start;
-                const QString stem = dot >= 0 ? item.newName.left(dot) : item.newName;
-                const QString extension = dot >= 0 ? item.newName.mid(dot) : QString();
-                QString candidate;
-                for (int n = 2;; ++n) {
-                    candidate = QString("%1 (%2)%3").arg(stem).arg(n).arg(extension);
-                    if (!used.contains(candidate))
-                        break;
-                }
-                --count[item.newName];
-                item.newName = candidate;
-                ++count[candidate];
+            int lead = i;
+            while (leads(out.at(lead)) >= 0)
+                lead = leads(out.at(lead));
+            const QString group = together ? RenameScope::group(out.at(lead).oldName, out.at(lead).isDir) : QString();
+            const int at = group.isEmpty() ? -1 : setOf.value(group, -1);
+            // Two that would be called the same can't share a number.
+            if (at < 0 || std::any_of(sets.at(at).cbegin(), sets.at(at).cend(), [&](int other) { return out.at(other).newName == out.at(i).newName; })) {
+                if (at < 0 && !group.isEmpty())
+                    setOf.insert(group, int(sets.size()));
+                sets << QList<int>{i};
+            } else {
+                sets[at] << i;
             }
-            used.insert(item.newName);
+        }
+        for (const QList<int> &set : std::as_const(sets)) {
+            QStringList names;
+            for (int n = 1;; ++n) {
+                names.clear();
+                for (const int i : set)
+                    names << (n == 1 ? out.at(i).newName : numbered(out.at(i), n));
+                if (std::none_of(names.cbegin(), names.cend(), [&used](const QString &name) { return used.contains(name); }))
+                    break;
+            }
+            for (int i = 0; i < set.size(); ++i) {
+                Item &item = out[set.at(i)];
+                --count[item.newName];
+                ++count[names.at(i)];
+                used.insert(names.at(i));
+            }
+            // After them all, as one's name is made from another's.
+            for (int i = 0; i < set.size(); ++i)
+                out[set.at(i)].newName = names.at(i);
         }
     }
     for (Item &item : out) {

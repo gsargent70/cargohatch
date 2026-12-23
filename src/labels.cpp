@@ -83,7 +83,7 @@ QString problem(const QString &path, int error) {
 }
 
 QMutex s_mutex;
-std::optional<QList<Labels::Label>> s_labels;
+std::optional<QList<Labels::Label>> s_labels; // those taken off the list too
 
 } // namespace
 
@@ -97,7 +97,9 @@ FileNotes FileNotes::read(const QString &path) {
         return notes;
     }
     notes.labels = parted(*labels);
-    notes.comment = QString::fromUtf8(attribute(file, kComment).value_or(QByteArray()));
+    const std::optional<QByteArray> comment = attribute(file, kComment);
+    notes.sure = comment || errno == ENOTSUP;
+    notes.comment = QString::fromUtf8(comment.value_or(QByteArray()));
     return notes;
 }
 
@@ -160,11 +162,19 @@ QList<Labels::Label> Labels::starting() {
     return labels;
 }
 
-QList<Labels::Label> Labels::all() {
+namespace {
+QList<Labels::Label> everyLabel() {
     const QMutexLocker lock(&s_mutex);
     if (!s_labels)
-        s_labels = starting();
+        s_labels = Labels::starting();
     return *s_labels;
+}
+} // namespace
+
+QList<Labels::Label> Labels::all() {
+    QList<Label> labels = everyLabel();
+    labels.removeIf([](const Label &label) { return label.removed; });
+    return labels;
 }
 
 void Labels::setAll(const QList<Label> &labels) {
@@ -173,7 +183,7 @@ void Labels::setAll(const QList<Label> &labels) {
 }
 
 QString Labels::nameNow(const QString &onFile) {
-    const QList<Label> labels = all();
+    const QList<Label> labels = everyLabel();
     for (const Label &label : labels)
         if (label.name == onFile)
             return onFile;
@@ -269,6 +279,8 @@ QString Labels::toText(const QList<Label> &labels) {
         QJsonObject one{{"name", label.name}, {"color", label.color}};
         if (!label.was.isEmpty())
             one["was"] = QJsonArray::fromStringList(label.was);
+        if (label.removed)
+            one["removed"] = true;
         list << one;
     }
     return QString::fromUtf8(QJsonDocument(list).toJson(QJsonDocument::Compact));
@@ -285,6 +297,7 @@ QList<Labels::Label> Labels::fromText(const QString &text) {
             label.color = QStringLiteral("grey");
         for (const QJsonValue &was : value["was"].toArray())
             label.was << was.toString();
+        label.removed = value["removed"].toBool();
         if (label.name.isEmpty() || names.contains(label.name))
             continue;
         names << label.name;

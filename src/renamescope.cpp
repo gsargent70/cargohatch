@@ -96,8 +96,11 @@ RenameScope RenameScope::gather(const QString &folder, const Items &selected, bo
         scope.tooMany = true;
         return scope;
     }
-    for (int i = 0; i < scope.items.size(); ++i)
-        for (const auto &one : list(folderOf(scope.items.at(i).first)))
+    QSet<QString> folders;
+    for (const auto &item : std::as_const(scope.items))
+        folders.insert(folderOf(item.first));
+    for (const QString &in : std::as_const(folders))
+        for (const auto &one : list(in))
             if (!taken.contains(one.first))
                 scope.others.insert(one.first);
     return scope;
