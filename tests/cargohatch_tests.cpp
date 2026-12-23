@@ -14687,10 +14687,14 @@ private slots:
         QTRY_COMPARE(model->rating(row("a.jpg")), 4);
         QCOMPARE(kept("a.jpg"), QString("4"));
         QCOMPARE(kept("c.jpg"), QString("2"));
+        const auto noted = [] { return OperationLog::instance()->entries().size(); };
+        const auto before = noted();
         // The same star takes it away.
         QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, place("a.jpg", 4));
         QTRY_COMPARE(kept("a.jpg"), QString());
         QTRY_COMPARE(model->rating(row("a.jpg")), 0);
+        // The file changes a moment before it's noted for Undo.
+        QTRY_COMPARE(noted(), before + 1);
         QVERIFY(w.undo());
         QTRY_COMPARE(kept("a.jpg"), QString("4"));
         QTRY_COMPARE(model->rating(row("a.jpg")), 4);
