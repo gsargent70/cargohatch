@@ -183,6 +183,10 @@ void GuideWindow::setUrlOpener(std::function<bool(const QUrl &)> opener) {
     urlOpener() = std::move(opener);
 }
 
+bool GuideWindow::openPage(const QUrl &url) {
+    return urlOpener()(url);
+}
+
 QString GuideWindow::shownAnchor() const {
     const int top = m_browser->verticalScrollBar()->value();
     QString anchor;

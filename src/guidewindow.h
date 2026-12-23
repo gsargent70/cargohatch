@@ -36,6 +36,8 @@ public:
     static QUrl onlineUrl(const QString &version, const QString &anchor = {});
     // What opens a web page: the desktop's browser, unless a test puts its own.
     static void setUrlOpener(std::function<bool(const QUrl &)> opener);
+    // Opens a web page that way.
+    static bool openPage(const QUrl &url);
 
     // GitHub's anchor for the heading at the top of the page now, "" above
     // the first. (No two headings share one: a test sees to it.)

@@ -1,10 +1,10 @@
 #include "tagspanel.h"
 
 #include "archives.h"
+#include "guidewindow.h"
 #include "operationlog.h"
 
 #include <QCoreApplication>
-#include <QDesktopServices>
 #include <QEvent>
 #include <QFileInfo>
 #include <QFutureWatcher>
@@ -29,6 +29,7 @@ struct Loaded {
     QString problem;
     FileTags::Kind kind = FileTags::Kind::None;
     int others = 0;
+    int unread = 0;
 };
 
 Loaded loadTags(const QStringList &paths) {
@@ -58,6 +59,7 @@ Loaded loadTags(const QStringList &paths) {
     for (int i = 0; i < chosen.size(); ++i) {
         if (!results.at(i).error.isEmpty()) {
             out.problem = results.at(i).error;
+            ++out.unread;
             continue;
         }
         out.files << chosen.at(i);
@@ -107,7 +109,7 @@ TagsPanel::TagsPanel(QWidget *parent)
     bottom->addWidget(m_revert);
     layout->addLayout(bottom);
     // Only when it's asked for: it tells the map's website the place.
-    connect(m_map, &QPushButton::clicked, this, [this] { QDesktopServices::openUrl(mapPage()); });
+    connect(m_map, &QPushButton::clicked, this, [this] { GuideWindow::openPage(mapPage()); });
     connect(m_save, &QPushButton::clicked, this, &TagsPanel::save);
     connect(m_revert, &QPushButton::clicked, this, &TagsPanel::revert);
     retranslate();
@@ -155,8 +157,14 @@ void TagsPanel::showFields(FileTags::Kind kind) {
         if (last)
             setTabOrder(last, edit);
         last = edit;
-        connect(edit, &QLineEdit::textEdited, this, [this, id] {
-            if (!m_touched.contains(id))
+        // Comments can be long, and a cut one would be saved cut.
+        edit->setMaxLength(1 << 28);
+        connect(edit, &QLineEdit::textEdited, this, [this, id](const QString &text) {
+            // Put back as it was, it isn't a change. Where the files differ
+            // that's empty: having typed there and thought better of it
+            // mustn't take the field out of them all.
+            m_touched.removeAll(id);
+            if (text != m_shown.value(id))
                 m_touched << id;
             updateButtons();
         });
@@ -222,6 +230,7 @@ void TagsPanel::load() {
         m_values = out.values;
         m_problem = out.problem;
         m_others = out.others;
+        m_unread = out.unread;
         if (out.kind != FileTags::Kind::None)
             showFields(out.kind);
         m_touched.clear();
@@ -239,6 +248,7 @@ void TagsPanel::present() {
         const bool same = std::all_of(m_values.cbegin(), m_values.cend(),
                                       [&](const FileTags::Values &v) { return v.value(it.key()) == first; });
         edit->setText(same ? joined(first) : QString());
+        m_shown.insert(it.key(), edit->text());
         edit->setCursorPosition(0);
         edit->setPlaceholderText(same ? FileTags::hint(it.key()) : tr("Several values"));
         edit->setEnabled(!m_files.isEmpty() && !m_saving);
@@ -259,6 +269,8 @@ void TagsPanel::updateButtons() {
         text = tr("%n files", nullptr, int(m_files.size()));
     if (!m_files.isEmpty() && m_others > 0)
         text = tr("%1 (not %n of another kind)", nullptr, m_others).arg(text);
+    if (!m_files.isEmpty() && m_unread > 0)
+        text = tr("%1 (%n couldn't be read)", nullptr, m_unread).arg(text);
     if (m_saving)
         text = tr("%1: saving…").arg(text);
     else if (isChanged())
@@ -304,25 +316,29 @@ void TagsPanel::save() {
                                                  : tr("Change the tags of %n files", nullptr, int(m_files.size()));
         OperationLog::instance()->record(tr("Tag Changes"), out.steps, out.problems, false, what);
         m_saving = false;
-        m_touched.clear();
-        load();
+        if (out.problems.isEmpty()) {
+            m_touched.clear();
+            load();
+        } else {
+            // What was typed stays, to try again or to revert.
+            m_stale = true;
+            for (QLineEdit *edit : std::as_const(m_fields))
+                edit->setEnabled(true);
+            updateButtons();
+        }
         emit saved(out.files, out.problems);
     });
-    watcher->setFuture(QtConcurrent::run([files = m_files, values = m_values, changes] {
+    watcher->setFuture(QtConcurrent::run([files = m_files, changes] {
         Saved out;
-        for (int i = 0; i < files.size(); ++i) {
-            // Only what's different: a file that has it already isn't written.
-            FileTags::Values mine;
-            for (auto it = changes.cbegin(); it != changes.cend(); ++it)
-                if (values.at(i).value(it.key()) != it.value())
-                    mine.insert(it.key(), it.value());
-            if (mine.isEmpty())
-                continue;
+        for (const QString &file : files) {
             QString error;
             FileTags::Values before;
-            if (FileTags::write(files.at(i), mine, &error, &before)) {
-                out.files << files.at(i);
-                out.steps << LoggedStep::tagged(files.at(i), before);
+            if (FileTags::write(file, changes, &error, &before)) {
+                // One that said so already wasn't written.
+                if (before.isEmpty())
+                    continue;
+                out.files << file;
+                out.steps << LoggedStep::tagged(file, before);
             } else {
                 out.problems << error;
             }

@@ -2,6 +2,13 @@
 #include <QScopeGuard>
 #include <QRegularExpression>
 #include <QDesktopServices>
+#include <taglib/commentsframe.h>
+#include <taglib/id3v1tag.h>
+#include <taglib/id3v2tag.h>
+#include <taglib/infotag.h>
+#include <taglib/mpegfile.h>
+#include <taglib/unsynchronizedlyricsframe.h>
+#include <taglib/wavfile.h>
 #include <QProcess>
 #include <QTimeZone>
 #include <QIconEngine>
@@ -426,17 +433,6 @@ public:
 
 private:
     QString m_name;
-};
-
-// Hears the web pages that would have opened.
-class UrlCatcher : public QObject {
-    Q_OBJECT
-
-public:
-    QList<QUrl> opened;
-
-public slots:
-    void open(const QUrl &url) { opened << url; }
 };
 
 class CargoHatchTests : public QObject {
@@ -9015,6 +9011,9 @@ private slots:
         QTest::newRow("opus") << "opus" << QStringList{"-c:a", "libopus"};
         QTest::newRow("m4a") << "m4a" << QStringList{"-c:a", "aac"};
         QTest::newRow("wav") << "wav" << QStringList{"-c:a", "pcm_s16le"};
+        QTest::newRow("aiff") << "aiff" << QStringList{"-write_id3v2", "1"};
+        QTest::newRow("wma") << "wma" << QStringList{"-c:a", "wmav2"};
+        QTest::newRow("wavpack") << "wv" << QStringList{"-c:a", "wavpack"};
     }
 
     void musicTagsAreChanged()
@@ -9137,6 +9136,244 @@ private slots:
         QCOMPARE(QDir(dir.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).size(), 1);
     }
 
+    // What ExifTool finds in a file, other than about the file itself and
+    // what's worked out from the rest.
+    static QStringList everyTag(const QString &file, const QString &letters = "UTF8")
+    {
+        QProcess p;
+        p.start(QStandardPaths::findExecutable("exiftool", {"/usr/bin/vendor_perl", "/usr/bin"}),
+                {"-config", "", "-a", "-u", "-G1", "-S", "-n", "-charset", "iptc=" + letters, file});
+        p.waitForFinished();
+        static const QRegularExpression about("^\\[?(ExifTool|System|File|Composite|MPEG)\\b|Digest|XMPToolkit|CodedCharacterSet|ID3Size|"
+                                              "ModifyDate|MetadataDate|GPSVersionID|EnvelopeRecordVersion|ApplicationRecordVersion|_0x");
+        QStringList kept;
+        for (const QString &line : QString::fromUtf8(p.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts))
+            if (!line.contains(about))
+                kept << line;
+        kept.sort();
+        return kept;
+    }
+
+    // Files as other programs leave them. Changing a field changes that
+    // field and nothing else, and Undo puts back all there was.
+    void awkwardTagsSurvive_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<QString>("extension");
+        QTest::addColumn<QString>("field");
+        QTest::addColumn<QString>("value");
+        QTest::addColumn<QString>("mayDiffer"); // a pattern for the tags this field is
+        QTest::newRow("mp3, more in the old tag") << "id3v1" << "mp3" << "title" << "New" << "Title";
+        QTest::newRow("mp3, an artist only in the old tag") << "id3v1" << "mp3" << "artist" << "New" << "Artist";
+        QTest::newRow("mp3, two languages") << "languages" << "mp3" << "title" << "New" << "Title";
+        QTest::newRow("mp3, a comment with a language") << "languages" << "mp3" << "comment" << "New" << "Comment";
+        QTest::newRow("wav, two kinds of tag") << "wav" << "wav" << "title" << "New" << "Title";
+        QTest::newRow("UTF-8 IPTC not marked as such") << "iptc-utf8" << "jpg" << "rating" << "4" << "Rating";
+        QTest::newRow("the same, a keyword") << "iptc-utf8" << "jpg" << "keywords" << "日本" << "Keywords|Subject";
+        QTest::newRow("Latin IPTC over its length") << "iptc-long" << "jpg" << "keywords" << "日本" << "Keywords|Subject";
+        QTest::newRow("position in XMP") << "xmp-gps" << "png" << "position" << "1.000000, 2.000000" << "GPS";
+        QTest::newRow("Latin description") << "exif-latin" << "jpg" << "description" << "New" << "Description";
+        QTest::newRow("PDF keywords with commas") << "pdf" << "pdf" << "pdfKeywords" << "Smith, John" << "Keywords";
+        QTest::newRow("PDF with XMP") << "pdf-xmp" << "pdf" << "title" << "New" << "Title";
+    }
+
+    static bool makeAwkward(const QString &what, const QString &file)
+    {
+        const auto exif = [&](QStringList arguments) {
+            return QProcess::execute(QStandardPaths::findExecutable("exiftool", {"/usr/bin/vendor_perl", "/usr/bin"}),
+                                     QStringList{"-config", "", "-q", "-m", "-overwrite_original"} + arguments + QStringList{file}) == 0;
+        };
+        const QByteArray name = QFile::encodeName(file);
+        if (file.endsWith("mp3") || file.endsWith("wav")) {
+            if (QProcess::execute("ffmpeg", {"-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-map_metadata", "-1", "-bitexact", file}) != 0)
+                return false;
+        } else if (file.endsWith("pdf")) {
+            QPdfWriter writer(file);
+            QPainter(&writer).drawLine(0, 0, 500, 500);
+        } else {
+            QImage picture(16, 16, QImage::Format_RGB32);
+            picture.fill(Qt::red);
+            if (!picture.save(file))
+                return false;
+        }
+        if (what == "id3v1") {
+            TagLib::MPEG::File f(name.constData());
+            f.ID3v2Tag(true)->setTitle("Song");
+            f.ID3v1Tag(true)->setTitle("Song");
+            f.ID3v1Tag()->setArtist("Bob");
+            f.ID3v1Tag()->setAlbum("Album");
+            f.ID3v1Tag()->setYear(1999);
+            f.ID3v1Tag()->setComment("Hello");
+            f.ID3v1Tag()->setTrack(7);
+            return f.save(TagLib::MPEG::File::ID3v1 | TagLib::MPEG::File::ID3v2, TagLib::File::StripNone, TagLib::ID3v2::v4,
+                          TagLib::File::DoNotDuplicate);
+        }
+        if (what == "languages") {
+            TagLib::MPEG::File f(name.constData());
+            f.ID3v2Tag(true)->setTitle("Song");
+            for (const char *language : {"eng", "deu"}) {
+                auto *comment = new TagLib::ID3v2::CommentsFrame;
+                comment->setLanguage(language);
+                comment->setText(TagLib::String("Comment in ") + language);
+                f.ID3v2Tag()->addFrame(comment);
+                auto *words = new TagLib::ID3v2::UnsynchronizedLyricsFrame;
+                words->setLanguage(language);
+                words->setText(TagLib::String("Words in ") + language);
+                f.ID3v2Tag()->addFrame(words);
+            }
+            return f.save();
+        }
+        if (what == "wav") {
+            TagLib::RIFF::WAV::File f(name.constData());
+            f.ID3v2Tag()->setTitle("Song");
+            f.InfoTag()->setTitle("Song");
+            f.InfoTag()->setArtist("Bob");
+            f.InfoTag()->setComment("Hello");
+            return f.save(TagLib::RIFF::WAV::File::AllTags, TagLib::File::StripNone);
+        }
+        if (what == "iptc-utf8") // bytes of UTF-8, with nothing saying so
+            return exif({"-charset", "iptc=UTF8", "-IPTC:City=Köln", "-IPTC:Keywords=Grüße", "-XMP-dc:Subject=Grüße"});
+        if (what == "iptc-long")
+            return exif({"-IPTC:City=" + QString(32, QChar(0xc4)), "-IPTC:Keywords=old", "-XMP-dc:Subject=old"});
+        if (what == "xmp-gps")
+            return exif({"-n", "-XMP-exif:GPSLatitude=40.5", "-XMP-exif:GPSLongitude=-73.25"});
+        if (what == "exif-latin")
+            return exif({"-charset", "exif=Latin", "-EXIF:ImageDescription=Köln"});
+        if (what == "pdf")
+            return exif({"-api", "NoPDFList=1", "-PDF:Keywords=one, two; three", "-PDF:Title=Old"});
+        if (what == "pdf-xmp")
+            return exif({"-PDF:Title=Old", "-XMP-dc:Title=Old", "-XMP-dc:Creator=Me"});
+        return false;
+    }
+
+    void awkwardTagsSurvive()
+    {
+        QFETCH(QString, what);
+        QFETCH(QString, extension);
+        QFETCH(QString, field);
+        QFETCH(QString, value);
+        QFETCH(QString, mayDiffer);
+        if (!FileTags::canRead(FileTags::Kind::Picture) || QStandardPaths::findExecutable("ffmpeg").isEmpty())
+            QSKIP("needs exiftool and ffmpeg");
+        QTemporaryDir dir;
+        const QString file = dir.filePath("a." + extension);
+        QVERIFY(makeAwkward(what, file));
+        const QStringList before = everyTag(file, what == "iptc-long" ? "Latin" : "UTF8");
+        QVERIFY(!before.isEmpty());
+        const auto others = [&](const QStringList &tags) {
+            return QStringList(tags).filter(QRegularExpression("^(?!.*(" + mayDiffer + ")[A-Za-z-]*:)"));
+        };
+        QString error;
+        FileTags::Values old;
+        QVERIFY2(FileTags::write(file, {{field, {value}}}, &error, &old), qPrintable(error));
+        QCOMPARE(FileTags::read(file).value(field), QStringList{value});
+        const QStringList after = everyTag(file);
+        // Nothing's gone or changed; what a new block needs can come along.
+        const auto missing = [&](const QStringList &now) {
+            QStringList gone;
+            for (const QString &tag : others(before))
+                if (!now.contains(tag))
+                    gone << tag;
+            return gone;
+        };
+        QCOMPARE(missing(after), QStringList());
+        QVERIFY(after != before);
+        // No place still says the old thing.
+        if (what == "pdf-xmp")
+            QVERIFY2(!after.join('\n').contains("Title: Old"), qPrintable(after.join('\n')));
+        QList<LoggedStep> inverse;
+        QStringList problems;
+        OperationLog::invert({LoggedStep::tagged(file, old)}, &inverse, &problems);
+        QCOMPARE(problems, QStringList());
+        QCOMPARE(FileTags::read(file).value(field), old.value(field));
+        QCOMPARE(missing(everyTag(file)), QStringList());
+        QVERIFY(!old.value(field).isEmpty() || what == "iptc-utf8");
+        if (what == "exif-latin")
+            QCOMPARE(old.value(field), QStringList{"Köln"});
+        if (what == "languages")
+            QCOMPARE(everyTag(file), before);
+    }
+
+    // Files that aren't what their name says, or that a change would break,
+    // stay byte for byte what they were.
+    void tagsAreRefused_data()
+    {
+        QTest::addColumn<QString>("what");
+        QTest::addColumn<QString>("extension");
+        QTest::newRow("empty") << "empty" << "mp3";
+        QTest::newRow("text") << "text" << "mp3";
+        QTest::newRow("m4a called mp3") << "m4a" << "mp3";
+        QTest::newRow("mp3 called flac") << "mp3" << "flac";
+        QTest::newRow("mp3 called m4a") << "mp3" << "m4a";
+        QTest::newRow("signed PDF") << "signed" << "pdf";
+        QTest::newRow("encrypted PDF") << "encrypted" << "pdf";
+    }
+
+    void tagsAreRefused()
+    {
+        QFETCH(QString, what);
+        QFETCH(QString, extension);
+        if (!FileTags::canRead(FileTags::Kind::Picture) || QStandardPaths::findExecutable("ffmpeg").isEmpty())
+            QSKIP("needs exiftool and ffmpeg");
+        QTemporaryDir dir;
+        const QString file = dir.filePath("a." + extension);
+        if (what == "m4a" || what == "mp3") {
+            const QString real = dir.filePath("real." + what);
+            QCOMPARE(QProcess::execute("ffmpeg", {"-v", "error", "-f", "lavfi", "-i", "sine=duration=1", real}), 0);
+            QVERIFY(QFile::rename(real, file));
+        } else if (extension == "pdf") {
+            { QPdfWriter writer(file); QPainter(&writer).drawLine(0, 0, 500, 500); }
+            QVERIFY(QProcess::execute(QStandardPaths::findExecutable("exiftool", {"/usr/bin/vendor_perl", "/usr/bin"}),
+                                      {"-config", "", "-q", "-overwrite_original", "-PDF:Title=Works", file}) == 0);
+            if (what == "signed") {
+                // What every signature has, near enough for this.
+                QFile f(file);
+                QVERIFY(f.open(QIODevice::Append) && f.write("%/ByteRange [0 1 2 3]\n") > 0);
+            } else {
+                if (QStandardPaths::findExecutable("qpdf").isEmpty())
+                    QSKIP("needs qpdf");
+                QCOMPARE(QProcess::execute("qpdf", {"--encrypt", "", "owner", "256", "--modify=none", "--", "--replace-input", file}), 0);
+            }
+        } else {
+            QFile f(file);
+            QVERIFY(f.open(QIODevice::WriteOnly) && f.write(what == "text" ? "Just words\n" : "") >= 0);
+        }
+        const auto bytes = [&] { QFile f(file); return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray("?"); };
+        const QByteArray before = bytes();
+        QString error;
+        QVERIFY(!FileTags::write(file, {{"title", {"New"}}}, &error));
+        // For the reason meant, not another.
+        QVERIFY2(error.contains(what == "signed" ? "is signed" : what == "encrypted" ? "is protected" : what == "empty" || what == "text" ? "a.mp3" : "its name says"),
+                 qPrintable(error));
+        QCOMPARE(bytes(), before);
+        QCOMPARE(QDir(dir.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot).size(), 1);
+    }
+
+    // The log comes back from its file with every kind of step as it was.
+    void everyLoggedStepIsKept()
+    {
+        const QString was = OperationLog::file();
+        QTemporaryDir dir;
+        const auto back = qScopeGuard([&] { OperationLog::setFile(was); });
+        OperationLog::setFile(dir.filePath("log.json"));
+        QList<LoggedStep> steps{LoggedStep::moved("/a", "/b"), LoggedStep::created("/c"), LoggedStep::trashed("/d", "/e"),
+                                LoggedStep::renamed("/f", {{"g", "h"}}), LoggedStep::tagged("/i", {{"artist", {"One", "Two"}}, {"title", {}}}),
+                                LoggedStep::replaced("/j"), LoggedStep::deleted("/k")};
+        OperationLog::instance()->record("All", steps, {}, false, "Everything");
+        QStringList said;
+        for (const LoggedStep &step : steps)
+            said << step.text();
+        OperationLog::setFile(dir.filePath("log.json")); // read again
+        QCOMPARE(OperationLog::instance()->entries().size(), 1);
+        const QList<LoggedStep> kept = OperationLog::instance()->entries().first().steps;
+        QCOMPARE(kept.size(), steps.size());
+        for (int i = 0; i < steps.size(); ++i) {
+            QCOMPARE(int(kept.at(i).kind), int(steps.at(i).kind));
+            QCOMPARE(kept.at(i).text(), said.at(i));
+            QCOMPARE(kept.at(i).tags, steps.at(i).tags);
+        }
+    }
+
     // Old IPTC tags in Latin letters don't get question marks, and what was
     // there in them stays readable.
     void oldPictureTagsTakeAnyLetters()
@@ -9175,7 +9412,7 @@ private slots:
         }
         QString error;
         FileTags::Values old;
-        const FileTags::Values changes{{"title", {"Käse 日本"}}, {"author", {"Me"}}, {"keywords", {"one", "two"}}};
+        const FileTags::Values changes{{"title", {"Käse 日本"}}, {"author", {"Me"}}, {"pdfKeywords", {"one, two"}}};
         QVERIFY2(FileTags::write(file, changes, &error, &old), qPrintable(error));
         QCOMPARE(FileTags::read(file), changes);
         QCOMPARE(old.value("title"), QStringList{"Old"});
@@ -9265,9 +9502,7 @@ private slots:
         QVERIFY(picture.save(file) && picture.save(dir.filePath("b.jpg")));
         QString error;
         QVERIFY2(FileTags::write(file, {{"position", {"-33.856800, 151.215300"}}}, &error), qPrintable(error));
-        UrlCatcher catcher;
-        QDesktopServices::setUrlHandler("https", &catcher, "open");
-        const auto done = qScopeGuard([] { QDesktopServices::unsetUrlHandler("https"); });
+        s_opened.clear();
         TagsPanel panel;
         panel.show();
         auto *map = panel.findChild<QPushButton *>("tagsMap");
@@ -9277,9 +9512,9 @@ private slots:
         QVERIFY(!map->isEnabled());
         panel.setFiles({file});
         QTRY_VERIFY(map->isEnabled());
-        QVERIFY(catcher.opened.isEmpty());
+        QVERIFY(s_opened.isEmpty());
         map->click();
-        QCOMPARE(catcher.opened, QList<QUrl>{QUrl("https://www.openstreetmap.org/?mlat=-33.856800&mlon=151.215300#map=16/-33.856800/151.215300")});
+        QCOMPARE(s_opened, QList<QUrl>{QUrl("https://www.openstreetmap.org/?mlat=-33.856800&mlon=151.215300#map=16/-33.856800/151.215300")});
     }
 
     // LST-10: the Tags page, from the list to the files and back by Undo.
@@ -9338,6 +9573,31 @@ private slots:
         QVERIFY(w.undo());
         QTRY_COMPARE(panel->field("artist")->text(), QString());
         QTRY_COMPARE(tag("b", "artist"), QStringList());
+
+        // A save that fails keeps what was typed.
+        if (::geteuid() != 0) {
+            QVERIFY(QFile::setPermissions(dir.filePath("a.flac"), QFile::ReadOwner));
+            QTest::keyClicks(panel->field("artist"), "Three");
+            saved.clear();
+            panel->save();
+            QTRY_COMPARE(saved.size(), 1);
+            QCOMPARE(saved.at(0).at(1).toStringList().size(), 1);
+            QCOMPARE(panel->field("artist")->text(), QString("Three"));
+            QVERIFY(panel->isChanged() && panel->field("artist")->isEnabled());
+            QVERIFY(QFile::setPermissions(dir.filePath("a.flac"), QFile::ReadOwner | QFile::WriteOwner));
+            panel->save();
+            QTRY_COMPARE(tag("a", "artist"), QStringList{"Three"});
+            QTRY_VERIFY(!panel->isBusy() && !panel->isChanged());
+        }
+        // Typed in and emptied again where the files differ: no change.
+        tab->selectNames({"a.flac", "b.flac"});
+        QTRY_COMPARE(panel->files().size(), 2);
+        QTest::keyClicks(panel->field("title"), "x");
+        QVERIFY(panel->isChanged());
+        QTest::keyClick(panel->field("title"), Qt::Key_Backspace);
+        QVERIFY(!panel->isChanged());
+        tab->selectNames({"a.flac"});
+        QTRY_COMPARE(panel->field("title")->text(), QString("Song a"));
 
         // Dropped changes don't reach the file.
         QTest::keyClicks(panel->field("title"), "zzz");
@@ -14442,10 +14702,13 @@ private slots:
         QCOMPARE(QFileInfo(dir.filePath("d.txt")).size(), 0);
 
         tab->sortBy(Column::Rating, true);
-        QStringList order;
-        for (int r = 0; r < view->model()->rowCount(); ++r)
-            order << view->model()->index(r, 0).data().toString().left(1);
-        QCOMPARE(order.mid(0, 3), QStringList({"b", "a", "c"}));
+        const auto order = [&] {
+            QString names;
+            for (int r = 0; r < view->model()->rowCount(); ++r)
+                names += view->model()->index(r, 0).data().toString().left(1);
+            return names;
+        };
+        QTRY_VERIFY2(order().startsWith("bac"), qPrintable(order()));
     }
 
     // FCMD-23: each item's own date moves; pictures take the date taken.
@@ -14502,6 +14765,11 @@ private slots:
         Attributes::Change taken;
         taken.taken = true;
         const QDateTime left = date("a");
+        // Before 1970, with part of a second.
+        Attributes::Change early;
+        early.modified = QDateTime(QDate(1969, 7, 20), QTime(20, 17, 40, 250));
+        QCOMPARE(Attributes::apply({dir.filePath("b")}, early), QStringList());
+        QCOMPARE(date("b"), early.modified);
         const QStringList problems = Attributes::apply({dir.filePath("here.jpg"), dir.filePath("a"), dir.filePath("there.jpg")}, taken);
         QCOMPARE(problems.size(), 1);
         QVERIFY(problems.first().contains(dir.filePath("a")));

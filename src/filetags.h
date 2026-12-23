@@ -47,9 +47,9 @@ QStringList checked(const QString &field, const QStringList &values, QString *er
 
 // Gives the fields in `changes` those values; an empty list takes the field
 // out. Everything else in the file stays: other tags, the cover, and the
-// sound or picture. The change is made to a copy beside it, checked, and put
+// sound or picture; a file where that can't be is refused. The change is made to a copy beside it, checked, and put
 // in its place, so a failure leaves the file as it was. `before` gets what
-// the changed fields were, for Undo.
+// the changed fields were, for Undo; nothing if the file said that already.
 bool write(const QString &path, const Values &changes, QString *error, Values *before = nullptr);
 
 } // namespace FileTags

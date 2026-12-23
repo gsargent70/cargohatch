@@ -209,7 +209,7 @@ public:
     int rating(int row) const { return qBound(0, m_ratings.value(m_entries.at(row).name, 0), 5); }
     // Whether the item in `row` can be given one: a picture, read already.
     bool canRate(int row) const { return m_ratings.contains(m_entries.at(row).name); }
-    // Gives a picture that many stars, or none for 0; ratingSet() follows.
+    // Gives a picture that many stars, or none for 0, and notes it for Undo.
     void rate(int row, int stars);
     // Adds up the folders not added up yet, if that's automatic.
     void addUpIfAutomatic();
@@ -317,8 +317,8 @@ signals:
     // Every folder asked for has been added up (FCMD-10).
     void foldersAddedUp();
     void factsRead(int row);
-    // What rate() did; `before` is the tag as it was, for Undo.
-    void ratingSet(const QString &path, const FileTags::Values &before, const QString &error);
+    // Why rate() couldn't.
+    void ratingFailed(const QString &error);
     // The folder couldn't be read: an archive that's damaged, say.
     void readFailed(const QString &message);
 

@@ -16,6 +16,7 @@
 #include <QStandardPaths>
 
 #include <cerrno>
+#include <iterator>
 #include <cstdio>
 #include <cstring>
 
@@ -36,7 +37,8 @@ QString shortPath(const QString &path) {
     return path;
 }
 
-const char *const kKinds[] = {"moved", "created", "trashed", "renamed", "replaced", "deleted"};
+const char *const kKinds[] = {"moved", "created", "trashed", "renamed", "tagged", "replaced", "deleted"};
+static_assert(std::size(kKinds) == size_t(LoggedStep::Kind::Deleted) + 1);
 
 QJsonObject toJson(const LoggedStep &s) {
     QJsonObject o{{"kind", kKinds[int(s.kind)]}};
@@ -50,6 +52,12 @@ QJsonObject toJson(const LoggedStep &s) {
             names.append(QJsonArray{from, to});
         o["names"] = names;
     }
+    if (!s.tags.isEmpty()) {
+        QJsonObject tags;
+        for (auto it = s.tags.cbegin(); it != s.tags.cend(); ++it)
+            tags[it.key()] = QJsonArray::fromStringList(it.value());
+        o["tags"] = tags;
+    }
     if (s.size >= 0)
         o["size"] = s.size;
     if (s.modified.isValid())
@@ -60,13 +68,20 @@ QJsonObject toJson(const LoggedStep &s) {
 LoggedStep stepFromJson(const QJsonObject &o) {
     LoggedStep s;
     const QString kind = o["kind"].toString();
-    for (int i = 0; i < 6; ++i)
+    for (int i = 0; i < int(std::size(kKinds)); ++i)
         if (kind == QLatin1String(kKinds[i]))
             s.kind = LoggedStep::Kind(i);
     s.from = o["from"].toString();
     s.to = o["to"].toString();
     for (const QJsonValue &pair : o["names"].toArray())
         s.names << qMakePair(pair.toArray().at(0).toString(), pair.toArray().at(1).toString());
+    const QJsonObject tags = o["tags"].toObject();
+    for (auto it = tags.begin(); it != tags.end(); ++it) {
+        QStringList values;
+        for (const QJsonValue &value : it.value().toArray())
+            values << value.toString();
+        s.tags.insert(it.key(), values);
+    }
     s.size = o["size"].toInteger(-1);
     s.modified = QDateTime::fromString(o["modified"].toString(), Qt::ISODateWithMs);
     return s;

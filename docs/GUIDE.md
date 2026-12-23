@@ -1369,17 +1369,26 @@ them.
 
 - With several files selected, a field they don't agree on says **Several
   values**. Only the fields you type in are changed, in all of them. When
-  they're of different kinds, those like the first one are shown.
+  they're of different kinds, those like the first one are shown. Emptying a
+  field that says **Several values** leaves them alone: to take it out of
+  them all, give them one value first.
 - Several artists, genres, composers, keywords or creators go in one field
   with a semicolon between them. An emptied field is taken out of the file.
+  In a PDF the keywords are one text, kept just as you type it. WMA files
+  take one of each.
+- If a file can't be changed, you're told why, and what you typed stays.
 - The page follows the selection, but stays with its files while there are
   changes you haven't saved.
 - **Show on Map** opens a picture's position on openstreetmap.org in your
   browser. CargoHatch sends the position nowhere until you press it.
 - **Edit → Undo** puts the old tags back.
 
-The sound or picture itself is never touched: a change is made to a copy,
-checked, and then put in the file's place. If the file has other names (hard
+The sound or picture itself is never touched: a change is made to a copy, and
+only if everything else in it is still as it was does it take the file's
+place. A file that isn't what its name says, belongs to someone else, or is a
+signed or protected PDF is left alone. The one thing that can go is
+the volume setting (RVAD) in old MP3s, which today's players no longer read.
+If the file has other names (hard
 links), those keep the old tags. Emptying the position takes out the
 latitude and longitude; anything else a camera wrote, such as the height,
 stays. In a PDF the old tags can still be dug out of the file, so don't

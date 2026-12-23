@@ -47,6 +47,7 @@ void changeOne(const QString &path, const struct stat &st, bool chosen, const Ch
         qint64 ms = c.modified.toMSecsSinceEpoch();
         long nanoseconds = long(ms % 1000) * 1000000;
         if (!c.modified.isValid()) {
+            // Whole seconds, so what's below one stays as it was.
             const QDateTime moved = QDateTime::fromSecsSinceEpoch(st.st_mtim.tv_sec).addDays(c.shiftDays).addSecs(c.shiftSeconds);
             ms = moved.toMSecsSinceEpoch();
             nanoseconds = st.st_mtim.tv_nsec;
@@ -55,6 +56,10 @@ void changeOne(const QString &path, const struct stat &st, bool chosen, const Ch
         times[0].tv_sec = 0;
         times[0].tv_nsec = UTIME_OMIT;
         times[1].tv_sec = time_t(ms / 1000);
+        if (ms % 1000 < 0) { // before 1970
+            --times[1].tv_sec;
+            nanoseconds += 1000000000;
+        }
         times[1].tv_nsec = nanoseconds;
         if (utimensat(AT_FDCWD, name.constData(), times, AT_SYMLINK_NOFOLLOW) != 0)
             errors << failure(path, errno);

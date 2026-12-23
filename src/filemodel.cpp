@@ -2,6 +2,7 @@
 #include "fileicons.h"
 #include "thumbnails.h"
 #include "listlook.h"
+#include "operationlog.h"
 #include "thumbmakers.h"
 #include "waveform.h"
 
@@ -1087,15 +1088,23 @@ void FileModel::rate(int row, int stars) {
         FileTags::Values before;
     };
     const QString path = filePath(row);
-    auto *watcher = new QFutureWatcher<Outcome>(this);
-    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, path, stars, name = m_entries.at(row).name] {
+    // The program's, not the list's: a tab can close while it's written, and
+    // Undo has to know of it all the same.
+    auto *watcher = new QFutureWatcher<Outcome>(qApp);
+    connect(watcher, &QFutureWatcherBase::finished, qApp, [this, self = QPointer<FileModel>(this), watcher, path, stars, name = m_entries.at(row).name] {
         watcher->deleteLater();
         const Outcome out = watcher->result();
+        if (!out.before.isEmpty())
+            OperationLog::instance()->record(tr("Rating"), {LoggedStep::tagged(path, out.before)}, {}, false,
+                                             tr("Rate %1").arg(QFileInfo(path).fileName()));
+        if (!self)
+            return;
         if (const int row = rowOf(name); out.done && row >= 0 && filePath(row) == path) {
             m_ratings.insert(name, stars);
             emit dataChanged(index(row, int(Column::Rating)), index(row, int(Column::Rating)));
         }
-        emit ratingSet(path, out.before, out.error);
+        if (!out.done)
+            emit ratingFailed(out.error);
     });
     // One at a time: a second click on the same picture waits for the first.
     static QThreadPool *const pool = [] {

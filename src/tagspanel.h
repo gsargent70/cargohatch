@@ -66,7 +66,11 @@ private:
     FileTags::Kind m_kind = FileTags::Kind::None;
     // Files selected but not shown, of other kinds.
     int m_others = 0;
-    // The fields typed in since they were read.
+    // Those that couldn't be read.
+    int m_unread = 0;
+    // What each field showed when it was read, and the ones that show
+    // something else now.
+    QHash<QString, QString> m_shown;
     QStringList m_touched;
     bool m_loading = false;
     bool m_saving = false;

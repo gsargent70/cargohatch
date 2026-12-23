@@ -250,15 +250,7 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
         // The star it has already takes the rating away.
         m_model->rate(row, star == m_model->rating(row) ? 0 : star);
     });
-    connect(m_model, &FileModel::ratingSet, this,
-            [this](const QString &path, const FileTags::Values &before, const QString &error) {
-                const QString name = QFileInfo(path).fileName();
-                if (!error.isEmpty())
-                    showError(error);
-                else
-                    OperationLog::instance()->record(tr("Rating"), {LoggedStep::tagged(path, before)}, {}, false,
-                                                     tr("Rate %1").arg(name));
-            });
+    connect(m_model, &FileModel::ratingFailed, this, &FolderTab::showError);
     setFormat(ViewFormat());
     connect(m_details->selectionModel(), &QItemSelectionModel::selectionChanged, this, &FolderTab::statusChanged);
     connect(m_details->selectionModel(), &QItemSelectionModel::selectionChanged, this, &FolderTab::previewChanged);
