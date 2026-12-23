@@ -47,9 +47,10 @@ if grep -v "^#" "$ROOT/AppRun" | grep -Eq "export|LD_LIBRARY_PATH|QT_PLUGIN_PATH
     fail "AppRun sets variables that programs CargoHatch opens would inherit"
 fi
 for need in platforms/libqwayland.so platforms/libqxcb.so imageformats/libqjpeg.so \
-    multimedia/libffmpegmediaplugin.so tls/libqopensslbackend.so; do
+    multimedia/libffmpegmediaplugin.so tls/libqopensslbackend.so printsupport/libcupsprintersupport.so; do
     [ -f "$ROOT/usr/plugins/$need" ] || fail "no plugin $need"
 done
+[ -z "$(find "$ROOT/usr/lib" -name "libcups*")" ] || fail "CUPS is bundled; it should be the computer's own"
 
 # Every library found, with nothing but the RUNPATHs to help.
 missing="$(find "$ROOT/usr/bin/cargohatch" "$ROOT/usr/lib" "$ROOT/usr/plugins" -type f -name "*" |

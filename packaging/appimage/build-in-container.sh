@@ -36,11 +36,19 @@ install -Dm644 LICENSE "$appdir/usr/share/licenses/cargohatch/LICENSE"
 export QMAKE="$QT_DIR/bin/qmake"
 export EXTRA_PLATFORM_PLUGINS="libqwayland.so;libqoffscreen.so"
 export EXTRA_QT_PLUGINS="waylandcompositor;wayland-decoration-client;wayland-graphics-integration-client;wayland-shell-integration;imageformats;multimedia"
+# Printing uses the computer's own CUPS, which has to fit its print server;
+# where there's none, printing to a PDF is left. So Qt's plugin for it is
+# kept from linuxdeploy, which would bundle CUPS, and put in afterwards.
+cups="$QT_DIR/plugins/printsupport/libcupsprintersupport.so"
+mv "$cups" /tmp/
 linuxdeploy --appdir "$appdir" \
     --executable "$appdir/usr/bin/cargohatch" \
     --desktop-file "$appdir/usr/share/applications/cargohatch.desktop" \
     --icon-file assets/icons/hicolor/256x256/apps/cargohatch.png \
     --plugin qt
+
+install -Dm755 /tmp/libcupsprintersupport.so "$appdir/usr/plugins/printsupport/libcupsprintersupport.so"
+patchelf --set-rpath '$ORIGIN/../../lib' "$appdir/usr/plugins/printsupport/libcupsprintersupport.so"
 
 # Our own AppRun: it starts the program and nothing else, so no variable
 # is set that programs CargoHatch opens would inherit. Qt finds its plugins
