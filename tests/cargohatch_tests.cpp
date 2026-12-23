@@ -13920,9 +13920,10 @@ private slots:
 
     void convertedPicturesTakeTheOriginalsPlace()
     {
-        if (!QFile::exists(QDir::homePath()))
-            QSKIP("no home for a trash");
-        QTemporaryDir dir(QDir::homePath() + "/.cargohatch-test-XXXXXX");
+        // With its own trash, so nothing lands in the real one.
+        const FakeHome home;
+        QVERIFY(QDir().mkpath(home.path() + "/.local/share"));
+        QTemporaryDir dir(home.path() + "/pictures-XXXXXX");
         const QString path = dir.path() + "/one.png";
         QVERIFY(quarters({40, 20}).save(path));
         const QByteArray before = read(path);
@@ -14229,7 +14230,10 @@ private slots:
 
     void picturesAreCroppedAndSavedInTheViewer()
     {
-        QTemporaryDir dir(QDir::homePath() + "/.cargohatch-test-XXXXXX");
+        // With its own trash, so nothing lands in the real one.
+        const FakeHome home;
+        QVERIFY(QDir().mkpath(home.path() + "/.local/share"));
+        QTemporaryDir dir(home.path() + "/pictures-XXXXXX");
         const QString path = dir.path() + "/a.png";
         QVERIFY(quarters({200, 100}).save(path) && quarters({200, 100}).save(dir.path() + "/b.png"));
         const QByteArray before = read(path);
