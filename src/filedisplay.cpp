@@ -593,6 +593,9 @@ void FileDisplay::connectTab(FolderTab *tab) {
     connect(tab, &FolderTab::openFromArchiveRequested, this,
             [this, tab](const QStringList &paths) { emit openFromArchiveRequested(tab, paths); });
     connect(tab, &FolderTab::remoteRequested, this, [this, tab](const QString &uri) { emit remoteRequested(tab, uri); });
+    connect(tab, &FolderTab::moveAsRequested, this, [this, tab](const QString &path, const QString &folder, const QString &name) {
+        emit moveAsRequested(tab, path, folder, name);
+    });
     connect(tab, &FolderTab::archiveRenameRequested, this,
             [this, tab](const QList<QPair<QString, QString>> &names) { emit archiveRenameRequested(tab, names); });
     tab->setFileHandler([this, tab](const QString &path, const QString &mimeName) {

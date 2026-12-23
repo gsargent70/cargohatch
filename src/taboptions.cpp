@@ -163,6 +163,8 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.shiftWheelHistory = settings.value("list/shiftWheelHistory", o.shiftWheelHistory).toBool();
     o.parentItem = settings.value("list/parentItem", o.parentItem).toBool();
     o.clickToRename = settings.value("rename/onClick", o.clickToRename).toBool();
+    o.renameNumbers = settings.value("rename/numbers", o.renameNumbers).toBool();
+    o.renameSuggests = settings.value("rename/suggests", o.renameSuggests).toBool();
     o.selectFirst = settings.value("select/first", o.selectFirst).toBool();
     o.selectArrivals = settings.value("select/arrivals", o.selectArrivals).toBool();
     o.newAtEnd = settings.value("sort/newAtEnd", o.newAtEnd).toBool();
@@ -368,6 +370,8 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("list/shiftWheelHistory", shiftWheelHistory);
     settings.setValue("list/parentItem", parentItem);
     settings.setValue("rename/onClick", clickToRename);
+    settings.setValue("rename/numbers", renameNumbers);
+    settings.setValue("rename/suggests", renameSuggests);
     settings.setValue("select/first", selectFirst);
     settings.setValue("select/arrivals", selectArrivals);
     settings.setValue("sort/newAtEnd", newAtEnd);

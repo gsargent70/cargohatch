@@ -1,5 +1,7 @@
 #include "renamedelegate.h"
 
+#include "pathcompleter.h"
+
 #include <QPersistentModelIndex>
 
 #include <QAbstractItemView>
@@ -359,10 +361,69 @@ void RenameDelegate::drawMatch(QPainter *painter, const QRect &rect, const QMode
     painter->restore();
 }
 
-QWidget *RenameDelegate::createEditor(QWidget *parent, const QStyleOptionViewItem &, const QModelIndex &) const {
+namespace {
+bool s_suggests = false;
+} // namespace
+
+void RenameDelegate::setSuggests(bool on) {
+    s_suggests = on;
+}
+
+void RenameDelegate::suggest(QLineEdit *editor, const QModelIndex &index) {
+    const int cursor = editor->cursorPosition();
+    const QString typed = editor->text().left(cursor), after = editor->text().mid(cursor);
+    if (typed.size() < 2 || typed.contains('/'))
+        return;
+    const QString own = index.data(Qt::EditRole).toString();
+    // At the end of the name, or before its extension.
+    const int ownDot = extensionStart(own);
+    if (!after.isEmpty() && (ownDot < 0 || after != own.mid(ownDot)))
+        return;
+    // A very long list would hold up the typing.
+    const int rows = qMin(index.model()->rowCount(), 20000);
+    for (int row = 0; row < rows; ++row) {
+        if (row == index.row())
+            continue;
+        QString name = index.sibling(row, 0).data(Qt::EditRole).toString();
+        if (const int dot = extensionStart(name); !after.isEmpty() && dot >= 0)
+            name.truncate(dot);
+        if (name.size() <= typed.size() || !name.startsWith(typed, Qt::CaseInsensitive))
+            continue;
+        editor->setText(typed + name.mid(typed.size()) + after);
+        // Selected, so typing on replaces it.
+        editor->setSelection(int(name.size()), int(typed.size() - name.size()));
+        return;
+    }
+}
+
+QWidget *RenameDelegate::createEditor(QWidget *parent, const QStyleOptionViewItem &, const QModelIndex &index) const {
     auto *editor = new QLineEdit(parent);
     editor->setFrame(true);
     editor->installEventFilter(const_cast<RenameDelegate *>(this));
+    if (const QString folder = m_folder ? m_folder(index) : QString(); !folder.isEmpty()) {
+        // REN-14: folders are offered once it's a path. This comes before the
+        // completer hears of the typing.
+        const auto paths = std::make_shared<PathCompleter *>(nullptr);
+        connect(editor, &QLineEdit::textEdited, editor, [editor, paths] {
+            PathCompleter::Options options;
+            options.enabled = editor->text().contains('/');
+            (*paths)->setOptions(options);
+        });
+        *paths = new PathCompleter(editor);
+        (*paths)->setBase(folder);
+        PathCompleter::Options off;
+        off.enabled = false;
+        (*paths)->setOptions(off);
+    }
+    if (s_suggests)
+        connect(editor, &QLineEdit::textEdited, editor, [editor, index = QPersistentModelIndex(index)](const QString &text) {
+            // Not when it got shorter: that takes a suggestion away.
+            const int before = editor->property("typedSize").toInt();
+            editor->setProperty("typedSize", editor->cursorPosition());
+            Q_UNUSED(text);
+            if (index.isValid() && editor->cursorPosition() > before)
+                suggest(editor, index);
+        });
     return editor;
 }
 
@@ -461,6 +522,13 @@ bool RenameDelegate::eventFilter(QObject *watched, QEvent *event) {
     }
     if (editor && event->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent *>(event);
+        // REN-14: in a path, these are for the folders it offers. The view
+        // gives this filter the keys before the completer.
+        if (const auto *paths = editor->findChild<PathCompleter *>(); paths && editor->text().contains('/')) {
+            const int code = key->key();
+            if (code == Qt::Key_Tab || code == Qt::Key_Down || code == Qt::Key_Up || (code == Qt::Key_Escape && paths->isPopupVisible()))
+                return false;
+        }
         // Enter confirms the name even when it's unchanged, which matters
         // for a new file that opens once named (FCMD-02); leaving the
         // field some other way doesn't.

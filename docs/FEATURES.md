@@ -293,7 +293,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | REN-11 | Macros: several rename steps recorded and run in one go | L | M | Idea | Split from REN-06 |
 | REN-12 | Start renaming by clicking the name of an already selected item (slow double-click) | L | S | Done v0.8.0 | Settings → Rename by Clicking a Selected Name (off): a second, slow click on the name of the only selected item starts renaming after the double-click time; a double-click, a wheel turn, a key or another item cancels it. In Details only on the Name column; in the icon modes on the item |
 | REN-13 | Configurable rename control keys, each selecting a part of the name or applying a preset | L | M | Idea | A common option for heavy renamers; fits with the hotkey editor (CUST-08). Was IDEA-06 |
-| REN-14 | While renaming in place: type a path to move the item to another folder; add a number when the name is taken; suggest names as you type | L | S | Idea | Split from REN-02 |
+| REN-14 | While renaming in place: type a path to move the item to another folder; add a number when the name is taken; suggest names as you type | L | S | Done (unreleased) | F2, then `../Old/` or `~/Music/song.mp3` moves the item, with folders offered as the path is typed. Preferences → File lists: Add (2), (3)… when a new name is taken, and Suggest names while renaming (both off) |
 
 ## 12. Other file commands (FCMD)
 

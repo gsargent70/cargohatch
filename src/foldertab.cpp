@@ -58,6 +58,7 @@
 namespace {
 // REN-12 and SEL-15, from the settings.
 bool clickToRename = false;
+bool numbersWhenTaken = false;
 bool selectFirst = false;
 // CFG-13: one click opens an item, as on some desktops; Ctrl and Shift
 // still select.
@@ -214,10 +215,13 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
     }
     for (RenameDelegate *delegate : delegates()) {
         delegate->setRenamer([this](const QModelIndex &index, const QString &name) {
-            // In Flat View the new name stays in the item's sub-folder.
-            const QString old = index.data(FileModel::NameRole).toString();
-            const int slash = int(old.lastIndexOf('/'));
-            return renameItem(old, slash < 0 || name.trimmed().isEmpty() ? name : old.left(slash + 1) + name.trimmed());
+            return renameTyped(index.data(FileModel::NameRole).toString(), name);
+        });
+        delegate->setFolder([this](const QModelIndex &index) {
+            // Nothing goes from an archive to a folder this way.
+            const QString name = index.data(FileModel::NameRole).toString();
+            const int slash = int(name.lastIndexOf('/'));
+            return m_inArchive ? QString() : slash < 0 ? m_path : m_path + '/' + name.left(slash);
         });
         // REN-02: on to the next name. In an archive each rename rewrites it,
         // so renaming stops after one there.
@@ -814,8 +818,45 @@ void FolderTab::askForPassword() {
     });
 }
 
+bool FolderTab::renameTyped(const QString &oldName, const QString &rawTyped) {
+    const QString typed = rawTyped.trimmed();
+    const int slash = int(oldName.lastIndexOf('/'));
+    // In Flat View the new name stays in the item's sub-folder.
+    const auto rename = [&](const QString &name) { return renameItem(oldName, slash < 0 || name.isEmpty() ? name : oldName.left(slash + 1) + name); };
+    if (m_inArchive || !typed.contains('/'))
+        return rename(typed);
+    const QString own = oldName.mid(slash + 1), here = slash < 0 ? m_path : m_path + '/' + oldName.left(slash);
+    const QString path = FolderAliases::expand(typed, here);
+    // Into a folder under its own name, or to a new name in one.
+    const bool into = typed.endsWith('/') || QFileInfo(path).isDir();
+    const QString folder = QDir::cleanPath(into ? path : QFileInfo(path).path());
+    const QString name = into ? own : QFileInfo(path).fileName();
+    if (!QFileInfo(folder).isDir()) {
+        setError(tr("There's no folder %1.").arg(FolderAliases::shorten(folder)));
+        return false;
+    }
+    if (QFileInfo(folder).canonicalFilePath() == QFileInfo(here).canonicalFilePath())
+        return rename(name);
+    if (name == QLatin1String(".") || name == QLatin1String("..")) {
+        setError(tr("%1 can't be used as a name.").arg(name));
+        return false;
+    }
+    m_openAfterRename.clear();
+    clearError();
+    emit moveAsRequested(here + '/' + own, folder, name);
+    return true;
+}
+
 void FolderTab::setSelectFirst(bool on) {
     selectFirst = on;
+}
+
+void FolderTab::setRenameNumbers(bool on) {
+    numbersWhenTaken = on;
+}
+
+bool FolderTab::renameNumbers() {
+    return numbersWhenTaken;
 }
 
 void FolderTab::setClickToRename(bool on) {
@@ -989,6 +1030,11 @@ void FolderTab::selectPending() {
     m_renamePending = false;
     m_openPending = false;
     if (names.isEmpty())
+        return;
+    // Something finishing in the background doesn't close a name that's
+    // being typed.
+    const auto editors = fileView()->viewport()->findChildren<QLineEdit *>();
+    if (!rename && std::any_of(editors.cbegin(), editors.cend(), [](const QLineEdit *editor) { return editor->isVisible(); }))
         return;
     QStringList showing;
     QString why;

@@ -311,6 +311,8 @@ public:
     // REN-12: clicking the name of the one selected item, a moment after
     // it was selected, starts renaming it (off at first).
     static void setClickToRename(bool on);
+    static void setRenameNumbers(bool on);
+    static bool renameNumbers();
     // CFG-13: a single click opens an item (off at first).
     static void setSingleClickOpens(bool on);
     static bool singleClickOpens();
@@ -389,6 +391,9 @@ public:
     // every name in the folder, shown or not (Rename Several).
     QList<QPair<QString, bool>> selectedItems() const;
     QSet<QString> itemNames() const;
+    // REN-14: what was typed over a name, which can be a path to where the
+    // item goes: "../Old/", "~/Music/song.mp3".
+    bool renameTyped(const QString &oldName, const QString &typed);
     // Renames them as planned, then selects the new names; false, with the
     // errors shown, if any couldn't be renamed.
     bool renameItems(const QList<BatchRename::Item> &items);
@@ -482,6 +487,8 @@ signals:
     // ARC-03: items in this archive folder to be renamed, by name, old to
     // new, all at once. Renaming inside an archive writes it again, so it's
     // done as an operation with a progress window, not here.
+    // REN-14: `path` goes into `folder` under a new name.
+    void moveAsRequested(const QString &path, const QString &folder, const QString &name);
     void archiveRenameRequested(const QList<QPair<QString, QString>> &names);
     // The cursor or the selection moved, so previewPath() may have changed.
     void previewChanged();

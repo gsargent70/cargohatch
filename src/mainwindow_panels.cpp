@@ -760,10 +760,11 @@ bool MainWindow::turn(bool undoing) {
         QList<LoggedStep> inverse;
         QStringList problems;
     };
-    // Moving back across drives can take a while.
-    auto *watcher = new QFutureWatcher<Outcome>(this);
+    // Moving back across drives can take a while. It outlives this window:
+    // closed meanwhile, the others would never hear that it's done.
+    auto *watcher = new QFutureWatcher<Outcome>;
     QPointer<MainWindow> self = this;
-    connect(watcher, &QFutureWatcher<Outcome>::finished, this, [self, watcher, id, title, undoing] {
+    connect(watcher, &QFutureWatcher<Outcome>::finished, watcher, [self, watcher, id, title, undoing] {
         const Outcome out = watcher->result();
         watcher->deleteLater();
         s_turning = false;

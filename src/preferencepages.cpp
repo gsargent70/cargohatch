@@ -247,6 +247,10 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     for (int i = 0; i < 5; ++i)
         renames.append({tr(renameParts[i]), TabOptions::renameSelectId(RenameDelegate::Selection(i))});
     pick(tr("Renaming starts with:"), &TabOptions::renameSelect, renames);
+    flag(tr("Add (2), (3)… when a new name is taken"), &TabOptions::renameNumbers,
+         tr("When renaming one item in place; otherwise it says so and leaves both alone"));
+    flag(tr("Suggest names while renaming"), &TabOptions::renameSuggests,
+         tr("The rest of a name in the folder that starts with what you've typed"));
 
     d->addPage(tr("List appearance"), QStringLiteral("Rows, names and dates"));
     d->addGroup(tr("Columns"));

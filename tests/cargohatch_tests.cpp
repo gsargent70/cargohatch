@@ -8818,6 +8818,128 @@ private slots:
         QVERIFY(QFileInfo::exists(dir.path() + "/beach.jpg"));
     }
 
+    // REN-14: a path typed over a name moves the item.
+    void renamingToAPathMoves()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkpath("here/sub") && QDir(d).mkpath("there"));
+        for (const char *name : {"a.txt", "b.txt", "c.txt", "d.txt", "e.txt"})
+            write(d + "/here/" + name, name);
+        write(d + "/there/c.txt", "in the way");
+        MainWindow w(d + "/here");
+        w.show();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 6);
+        OperationLog::instance()->clear();
+        QAction *undo = menuEntry(w, {"Edit", "Undo"});
+        const auto type = [&](const QString &name, const QString &text) {
+            tab->focusName(name);
+            tab->startRename();
+            QPointer<QLineEdit> editor;
+            [&] { QTRY_VERIFY((editor = tab->fileView()->viewport()->findChild<QLineEdit *>())); }();
+            if (!editor)
+                return;
+            QTest::qWait(20);
+            QVERIFY2(editor, qPrintable("the editor closed for " + name));
+            editor->selectAll();
+            QTest::keyClicks(editor, text);
+            QTest::keyClick(editor, Qt::Key_Return);
+            [&] { QTRY_VERIFY(!tab->fileView()->viewport()->findChild<QLineEdit *>()); }();
+        };
+        type("a.txt", "../there/new.txt");
+        QTRY_COMPARE(read(d + "/there/new.txt"), QByteArray("a.txt"));
+        QVERIFY(!QFile::exists(d + "/here/a.txt"));
+        QTRY_VERIFY(undo->isEnabled());
+        undo->trigger();
+        QTRY_COMPARE(read(d + "/here/a.txt"), QByteArray("a.txt"));
+        // What came back is about to be selected, which leaves the next name
+        // being typed alone.
+        // Into a folder, under its own name.
+        type("b.txt", "sub/");
+        QTRY_COMPARE(read(d + "/here/sub/b.txt"), QByteArray("b.txt"));
+        QVERIFY(tab->renameTyped("d.txt", d + "/there"));
+        QTRY_COMPARE(read(d + "/there/d.txt"), QByteArray("d.txt"));
+        // A path to where it is already is only a rename.
+        QVERIFY(tab->renameTyped("e.txt", "./f.txt"));
+        QCOMPARE(read(d + "/here/f.txt"), QByteArray("e.txt"));
+        // No folder is made by a slip of the finger.
+        QVERIFY(!tab->renameTyped("c.txt", "nowhere/c.txt"));
+        QVERIFY(tab->statusText().contains("nowhere"));
+        QVERIFY(!QFile::exists(d + "/here/nowhere"));
+        QCOMPARE(read(d + "/here/c.txt"), QByteArray("c.txt"));
+        // From a sub-folder in Flat View, the path starts there.
+        tab->setFlat(ViewFormat::Flat::FilesOnly);
+        QTRY_VERIFY(tab->itemNames().contains("sub/b.txt"));
+        QVERIFY(tab->renameTyped("sub/b.txt", "../g.txt"));
+        QTRY_COMPARE(read(d + "/here/g.txt"), QByteArray("b.txt"));
+        // Folders are offered as a path is typed, and only then.
+        QTRY_VERIFY(tab->itemNames().contains("g.txt"));
+        tab->focusName("g.txt");
+        tab->startRename();
+        QPointer<QLineEdit> editor;
+        QTRY_VERIFY((editor = tab->fileView()->viewport()->findChild<QLineEdit *>()));
+        auto *paths = editor->findChild<PathCompleter *>();
+        QVERIFY(paths);
+        QVERIFY(editor);
+        editor->selectAll();
+        QTest::keyClicks(editor, "s");
+        QTest::qWait(100);
+        QVERIFY(editor);
+        QVERIFY(!paths->isPopupVisible());
+        QTest::keyClicks(editor, "/");
+        editor->selectAll();
+        QTest::keyClicks(editor, "./s");
+        QTRY_VERIFY(editor && paths->isPopupVisible());
+        QVERIFY(tab->fileView()->viewport()->findChild<QLineEdit *>());
+        QTest::keyClick(editor, Qt::Key_Tab);
+        QTRY_COMPARE(editor->text(), QString("./sub/"));
+        QTest::keyClick(editor, Qt::Key_Return);
+        QTRY_COMPARE(read(d + "/here/sub/g.txt"), QByteArray("b.txt"));
+    }
+
+    void takenNamesGetNumbers()
+    {
+        QTemporaryDir dir;
+        for (const char *name : {"/a.txt", "/b.txt", "/b (2).txt", "/c.tar.gz", "/Holiday 2025.jpg"})
+            write(dir.path() + name, name);
+        QVERIFY(QDir(dir.path()).mkdir("x.1") && QDir(dir.path()).mkdir("y"));
+        FolderTab tab(dir.path());
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowActive(&tab));
+        QTRY_COMPARE(tab.itemCount(), 7);
+        QVERIFY(!tab.renameItem("a.txt", "b.txt"));
+        const auto off = qScopeGuard([] { FolderTab::setRenameNumbers(false); RenameDelegate::setSuggests(false); });
+        FolderTab::setRenameNumbers(true);
+        QVERIFY(tab.renameItem("a.txt", "b.txt"));
+        QCOMPARE(read(dir.path() + "/b (3).txt"), QByteArray("/a.txt"));
+        QCOMPARE(read(dir.path() + "/b.txt"), QByteArray("/b.txt"));
+        QCOMPARE(tab.selectedPaths(), QStringList{canonical(dir.path()) + "/b (3).txt"});
+        // A folder has no extension.
+        QVERIFY(tab.renameItem("y", "x.1"));
+        QVERIFY(QFileInfo(dir.path() + "/x.1 (2)").isDir());
+        // Other problems aren't numbered away.
+        QVERIFY(!tab.renameItem("b.txt", ".."));
+        QVERIFY(!tab.renameItem("b.txt", ""));
+
+        RenameDelegate::setSuggests(true);
+        tab.focusName("b.txt");
+        tab.startRename();
+        QLineEdit *editor = nullptr;
+        QTRY_VERIFY((editor = tab.fileView()->viewport()->findChild<QLineEdit *>()));
+        QTRY_COMPARE(editor->selectedText(), QString("b"));
+        QTest::keyClicks(editor, "hol");
+        QCOMPARE(editor->text(), QString("holiday 2025.txt"));
+        QCOMPARE(editor->selectedText(), QString("iday 2025"));
+        QTest::keyClick(editor, Qt::Key_Backspace);
+        QCOMPARE(editor->text(), QString("hol.txt"));
+        QTest::keyClicks(editor, "ly");
+        QCOMPARE(editor->text(), QString("holly.txt"));
+        QTest::keyClick(editor, Qt::Key_Return);
+        QTRY_VERIFY(QFile::exists(dir.path() + "/holly.txt"));
+    }
+
     void f2CyclesInTheWindowToo()
     {
         // F2 is also the window's Rename shortcut; inside the editor it must
@@ -21719,6 +21841,36 @@ private slots:
         QTRY_VERIFY(tab->statusText().contains("c.txt"));
         QVERIFY(QFile::exists(d + "/d.txt"));
         QCOMPARE(read(d + "/c.txt"), QByteArray("new"));
+    }
+
+    // Closing the window that started an undo left Undo off in the others.
+    void undoOutlivesItsWindow()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        write(d + "/a.txt", "a");
+        write(d + "/b.txt", "b");
+        MainWindow other(d);
+        other.show();
+        QTRY_COMPARE(other.activeTab()->itemCount(), 2);
+        OperationLog::instance()->clear();
+        // The menu's names come from it, which later tests read.
+        const auto clear = qScopeGuard([] { OperationLog::instance()->clear(); });
+        QAction *undo = menuEntry(other, {"Edit", "Undo"});
+        {
+            MainWindow w(d);
+            w.show();
+            QTRY_COMPARE(w.activeTab()->itemCount(), 2);
+            QVERIFY(w.activeTab()->renameItem("a.txt", "a2.txt"));
+            QVERIFY(w.activeTab()->renameItem("b.txt", "b2.txt"));
+            QVERIFY(w.undo());
+        }
+        QTRY_VERIFY(QFile::exists(d + "/b.txt"));
+        QTRY_VERIFY2(OperationLog::instance()->nextRedo(), "the undo was never recorded as done");
+        QVERIFY(undo->isEnabled());
+        undo->trigger();
+        QTRY_VERIFY(QFile::exists(d + "/a.txt"));
+        QTRY_VERIFY(!undo->isEnabled());
     }
 
     static QAction *menuEntry(QMainWindow &w, const QStringList &path)

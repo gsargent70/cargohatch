@@ -26,6 +26,11 @@ public:
     // Called with the item's index (in the view's model) and the new name;
     // false if it couldn't be renamed.
     void setRenamer(std::function<bool(const QModelIndex &, const QString &)> renamer) { m_renamer = std::move(renamer); }
+    // REN-14: the folder an item is in, which a path typed over its name
+    // starts from; empty where there are no paths to go to.
+    void setFolder(std::function<QString(const QModelIndex &)> folder) { m_folder = std::move(folder); }
+    // Offers the rest of a name in the list that starts like the one typed.
+    static void setSuggests(bool on);
     // REN-02: the next editor opened selects these characters, once,
     // instead of the usual part.
     void setNextRange(int start, int length) { m_nextStart = start; m_nextLength = length; }
@@ -118,6 +123,8 @@ private:
     void paintHeading(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const;
     int m_maximumWidth = 0;
     std::function<bool(const QModelIndex &, const QString &)> m_renamer;
+    std::function<QString(const QModelIndex &)> m_folder;
+    static void suggest(QLineEdit *editor, const QModelIndex &index);
     mutable int m_nextStart = -1;
     mutable int m_nextLength = 0;
 };

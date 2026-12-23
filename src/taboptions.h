@@ -258,6 +258,10 @@ struct TabOptions {
     bool parentItem = false;
     // REN-12: a slow second click on a selected name renames it.
     bool clickToRename = false;
+    // REN-14: a name that's taken gets (2), (3)…, and names already in the
+    // folder are offered while one is typed.
+    bool renameNumbers = false;
+    bool renameSuggests = false;
     // SEL-15: a folder opens with its first item selected; items copied or
     // moved into a folder shown in a tab are selected there.
     bool selectFirst = false;

@@ -1512,7 +1512,7 @@ QString FolderTab::renameOnDisk(const QString &folder, const QString &oldName, c
 }
 
 bool FolderTab::renameItem(const QString &oldName, const QString &rawNewName) {
-    const QString newName = rawNewName.trimmed();
+    QString newName = rawNewName.trimmed();
     // FCMD-02: a new file opens once its name is confirmed. After the
     // editor has closed, so the program comes up over a settled list.
     const bool openIt = !m_openAfterRename.isEmpty() && oldName == m_openAfterRename;
@@ -1548,8 +1548,24 @@ bool FolderTab::renameItem(const QString &oldName, const QString &rawNewName) {
     const int slash = int(oldName.lastIndexOf('/'));
     const QString sub = slash < 0 ? QString() : oldName.left(slash + 1);
     const QString newOwn = sub.isEmpty() || !newName.startsWith(sub) ? newName : newName.mid(sub.size());
-    const QString error =
-        renameOnDisk(sub.isEmpty() ? m_path : m_path + '/' + sub.chopped(1), oldName.mid(sub.size()), newOwn);
+    const QString in = sub.isEmpty() ? m_path : m_path + '/' + sub.chopped(1);
+    QString error = renameOnDisk(in, oldName.mid(sub.size()), newOwn);
+    if (!error.isEmpty() && FolderTab::renameNumbers() && !newOwn.isEmpty() && !newOwn.contains('/') && newOwn != "." && newOwn != "..") {
+        // REN-14: the next number that's free. Only a taken name is tried
+        // again, and each try is a rename that never goes over anything.
+        const auto taken = [&in](const QString &name) { return QFileInfo::exists(in + '/' + name) || QFileInfo(in + '/' + name).isSymLink(); };
+        const int row = m_model->rowOf(oldName);
+        const int dot = row >= 0 && m_model->entry(row).isDir ? -1 : RenameDelegate::extensionStart(newOwn);
+        const QString stem = dot >= 0 ? newOwn.left(dot) : newOwn, extension = dot >= 0 ? newOwn.mid(dot) : QString();
+        QString candidate = newOwn;
+        for (int n = 2; !error.isEmpty() && n < 10000 && taken(candidate); ++n) {
+            candidate = QString("%1 (%2)%3").arg(stem).arg(n).arg(extension);
+            // Its own name now is as good as any.
+            error = candidate == oldName.mid(sub.size()) ? QString() : renameOnDisk(in, oldName.mid(sub.size()), candidate);
+        }
+        if (error.isEmpty())
+            newName = sub + candidate;
+    }
     if (!error.isEmpty()) {
         setError(error);
         return false;

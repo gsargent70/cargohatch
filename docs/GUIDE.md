@@ -2258,8 +2258,17 @@ name** on, clicking the
 name of an item that's already selected, and only that one, starts renaming
 it after a moment, as in other file managers. A double-click still opens it.
 
+Type a path instead of a name to **move the item as you rename it**:
+`../Old/` puts it in the folder Old beside this one under its own name, and
+`~/Music/song.mp3` gives it a new name there too. Folders are offered as you
+type the path, as in the location bar. The folder must be there already.
+It's a move like any other, with Undo. This isn't for items in archives.
+
 CargoHatch never renames over another item: if the name is taken, it says
-so and leaves both alone.
+so and leaves both alone. With **Preferences → File lists → Add (2), (3)…
+when a new name is taken**, it adds a number instead. **Suggest names while
+renaming**, beside it, fills in the rest of a name in the folder that starts
+with what you've typed; type on to ignore it. Both are off to start with.
 
 ### Several items: Rename Several
 

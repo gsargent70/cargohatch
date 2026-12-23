@@ -249,6 +249,14 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
                 [this](FolderTab *tab, const QString &uri) { connectToServer(uri, tab); });
         connect(display, &FileDisplay::openFromArchiveRequested, this,
                 [this](FolderTab *tab, const QStringList &paths) { openFromArchive(tab, paths); });
+        connect(display, &FileDisplay::moveAsRequested, this,
+                [this](FolderTab *tab, const QString &path, const QString &folder, const QString &name) {
+                    // REN-14: with the questions, progress and Undo of any move.
+                    auto *operation = new FileOperation(FileOperation::Kind::Move, {path}, folder);
+                    operation->setTargets({folder});
+                    operation->setTargetNames({name});
+                    startOperation(operation, tab);
+                });
         connect(display, &FileDisplay::archiveRenameRequested, this,
                 [this](FolderTab *tab, const QList<QPair<QString, QString>> &names) { renameInArchive(tab, names); });
         connect(display, &FileDisplay::viewPictureRequested, this,
@@ -613,6 +621,8 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     FileModel::setAutoFolderSizes(options.autoFolderSizes);
     FileModel::setShowParent(options.parentItem);
     FolderTab::setClickToRename(options.clickToRename);
+    FolderTab::setRenameNumbers(options.renameNumbers);
+    RenameDelegate::setSuggests(options.renameSuggests);
     FolderTab::setSelectFirst(options.selectFirst);
     FileModel::setNewAtEnd(options.newAtEnd);
     FolderTab::setSingleClickOpens(options.singleClickOpens);

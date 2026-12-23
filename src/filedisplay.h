@@ -133,6 +133,7 @@ signals:
     void findFilesRequested(FolderTab *tab);
     void openFromArchiveRequested(FolderTab *tab, const QStringList &paths);
     void remoteRequested(FolderTab *tab, const QString &uri);
+    void moveAsRequested(FolderTab *tab, const QString &path, const QString &folder, const QString &name);
     void archiveRenameRequested(FolderTab *tab, const QList<QPair<QString, QString>> &names);
     // A picture was opened while TabOptions::picturesInViewer is on.
     void viewPictureRequested(FolderTab *tab, const QString &path);
