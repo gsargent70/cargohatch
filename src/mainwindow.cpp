@@ -68,6 +68,7 @@
 #include "propertiesdialog.h"
 #include "checksumdialog.h"
 #include "typesummary.h"
+#include "listing.h"
 #include "openwithdialog.h"
 #include "trashdialog.h"
 #include "selectpattern.h"
@@ -2381,6 +2382,16 @@ TypeSummaryDialog *MainWindow::showTypeSummary() {
         paths = {tab->currentPath()};
     }
     auto *dialog = new TypeSummaryDialog(paths, this);
+    dialog->show();
+    return dialog;
+}
+
+ListingDialog *MainWindow::showListing() {
+    const FolderTab *tab = activeTab();
+    // An archive's folders aren't places to save in.
+    const QString saveIn = tab->isInArchive() ? QDir::homePath() : tab->currentPath();
+    auto *dialog = new ListingDialog(tab->listing(false), tab->listing(true), saveIn, m_settings, this);
+    dialog->setAttribute(Qt::WA_DeleteOnClose);
     dialog->show();
     return dialog;
 }

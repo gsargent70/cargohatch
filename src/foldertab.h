@@ -15,6 +15,7 @@
 #include "globalfilter.h"
 #include "quickfilter.h"
 #include "history.h"
+#include "listing.h"
 #include "batchrename.h"
 #include "renamedelegate.h"
 #include "viewformat.h"
@@ -134,6 +135,8 @@ public:
     // VIEW-23: the selected rows, or all when none are, as a table: the
     // columns showing, or just `only`, with tabs between them or as CSV.
     QString columnsText(bool csv, bool headings, int only = -1) const;
+    // FCMD-14: the same as a table, of every item or those selected.
+    Listing listing(bool onlySelected, int only = -1) const;
     void setColumnVisible(Column column, bool visible);
     void sortBy(Column column, bool reverse);
     // A click on a heading: the same column again reverses; a new one

@@ -111,6 +111,7 @@
 #include <QComboBox>
 #include <QMimeData>
 #include <QPlainTextEdit>
+#include <QPrinter>
 #include <QRadioButton>
 #include <QSpinBox>
 #include <QStatusBar>
@@ -128,6 +129,7 @@
 #include "attributes.h"
 #include "checksumdialog.h"
 #include "typesummary.h"
+#include "listing.h"
 #include "openwithdialog.h"
 #include "applications.h"
 #include "trashdialog.h"
@@ -7247,6 +7249,62 @@ private slots:
         QCOMPARE(QGuiApplication::clipboard()->text(), "Name,Size\nc\td," + none);
         w.copyColumns(tab, false, int(Column::Size));
         QCOMPARE(QGuiApplication::clipboard()->text(), none);
+    }
+
+    void listsAreSavedAndPrinted()
+    {
+        QTemporaryDir dir, kept;
+        write(dir.path() + "/a <b>.txt", "12345");
+        write(dir.path() + "/c, d.txt", QByteArray(500, 'x'));
+        MainWindow w(dir.path());
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        for (int c = 1; c < Columns::count(); ++c)
+            tab->setColumnVisible(Column(c), Column(c) == Column::Size);
+        QSettings settings(kept.path() + "/s.conf", QSettings::IniFormat);
+        const Listing all = tab->listing(false);
+        QCOMPARE(all.rows.size(), 2);
+        QCOMPARE(tab->listing(true).rows.size(), 0);
+        // Sizes are lined up on the right.
+        QCOMPARE(all.toText(Listing::Format::Text, true, false),
+                 QString("Name            Size\na <b>.txt    5 bytes\nc, d.txt   500 bytes\n"));
+        const QString text = all.toText(Listing::Format::Text, false, true);
+        QVERIFY2(text.startsWith(dir.path() + '\n') && text.section('\n', 2, 2).isEmpty(), qPrintable(text));
+        const QString page = all.toText(Listing::Format::WebPage, true, true);
+        QVERIFY(page.contains("a &lt;b&gt;.txt") && !page.contains("<b>"));
+        QCOMPARE(page.count("<tr>"), 3);
+
+        tab->selectNames({"c, d.txt"});
+        QTRY_COMPARE(tab->selectedCount(), 1);
+        {
+            ListingDialog dialog(all, tab->listing(true), dir.path(), &settings);
+            QVERIFY(!dialog.selectedBox()->isChecked() && dialog.selectedBox()->isEnabled());
+            dialog.selectedBox()->setChecked(true);
+            dialog.formatBox()->setCurrentIndex(int(Listing::Format::Csv));
+            dialog.headingsBox()->setChecked(false);
+            QCOMPARE(dialog.preview()->toPlainText(), QString("\"c, d.txt\",500 bytes\n"));
+            QString error;
+            QVERIFY(dialog.saveTo(kept.path() + "/list.csv", &error));
+            QCOMPARE(read(kept.path() + "/list.csv"), QByteArray("\"c, d.txt\",500 bytes\n"));
+            QVERIFY(!dialog.saveTo(kept.path() + "/missing/list.csv", &error));
+            QVERIFY(!error.isEmpty());
+        }
+        // Kept for the next time.
+        ListingDialog again(all, {}, dir.path(), &settings);
+        QCOMPARE(again.formatBox()->currentIndex(), int(Listing::Format::Csv));
+        QVERIFY(!again.headingsBox()->isChecked() && !again.selectedBox()->isEnabled());
+
+        // A long list takes several sheets.
+        Listing longer = all;
+        for (int i = 0; i < 300; ++i)
+            longer.rows << QStringList{QString("file %1").arg(i), "1 byte"};
+        QPrinter printer;
+        printer.setOutputFormat(QPrinter::PdfFormat);
+        printer.setOutputFileName(kept.path() + "/list.pdf");
+        longer.print(&printer, true, true);
+        const QByteArray pdf = read(kept.path() + "/list.pdf");
+        QVERIFY(pdf.startsWith("%PDF"));
+        QVERIFY(pdf.count("/Type /Page\n") > 1);
     }
 
     void sortingSkipsLeadingWords()

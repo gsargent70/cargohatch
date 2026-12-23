@@ -1049,6 +1049,13 @@ does the same with commas, for a .csv file. Both start with a line of the
 headings while **With Column Headings** is ticked. **Copy This Column**, on a
 heading's right-click menu, copies just that one.
 
+**File → Save or Print List…** saves the list to a file, prints it or copies
+it. It takes the list as you see it: the same columns, order and filters, and
+every sub-folder's files in Flat View. **Kind** is lined-up text, a table with
+tabs, CSV or a web page, and a preview shows how it starts. **Only the
+selected items** leaves out the rest. To make a PDF, choose **Print…** and
+then **Print to File (PDF)**.
+
 ### Rows, names and dates
 
 **Preferences → List appearance** has the rest of how lists look:

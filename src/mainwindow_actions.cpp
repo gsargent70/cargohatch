@@ -184,6 +184,7 @@ void MainWindow::createActions() {
                           [this] { showProperties(); });
     m_checksums = action(m_fileMenu, {}, [this] { showChecksums(); });
     m_typeSummary = action(m_fileMenu, {}, [this] { showTypeSummary(); });
+    m_saveList = action(m_fileMenu, {}, [this] { showListing(); });
     m_fileMenu->addSeparator();
     m_trash = action(m_fileMenu, {QKeySequence(Qt::Key_Delete)}, [this] { m_filterDeletes ? deleteFiltered(false) : deleteSelection(false); });
     m_deleteForever = action(m_fileMenu, {QKeySequence(Qt::SHIFT | Qt::Key_Delete)}, [this] { m_filterDeletes ? deleteFiltered(true) : deleteSelection(true); });
@@ -791,6 +792,7 @@ void MainWindow::retranslate() {
     m_properties->setText(tr("Properties"));
     m_checksums->setText(tr("Checksums…"));
     m_typeSummary->setText(tr("Summary of File Types…"));
+    m_saveList->setText(tr("Save or Print List…"));
     m_newWindow->setText(tr("New Window"));
     m_closeWindow->setText(tr("Close Window"));
     m_quit->setText(tr("Quit"));

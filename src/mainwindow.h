@@ -304,6 +304,8 @@ public slots:
     // FCMD-18: how many files of each type there are in what's selected, or
     // in the folder shown when nothing is.
     class TypeSummaryDialog *showTypeSummary();
+    // FCMD-14: saves, copies or prints the list as it shows.
+    class ListingDialog *showListing();
     // FCMD-10: adds up the selected folders, or every folder in the list
     // when no folder is selected.
     void addUpFolders();
@@ -874,6 +876,7 @@ private:
     QAction *m_properties = nullptr;
     QAction *m_checksums = nullptr;
     QAction *m_typeSummary = nullptr;
+    QAction *m_saveList = nullptr;
     QAction *m_openWith = nullptr;
     QAction *m_showTrash = nullptr, *m_emptyTrash = nullptr;
     QAction *m_goToTarget = nullptr;

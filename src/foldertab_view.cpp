@@ -605,40 +605,39 @@ void FolderTab::updateTip(int row) {
     QToolTip::showText(m_tipAt, m_tipText, fileView()->viewport(), fileView()->visualRect(m_tipIndex));
 }
 
-QString FolderTab::columnsText(bool csv, bool headings, int only) const {
+Listing FolderTab::listing(bool onlySelected, int only) const {
     QList<Column> columns;
     if (only >= 0)
         columns << Column(only);
     else
         for (const ViewFormat::ColumnState &c : format().columns)
             columns << c.column;
-    const auto cell = [csv](QString text) {
-        if (csv) {
-            static const QRegularExpression special(QStringLiteral("[\",\r\n]"));
-            return text.contains(special) ? '"' + text.replace('"', QStringLiteral("\"\"")) + '"' : text;
-        }
-        // A tab or a new line inside a name would break the table.
-        return text.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
-    };
-    const QString between = csv ? QStringLiteral(",") : QStringLiteral("\t");
-    QStringList lines;
-    const auto add = [&](const std::function<QString(Column)> &value) {
-        QStringList cells;
-        for (const Column c : std::as_const(columns))
-            cells << cell(value(c));
-        lines << cells.join(between);
-    };
-    if (headings)
-        add([](Column c) { return ListLook::current().columnTitle(c); });
+    Listing listing;
+    listing.folder = currentPath();
+    listing.when = QDateTime::currentDateTime();
+    for (const Column c : std::as_const(columns)) {
+        listing.headings << ListLook::current().columnTitle(c);
+        listing.right << Columns::rightAligned(c);
+    }
     const QItemSelectionModel *model = m_details->selectionModel();
-    const bool all = selectedCount() == 0;
     for (int row = 0; row < m_proxy->rowCount(); ++row) {
         const int at = m_proxy->mapToSource(m_proxy->index(row, 0)).row();
         // Names in full, whatever the list hides of them.
-        if (m_model->entry(at).isItem() && (all || model->isRowSelected(row, QModelIndex())))
-            add([&](Column c) { return m_model->text(at, c); });
+        if (!m_model->entry(at).isItem() || (onlySelected && !model->isRowSelected(row, QModelIndex())))
+            continue;
+        QStringList cells;
+        for (const Column c : std::as_const(columns))
+            cells << m_model->text(at, c);
+        listing.rows << cells;
     }
-    return lines.join('\n');
+    return listing;
+}
+
+QString FolderTab::columnsText(bool csv, bool headings, int only) const {
+    QString text = listing(selectedCount() > 0, only)
+                       .toText(csv ? Listing::Format::Csv : Listing::Format::Tabs, headings, false);
+    text.chop(1); // the last line's end
+    return text;
 }
 
 void FolderTab::applyGrouping() {
