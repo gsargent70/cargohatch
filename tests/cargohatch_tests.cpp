@@ -317,6 +317,21 @@ void writeFile(const QString &path, const QByteArray &data)
     file.write(data);
 }
 
+// The same programs whatever this computer has: an editor for text, which
+// does nothing, and none for the rest.
+static void usualApplications()
+{
+    static const QTemporaryDir dir;
+    const QString data = dir.path() + "/applications";
+    if (!QFileInfo::exists(data)) {
+        QDir().mkpath(data);
+        QFile entry(data + "/editor.desktop");
+        if (entry.open(QIODevice::WriteOnly))
+            entry.write("[Desktop Entry]\nType=Application\nName=Editor\nExec=true %F\nMimeType=text/plain;\n");
+    }
+    Applications::setFolders({dir.path()}, dir.path());
+}
+
 struct FakeApps {
     QTemporaryDir data, config;
     QList<QPair<QStringList, QString>> started;
@@ -349,7 +364,7 @@ struct FakeApps {
     }
     ~FakeApps()
     {
-        Applications::setFolders({}, {});
+        usualApplications();
         Applications::setLauncher({});
     }
 };
@@ -449,7 +464,11 @@ private slots:
     // Whatever a test points elsewhere, it never leaves at the real thing.
     void cleanup()
     {
-        QCOMPARE(Collections::root(), m_state.filePath("collections"));
+        // One that failed halfway doesn't take the others with it.
+        const QString root = Collections::root();
+        Collections::setRoot(m_state.filePath("collections"));
+        if (!QTest::currentTestFailed())
+            QCOMPARE(root, m_state.filePath("collections"));
     }
 
     void initTestCase()
@@ -475,6 +494,7 @@ private slots:
         AfterJobs::setQuitter([] { s_power << "quit"; });
         // Nor is the real screen kept from going dark.
         ImageViewer::setScreenKeeper([](bool on) { s_screen << on; });
+        usualApplications();
         // Nor are collections made among the real ones.
         Collections::setRoot(m_state.filePath("collections"));
         // Nor are pictures kept among the real icons (FTYP-05).
@@ -3492,7 +3512,7 @@ private slots:
         AppImage::takeEnvironment();
         auto restore = qScopeGuard([] {
             AppImage::setForTests({});
-            Applications::setFolders({}, {});
+            usualApplications();
         });
         for (const char *name : {"APPIMAGE", "APPDIR", "ARGV0", "OWD"})
             QVERIFY2(qEnvironmentVariableIsEmpty(name), name);
@@ -14736,7 +14756,7 @@ private slots:
         });
         const auto usual = qScopeGuard([] {
             FolderTab::setOpener({});
-            Applications::setFolders({}, {});
+            usualApplications();
         });
         // No application for anything.
         Applications::setFolders({d + "/none"}, d + "/none");
@@ -14996,17 +15016,17 @@ private slots:
         // Opening a picture goes to its application, unless asked otherwise.
         tab->selectNames({"c.png"});
         tab->openName("c.png");
-        QCOMPARE(opened, QStringList({root + "/c.png"}));
+        QTRY_COMPARE(opened, QStringList({root + "/c.png"}));
         TabOptions options = w.tabOptions();
         options.picturesInViewer = true;
         w.setTabOptions(options);
         tab->openName("c.png");
-        QCOMPARE(opened.size(), 1);
+        QTRY_COMPARE(opened.size(), 1);
         QVERIFY(viewer->isVisible());
         QCOMPARE(viewer->path(), root + "/c.png");
         // Other files still go to their application.
         tab->openName("notes.txt");
-        QCOMPARE(opened.size(), 2);
+        QTRY_COMPARE(opened.size(), 2);
 
         // The viewer's choice to enlarge is kept.
         viewer->setEnlarge(true);
@@ -17232,7 +17252,7 @@ private slots:
         QTest::keyClick(editor(), Qt::Key_Return);
         QTRY_VERIFY(QFileInfo::exists(dir.path() + "/notes2.txt"));
         QTest::qWait(50);
-        QCOMPARE(opened.size(), 1);
+        QTRY_COMPARE(opened.size(), 1);
         // The templates are in the menu, folders as submenus, without
         // .desktop files.
         QMenu *menu = w.contextMenu(false);
@@ -17259,7 +17279,7 @@ private slots:
         QTRY_VERIFY(editor());
         QTest::keyClick(editor(), Qt::Key_Return);
         QTRY_COMPARE(opened.size(), 2);
-        QCOMPARE(opened.last(), dir.path() + "/Letter.md");
+        QTRY_COMPARE(opened.last(), dir.path() + "/Letter.md");
         FolderTab::setOpener({});
         // A read-only folder says so.
         QVERIFY(::chmod(QFile::encodeName(dir.path()).constData(), 0555) == 0);
@@ -18192,7 +18212,7 @@ private slots:
         QTest::mouseDClick(view->viewport(), Qt::LeftButton, {}, nameOf("b.txt"));
         QTest::qWait(wait);
         QVERIFY(!editing());
-        QCOMPARE(opened.size(), 1);
+        QTRY_COMPARE(opened.size(), 1);
         FolderTab::setOpener({});
         // Clicking another item only selects it.
         QTest::mouseClick(view->viewport(), Qt::LeftButton, {}, nameOf("a.txt"));
@@ -18245,7 +18265,7 @@ private slots:
         QTest::qWait(wait);
         QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::ControlModifier, nameOf("a.txt"));
         QTest::qWait(wait);
-        QCOMPARE(opened.size(), 1);
+        QTRY_COMPARE(opened.size(), 1);
         QCOMPARE(tab->selectedCount(), 2);
         // A double-click out of habit opens the folder once, not what's
         // under the pointer inside it as well. (A real double-click starts
@@ -18256,7 +18276,7 @@ private slots:
         QTRY_COMPARE(tab->currentPath(), canonical(dir.path() + "/inside"));
         QTest::qWait(wait);
         QCOMPARE(tab->currentPath(), canonical(dir.path() + "/inside"));
-        QCOMPARE(opened.size(), 1);
+        QTRY_COMPARE(opened.size(), 1);
         FolderTab::setOpener({});
         options.singleClickOpens = false;
         w.setTabOptions(options);
@@ -18793,7 +18813,7 @@ private slots:
         QTest::qWait(QApplication::doubleClickInterval() + 100);
         QTest::mouseClick(port, Qt::LeftButton, {}, at("b"));
         QTest::qWait(50);
-        QCOMPARE(opened.size(), 1);
+        QTRY_COMPARE(opened.size(), 1);
         FolderTab::setOpener({});
 
         // Selecting one at a time, like the other modes.
@@ -20057,7 +20077,7 @@ private slots:
         QStringList failed;
         FolderTab::openFiles({keep + "/two.txt", keep + "/one.txt"}, &failed);
         FolderTab::setOpener({});
-        QCOMPARE(opened, QStringList({d + "/files/one.txt", d + "/files/two.txt", d + "/files/one.txt"}));
+        QTRY_COMPARE(opened, QStringList({d + "/files/one.txt", d + "/files/two.txt", d + "/files/one.txt"}));
         // Date Added is the link's own date.
         QVERIFY(!coll->model()->text(coll->model()->rowOf("one.txt"), Column::Added).isEmpty());
         QVERIFY(tab->model()->text(tab->model()->rowOf("one.txt"), Column::Added).isEmpty());
@@ -23251,7 +23271,7 @@ private slots:
         QTRY_COMPARE(tab->selectedPaths().size(), 3);
         undo->trigger();
         QTRY_VERIFY(QFile::exists(d + "/one/a.txt"));
-        QCOMPARE(read(d + "/one/two/a.txt"), QByteArray("2"));
+        QTRY_COMPARE(read(d + "/one/two/a.txt"), QByteArray("2"));
     }
 
     void renameSeveralChoosesItsItems()

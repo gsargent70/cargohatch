@@ -636,7 +636,10 @@ void FileDisplay::connectTab(FolderTab *tab) {
             emit playSoundRequested(tab, path);
             return true;
         }
-        if (!m_options.textInQuickShow || Applications::defaultFor(mimeName).isValid())
+        // Known to be something else, such as a film, or to have its program.
+        const QMimeType listed = QMimeDatabase().mimeTypeForName(mimeName);
+        if (!m_options.textInQuickShow || Applications::defaultFor(mimeName).isValid() ||
+            (listed.isValid() && !listed.isDefault() && !listed.inherits(QStringLiteral("text/plain"))))
             return false;
         auto *watcher = new QFutureWatcher<Unknown>(tab);
         connect(watcher, &QFutureWatcherBase::finished, tab, [this, tab, watcher, path] {
