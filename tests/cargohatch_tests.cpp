@@ -13892,6 +13892,64 @@ private slots:
         QCOMPARE(QDir(dir.path()).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot), QStringList{"letter.rtf"});
     }
 
+    void textIsFoundInTheViewerPane()
+    {
+        bool isText = false;
+        const QString words = QString::fromUtf8("Grüße, 日本\n");
+        for (const auto encoding : {QStringConverter::Utf16LE, QStringConverter::Utf16BE, QStringConverter::Utf32LE, QStringConverter::Utf8}) {
+            QStringEncoder encoder(encoding, QStringConverter::Flag::WriteBom);
+            QCOMPARE(Preview::decodeText(QByteArray(encoder.encode(words)), &isText), words);
+            QVERIFY(isText);
+        }
+        Preview::decodeText(QByteArray("\xff\xfe\0\0\0\0\0\0", 8), &isText);
+        QVERIFY(!isText);
+
+        QTemporaryDir dir;
+        QByteArray text;
+        for (int i = 1; i <= 300; ++i)
+            text += i % 100 ? "line " + QByteArray::number(i) + "\n" : QByteArray("a Needle here\n");
+        write(dir.path() + "/a.txt", text);
+        write(dir.path() + "/b.txt", "nothing\n");
+        ViewerPane pane;
+        pane.resize(400, 300);
+        pane.show();
+        pane.showPath(dir.path() + "/a.txt");
+        QTRY_COMPARE(pane.kind(), Preview::Kind::Text);
+        QPlainTextEdit *view = pane.textView();
+        view->setFocus();
+        QVERIFY(!pane.findBar()->isVisible());
+        QTest::keyClick(view, Qt::Key_F, Qt::ControlModifier);
+        QVERIFY(pane.findBar()->isVisible());
+        QTest::keyClicks(pane.findBar()->editor(), "needle");
+        const auto line = [&] { return view->textCursor().blockNumber() + 1; };
+        QCOMPARE(view->textCursor().selectedText(), QString("Needle"));
+        QCOMPARE(line(), 100);
+        QCOMPARE(view->extraSelections().size(), 3);
+        QTest::keyClick(pane.findBar()->editor(), Qt::Key_Return);
+        QCOMPARE(line(), 200);
+        QTest::keyClick(pane.findBar()->editor(), Qt::Key_Up);
+        QTest::keyClick(pane.findBar()->editor(), Qt::Key_Up);
+        QCOMPARE(line(), 300); // round again
+        QTest::keyClick(pane.findBar()->editor(), Qt::Key_Escape);
+        QVERIFY(!pane.findBar()->isVisible() && view->extraSelections().isEmpty());
+        QTest::keyClick(view, Qt::Key_F3);
+        QCOMPARE(line(), 100);
+        pane.goToLine(42);
+        QCOMPARE(view->textCursor().selectedText(), QString("line 42"));
+        pane.goToLine(100000);
+        QCOMPARE(line(), view->blockCount());
+
+        // Another file has none of the matches of the last.
+        pane.showPath(dir.path() + "/b.txt");
+        QTRY_COMPARE(pane.contentText(), QString("nothing\n"));
+        pane.findStep(1);
+        QVERIFY(!view->textCursor().hasSelection());
+        // The bytes aren't looked through.
+        pane.setHex(true);
+        pane.openFind();
+        QVERIFY(!pane.findBar()->isVisible());
+    }
+
     void previewDrawsTheFirstPageOfPdfs()
     {
         QTemporaryDir dir;

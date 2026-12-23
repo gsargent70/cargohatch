@@ -1,6 +1,7 @@
 #include "viewerpane.h"
 
 #include "fileicons.h"
+#include "findbar.h"
 #include "filemodel.h"
 #include "imageview.h"
 #include "listlook.h"
@@ -18,6 +19,8 @@
 #include <QFutureWatcher>
 #include <QHBoxLayout>
 #include <QIcon>
+#include <QInputDialog>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLocale>
 #include <QMediaPlayer>
@@ -30,6 +33,7 @@
 #include <QSlider>
 #include <QStorageInfo>
 #include <QStackedWidget>
+#include <QTextBlock>
 #include <QTextDocument>
 #include <QThreadPool>
 #include <QTimer>
@@ -40,6 +44,7 @@
 #include <QVideoWidget>
 #include <QtConcurrent>
 
+#include <algorithm>
 #include <cmath>
 
 namespace {
@@ -83,6 +88,7 @@ ViewerPane::ViewerPane(QWidget *parent)
       m_message(new QLabel(m_pages)),
       m_image(new ImageView(m_pages)),
       m_text(new QPlainTextEdit(m_pages)),
+      m_find(new FindBar(this)),
       m_details(new QLabel(this)) {
     setObjectName("viewerPane");
     // Moving through a list with the arrow keys loads only where it stops.
@@ -169,6 +175,7 @@ ViewerPane::ViewerPane(QWidget *parent)
         connect(menu.addAction(tr("Flip Vertically")), &QAction::triggered, this, [this] { flip(false); });
         menu.exec(at);
     });
+    m_text->setObjectName("viewerText");
     m_text->setReadOnly(true);
     m_text->setFrameShape(QFrame::NoFrame);
     m_text->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
@@ -176,6 +183,13 @@ ViewerPane::ViewerPane(QWidget *parent)
     m_pages->addWidget(m_message);
     m_pages->addWidget(m_image);
     m_pages->addWidget(m_text);
+    m_text->installEventFilter(this);
+    m_text->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(m_text, &QWidget::customContextMenuRequested, this, &ViewerPane::showTextMenu);
+    connect(m_find, &FindBar::textChanged, this, &ViewerPane::findMatches);
+    connect(m_find, &FindBar::stepRequested, this, &ViewerPane::findStep);
+    connect(m_find, &FindBar::accepted, this, [this] { findStep(1); });
+    connect(m_find, &FindBar::closeRequested, this, &ViewerPane::closeFind);
 
     m_details->setTextFormat(Qt::PlainText);
     m_details->setWordWrap(true);
@@ -187,6 +201,7 @@ ViewerPane::ViewerPane(QWidget *parent)
     layout->setSpacing(0);
     layout->addLayout(bar);
     layout->addWidget(m_pages, 1);
+    layout->addWidget(m_find);
     layout->addWidget(m_details);
     setMinimumSize(160, 120);
 
@@ -334,6 +349,8 @@ void ViewerPane::present(const Preview &preview) {
         break;
     }
     m_keepScroll = -1;
+    if (!canFind())
+        closeFind(false);
     updateButtons();
     updateDetails();
     watch();
@@ -423,6 +440,11 @@ void ViewerPane::showText() {
     QString text = hex ? Preview::hexDump(m_preview.data, m_preview.size, m_shownPerRow) : m_preview.text;
     m_text->setLineWrapMode(m_wrap && !hex ? QPlainTextEdit::WidgetWidth : QPlainTextEdit::NoWrap);
     m_text->setPlainText(text);
+    // The same file read again keeps what was looked for.
+    if (m_find->isVisible() && canFind())
+        findMatches();
+    else
+        m_matches.clear();
     if (m_keepScroll >= 0)
         m_text->verticalScrollBar()->setValue(m_keepScroll);
     m_keepScroll = -1;
@@ -674,7 +696,7 @@ void ViewerPane::updateDetails() {
         parts << locale.toString(p.modified, QLocale::ShortFormat);
     if ((p.kind == Preview::Kind::Text || p.kind == Preview::Kind::Hex) && p.truncated)
         parts << tr("first %1 shown").arg(FileModel::sizeText(m_hex || p.kind == Preview::Kind::Hex ? p.data.size()
-                                                                                                         : p.text.toUtf8().size()));
+                                                                                                         : p.textBytes));
     if (p.kind == Preview::Kind::None || p.kind == Preview::Kind::Error)
         parts.clear();
     m_details->setText(parts.join(QStringLiteral(" · ")));
@@ -736,7 +758,146 @@ void ViewerPane::hideEvent(QHideEvent *event) {
 
 
 void ViewerPane::setLockable(bool lockable) {
+    m_lockable = lockable;
     m_lock->setVisible(lockable);
+}
+
+// --- Finding in text (VWR-07) -----------------------------------------------
+
+bool ViewerPane::canFind() const {
+    return m_pages->currentWidget() == m_text && m_shownPerRow == 0 && m_preview.kind == Preview::Kind::Text;
+}
+
+void ViewerPane::openFind() {
+    if (!canFind())
+        return;
+    // What's selected, if it's a word or a few.
+    const QString selected = m_text->textCursor().selectedText();
+    const bool use = !selected.isEmpty() && selected.size() <= 200 && !selected.contains(QChar::ParagraphSeparator);
+    m_find->open(use ? selected : m_find->text());
+    m_find->editor()->selectAll();
+}
+
+void ViewerPane::findMatches() {
+    m_matches.clear();
+    m_match = -1;
+    const QString text = m_text->toPlainText(), wanted = m_find->text();
+    if (!wanted.isEmpty())
+        for (qsizetype at = text.indexOf(wanted, 0, Qt::CaseInsensitive); at >= 0;
+             at = text.indexOf(wanted, at + wanted.size(), Qt::CaseInsensitive))
+            m_matches << int(at);
+    // The first from where the text was, so typing more doesn't move on.
+    const int from = m_text->textCursor().selectionStart();
+    const auto next = std::lower_bound(m_matches.cbegin(), m_matches.cend(), from);
+    if (!m_matches.isEmpty())
+        showMatch(next == m_matches.cend() ? 0 : int(next - m_matches.cbegin()));
+    else
+        showMatches();
+}
+
+void ViewerPane::findStep(int step) {
+    if (!canFind() || m_matches.isEmpty())
+        return;
+    const int count = int(m_matches.size());
+    showMatch(((m_match + step) % count + count) % count);
+}
+
+void ViewerPane::showMatch(int match) {
+    m_match = match;
+    QTextCursor cursor = m_text->textCursor();
+    // The start last, so it's what's kept in view.
+    cursor.setPosition(m_matches.at(match) + int(m_find->text().size()));
+    cursor.setPosition(m_matches.at(match), QTextCursor::KeepAnchor);
+    m_text->setTextCursor(cursor);
+    showMatches();
+}
+
+void ViewerPane::showMatches() {
+    m_find->setResult(m_match + 1, int(m_matches.size()));
+    QList<QTextEdit::ExtraSelection> marks;
+    const int length = int(m_find->text().size());
+    // Around the one gone to: marking every "e" in a long file is slow.
+    constexpr int most = 500;
+    const int first = qMax(0, m_match - most / 2);
+    for (int i = first; i < qMin(int(m_matches.size()), first + most); ++i) {
+        QTextEdit::ExtraSelection mark;
+        QColor color = palette().color(QPalette::Highlight);
+        color.setAlpha(i == m_match ? 200 : 80);
+        mark.format.setBackground(color);
+        mark.cursor = QTextCursor(m_text->document());
+        mark.cursor.setPosition(m_matches.at(i));
+        mark.cursor.setPosition(m_matches.at(i) + length, QTextCursor::KeepAnchor);
+        marks << mark;
+    }
+    m_text->setExtraSelections(marks);
+}
+
+void ViewerPane::closeFind(bool refocus) {
+    m_find->hide();
+    m_text->setExtraSelections({});
+    // F3 still goes on through a file that's still shown.
+    if (!canFind())
+        m_matches.clear();
+    if (refocus)
+        takeFocus();
+}
+
+void ViewerPane::goToLine(int line) {
+    if (!canFind())
+        return;
+    const QTextBlock block = m_text->document()->findBlockByNumber(qBound(1, line, m_text->blockCount()) - 1);
+    QTextCursor cursor(block);
+    cursor.movePosition(QTextCursor::EndOfBlock, QTextCursor::KeepAnchor);
+    m_text->setTextCursor(cursor);
+    m_text->centerCursor();
+}
+
+void ViewerPane::askForLine() {
+    const int now = m_text->textCursor().blockNumber() + 1, last = m_text->blockCount();
+    bool ok = false;
+    const int line = QInputDialog::getInt(this, tr("Go to Line"), tr("Line, from 1 to %L1:").arg(last), now, 1, last, 1, &ok);
+    if (ok)
+        goToLine(line);
+}
+
+void ViewerPane::showTextMenu(const QPoint &at) {
+    QMenu *menu = m_text->createStandardContextMenu(at);
+    menu->setAttribute(Qt::WA_DeleteOnClose);
+    // QuickShow's keys are its own, so it has no use for these.
+    if (canFind() && m_lockable) {
+        menu->addSeparator();
+        QAction *find = menu->addAction(tr("Find in Text…"), this, &ViewerPane::openFind);
+        find->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_F));
+        QAction *line = menu->addAction(tr("Go to Line…"), this, &ViewerPane::askForLine);
+        line->setShortcut(QKeySequence(Qt::CTRL | Qt::Key_G));
+        find->setShortcutVisibleInContextMenu(true);
+        line->setShortcutVisibleInContextMenu(true);
+    }
+    menu->popup(m_text->viewport()->mapToGlobal(at));
+}
+
+bool ViewerPane::eventFilter(QObject *watched, QEvent *event) {
+    if (watched == m_text && (event->type() == QEvent::ShortcutOverride || event->type() == QEvent::KeyPress) &&
+        canFind() && m_lockable) {
+        // With the keyboard in the text these are for it, not the file list.
+        auto *key = static_cast<QKeyEvent *>(event);
+        const QKeyCombination keys(key->modifiers() & ~Qt::KeypadModifier, Qt::Key(key->key()));
+        const bool find = keys == (Qt::CTRL | Qt::Key_F), line = keys == (Qt::CTRL | Qt::Key_G);
+        const bool next = keys == QKeyCombination(Qt::Key_F3), previous = keys == (Qt::SHIFT | Qt::Key_F3);
+        if (find || line || ((next || previous) && !m_matches.isEmpty())) {
+            event->accept();
+            if (event->type() == QEvent::KeyPress) {
+                if (find)
+                    openFind();
+                else if (line)
+                    askForLine();
+                else
+                    findStep(next ? 1 : -1);
+            }
+            return true;
+        }
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 void ViewerPane::takeFocus() {

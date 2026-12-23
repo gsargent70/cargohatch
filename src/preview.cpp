@@ -266,6 +266,7 @@ Preview loadInArchive(const QString &path, const QString &archive, const QString
     if (isText) {
         p.kind = Kind::Text;
         p.data = bytes.left(limits.hexBytes);
+        p.textBytes = bytes.size();
         p.truncated = !whole;
         return p;
     }
@@ -375,6 +376,7 @@ Preview Preview::load(const QString &path, const Limits &limits) {
     if (isText) {
         p.kind = Kind::Text;
         p.data = bytes.left(limits.hexBytes);
+        p.textBytes = bytes.size();
         p.truncated = p.size > bytes.size();
         return p;
     }
@@ -386,6 +388,16 @@ Preview Preview::load(const QString &path, const Limits &limits) {
 }
 
 QString Preview::decodeText(const QByteArray &bytes, bool *isText) {
+    // Windows programs write UTF-16, which is full of NULs.
+    const auto marked = QStringConverter::encodingForData(bytes);
+    if (marked && *marked != QStringConverter::Utf8) {
+        QStringDecoder decoder(*marked);
+        const QString text = decoder.decode(bytes);
+        // Only a mark by chance, if what follows isn't that.
+        *isText = !decoder.hasError() && !text.contains(QChar(0));
+        if (*isText)
+            return text;
+    }
     *isText = !bytes.contains('\0');
     if (!*isText)
         return {};

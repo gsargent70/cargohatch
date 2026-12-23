@@ -1540,7 +1540,10 @@ side:
   These only change how it's shown, never the file, and the next picture
   starts upright and fitted again.
 - **Text**, from the first 512 KB of a file. Its Hex button switches to a
-  hex dump and back.
+  hex dump and back. With the keyboard in the text (click in it), Ctrl+F
+  finds something in it: Enter or Down goes to the next match, Up to the one
+  before, and Escape closes the field, after which F3 and Shift+F3 still go
+  on. Ctrl+G goes to a line by its number. Both are on its right-click menu.
 - **A hex dump** of anything else, from the first 64 KB.
 - **The first page of a PDF**, if poppler is installed.
 - **The first page of a document**, spreadsheet or presentation, from Word,

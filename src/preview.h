@@ -62,6 +62,8 @@ struct Preview {
     QSize imageSize;
     QByteArray data;
     QString text;
+    // How much of the file `text` is.
+    qint64 textBytes = 0;
     bool truncated = false;
     bool video = false;
     int items = -1;
@@ -77,8 +79,9 @@ struct Preview {
     static QString hexDump(const QByteArray &data, qint64 total = -1, int perRow = 16);
     // How many characters wide a row of hexDump() is.
     static int hexRowWidth(qint64 total, int perRow);
-    // Text, as read: valid UTF-8, or Latin-1 when it isn't; empty, with
-    // `isText` false, when the bytes hold a NUL and so aren't text.
+    // Text, as read: UTF-16 or UTF-32 when it starts with their mark, valid
+    // UTF-8, or Latin-1 when it isn't; empty, with `isText` false, when the
+    // bytes hold a NUL and so aren't text.
     static QString decodeText(const QByteArray &bytes, bool *isText);
 
     // The program that renders PDF pages; tests point it elsewhere.

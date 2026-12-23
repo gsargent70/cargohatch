@@ -24,6 +24,7 @@ class QThreadPool;
 class QTimer;
 class QToolButton;
 class QVideoWidget;
+class FindBar;
 class ImageView;
 
 // The window's viewer pane (LST-09, VWR-01): a preview of the file or folder
@@ -54,6 +55,15 @@ public:
     // Whether the lock button shows; QuickShow has no use for it.
     void setLockable(bool lockable);
     bool isLocked() const { return m_locked; }
+
+    // VWR-07, in text: opens the field to find something in it (Ctrl+F there),
+    // goes to the next match (1) or the one before (-1), and to a line,
+    // counting from 1.
+    void openFind();
+    void findStep(int step);
+    void goToLine(int line);
+    FindBar *findBar() const { return m_find; }
+    QPlainTextEdit *textView() const { return m_text; }
 
     void setWrapText(bool wrap);
     // Text files as a hex dump instead.
@@ -106,6 +116,7 @@ signals:
     void fileRemoved(const QString &path);
 
 protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
     void changeEvent(QEvent *event) override;
     void hideEvent(QHideEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
@@ -166,6 +177,18 @@ private:
     QLabel *m_message;
     ImageView *m_image;
     QPlainTextEdit *m_text;
+    FindBar *m_find;
+    // Where the matches start, and the one gone to.
+    QList<int> m_matches;
+    int m_match = -1;
+    bool m_lockable = true;
+    bool canFind() const;
+    void findMatches();
+    void showMatch(int match);
+    void showMatches();
+    void closeFind(bool refocus);
+    void askForLine();
+    void showTextMenu(const QPoint &at);
     QWidget *m_mediaPage = nullptr;
     QVideoWidget *m_video = nullptr;
     QLabel *m_audioLabel = nullptr;
