@@ -9197,7 +9197,8 @@ private slots:
         d.findChild<QLineEdit *>("search")->setText(name);
         QVERIFY(!list->item(list->count() - 1)->isHidden());
         list->setCurrentRow(list->count() - 1);
-        QCOMPARE(d.chosen(), name);
+        // With no icon theme, as in CI, only the included ones are listed.
+        QCOMPARE(d.chosen(), FileIcons::themeNames().contains(name) ? name : "retro:" + name);
         // Those included (LOOK-11) are listed too.
         if (QImageReader::supportedImageFormats().contains("svg")) {
             d.findChild<QLineEdit *>("search")->setText("atarist-program");
