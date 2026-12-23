@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "Listeyi yana kaydırmak yerine",
  "Scroll the List Sideways": "Listeyi yana kaydır",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Tercihler → Kopyalama ve taşıma → Düz görünümde alt klasörlerdeki öğeler",
- "Shift+Wheel": "Shift+Tekerlek"
+ "Shift+Wheel": "Shift+Tekerlek",
+ "%1 isn't a picture CargoHatch can read.": "%1, CargoHatch'in okuyabileceği bir resim değil.",
+ "The picture couldn't be kept in %1: %2": "Resim %1 içinde saklanamadı: %2",
+ "&Theme Icon…": "&Tema Simgesi…",
+ "&Picture…": "&Resim…",
+ "Icons for Kinds of Files": "Dosya Türleri İçin Simgeler",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Bu türlerdeki dosyalar, CargoHatch'in her yerinde seçtiğiniz simgeyi gösterir.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Uzantılar (.d64 .d71 gibi) veya bir dosya türü:",
+ "No icon chosen yet.": "Henüz simge seçilmedi.",
+ "Choose a Picture": "Bir Resim Seçin",
+ "Theme Icons": "Tema Simgeleri",
+ "Change Icon…": "Simgeyi Değiştir…",
+ "Icons": "Simgeler",
+ "Your own icon for files with an extension, or of a type": "Belirli bir uzantısı veya türü olan dosyalar için kendi simgeniz",
+ "icon picture extension type": "simge resim uzantı tür icon picture extension type",
+ "Icons for Kinds of Files…": "Dosya Türleri İçin Simgeler…"
 }

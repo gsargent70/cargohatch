@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "তালিকাটি পাশে স্ক্রল করার বদলে",
  "Scroll the List Sideways": "তালিকাটি পাশে স্ক্রল করুন",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "পছন্দসমূহ → কপি ও সরানো → ফ্ল্যাট ভিউতে সাব-ফোল্ডারের আইটেম",
- "Shift+Wheel": "Shift+চাকা"
+ "Shift+Wheel": "Shift+চাকা",
+ "%1 isn't a picture CargoHatch can read.": "%1 এমন ছবি নয় যা CargoHatch পড়তে পারে।",
+ "The picture couldn't be kept in %1: %2": "ছবিটি %1-এ রাখা যায়নি: %2",
+ "&Theme Icon…": "থিমের আইকন(&T)…",
+ "&Picture…": "ছবি(&P)…",
+ "Icons for Kinds of Files": "বিভিন্ন ধরনের ফাইলের আইকন",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "এই ধরনের ফাইলগুলো CargoHatch-এর সব জায়গায় আপনার বেছে নেওয়া আইকন দেখায়।",
+ "&Extensions, such as .d64 .d71, or a file type:": "এক্সটেনশন, যেমন .d64 .d71, অথবা ফাইলের ধরন(&E):",
+ "No icon chosen yet.": "এখনও কোনো আইকন বেছে নেওয়া হয়নি।",
+ "Choose a Picture": "একটি ছবি বেছে নিন",
+ "Theme Icons": "থিমের আইকন",
+ "Change Icon…": "আইকন বদলান…",
+ "Icons": "আইকন",
+ "Your own icon for files with an extension, or of a type": "নির্দিষ্ট এক্সটেনশন বা ধরনের ফাইলের জন্য আপনার নিজের আইকন",
+ "icon picture extension type": "আইকন ছবি এক্সটেনশন ধরন",
+ "Icons for Kinds of Files…": "বিভিন্ন ধরনের ফাইলের আইকন…"
 }

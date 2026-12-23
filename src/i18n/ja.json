@@ -2504,5 +2504,20 @@
  "Instead of scrolling the list sideways": "リストを横にスクロールする代わりに",
  "Scroll the List Sideways": "リストを横にスクロール",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "設定 → コピーと移動 → フラット表示のサブフォルダー内の項目",
- "Shift+Wheel": "Shift+ホイール"
+ "Shift+Wheel": "Shift+ホイール",
+ "%1 isn't a picture CargoHatch can read.": "%1 は CargoHatch が読み込める画像ではありません。",
+ "The picture couldn't be kept in %1: %2": "画像を %1 に保存できませんでした: %2",
+ "&Theme Icon…": "テーマのアイコン(&T)…",
+ "&Picture…": "画像(&P)…",
+ "Icons for Kinds of Files": "ファイルの種類ごとのアイコン",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "これらの種類のファイルは、CargoHatch のどこでも、選んだアイコンで表示されます。",
+ "&Extensions, such as .d64 .d71, or a file type:": "拡張子 (.d64 .d71 など) またはファイルの種類(&E):",
+ "No icon chosen yet.": "アイコンはまだ選ばれていません。",
+ "Choose a Picture": "画像を選択",
+ "Theme Icons": "テーマのアイコン",
+ "Change Icon…": "アイコンを変更…",
+ "Icons": "アイコン",
+ "Your own icon for files with an extension, or of a type": "特定の拡張子や種類のファイルに使う自分のアイコン",
+ "icon picture extension type": "アイコン 画像 拡張子 種類",
+ "Icons for Kinds of Files…": "ファイルの種類ごとのアイコン…"
 }

@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "به‌جای پیمایش افقی فهرست",
  "Scroll the List Sideways": "پیمایش افقی فهرست",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "ترجیحات → کپی و انتقال → موارد زیرپوشه‌ها در نمای تخت",
- "Shift+Wheel": "Shift+چرخ"
+ "Shift+Wheel": "Shift+چرخ",
+ "%1 isn't a picture CargoHatch can read.": "%1 تصویری نیست که CargoHatch بتواند بخواند.",
+ "The picture couldn't be kept in %1: %2": "تصویر در %1 نگه داشته نشد: %2",
+ "&Theme Icon…": "نماد &پوسته…",
+ "&Picture…": "&تصویر…",
+ "Icons for Kinds of Files": "نمادها برای انواع فایل",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "فایل‌های این انواع، همه‌جا در CargoHatch نمادی را که انتخاب می‌کنید نشان می‌دهند.",
+ "&Extensions, such as .d64 .d71, or a file type:": "پ&سوندها، مانند ‎.d64 .d71، یا یک نوع فایل:",
+ "No icon chosen yet.": "هنوز نمادی انتخاب نشده است.",
+ "Choose a Picture": "انتخاب یک تصویر",
+ "Theme Icons": "نمادهای پوسته",
+ "Change Icon…": "تغییر نماد…",
+ "Icons": "نمادها",
+ "Your own icon for files with an extension, or of a type": "نماد دلخواه شما برای فایل‌هایی با یک پسوند یا از یک نوع",
+ "icon picture extension type": "نماد تصویر پسوند نوع",
+ "Icons for Kinds of Files…": "نمادها برای انواع فایل…"
 }

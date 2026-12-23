@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "ලැයිස්තුව පැත්තට අනුචලනය කරනවා වෙනුවට",
  "Scroll the List Sideways": "ලැයිස්තුව පැත්තට අනුචලනය කරන්න",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "මනාපයන් → පිටපත් කිරීම සහ ගෙන යාම → පැතලි දසුනේ උප ෆෝල්ඩරවල අයිතම",
- "Shift+Wheel": "Shift+රෝදය"
+ "Shift+Wheel": "Shift+රෝදය",
+ "%1 isn't a picture CargoHatch can read.": "%1 CargoHatch හට කියවිය හැකි පින්තූරයක් නොවේ.",
+ "The picture couldn't be kept in %1: %2": "පින්තූරය %1 හි තබා ගත නොහැකි විය: %2",
+ "&Theme Icon…": "තේමා අයිකනය(&T)…",
+ "&Picture…": "පින්තූරය(&P)…",
+ "Icons for Kinds of Files": "ගොනු වර්ග සඳහා අයිකන",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "මෙම වර්ගවල ගොනු CargoHatch හි සෑම තැනකම ඔබ තෝරන අයිකනය පෙන්වයි.",
+ "&Extensions, such as .d64 .d71, or a file type:": "දිගු, උදාහරණයක් ලෙස .d64 .d71, හෝ ගොනු වර්ගයක්(&E):",
+ "No icon chosen yet.": "තවම අයිකනයක් තෝරා නැත.",
+ "Choose a Picture": "පින්තූරයක් තෝරන්න",
+ "Theme Icons": "තේමා අයිකන",
+ "Change Icon…": "අයිකනය වෙනස් කරන්න…",
+ "Icons": "අයිකන",
+ "Your own icon for files with an extension, or of a type": "යම් දිගුවක් හෝ වර්ගයක ගොනු සඳහා ඔබේම අයිකනයක්",
+ "icon picture extension type": "අයිකනය පින්තූරය දිගුව වර්ගය",
+ "Icons for Kinds of Files…": "ගොනු වර්ග සඳහා අයිකන…"
 }

@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "Loendi külgsuunas kerimise asemel",
  "Scroll the List Sideways": "Keri loendit külgsuunas",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Eelistused → Kopeerimine ja teisaldamine → Alamkaustade üksused lamedas vaates",
- "Shift+Wheel": "Shift+ratas"
+ "Shift+Wheel": "Shift+ratas",
+ "%1 isn't a picture CargoHatch can read.": "%1 pole pilt, mida CargoHatch suudab lugeda.",
+ "The picture couldn't be kept in %1: %2": "Pilti ei saanud säilitada kaustas %1: %2",
+ "&Theme Icon…": "&Teema ikoon…",
+ "&Picture…": "&Pilt…",
+ "Icons for Kinds of Files": "Faililiikide ikoonid",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Seda liiki failid näitavad kõikjal CargoHatchis sinu valitud ikooni.",
+ "&Extensions, such as .d64 .d71, or a file type:": "Laie&ndid, näiteks .d64 .d71, või failitüüp:",
+ "No icon chosen yet.": "Ikooni pole veel valitud.",
+ "Choose a Picture": "Vali pilt",
+ "Theme Icons": "Teema ikoonid",
+ "Change Icon…": "Muuda ikooni…",
+ "Icons": "Ikoonid",
+ "Your own icon for files with an extension, or of a type": "Sinu oma ikoon kindla laiendi või tüübiga failidele",
+ "icon picture extension type": "ikoon pilt laiend tüüp",
+ "Icons for Kinds of Files…": "Faililiikide ikoonid…"
 }

@@ -2682,5 +2682,20 @@
  "Instead of scrolling the list sideways": "En lloc de desplaçar la llista lateralment",
  "Scroll the List Sideways": "Desplaça la llista lateralment",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Preferències → Còpia i moviment → Elements de subcarpetes a la vista plana",
- "Shift+Wheel": "Shift+roda"
+ "Shift+Wheel": "Shift+roda",
+ "%1 isn't a picture CargoHatch can read.": "%1 no és una imatge que CargoHatch pugui llegir.",
+ "The picture couldn't be kept in %1: %2": "No s'ha pogut conservar la imatge a %1: %2",
+ "&Theme Icon…": "&Icona del tema…",
+ "&Picture…": "I&matge…",
+ "Icons for Kinds of Files": "Icones per a tipus de fitxers",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Els fitxers d'aquests tipus mostren la icona que trieu, a tot arreu de CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Extensions, com ara .d64 .d71, o un tipus de fitxer:",
+ "No icon chosen yet.": "Encara no s'ha triat cap icona.",
+ "Choose a Picture": "Tria una imatge",
+ "Theme Icons": "Icones del tema",
+ "Change Icon…": "Canvia la icona…",
+ "Icons": "Icones",
+ "Your own icon for files with an extension, or of a type": "La vostra pròpia icona per als fitxers amb una extensió o d'un tipus",
+ "icon picture extension type": "icona imatge extensió tipus",
+ "Icons for Kinds of Files…": "Icones per a tipus de fitxers…"
 }

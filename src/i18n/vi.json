@@ -2504,5 +2504,20 @@
  "Instead of scrolling the list sideways": "Thay vì cuộn danh sách sang ngang",
  "Scroll the List Sideways": "Cuộn danh sách sang ngang",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Tùy chọn → Sao chép và di chuyển → Mục từ thư mục con trong Chế độ xem phẳng",
- "Shift+Wheel": "Shift+Con lăn"
+ "Shift+Wheel": "Shift+Con lăn",
+ "%1 isn't a picture CargoHatch can read.": "%1 không phải là ảnh mà CargoHatch đọc được.",
+ "The picture couldn't be kept in %1: %2": "Không thể giữ ảnh trong %1: %2",
+ "&Theme Icon…": "&Biểu tượng của chủ đề…",
+ "&Picture…": "&Ảnh…",
+ "Icons for Kinds of Files": "Biểu tượng cho các loại tệp",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Tệp thuộc các loại này hiện biểu tượng bạn chọn, ở mọi nơi trong CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Phần mở rộng, như .d64 .d71, hoặc một loại tệp:",
+ "No icon chosen yet.": "Chưa chọn biểu tượng nào.",
+ "Choose a Picture": "Chọn ảnh",
+ "Theme Icons": "Biểu tượng của chủ đề",
+ "Change Icon…": "Đổi biểu tượng…",
+ "Icons": "Biểu tượng",
+ "Your own icon for files with an extension, or of a type": "Biểu tượng của riêng bạn cho tệp có một phần mở rộng hoặc thuộc một loại",
+ "icon picture extension type": "biểu tượng ảnh phần mở rộng loại",
+ "Icons for Kinds of Files…": "Biểu tượng cho các loại tệp…"
 }

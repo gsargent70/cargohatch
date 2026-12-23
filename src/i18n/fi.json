@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "Luettelon vaakavierityksen sijaan",
  "Scroll the List Sideways": "Vieritä luetteloa vaakasuunnassa",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Asetukset → Kopiointi ja siirto → Alikansioiden kohteet tasaisessa näkymässä",
- "Shift+Wheel": "Shift+rulla"
+ "Shift+Wheel": "Shift+rulla",
+ "%1 isn't a picture CargoHatch can read.": "%1 ei ole kuva, jonka CargoHatch osaa lukea.",
+ "The picture couldn't be kept in %1: %2": "Kuvaa ei voitu säilyttää kansiossa %1: %2",
+ "&Theme Icon…": "&Teeman kuvake…",
+ "&Picture…": "&Kuva…",
+ "Icons for Kinds of Files": "Tiedostolajien kuvakkeet",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Näiden lajien tiedostot näkyvät valitsemallasi kuvakkeella kaikkialla CargoHatchissa.",
+ "&Extensions, such as .d64 .d71, or a file type:": "Tiedostop&äätteet, kuten .d64 .d71, tai tiedostotyyppi:",
+ "No icon chosen yet.": "Kuvaketta ei ole vielä valittu.",
+ "Choose a Picture": "Valitse kuva",
+ "Theme Icons": "Teeman kuvakkeet",
+ "Change Icon…": "Vaihda kuvake…",
+ "Icons": "Kuvakkeet",
+ "Your own icon for files with an extension, or of a type": "Oma kuvake tiedostoille, joilla on tietty pääte tai tyyppi",
+ "icon picture extension type": "kuvake kuva tiedostopääte tyyppi",
+ "Icons for Kinds of Files…": "Tiedostolajien kuvakkeet…"
 }

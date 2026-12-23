@@ -2682,5 +2682,20 @@
  "Instead of scrolling the list sideways": "במקום לגלול את הרשימה הצידה",
  "Scroll the List Sideways": "גלילת הרשימה הצידה",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "העדפות → העתקה והעברה → פריטים מתיקיות משנה בתצוגה שטוחה",
- "Shift+Wheel": "Shift+גלגלת"
+ "Shift+Wheel": "Shift+גלגלת",
+ "%1 isn't a picture CargoHatch can read.": "%1 אינו תמונה ש-CargoHatch יכול לקרוא.",
+ "The picture couldn't be kept in %1: %2": "לא ניתן היה לשמור את התמונה ב-%1: %2",
+ "&Theme Icon…": "סמל מ&ערכת הנושא…",
+ "&Picture…": "&תמונה…",
+ "Icons for Kinds of Files": "סמלים לסוגי קבצים",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "קבצים מהסוגים האלה מוצגים עם הסמל שבחרת, בכל מקום ב-CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&סיומות, כמו ‎.d64 .d71, או סוג קובץ:",
+ "No icon chosen yet.": "עדיין לא נבחר סמל.",
+ "Choose a Picture": "בחירת תמונה",
+ "Theme Icons": "סמלי ערכת הנושא",
+ "Change Icon…": "שינוי הסמל…",
+ "Icons": "סמלים",
+ "Your own icon for files with an extension, or of a type": "סמל משלך לקבצים עם סיומת מסוימת או מסוג מסוים",
+ "icon picture extension type": "סמל תמונה סיומת סוג",
+ "Icons for Kinds of Files…": "סמלים לסוגי קבצים…"
 }

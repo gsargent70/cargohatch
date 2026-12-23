@@ -2682,5 +2682,20 @@
  "Instead of scrolling the list sideways": "În loc să derulezi lista lateral",
  "Scroll the List Sideways": "Derulează lista lateral",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Preferințe → Copiere și mutare → Elemente din subdosare în vizualizarea plată",
- "Shift+Wheel": "Shift+rotiță"
+ "Shift+Wheel": "Shift+rotiță",
+ "%1 isn't a picture CargoHatch can read.": "%1 nu este o imagine pe care CargoHatch o poate citi.",
+ "The picture couldn't be kept in %1: %2": "Imaginea nu a putut fi păstrată în %1: %2",
+ "&Theme Icon…": "Pictogramă din &temă…",
+ "&Picture…": "&Imagine…",
+ "Icons for Kinds of Files": "Pictograme pentru feluri de fișiere",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Fișierele de aceste feluri arată pictograma aleasă de dvs., peste tot în CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "E&xtensii, cum ar fi .d64 .d71, sau un tip de fișier:",
+ "No icon chosen yet.": "Nicio pictogramă aleasă încă.",
+ "Choose a Picture": "Alege o imagine",
+ "Theme Icons": "Pictograme din temă",
+ "Change Icon…": "Schimbă pictograma…",
+ "Icons": "Pictograme",
+ "Your own icon for files with an extension, or of a type": "Propria pictogramă pentru fișierele cu o extensie sau de un tip",
+ "icon picture extension type": "pictogramă imagine extensie tip",
+ "Icons for Kinds of Files…": "Pictograme pentru feluri de fișiere…"
 }

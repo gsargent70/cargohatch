@@ -2682,5 +2682,20 @@
  "Instead of scrolling the list sideways": "Au lieu de faire défiler la liste latéralement",
  "Scroll the List Sideways": "Faire défiler la liste latéralement",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Préférences → Copie et déplacement → Éléments des sous-dossiers en vue à plat",
- "Shift+Wheel": "Shift+molette"
+ "Shift+Wheel": "Shift+molette",
+ "%1 isn't a picture CargoHatch can read.": "%1 n'est pas une image que CargoHatch peut lire.",
+ "The picture couldn't be kept in %1: %2": "Impossible de conserver l'image dans %1 : %2",
+ "&Theme Icon…": "Icône du &thème…",
+ "&Picture…": "&Image…",
+ "Icons for Kinds of Files": "Icônes par type de fichier",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Les fichiers de ces types affichent l'icône que vous choisissez, partout dans CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Extensions, comme .d64 .d71, ou un type de fichier :",
+ "No icon chosen yet.": "Aucune icône choisie pour l'instant.",
+ "Choose a Picture": "Choisir une image",
+ "Theme Icons": "Icônes du thème",
+ "Change Icon…": "Changer l'icône…",
+ "Icons": "Icônes",
+ "Your own icon for files with an extension, or of a type": "Votre propre icône pour les fichiers ayant une extension, ou d'un type",
+ "icon picture extension type": "icône image extension type",
+ "Icons for Kinds of Files…": "Icônes par type de fichier…"
 }

@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "Αντί για κύλιση της λίστας στο πλάι",
  "Scroll the List Sideways": "Κύλιση της λίστας στο πλάι",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Προτιμήσεις → Αντιγραφή και μετακίνηση → Στοιχεία από υποφακέλους στην επίπεδη προβολή",
- "Shift+Wheel": "Shift+τροχός"
+ "Shift+Wheel": "Shift+τροχός",
+ "%1 isn't a picture CargoHatch can read.": "Το %1 δεν είναι εικόνα που μπορεί να διαβάσει το CargoHatch.",
+ "The picture couldn't be kept in %1: %2": "Δεν ήταν δυνατό να διατηρηθεί η εικόνα στο %1: %2",
+ "&Theme Icon…": "Εικονίδιο &θέματος…",
+ "&Picture…": "&Εικόνα…",
+ "Icons for Kinds of Files": "Εικονίδια για είδη αρχείων",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Τα αρχεία αυτών των ειδών εμφανίζουν το εικονίδιο που επιλέγετε, παντού στο CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "Επε&κτάσεις, όπως .d64 .d71, ή ένας τύπος αρχείου:",
+ "No icon chosen yet.": "Δεν έχει επιλεγεί ακόμα εικονίδιο.",
+ "Choose a Picture": "Επιλογή εικόνας",
+ "Theme Icons": "Εικονίδια θέματος",
+ "Change Icon…": "Αλλαγή εικονιδίου…",
+ "Icons": "Εικονίδια",
+ "Your own icon for files with an extension, or of a type": "Δικό σας εικονίδιο για αρχεία με μια επέκταση ή ενός τύπου",
+ "icon picture extension type": "εικονίδιο εικόνα επέκταση τύπος icon picture extension type",
+ "Icons for Kinds of Files…": "Εικονίδια για είδη αρχείων…"
 }

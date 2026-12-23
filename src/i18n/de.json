@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "Statt die Liste seitwärts zu blättern",
  "Scroll the List Sideways": "Liste seitwärts blättern",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Einstellungen → Kopieren und Verschieben → Elemente aus Unterordnern in der flachen Ansicht",
- "Shift+Wheel": "Shift+Mausrad"
+ "Shift+Wheel": "Shift+Mausrad",
+ "%1 isn't a picture CargoHatch can read.": "%1 ist kein Bild, das CargoHatch lesen kann.",
+ "The picture couldn't be kept in %1: %2": "Das Bild konnte nicht in %1 aufbewahrt werden: %2",
+ "&Theme Icon…": "&Designsymbol…",
+ "&Picture…": "&Bild…",
+ "Icons for Kinds of Files": "Symbole für Dateiarten",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Dateien dieser Arten zeigen überall in CargoHatch das Symbol, das Sie wählen.",
+ "&Extensions, such as .d64 .d71, or a file type:": "E&rweiterungen, etwa .d64 .d71, oder ein Dateityp:",
+ "No icon chosen yet.": "Noch kein Symbol gewählt.",
+ "Choose a Picture": "Bild wählen",
+ "Theme Icons": "Designsymbole",
+ "Change Icon…": "Symbol ändern…",
+ "Icons": "Symbole",
+ "Your own icon for files with an extension, or of a type": "Ein eigenes Symbol für Dateien mit einer Erweiterung oder eines Typs",
+ "icon picture extension type": "symbol bild erweiterung typ icon",
+ "Icons for Kinds of Files…": "Symbole für Dateiarten…"
 }

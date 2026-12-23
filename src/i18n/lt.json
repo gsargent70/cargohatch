@@ -2682,5 +2682,20 @@
  "Instead of scrolling the list sideways": "Užuot slinkus sąrašą į šonus",
  "Scroll the List Sideways": "Slinkti sąrašą į šonus",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Nuostatos → Kopijavimas ir perkėlimas → Poaplankių elementai plokščiame rodinyje",
- "Shift+Wheel": "Shift+ratukas"
+ "Shift+Wheel": "Shift+ratukas",
+ "%1 isn't a picture CargoHatch can read.": "%1 nėra paveikslėlis, kurį CargoHatch gali perskaityti.",
+ "The picture couldn't be kept in %1: %2": "Nepavyko išsaugoti paveikslėlio aplanke %1: %2",
+ "&Theme Icon…": "&Temos piktograma…",
+ "&Picture…": "Pa&veikslėlis…",
+ "Icons for Kinds of Files": "Failų rūšių piktogramos",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Šių rūšių failai visur programoje CargoHatch rodomi su jūsų pasirinkta piktograma.",
+ "&Extensions, such as .d64 .d71, or a file type:": "P&lėtiniai, pavyzdžiui, .d64 .d71, arba failo tipas:",
+ "No icon chosen yet.": "Piktograma dar nepasirinkta.",
+ "Choose a Picture": "Pasirinkti paveikslėlį",
+ "Theme Icons": "Temos piktogramos",
+ "Change Icon…": "Keisti piktogramą…",
+ "Icons": "Piktogramos",
+ "Your own icon for files with an extension, or of a type": "Jūsų piktograma tam tikro plėtinio ar tipo failams",
+ "icon picture extension type": "piktograma paveikslėlis plėtinys tipas",
+ "Icons for Kinds of Files…": "Failų rūšių piktogramos…"
 }

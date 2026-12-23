@@ -2949,5 +2949,20 @@
  "Instead of scrolling the list sideways": "بدلًا من تمرير القائمة جانبيًا",
  "Scroll the List Sideways": "تمرير القائمة جانبيًا",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "التفضيلات → النسخ والنقل → العناصر من المجلدات الفرعية في العرض المسطّح",
- "Shift+Wheel": "Shift+العجلة"
+ "Shift+Wheel": "Shift+العجلة",
+ "%1 isn't a picture CargoHatch can read.": "%1 ليس صورة يمكن لـ CargoHatch قراءتها.",
+ "The picture couldn't be kept in %1: %2": "تعذّر الاحتفاظ بالصورة في %1: %2",
+ "&Theme Icon…": "أيقونة من ال&سمة…",
+ "&Picture…": "&صورة…",
+ "Icons for Kinds of Files": "أيقونات لأنواع الملفات",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "تظهر الملفات من هذه الأنواع بالأيقونة التي تختارها، في كل مكان في CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "ا&متدادات، مثل ‎.d64 .d71، أو نوع ملف:",
+ "No icon chosen yet.": "لم تُختر أيقونة بعد.",
+ "Choose a Picture": "اختيار صورة",
+ "Theme Icons": "أيقونات السمة",
+ "Change Icon…": "تغيير الأيقونة…",
+ "Icons": "الأيقونات",
+ "Your own icon for files with an extension, or of a type": "أيقونتك الخاصة للملفات ذات امتداد معيّن أو من نوع معيّن",
+ "icon picture extension type": "أيقونة صورة امتداد نوع",
+ "Icons for Kinds of Files…": "أيقونات لأنواع الملفات…"
 }

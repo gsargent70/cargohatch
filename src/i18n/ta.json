@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "பட்டியலைப் பக்கவாட்டில் உருட்டுவதற்குப் பதிலாக",
  "Scroll the List Sideways": "பட்டியலைப் பக்கவாட்டில் உருட்டு",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "விருப்பத்தேர்வுகள் → நகலெடுத்தலும் நகர்த்தலும் → தட்டைக் காட்சியில் துணைக் கோப்புறைகளின் உருப்படிகள்",
- "Shift+Wheel": "Shift+சக்கரம்"
+ "Shift+Wheel": "Shift+சக்கரம்",
+ "%1 isn't a picture CargoHatch can read.": "%1 CargoHatch படிக்கக்கூடிய படம் அல்ல.",
+ "The picture couldn't be kept in %1: %2": "படத்தை %1 இல் வைத்திருக்க முடியவில்லை: %2",
+ "&Theme Icon…": "தீம் சின்னம்(&T)…",
+ "&Picture…": "படம்(&P)…",
+ "Icons for Kinds of Files": "கோப்பு வகைகளுக்கான சின்னங்கள்",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "இந்த வகைக் கோப்புகள், CargoHatch இல் எல்லா இடங்களிலும் நீங்கள் தேர்ந்தெடுக்கும் சின்னத்தைக் காட்டும்.",
+ "&Extensions, such as .d64 .d71, or a file type:": "நீட்டிப்புகள், எடுத்துக்காட்டாக .d64 .d71, அல்லது ஒரு கோப்பு வகை(&E):",
+ "No icon chosen yet.": "இன்னும் சின்னம் தேர்ந்தெடுக்கப்படவில்லை.",
+ "Choose a Picture": "ஒரு படத்தைத் தேர்ந்தெடு",
+ "Theme Icons": "தீம் சின்னங்கள்",
+ "Change Icon…": "சின்னத்தை மாற்று…",
+ "Icons": "சின்னங்கள்",
+ "Your own icon for files with an extension, or of a type": "ஒரு நீட்டிப்பு அல்லது வகையைக் கொண்ட கோப்புகளுக்கு உங்கள் சொந்தச் சின்னம்",
+ "icon picture extension type": "சின்னம் படம் நீட்டிப்பு வகை",
+ "Icons for Kinds of Files…": "கோப்பு வகைகளுக்கான சின்னங்கள்…"
 }

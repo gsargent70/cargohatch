@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "Roʻyxatni yonga aylantirish oʻrniga",
  "Scroll the List Sideways": "Roʻyxatni yonga aylantirish",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Parametrlar → Nusxalash va koʻchirish → Tekis koʻrinishdagi quyi jildlar elementlari",
- "Shift+Wheel": "Shift+gʻildirak"
+ "Shift+Wheel": "Shift+gʻildirak",
+ "%1 isn't a picture CargoHatch can read.": "%1 CargoHatch oʻqiy oladigan rasm emas.",
+ "The picture couldn't be kept in %1: %2": "Rasmni %1 ichida saqlab boʻlmadi: %2",
+ "&Theme Icon…": "&Mavzu belgisi…",
+ "&Picture…": "&Rasm…",
+ "Icons for Kinds of Files": "Fayl turlari uchun belgilar",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Bu turdagi fayllar CargoHatchning hamma joyida siz tanlagan belgini koʻrsatadi.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Kengaytmalar, masalan .d64 .d71, yoki fayl turi:",
+ "No icon chosen yet.": "Hali belgi tanlanmagan.",
+ "Choose a Picture": "Rasm tanlash",
+ "Theme Icons": "Mavzu belgilari",
+ "Change Icon…": "Belgini oʻzgartirish…",
+ "Icons": "Belgilar",
+ "Your own icon for files with an extension, or of a type": "Maʼlum kengaytmali yoki turdagi fayllar uchun oʻz belgingiz",
+ "icon picture extension type": "belgi rasm kengaytma tur",
+ "Icons for Kinds of Files…": "Fayl turlari uchun belgilar…"
 }

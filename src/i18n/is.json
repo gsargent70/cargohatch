@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "Í stað þess að fletta listanum til hliðar",
  "Scroll the List Sideways": "Fletta listanum til hliðar",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Kjörstillingar → Afritun og flutningur → Atriði úr undirmöppum í flatri sýn",
- "Shift+Wheel": "Shift+skrunhjól"
+ "Shift+Wheel": "Shift+skrunhjól",
+ "%1 isn't a picture CargoHatch can read.": "%1 er ekki mynd sem CargoHatch getur lesið.",
+ "The picture couldn't be kept in %1: %2": "Ekki tókst að geyma myndina í %1: %2",
+ "&Theme Icon…": "Þ&ematákn…",
+ "&Picture…": "&Mynd…",
+ "Icons for Kinds of Files": "Tákn fyrir tegundir skráa",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Skrár af þessum tegundum sýna táknið sem þú velur, alls staðar í CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Skráarendingar, svo sem .d64 .d71, eða skráartegund:",
+ "No icon chosen yet.": "Ekkert tákn valið enn.",
+ "Choose a Picture": "Velja mynd",
+ "Theme Icons": "Þematákn",
+ "Change Icon…": "Breyta tákni…",
+ "Icons": "Tákn",
+ "Your own icon for files with an extension, or of a type": "Þitt eigið tákn fyrir skrár með tiltekna endingu eða af tiltekinni tegund",
+ "icon picture extension type": "tákn mynd skráarending tegund",
+ "Icons for Kinds of Files…": "Tákn fyrir tegundir skráa…"
 }

@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "I stedet for å rulle listen sidelengs",
  "Scroll the List Sideways": "Rull listen sidelengs",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Innstillinger → Kopiering og flytting → Elementer fra undermapper i flat visning",
- "Shift+Wheel": "Shift+hjul"
+ "Shift+Wheel": "Shift+hjul",
+ "%1 isn't a picture CargoHatch can read.": "%1 er ikke et bilde CargoHatch kan lese.",
+ "The picture couldn't be kept in %1: %2": "Bildet kunne ikke beholdes i %1: %2",
+ "&Theme Icon…": "&Temaikon…",
+ "&Picture…": "&Bilde…",
+ "Icons for Kinds of Files": "Ikoner for typer filer",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Filer av disse typene viser ikonet du velger, overalt i CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "Filend&elser, som .d64 .d71, eller en filtype:",
+ "No icon chosen yet.": "Ingen ikon er valgt ennå.",
+ "Choose a Picture": "Velg et bilde",
+ "Theme Icons": "Temaikoner",
+ "Change Icon…": "Endre ikon…",
+ "Icons": "Ikoner",
+ "Your own icon for files with an extension, or of a type": "Ditt eget ikon for filer med en filendelse eller av en type",
+ "icon picture extension type": "ikon bilde filendelse filtype type",
+ "Icons for Kinds of Files…": "Ikoner for typer filer…"
 }

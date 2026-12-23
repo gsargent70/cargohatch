@@ -2504,5 +2504,20 @@
  "Instead of scrolling the list sideways": "목록을 옆으로 스크롤하는 대신",
  "Scroll the List Sideways": "목록을 옆으로 스크롤",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "환경 설정 → 복사 및 이동 → 평면 보기의 하위 폴더 항목",
- "Shift+Wheel": "Shift+휠"
+ "Shift+Wheel": "Shift+휠",
+ "%1 isn't a picture CargoHatch can read.": "%1은(는) CargoHatch가 읽을 수 있는 그림이 아닙니다.",
+ "The picture couldn't be kept in %1: %2": "그림을 %1에 보관할 수 없습니다: %2",
+ "&Theme Icon…": "테마 아이콘(&T)…",
+ "&Picture…": "그림(&P)…",
+ "Icons for Kinds of Files": "파일 종류별 아이콘",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "이 종류의 파일은 CargoHatch 어디에서나 선택한 아이콘으로 표시됩니다.",
+ "&Extensions, such as .d64 .d71, or a file type:": "확장자(예: .d64 .d71) 또는 파일 형식(&E):",
+ "No icon chosen yet.": "아직 선택한 아이콘이 없습니다.",
+ "Choose a Picture": "그림 선택",
+ "Theme Icons": "테마 아이콘",
+ "Change Icon…": "아이콘 바꾸기…",
+ "Icons": "아이콘",
+ "Your own icon for files with an extension, or of a type": "특정 확장자나 형식의 파일에 쓰는 나만의 아이콘",
+ "icon picture extension type": "아이콘 그림 확장자 형식",
+ "Icons for Kinds of Files…": "파일 종류별 아이콘…"
 }

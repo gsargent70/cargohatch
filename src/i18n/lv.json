@@ -2682,5 +2682,20 @@
  "Instead of scrolling the list sideways": "Tā vietā, lai ritinātu sarakstu uz sāniem",
  "Scroll the List Sideways": "Ritināt sarakstu uz sāniem",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Iestatījumi → Kopēšana un pārvietošana → Vienumi no apakšmapēm plakanajā skatā",
- "Shift+Wheel": "Shift+ritenītis"
+ "Shift+Wheel": "Shift+ritenītis",
+ "%1 isn't a picture CargoHatch can read.": "%1 nav attēls, ko CargoHatch var nolasīt.",
+ "The picture couldn't be kept in %1: %2": "Attēlu neizdevās saglabāt mapē %1: %2",
+ "&Theme Icon…": "&Tēmas ikona…",
+ "&Picture…": "&Attēls…",
+ "Icons for Kinds of Files": "Ikonas datņu veidiem",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Šo veidu datnes visur programmā CargoHatch rāda jūsu izvēlēto ikonu.",
+ "&Extensions, such as .d64 .d71, or a file type:": "Paplašinā&jumi, piemēram, .d64 .d71, vai datnes tips:",
+ "No icon chosen yet.": "Ikona vēl nav izvēlēta.",
+ "Choose a Picture": "Izvēlēties attēlu",
+ "Theme Icons": "Tēmas ikonas",
+ "Change Icon…": "Mainīt ikonu…",
+ "Icons": "Ikonas",
+ "Your own icon for files with an extension, or of a type": "Jūsu pašu ikona datnēm ar noteiktu paplašinājumu vai tipu",
+ "icon picture extension type": "ikona attēls paplašinājums tips",
+ "Icons for Kinds of Files…": "Ikonas datņu veidiem…"
 }

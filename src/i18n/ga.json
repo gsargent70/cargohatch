@@ -2860,5 +2860,20 @@
  "Instead of scrolling the list sideways": "In ionad an liosta a scrollú go cliathánach",
  "Scroll the List Sideways": "Scrollaigh an liosta go cliathánach",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Sainroghanna → Cóipeáil agus bogadh → Míreanna ó fhofhillteáin san Amharc Cothrom",
- "Shift+Wheel": "Shift+roth"
+ "Shift+Wheel": "Shift+roth",
+ "%1 isn't a picture CargoHatch can read.": "Ní pictiúr é %1 is féidir le CargoHatch a léamh.",
+ "The picture couldn't be kept in %1: %2": "Níorbh fhéidir an pictiúr a choinneáil in %1: %2",
+ "&Theme Icon…": "Deilbhín &Téama…",
+ "&Picture…": "&Pictiúr…",
+ "Icons for Kinds of Files": "Deilbhíní do Chineálacha Comhad",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Taispeánann comhaid de na cineálacha seo an deilbhín a roghnaíonn tú, gach áit in CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Iarmhíreanna, mar shampla .d64 .d71, nó cineál comhaid:",
+ "No icon chosen yet.": "Níl aon deilbhín roghnaithe fós.",
+ "Choose a Picture": "Roghnaigh Pictiúr",
+ "Theme Icons": "Deilbhíní Téama",
+ "Change Icon…": "Athraigh an Deilbhín…",
+ "Icons": "Deilbhíní",
+ "Your own icon for files with an extension, or of a type": "Do dheilbhín féin do chomhaid a bhfuil iarmhír áirithe acu, nó de chineál áirithe",
+ "icon picture extension type": "deilbhín pictiúr iarmhír cineál",
+ "Icons for Kinds of Files…": "Deilbhíní do Chineálacha Comhad…"
 }

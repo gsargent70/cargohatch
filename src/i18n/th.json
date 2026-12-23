@@ -2504,5 +2504,20 @@
  "Instead of scrolling the list sideways": "แทนการเลื่อนรายการไปด้านข้าง",
  "Scroll the List Sideways": "เลื่อนรายการไปด้านข้าง",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "ค่ากำหนด → การคัดลอกและการย้าย → รายการจากโฟลเดอร์ย่อยในมุมมองแบบแบน",
- "Shift+Wheel": "Shift+ล้อเลื่อน"
+ "Shift+Wheel": "Shift+ล้อเลื่อน",
+ "%1 isn't a picture CargoHatch can read.": "%1 ไม่ใช่รูปภาพที่ CargoHatch อ่านได้",
+ "The picture couldn't be kept in %1: %2": "เก็บรูปภาพไว้ใน %1 ไม่ได้: %2",
+ "&Theme Icon…": "ไอคอนของธีม(&T)…",
+ "&Picture…": "รูปภาพ(&P)…",
+ "Icons for Kinds of Files": "ไอคอนสำหรับไฟล์ชนิดต่าง ๆ",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "ไฟล์ชนิดเหล่านี้จะแสดงไอคอนที่คุณเลือก ทุกที่ใน CargoHatch",
+ "&Extensions, such as .d64 .d71, or a file type:": "นามสกุล เช่น .d64 .d71 หรือชนิดไฟล์(&E):",
+ "No icon chosen yet.": "ยังไม่ได้เลือกไอคอน",
+ "Choose a Picture": "เลือกรูปภาพ",
+ "Theme Icons": "ไอคอนของธีม",
+ "Change Icon…": "เปลี่ยนไอคอน…",
+ "Icons": "ไอคอน",
+ "Your own icon for files with an extension, or of a type": "ไอคอนของคุณเองสำหรับไฟล์ที่มีนามสกุลหรือชนิดที่กำหนด",
+ "icon picture extension type": "ไอคอน รูปภาพ นามสกุล ชนิด",
+ "Icons for Kinds of Files…": "ไอคอนสำหรับไฟล์ชนิดต่าง ๆ…"
 }

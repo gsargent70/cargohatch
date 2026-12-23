@@ -2682,5 +2682,20 @@
  "Instead of scrolling the list sideways": "Místo posouvání seznamu do stran",
  "Scroll the List Sideways": "Posunout seznam do stran",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Předvolby → Kopírování a přesouvání → Položky z podsložek v plochém zobrazení",
- "Shift+Wheel": "Shift+kolečko"
+ "Shift+Wheel": "Shift+kolečko",
+ "%1 isn't a picture CargoHatch can read.": "%1 není obrázek, který CargoHatch umí přečíst.",
+ "The picture couldn't be kept in %1: %2": "Obrázek nelze uchovat v %1: %2",
+ "&Theme Icon…": "&Ikona motivu…",
+ "&Picture…": "O&brázek…",
+ "Icons for Kinds of Files": "Ikony pro druhy souborů",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Soubory těchto druhů mají všude v CargoHatch ikonu, kterou vyberete.",
+ "&Extensions, such as .d64 .d71, or a file type:": "Přípo&ny, například .d64 .d71, nebo typ souboru:",
+ "No icon chosen yet.": "Zatím není vybrána žádná ikona.",
+ "Choose a Picture": "Vybrat obrázek",
+ "Theme Icons": "Ikony motivu",
+ "Change Icon…": "Změnit ikonu…",
+ "Icons": "Ikony",
+ "Your own icon for files with an extension, or of a type": "Vlastní ikona pro soubory s příponou nebo určitého typu",
+ "icon picture extension type": "ikona obrázek přípona typ",
+ "Icons for Kinds of Files…": "Ikony pro druhy souborů…"
 }

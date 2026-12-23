@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "Вместо превъртане на списъка встрани",
  "Scroll the List Sideways": "Превъртане на списъка встрани",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Предпочитания → Копиране и преместване → Елементи от подпапки в плоския изглед",
- "Shift+Wheel": "Shift+колелце"
+ "Shift+Wheel": "Shift+колелце",
+ "%1 isn't a picture CargoHatch can read.": "%1 не е изображение, което CargoHatch може да прочете.",
+ "The picture couldn't be kept in %1: %2": "Изображението не можа да се запази в %1: %2",
+ "&Theme Icon…": "&Икона от темата…",
+ "&Picture…": "И&зображение…",
+ "Icons for Kinds of Files": "Икони за видове файлове",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Файловете от тези видове показват избраната от вас икона навсякъде в CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Разширения, например .d64 .d71, или тип файл:",
+ "No icon chosen yet.": "Още няма избрана икона.",
+ "Choose a Picture": "Избор на изображение",
+ "Theme Icons": "Икони от темата",
+ "Change Icon…": "Промяна на иконата…",
+ "Icons": "Икони",
+ "Your own icon for files with an extension, or of a type": "Ваша собствена икона за файлове с дадено разширение или от даден тип",
+ "icon picture extension type": "икона изображение разширение тип",
+ "Icons for Kinds of Files…": "Икони за видове файлове…"
 }

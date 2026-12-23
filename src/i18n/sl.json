@@ -2771,5 +2771,20 @@
  "Instead of scrolling the list sideways": "Namesto pomikanja seznama vstran",
  "Scroll the List Sideways": "Pomakni seznam vstran",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Nastavitve → Kopiranje in premikanje → Elementi iz podmap v ploskem pogledu",
- "Shift+Wheel": "Shift+kolesce"
+ "Shift+Wheel": "Shift+kolesce",
+ "%1 isn't a picture CargoHatch can read.": "%1 ni slika, ki bi jo CargoHatch znal prebrati.",
+ "The picture couldn't be kept in %1: %2": "Slike ni bilo mogoče ohraniti v %1: %2",
+ "&Theme Icon…": "Ikona &teme…",
+ "&Picture…": "&Slika…",
+ "Icons for Kinds of Files": "Ikone za vrste datotek",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Datoteke teh vrst povsod v CargoHatchu kažejo ikono, ki jo izberete.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Končnice, na primer .d64 .d71, ali vrsta datoteke:",
+ "No icon chosen yet.": "Ikona še ni izbrana.",
+ "Choose a Picture": "Izberite sliko",
+ "Theme Icons": "Ikone teme",
+ "Change Icon…": "Spremeni ikono…",
+ "Icons": "Ikone",
+ "Your own icon for files with an extension, or of a type": "Vaša ikona za datoteke z določeno končnico ali določene vrste",
+ "icon picture extension type": "ikona slika končnica vrsta",
+ "Icons for Kinds of Files…": "Ikone za vrste datotek…"
 }

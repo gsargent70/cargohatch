@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "فہرست کو افقی سکرول کرنے کے بجائے",
  "Scroll the List Sideways": "فہرست کو افقی سکرول کریں",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "ترجیحات → کاپی اور منتقلی → فلیٹ ویو میں ذیلی فولڈرز کے آئٹم",
- "Shift+Wheel": "Shift+پہیہ"
+ "Shift+Wheel": "Shift+پہیہ",
+ "%1 isn't a picture CargoHatch can read.": "%1 ایسی تصویر نہیں جسے CargoHatch پڑھ سکے۔",
+ "The picture couldn't be kept in %1: %2": "تصویر %1 میں برقرار نہیں رکھی جا سکی: %2",
+ "&Theme Icon…": "&تھیم کا آئیکن…",
+ "&Picture…": "ت&صویر…",
+ "Icons for Kinds of Files": "فائلوں کی قسموں کے آئیکن",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "ان قسموں کی فائلیں CargoHatch میں ہر جگہ آپ کا منتخب کردہ آئیکن دکھاتی ہیں۔",
+ "&Extensions, such as .d64 .d71, or a file type:": "&ایکسٹینشنز، جیسے ‎.d64 .d71، یا فائل کی قسم:",
+ "No icon chosen yet.": "ابھی کوئی آئیکن منتخب نہیں کیا گیا۔",
+ "Choose a Picture": "تصویر منتخب کریں",
+ "Theme Icons": "تھیم کے آئیکن",
+ "Change Icon…": "آئیکن تبدیل کریں…",
+ "Icons": "آئیکن",
+ "Your own icon for files with an extension, or of a type": "کسی ایکسٹینشن یا قسم کی فائلوں کے لیے آپ کا اپنا آئیکن",
+ "icon picture extension type": "آئیکن تصویر ایکسٹینشن قسم",
+ "Icons for Kinds of Files…": "فائلوں کی قسموں کے آئیکن…"
 }

@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "Badala ya kusogeza orodha kando",
  "Scroll the List Sideways": "Sogeza Orodha Kando",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Mapendeleo → Kunakili na kuhamisha → Vipengee kutoka folda ndogo katika Mwonekano Bapa",
- "Shift+Wheel": "Shift+Gurudumu"
+ "Shift+Wheel": "Shift+Gurudumu",
+ "%1 isn't a picture CargoHatch can read.": "%1 si picha ambayo CargoHatch inaweza kusoma.",
+ "The picture couldn't be kept in %1: %2": "Picha haikuweza kubakizwa kwenye %1: %2",
+ "&Theme Icon…": "Aikoni ya &Mandhari…",
+ "&Picture…": "&Picha…",
+ "Icons for Kinds of Files": "Aikoni za Aina za Faili",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Faili za aina hizi zinaonyesha aikoni unayochagua, kila mahali katika CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Viendelezi, kama .d64 .d71, au aina ya faili:",
+ "No icon chosen yet.": "Bado hakuna aikoni iliyochaguliwa.",
+ "Choose a Picture": "Chagua Picha",
+ "Theme Icons": "Aikoni za Mandhari",
+ "Change Icon…": "Badilisha Aikoni…",
+ "Icons": "Aikoni",
+ "Your own icon for files with an extension, or of a type": "Aikoni yako mwenyewe kwa faili zenye kiendelezi au za aina fulani",
+ "icon picture extension type": "aikoni picha kiendelezi aina",
+ "Icons for Kinds of Files…": "Aikoni za Aina za Faili…"
 }

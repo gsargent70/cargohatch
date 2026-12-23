@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "In plaats van de lijst zijwaarts te schuiven",
  "Scroll the List Sideways": "De lijst zijwaarts schuiven",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Voorkeuren → Kopiëren en verplaatsen → Items uit submappen in platte weergave",
- "Shift+Wheel": "Shift+scrollwiel"
+ "Shift+Wheel": "Shift+scrollwiel",
+ "%1 isn't a picture CargoHatch can read.": "%1 is geen afbeelding die CargoHatch kan lezen.",
+ "The picture couldn't be kept in %1: %2": "De afbeelding kon niet worden bewaard in %1: %2",
+ "&Theme Icon…": "Themapi&ctogram…",
+ "&Picture…": "&Afbeelding…",
+ "Icons for Kinds of Files": "Pictogrammen voor soorten bestanden",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Bestanden van deze soorten tonen het pictogram dat u kiest, overal in CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Extensies, zoals .d64 .d71, of een bestandstype:",
+ "No icon chosen yet.": "Nog geen pictogram gekozen.",
+ "Choose a Picture": "Een afbeelding kiezen",
+ "Theme Icons": "Themapictogrammen",
+ "Change Icon…": "Pictogram wijzigen…",
+ "Icons": "Pictogrammen",
+ "Your own icon for files with an extension, or of a type": "Uw eigen pictogram voor bestanden met een extensie of van een type",
+ "icon picture extension type": "pictogram afbeelding extensie type",
+ "Icons for Kinds of Files…": "Pictogrammen voor soorten bestanden…"
 }

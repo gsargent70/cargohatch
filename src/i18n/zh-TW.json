@@ -2504,5 +2504,20 @@
  "Instead of scrolling the list sideways": "而不是橫向捲動清單",
  "Scroll the List Sideways": "橫向捲動清單",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "偏好設定 → 複製和移動 → 平面檢視中子資料夾裡的項目",
- "Shift+Wheel": "Shift+滾輪"
+ "Shift+Wheel": "Shift+滾輪",
+ "%1 isn't a picture CargoHatch can read.": "%1 不是 CargoHatch 可以讀取的圖片。",
+ "The picture couldn't be kept in %1: %2": "無法將圖片保留在 %1 中：%2",
+ "&Theme Icon…": "主題圖示(&T)…",
+ "&Picture…": "圖片(&P)…",
+ "Icons for Kinds of Files": "各類檔案的圖示",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "這些類型的檔案在 CargoHatch 中處處顯示您選擇的圖示。",
+ "&Extensions, such as .d64 .d71, or a file type:": "副檔名（如 .d64 .d71）或檔案類型(&E)：",
+ "No icon chosen yet.": "尚未選擇圖示。",
+ "Choose a Picture": "選擇圖片",
+ "Theme Icons": "主題圖示",
+ "Change Icon…": "變更圖示…",
+ "Icons": "圖示",
+ "Your own icon for files with an extension, or of a type": "為具有某副檔名或屬於某類型的檔案設定您自己的圖示",
+ "icon picture extension type": "圖示 圖片 副檔名 類型",
+ "Icons for Kinds of Files…": "各類檔案的圖示…"
 }

@@ -2504,5 +2504,20 @@
  "Instead of scrolling the list sideways": "Daripada menatal senarai ke tepi",
  "Scroll the List Sideways": "Tatal Senarai ke Tepi",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Keutamaan → Menyalin dan mengalih → Item daripada subfolder dalam Paparan Rata",
- "Shift+Wheel": "Shift+Roda"
+ "Shift+Wheel": "Shift+Roda",
+ "%1 isn't a picture CargoHatch can read.": "%1 bukan gambar yang boleh dibaca oleh CargoHatch.",
+ "The picture couldn't be kept in %1: %2": "Gambar tidak dapat disimpan di %1: %2",
+ "&Theme Icon…": "&Ikon Tema…",
+ "&Picture…": "&Gambar…",
+ "Icons for Kinds of Files": "Ikon untuk Jenis Fail",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Fail daripada jenis ini memaparkan ikon yang anda pilih, di mana-mana dalam CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Sambungan, seperti .d64 .d71, atau jenis fail:",
+ "No icon chosen yet.": "Belum ada ikon dipilih.",
+ "Choose a Picture": "Pilih Gambar",
+ "Theme Icons": "Ikon Tema",
+ "Change Icon…": "Tukar Ikon…",
+ "Icons": "Ikon",
+ "Your own icon for files with an extension, or of a type": "Ikon anda sendiri untuk fail dengan sambungan atau jenis tertentu",
+ "icon picture extension type": "ikon gambar sambungan jenis",
+ "Icons for Kinds of Files…": "Ikon untuk Jenis Fail…"
 }

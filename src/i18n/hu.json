@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "A lista oldalirányú görgetése helyett",
  "Scroll the List Sideways": "A lista görgetése oldalra",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Beállítások → Másolás és áthelyezés → Almappák elemei lapos nézetben",
- "Shift+Wheel": "Shift+görgő"
+ "Shift+Wheel": "Shift+görgő",
+ "%1 isn't a picture CargoHatch can read.": "A(z) %1 nem olyan kép, amelyet a CargoHatch be tud olvasni.",
+ "The picture couldn't be kept in %1: %2": "A kép nem tartható meg itt: %1: %2",
+ "&Theme Icon…": "&Témaikon…",
+ "&Picture…": "&Kép…",
+ "Icons for Kinds of Files": "Ikonok fájltípusokhoz",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Az ilyen fájlok a CargoHatchben mindenhol a választott ikonnal jelennek meg.",
+ "&Extensions, such as .d64 .d71, or a file type:": "K&iterjesztések, például .d64 .d71, vagy egy fájltípus:",
+ "No icon chosen yet.": "Még nincs ikon kiválasztva.",
+ "Choose a Picture": "Kép választása",
+ "Theme Icons": "Témaikonok",
+ "Change Icon…": "Ikon módosítása…",
+ "Icons": "Ikonok",
+ "Your own icon for files with an extension, or of a type": "Saját ikon adott kiterjesztésű vagy típusú fájlokhoz",
+ "icon picture extension type": "ikon kép kiterjesztés típus",
+ "Icons for Kinds of Files…": "Ikonok fájltípusokhoz…"
 }

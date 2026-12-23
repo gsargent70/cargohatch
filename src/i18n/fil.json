@@ -2593,5 +2593,20 @@
  "Instead of scrolling the list sideways": "Sa halip na i-scroll nang patagilid ang listahan",
  "Scroll the List Sideways": "I-scroll nang Patagilid ang Listahan",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Mga Kagustuhan → Pagkopya at paglipat → Mga item mula sa mga sub-folder sa Flat View",
- "Shift+Wheel": "Shift+Wheel"
+ "Shift+Wheel": "Shift+Wheel",
+ "%1 isn't a picture CargoHatch can read.": "Hindi larawang nababasa ng CargoHatch ang %1.",
+ "The picture couldn't be kept in %1: %2": "Hindi maitabi ang larawan sa %1: %2",
+ "&Theme Icon…": "Icon ng &Tema…",
+ "&Picture…": "&Larawan…",
+ "Icons for Kinds of Files": "Mga Icon para sa mga Uri ng File",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Ipinapakita ng mga file na ganitong uri ang icon na pipiliin mo, saanman sa CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "Mga &extension, tulad ng .d64 .d71, o isang uri ng file:",
+ "No icon chosen yet.": "Wala pang napiling icon.",
+ "Choose a Picture": "Pumili ng Larawan",
+ "Theme Icons": "Mga Icon ng Tema",
+ "Change Icon…": "Palitan ang Icon…",
+ "Icons": "Mga Icon",
+ "Your own icon for files with an extension, or of a type": "Sarili mong icon para sa mga file na may partikular na extension o uri",
+ "icon picture extension type": "icon larawan extension uri",
+ "Icons for Kinds of Files…": "Mga Icon para sa mga Uri ng File…"
 }

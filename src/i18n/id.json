@@ -2504,5 +2504,20 @@
  "Instead of scrolling the list sideways": "Alih-alih menggulir daftar ke samping",
  "Scroll the List Sideways": "Gulir Daftar ke Samping",
  "Preferences → Copying and moving → Items from sub-folders in Flat View": "Preferensi → Menyalin dan memindahkan → Item dari subfolder di Tampilan Datar",
- "Shift+Wheel": "Shift+Roda"
+ "Shift+Wheel": "Shift+Roda",
+ "%1 isn't a picture CargoHatch can read.": "%1 bukan gambar yang dapat dibaca CargoHatch.",
+ "The picture couldn't be kept in %1: %2": "Gambar tidak dapat disimpan di %1: %2",
+ "&Theme Icon…": "&Ikon Tema…",
+ "&Picture…": "&Gambar…",
+ "Icons for Kinds of Files": "Ikon untuk Jenis Berkas",
+ "Files of these kinds show the icon you choose, everywhere in CargoHatch.": "Berkas dari jenis ini menampilkan ikon yang Anda pilih, di mana pun di CargoHatch.",
+ "&Extensions, such as .d64 .d71, or a file type:": "&Ekstensi, seperti .d64 .d71, atau tipe berkas:",
+ "No icon chosen yet.": "Belum ada ikon yang dipilih.",
+ "Choose a Picture": "Pilih Gambar",
+ "Theme Icons": "Ikon Tema",
+ "Change Icon…": "Ubah Ikon…",
+ "Icons": "Ikon",
+ "Your own icon for files with an extension, or of a type": "Ikon Anda sendiri untuk berkas dengan ekstensi atau jenis tertentu",
+ "icon picture extension type": "ikon gambar ekstensi jenis",
+ "Icons for Kinds of Files…": "Ikon untuk Jenis Berkas…"
 }
