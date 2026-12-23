@@ -30,8 +30,8 @@ QIcon forType(const QMimeType &mime, const Lookup &lookup = {});
 struct Rule {
     // Extensions, or file types' names (with a slash), as typed: ".d64 .d71".
     QString kind;
-    // An icon of the theme by name, or "picture:" and a file in
-    // pictureFolder().
+    // An icon of the theme by name, "retro:" and one of retroNames(), or
+    // "picture:" and a file in pictureFolder().
     QString icon;
     bool operator==(const Rule &o) const { return kind == o.kind && icon == o.icon; }
 };
@@ -43,8 +43,14 @@ QStringList kinds(const QString &kind);
 // The icon a rule asks for; null if it's gone.
 QIcon own(const QString &icon);
 // The icon for a file: the user's own for its extension (the longest first)
-// or type, then forType().
-QIcon forFile(const QString &name, const QString &mimeName);
+// or type, then one for a retro computer's file, then forType(). The size
+// tells some kinds that share an extension apart; -1 when it isn't known.
+QIcon forFile(const QString &name, const QString &mimeName, qint64 size = -1);
+// LOOK-11: the icon included for a retro computer's file, by its extension:
+// "commodore-disk", or nothing.
+QString retroFor(const QString &name, qint64 size = -1);
+// The icons included, by name (tools/make-file-icons.py draws them).
+QStringList retroNames();
 // Copies a picture into pictureFolder(), made small if it's large, so the
 // icon outlives the file. What to put in Rule::icon, or empty and why.
 QString keepPicture(const QString &path, QString *error);

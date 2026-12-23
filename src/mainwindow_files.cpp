@@ -901,7 +901,7 @@ void MainWindow::fillNewFileMenu() {
             if (item.suffix() == QLatin1String("desktop"))
                 continue;
             const QMimeType mime = mimes.mimeTypeForFile(item);
-            QAction *a = menu->addAction(FileIcons::forFile(item.fileName(), mime.name()),
+            QAction *a = menu->addAction(FileIcons::forFile(item.fileName(), mime.name(), item.size()),
                                          item.completeBaseName().replace('&', "&&"));
             a->setToolTip(item.absoluteFilePath());
             const QString path = item.absoluteFilePath();

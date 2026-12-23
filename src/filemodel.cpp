@@ -1409,7 +1409,7 @@ QIcon FileModel::iconFor(const FileEntry &entry) const {
     if (entry.isParent)
         return FileIcons::themed(QStringLiteral("go-up"), FileIcons::folder());
     if (!entry.isDir)
-        return FileIcons::forFile(entry.name, entry.mimeName);
+        return FileIcons::forFile(entry.name, entry.mimeName, entry.size);
     if (m_folderIcon.isNull())
         m_folderIcon = FileIcons::folder();
     return m_folderIcon;

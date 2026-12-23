@@ -31,12 +31,15 @@ constexpr int kLarge = 48;
 constexpr int kKept = 256;
 constexpr qint64 kLargestDrawing = 4 * 1024 * 1024;
 const QLatin1String kPicture("picture:");
+const QLatin1String kRetro("retro:");
+const QLatin1String kRetroFolder(":/fileicons/");
 
 class DrawnIcon : public QIconEngine {
 public:
-    // `base` is used for the small sizes, unless it's null.
-    DrawnIcon(const QIcon &base, const QByteArray &picture, const QByteArray &format = "svg")
-        : m_base(base), m_picture(picture), m_format(format) {}
+    // `base` is used for the small sizes, unless it's null. `small` is a
+    // drawing for them instead.
+    DrawnIcon(const QIcon &base, const QByteArray &picture, const QByteArray &format = "svg", const QByteArray &small = {})
+        : m_base(base), m_picture(picture), m_small(small), m_format(format) {}
 
     void paint(QPainter *painter, const QRect &rect, QIcon::Mode mode, QIcon::State state) override {
         const qreal ratio = painter->device() ? painter->device()->devicePixelRatio() : 1.0;
@@ -72,7 +75,8 @@ public:
 
 private:
     QPixmap draw(const QSize &size) {
-        QBuffer buffer(&m_picture);
+        const bool small = !m_small.isEmpty() && qMax(size.width(), size.height()) <= kSmall;
+        QBuffer buffer(small ? &m_small : &m_picture);
         buffer.open(QIODevice::ReadOnly);
         QImageReader reader(&buffer, m_format);
         const QSize full = reader.size();
@@ -92,6 +96,7 @@ private:
 
     QIcon m_base;
     QByteArray m_picture;
+    QByteArray m_small;
     QByteArray m_format;
     QHash<QSize, QPixmap> m_drawn;
 };
@@ -286,6 +291,17 @@ bool FileIcons::setRules(const QList<Rule> &rules) {
 QIcon FileIcons::own(const QString &icon) {
     if (icon.isEmpty())
         return {};
+    if (icon.startsWith(kRetro)) {
+        const QString name = icon.mid(kRetro.size());
+        static const bool draws = QImageReader::supportedImageFormats().contains("svg");
+        if (!draws || !retroNames().contains(name))
+            return {};
+        const auto drawing = [](const QString &path) {
+            QFile file(path);
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+        return QIcon(new DrawnIcon({}, drawing(kRetroFolder + name + ".svg"), "svg", drawing(kRetroFolder + name + "-small.svg")));
+    }
     if (!icon.startsWith(kPicture)) {
         // Not the plain page some Qt themes give for one that's missing.
         const QIcon found = themed(icon);
@@ -301,7 +317,95 @@ QIcon FileIcons::own(const QString &icon) {
     return QIcon(new DrawnIcon({}, format == "svg" ? drawable(data) : data, format));
 }
 
-QIcon FileIcons::forFile(const QString &name, const QString &mimeName) {
+namespace {
+
+// What a size has to be for an extension that other kinds of files have too.
+enum class Fits { Any, Cartridge, AtariCartridge, DiskImage, SmallProgram };
+
+struct Retro {
+    const char *icon;
+    const char *extensions;
+    Fits fits = Fits::Any;
+};
+
+// LOOK-11. An extension two of these machines use gets the plain "retro"
+// icon, unless one of them is far the more usual (.prg).
+constexpr Retro kRetroFiles[] = {
+    {"commodore-disk", "d64 d71 d80 d82 g64 g71"},
+    {"commodore-disk", "nib", Fits::DiskImage}, // macOS programs have .nib files too
+    {"commodore-floppy", "d81 d1m d2m d4m"},
+    {"commodore-tape", "t64"},
+    {"commodore-program", "prg p00"},
+    {"commodore-cartridge", "crt", Fits::Cartridge}, // or a certificate
+    {"amiga-floppy", "adf adz dms ipf"},
+    {"atari-disk", "atr atx xfd"},
+    {"atari-program", "xex", Fits::SmallProgram}, // or an Xbox 360 program
+    {"atari-cartridge", "car", Fits::AtariCartridge},
+    {"atarist-floppy", "st", Fits::DiskImage}, // or Smalltalk source
+    {"atarist-floppy", "msa stx"},
+    {"atarist-program", "tos ttp"},
+    {"ti99-cartridge", "rpk"},
+    {"nes-cartridge", "nes unf unif"},
+    {"nes-floppy", "fds"},
+    {"snes-cartridge", "sfc smc swc"},
+    {"spectrum-tape", "tzx pzx"},
+    {"spectrum-disk", "trd"},
+    {"spectrum-program", "z80 sna szx nex"},
+    {"retro-disk", "dsk"},
+    {"retro-tape", "tap cas"},
+};
+
+bool sizeFits(Fits fits, qint64 size) {
+    switch (fits) {
+    case Fits::Any:
+        return true;
+    case Fits::Cartridge: {
+        // A header of 64 bytes, then ROM chips of 4 to 16 KB, each with 16
+        // bytes before it. Without a size, a certificate is likelier.
+        const qint64 rest = size - 64;
+        const qint64 chips = rest % 4096 / 16;
+        const qint64 rom = rest - chips * 16;
+        return rest > 0 && rest % 16 == 0 && chips > 0 && rom >= chips * 4096 && rom <= chips * 16384;
+    }
+    case Fits::AtariCartridge: // a header of 16 bytes, then ROM
+        return size < 0 || (size > 16 && (size - 16) % 2048 == 0);
+    case Fits::DiskImage:
+        return size < 0 || size >= 80 * 1024;
+    case Fits::SmallProgram:
+        return size < 1024 * 1024;
+    }
+    return true;
+}
+
+} // namespace
+
+QString FileIcons::retroFor(const QString &name, qint64 size) {
+    static const auto table = [] {
+        QHash<QString, const Retro *> byExtension;
+        for (const Retro &retro : kRetroFiles)
+            for (const QString &extension : QString::fromLatin1(retro.extensions).split(' '))
+                byExtension.insert(extension, &retro);
+        return byExtension;
+    }();
+    const qsizetype dot = name.lastIndexOf('.');
+    if (dot < 1)
+        return {};
+    const Retro *retro = table.value(name.mid(dot + 1).toLower());
+    return retro && sizeFits(retro->fits, size) ? QString::fromLatin1(retro->icon) : QString();
+}
+
+QStringList FileIcons::retroNames() {
+    static const QStringList names = [] {
+        QStringList found;
+        for (const QString &file : QDir(kRetroFolder).entryList({"*.svg"}, QDir::Files, QDir::Name))
+            if (!file.endsWith("-small.svg"))
+                found << file.chopped(4);
+        return found;
+    }();
+    return names;
+}
+
+QIcon FileIcons::forFile(const QString &name, const QString &mimeName, qint64 size) {
     if (!s_rules.icons.isEmpty()) {
         const auto ownFor = [](const QString &kind) {
             const QString icon = s_rules.icons.value(kind);
@@ -319,6 +423,15 @@ QIcon FileIcons::forFile(const QString &name, const QString &mimeName) {
                 return icon;
         if (const QIcon icon = ownFor(mimeName); !icon.isNull())
             return icon;
+    }
+    if (const QString retro = retroFor(name, size); !retro.isEmpty()) {
+        static QHash<QString, QIcon> made;
+        auto it = made.constFind(retro);
+        if (it == made.constEnd())
+            it = made.insert(retro, own(kRetro + retro));
+        // Null only where Qt has no SVG.
+        if (!it->isNull())
+            return *it;
     }
     static QHash<QString, QIcon> byType;
     static QString theme;

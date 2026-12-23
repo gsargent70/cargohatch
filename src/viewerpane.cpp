@@ -326,7 +326,7 @@ void ViewerPane::present(const Preview &preview) {
         break;
     case Kind::Info:
         showMessage(preview.note.isEmpty() ? preview.name : preview.name + "\n\n" + preview.note,
-                    FileIcons::forFile(preview.name, preview.mimeName));
+                    FileIcons::forFile(preview.name, preview.mimeName, preview.size));
         break;
     }
     m_keepScroll = -1;

@@ -1074,20 +1074,29 @@ inside a file take a moment to appear.
 
 ### Icons for kinds of files
 
+Files from retro computers have icons of their own: a disk, tape, cartridge
+or program, with the machine's colour on it. Blue is Commodore, red Amiga,
+amber Atari 8-bit, green Atari ST, teal TI-99, pink NES, purple SNES, and
+black with four stripes the Spectrum. An extension that several machines
+use, such as `.dsk` or `.tap`, is grey. A `.prg` file shows as a Commodore
+program, and a `.crt` file as a cartridge only when its size is a
+cartridge's, as certificates end in `.crt` too.
+
 To give a kind of file an icon of your own, right-click one and choose
 **Change Icon…**, or open **Preferences → List appearance → Icons for Kinds
 of Files…** to see them all.
 
 - **Add** starts a new one. Type one or more extensions, such as
   `.d64 .d71 .d81`, or a file type's name, such as `application/pdf`.
-- **Theme Icon…** picks one of your icon theme's icons. **Picture…** takes a
+- **Theme Icon…** picks one of your icon theme's icons, or one of those for
+  retro computers (so `.prg` can be an Atari ST program). **Picture…** takes a
   picture of your own: CargoHatch keeps a copy, so you can move or delete
   the original.
 - **Remove** gives those files their usual icon back.
 
-An extension counts before a file type, and a longer one (`.tar.gz`) before a
-shorter one (`.gz`). Files that show a thumbnail keep showing it in the
-Thumbnails view.
+Your own icons come before the included ones, an extension before a file
+type, and a longer one (`.tar.gz`) before a shorter one (`.gz`). Files that
+show a thumbnail keep showing it in the Thumbnails view.
 
 ### Sorting
 

@@ -134,7 +134,7 @@ QVariant FindResultsModel::data(const QModelIndex &index, int role) const {
         return r.path();
     if (role == Qt::DecorationRole && index.column() == Name) {
         if (!e.isDir)
-            return FileIcons::forFile(e.name, e.mimeName);
+            return FileIcons::forFile(e.name, e.mimeName, e.size);
         if (m_folderIcon.isNull())
             m_folderIcon = FileIcons::folder();
         return m_folderIcon;

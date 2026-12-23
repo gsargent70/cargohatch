@@ -8982,7 +8982,103 @@ private slots:
         for (const char *name : {".d64", "a.d6", "a.gone", "a.up", "d64"})
             QCOMPARE(FileIcons::forFile(name, plain).cacheKey(), usual);
         QVERIFY(FileIcons::setRules({}));
-        QCOMPARE(FileIcons::forFile("GAME.D64", plain).cacheKey(), usual);
+        QVERIFY(colorOf("GAME.D64", plain) != QColor(Qt::red));
+    }
+
+    // LOOK-11: which files get an icon for a retro computer's file.
+    void retroFilesAreKnown()
+    {
+        const QList<std::tuple<QString, qint64, QString>> files{
+            {"GAME.D64", 174848, "commodore-disk"},
+            {"game.v1.d81", 819200, "commodore-floppy"},
+            {"demo.prg", 40, "commodore-program"},
+            {"work.adf", 901120, "amiga-floppy"},
+            {"basic.atr", 92176, "atari-disk"},
+            {"games.st", 737280, "atarist-floppy"},
+            {"cart.rpk", 9000, "ti99-cartridge"},
+            {"cart.nes", 40976, "nes-cartridge"},
+            {"cart.sfc", 524288, "snes-cartridge"},
+            {"tape.tzx", 50000, "spectrum-tape"},
+            // Two machines' own: neither's colour.
+            {"tape.tap", 50000, "retro-tape"},
+            {"disk.dsk", 92160, "retro-disk"},
+            // A cartridge of one 8 KB chip, one of 16 KB, two of 8 KB, 64 of
+            // 8 KB, and 16 KB with 8 KB.
+            {"cart.crt", 64 + 8208, "commodore-cartridge"},
+            {"cart.crt", 64 + 16400, "commodore-cartridge"},
+            {"cart.crt", 64 + 2 * 8208, "commodore-cartridge"},
+            {"cart.crt", 64 + 64 * 8208, "commodore-cartridge"},
+            {"cart.crt", 64 + 16400 + 8208, "commodore-cartridge"},
+            // Certificates: small, a large bundle, no size known.
+            {"server.crt", 1240, ""},
+            {"server.crt", 0, ""},
+            {"server.crt", 64, ""},
+            {"server.crt", 64 + 8192, ""},
+            {"chain.crt", 64 + 4112 + 5, ""},
+            {"bundle.crt", 692034, ""},
+            {"server.crt", -1, ""},
+            // Smalltalk source, an Xbox 360 program, a macOS window, a
+            // content archive.
+            {"Object.st", 4000, ""},
+            {"game.xex", 8000000, ""},
+            {"game.xex", 30000, "atari-program"},
+            {"Main.nib", 5000, ""},
+            {"disk.nib", 286976, "commodore-disk"},
+            {"blocks.car", 12345, ""},
+            {"game.car", 16 + 8192, "atari-cartridge"},
+            {"game.d64", -1, "commodore-disk"},
+            // Not an extension, or not the last one.
+            {".d64", 174848, ""},
+            {"d64", 174848, ""},
+            {"game.d64.gz", 90000, ""},
+            {"notes.txt", 10, ""},
+        };
+        for (const auto &[name, size, icon] : files)
+            QVERIFY2(FileIcons::retroFor(name, size) == icon,
+                     qPrintable(QString("%1, %2: %3").arg(name).arg(size).arg(FileIcons::retroFor(name, size))));
+    }
+
+    // Every one drawn, with its own drawing for 16 pixels, and a rule of the
+    // user's own before it.
+    void retroIconsAreDrawn()
+    {
+        if (!QImageReader::supportedImageFormats().contains("svg"))
+            QSKIP("needs Qt's SVG plugin");
+        const auto drawn = [](const QIcon &icon, int side) { return icon.pixmap(QSize(side, side), 1.0).toImage(); };
+        const QStringList names = FileIcons::retroNames();
+        QVERIFY(names.size() >= 20);
+        QList<QImage> seen;
+        for (const QString &name : names) {
+            const QIcon icon = FileIcons::own("retro:" + name);
+            for (const int side : {16, 48}) {
+                const QImage image = drawn(icon, side);
+                QCOMPARE(image.size(), QSize(side, side));
+                QVERIFY2(!seen.contains(image), qPrintable(name));
+                seen << image;
+                // The corner is clear, the middle isn't.
+                QCOMPARE(image.pixelColor(0, 0).alpha(), 0);
+                QCOMPARE(image.pixelColor(side / 2, side / 2).alpha(), 255);
+            }
+            // Dot by dot: nothing half clear, as in a shrunken picture.
+            const QImage small = drawn(icon, 16);
+            for (int y = 0; y < 16; ++y)
+                for (int x = 0; x < 16; ++x)
+                    QVERIFY2(small.pixelColor(x, y).alpha() % 255 == 0, qPrintable(name));
+        }
+        // Every kind of file's icon is there.
+        for (const char *extension : {"d64", "d81", "t64", "prg", "adf", "atr", "xex", "car", "st", "tos", "rpk", "nes", "fds", "sfc",
+                                      "tzx", "trd", "z80", "dsk", "tap"})
+            QVERIFY2(names.contains(FileIcons::retroFor(QString("x.") + extension)), extension);
+        QVERIFY(FileIcons::own("retro:none").isNull());
+        QVERIFY(FileIcons::own("retro:../x").isNull());
+
+        const auto restore = qScopeGuard([] { FileIcons::setRules({}); });
+        const QString plain = "application/octet-stream";
+        QCOMPARE(drawn(FileIcons::forFile("a.prg", plain), 48), drawn(FileIcons::own("retro:commodore-program"), 48));
+        FileIcons::setRules({{".prg", "retro:atarist-program"}});
+        QCOMPARE(drawn(FileIcons::forFile("a.prg", plain), 48), drawn(FileIcons::own("retro:atarist-program"), 48));
+        FileIcons::setRules({{plain, "retro:retro-disk"}});
+        QCOMPARE(drawn(FileIcons::forFile("a.prg", plain), 48), drawn(FileIcons::own("retro:retro-disk"), 48));
     }
 
     void ownIconPicturesAreKept()
@@ -9102,6 +9198,14 @@ private slots:
         QVERIFY(!list->item(list->count() - 1)->isHidden());
         list->setCurrentRow(list->count() - 1);
         QCOMPARE(d.chosen(), name);
+        // Those included (LOOK-11) are listed too.
+        if (QImageReader::supportedImageFormats().contains("svg")) {
+            d.findChild<QLineEdit *>("search")->setText("atarist-program");
+            const auto found = list->findItems("atarist-program", Qt::MatchExactly);
+            QCOMPARE(found.size(), 1);
+            list->setCurrentItem(found.first());
+            QCOMPARE(d.chosen(), QString("retro:atarist-program"));
+        }
         // One that's no longer listed isn't chosen.
         d.findChild<QLineEdit *>("search")->setText("no such icon");
         QCOMPARE(d.chosen(), QString());

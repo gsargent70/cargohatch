@@ -201,13 +201,19 @@ ThemeIconDialog::ThemeIconDialog(QWidget *parent) : QDialog(parent), m_list(new 
     m_list->setGridSize(QSize(fontMetrics().averageCharWidth() * 25, 48 + fontMetrics().lineSpacing() + 18));
     m_list->setTextElideMode(Qt::ElideMiddle);
     m_list->setUniformItemSizes(true);
-    for (const QString &name : FileIcons::themeNames()) {
-        const QIcon icon = FileIcons::own(name);
+    const auto add = [this](const QString &name, const QString &choice) {
+        const QIcon icon = FileIcons::own(choice);
         if (icon.isNull())
-            continue;
+            return;
         auto *item = new QListWidgetItem(icon, name, m_list);
         item->setToolTip(name);
-    }
+        item->setData(IconRole, choice);
+    };
+    // Those for retro computers' files (LOOK-11) first: they're few.
+    for (const QString &name : FileIcons::retroNames())
+        add(name, "retro:" + name);
+    for (const QString &name : FileIcons::themeNames())
+        add(name, name);
     auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
     m_ok = buttons->button(QDialogButtonBox::Ok);
     m_ok->setEnabled(false);
@@ -225,7 +231,7 @@ ThemeIconDialog::ThemeIconDialog(QWidget *parent) : QDialog(parent), m_list(new 
 
 QString ThemeIconDialog::chosen() const {
     const QList<QListWidgetItem *> selected = m_list->selectedItems();
-    return selected.isEmpty() || selected.first()->isHidden() ? QString() : selected.first()->text();
+    return selected.isEmpty() || selected.first()->isHidden() ? QString() : selected.first()->data(IconRole).toString();
 }
 
 void ThemeIconDialog::narrow(const QString &text) {

@@ -31,6 +31,10 @@ Get them from `FileIcons` (`src/fileicons.h`), never straight from
 `QIcon::fromTheme` or `QFileIconProvider`: under Omarchy's Qt theme those
 give a 16-pixel picture enlarged. App icons still come from `fromTheme`.
 
+The ones for retro files (LOOK-11) are in `src/fileicons`, written by
+`tools/make-file-icons.py`: change the script, not the SVGs, and list a new
+one in `src/resources.qrc`.
+
 ## The user guide
 
 `docs/GUIDE.md` is the only guide. It's shown inside the program and, by
