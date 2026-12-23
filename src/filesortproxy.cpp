@@ -517,6 +517,9 @@ bool FileSortProxy::itemLess(int a, int b, int column, bool descending) const {
     case Column::Permissions:
         result = int(x.permissions.toInt()) - int(y.permissions.toInt());
         break;
+    case Column::Rating:
+        result = m_model->rating(a) - m_model->rating(b);
+        break;
     case Column::PackedSize:
         result = x.packedSize < y.packedSize ? -1 : x.packedSize > y.packedSize ? 1 : 0;
         break;

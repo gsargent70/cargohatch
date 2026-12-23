@@ -14377,6 +14377,77 @@ private slots:
         QCOMPARE(QFileInfo(dir.path() + "/loose.txt").groupId(), uint(groups.first().first));
     }
 
+    // VIEW-24: a click on a star, seen by reading the file again.
+    void ratingsAreClicked()
+    {
+        if (!FileTags::canRead(FileTags::Kind::Picture))
+            QSKIP("needs exiftool");
+        QTemporaryDir dir;
+        QImage picture(16, 16, QImage::Format_RGB32);
+        picture.fill(Qt::red);
+        QString error;
+        for (const char *name : {"a.jpg", "b.jpg", "c.jpg"})
+            QVERIFY(picture.save(dir.filePath(name)));
+        QVERIFY(FileTags::write(dir.filePath("b.jpg"), {{"rating", {"5"}}}, &error));
+        QVERIFY(FileTags::write(dir.filePath("c.jpg"), {{"rating", {"2"}}}, &error));
+        QFile text(dir.filePath("d.txt"));
+        QVERIFY(text.open(QIODevice::WriteOnly));
+        text.close();
+        const auto kept = [&](const char *name) { return FileTags::read(dir.filePath(name)).value("rating").value(0); };
+
+        MainWindow w(dir.path(), nullptr);
+        w.resize(1200, 700);
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 4);
+        tab->setViewMode(ViewFormat::Mode::Details);
+        FileModel *model = tab->findChild<FileModel *>();
+        const auto row = [&](const char *name) { return model->rowOf(name); };
+        QTest::qWait(50);
+        QVERIFY(!model->canRate(row("b.jpg"))); // not read until it's shown
+        tab->setColumnVisible(Column::Rating, true);
+        QTRY_COMPARE(model->rating(row("b.jpg")), 5);
+        QCOMPARE(model->text(row("c.jpg"), Column::Rating), QString("★★☆☆☆"));
+        QCOMPARE(model->text(row("d.txt"), Column::Rating), QString());
+
+        auto *view = tab->findChild<FrozenTreeView *>();
+        QVERIFY(view);
+        const auto place = [&](const char *name, int star) {
+            for (int r = 0; r < view->model()->rowCount(); ++r) {
+                const QModelIndex at = view->model()->index(r, int(Column::Rating));
+                if (at.siblingAtColumn(0).data().toString().startsWith(QString(name).left(1))) {
+                    view->scrollTo(at);
+                    const int one = view->fontMetrics().horizontalAdvance("★★★★★") / 5;
+                    return view->visualRect(at).topLeft() + QPoint(4 + one * star - one / 2, view->visualRect(at).height() / 2);
+                }
+            }
+            return QPoint(-1, -1);
+        };
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, place("a.jpg", 4));
+        QTRY_COMPARE(model->rating(row("a.jpg")), 4);
+        QCOMPARE(kept("a.jpg"), QString("4"));
+        QCOMPARE(kept("c.jpg"), QString("2"));
+        // The same star takes it away.
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, place("a.jpg", 4));
+        QTRY_COMPARE(kept("a.jpg"), QString());
+        QTRY_COMPARE(model->rating(row("a.jpg")), 0);
+        QVERIFY(w.undo());
+        QTRY_COMPARE(kept("a.jpg"), QString("4"));
+        QTRY_COMPARE(model->rating(row("a.jpg")), 4);
+        // Ctrl is for selecting, and a text file has no stars.
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::ControlModifier, place("c.jpg", 5));
+        QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, place("d.txt", 5));
+        QTest::qWait(300);
+        QCOMPARE(kept("c.jpg"), QString("2"));
+        QCOMPARE(QFileInfo(dir.filePath("d.txt")).size(), 0);
+
+        tab->sortBy(Column::Rating, true);
+        QStringList order;
+        for (int r = 0; r < view->model()->rowCount(); ++r)
+            order << view->model()->index(r, 0).data().toString().left(1);
+        QCOMPARE(order.mid(0, 3), QStringList({"b", "a", "c"}));
+    }
+
     // FCMD-23: each item's own date moves; pictures take the date taken.
     void modifiedDatesShift()
     {

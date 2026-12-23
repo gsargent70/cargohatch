@@ -138,6 +138,13 @@ GroupKey keyOf(const FileModel *model, int row, Column column, bool foldersApart
     case Column::Location: return byText(e.folderPart(), tr("This Folder"));
     case Column::LinkTarget: return byText(e.linkTarget, tr("Not a Link"));
     case Column::Method: return byText(e.method, tr("None"));
+    case Column::Rating: {
+        const int stars = model->rating(row);
+        // Most first, as sorting by it does.
+        if (stars > 0)
+            return {5 - stars, QString::number(stars), QString(stars, QChar(0x2605))};
+        return {5, "none", tr("None")};
+    }
     case Column::Type:
     case Column::Permissions:
     case Column::Owner:

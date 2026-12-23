@@ -239,6 +239,26 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
             });
         });
     }
+    // VIEW-24: ratings are read only while something shows them.
+    connect(this, &FolderTab::formatChanged, this, [this] {
+        const ViewFormat now = format();
+        m_model->setWantsRatings(now.hasColumn(Column::Rating) || now.sortColumn == Column::Rating ||
+                                 now.groupColumn() == Column::Rating);
+    });
+    connect(m_detailsDelegate, &RenameDelegate::starClicked, this, [this](const QModelIndex &index, int star) {
+        const int row = m_proxy->mapToSource(index).row();
+        // The star it has already takes the rating away.
+        m_model->rate(row, star == m_model->rating(row) ? 0 : star);
+    });
+    connect(m_model, &FileModel::ratingSet, this,
+            [this](const QString &path, const FileTags::Values &before, const QString &error) {
+                const QString name = QFileInfo(path).fileName();
+                if (!error.isEmpty())
+                    showError(error);
+                else
+                    OperationLog::instance()->record(tr("Rating"), {LoggedStep::tagged(path, before)}, {}, false,
+                                                     tr("Rate %1").arg(name));
+            });
     setFormat(ViewFormat());
     connect(m_details->selectionModel(), &QItemSelectionModel::selectionChanged, this, &FolderTab::statusChanged);
     connect(m_details->selectionModel(), &QItemSelectionModel::selectionChanged, this, &FolderTab::previewChanged);

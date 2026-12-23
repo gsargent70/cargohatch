@@ -34,6 +34,8 @@ enum class Column {
     Added,
     // VIEW-14: in Flat View, the sub-folder an item is in.
     Location,
+    // VIEW-24: the stars a picture says it has, set by clicking them.
+    Rating,
     Count
 };
 

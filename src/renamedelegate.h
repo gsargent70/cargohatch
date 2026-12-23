@@ -61,6 +61,9 @@ public:
     // empty when there are none.
     virtual QRect tickRect(const QStyleOptionViewItem &option, const QModelIndex &index) const;
     static bool hasTick(const QModelIndex &index);
+    // VIEW-24: which star of a Rating cell drawn with `option` is at `point`,
+    // 1 to 5, or 0.
+    int starAt(const QStyleOptionViewItem &option, const QModelIndex &index, const QPoint &point) const;
 
     // Items are no wider than this, so a long name is cut short rather than
     // running into the next one; 0 for no limit.
@@ -87,6 +90,7 @@ signals:
     // renaming goes on with `next`, the name that came after (or before)
     // it, with the same characters selected.
     void stepRequested(const QString &next, int start, int length);
+    void starClicked(const QModelIndex &index, int star);
 
 protected:
     // Dims items that have been cut (CLIP-01).
@@ -96,6 +100,8 @@ protected:
     void drawMatch(QPainter *painter, const QRect &rect, const QModelIndex &index, const QFont &font,
                    Qt::Alignment alignment, Qt::TextElideMode elide, bool wrap, const QColor &color) const;
     bool eventFilter(QObject *watched, QEvent *event) override;
+    bool editorEvent(QEvent *event, QAbstractItemModel *model, const QStyleOptionViewItem &option,
+                     const QModelIndex &index) override;
 
 private:
     Selection m_selection = Selection::Stem;

@@ -14,7 +14,7 @@ namespace {
 const char *const kIds[] = {"name",     "ext",         "size",  "type",  "modified", "created",
                             "accessed", "permissions", "owner", "group", "target",   "path",
                             "packed",   "ratio",       "crc",   "method",   "added",
-                            "location"};
+                            "location", "rating"};
 
 } // namespace
 
@@ -54,6 +54,7 @@ QString title(Column column) {
     case Column::Method: return QCoreApplication::translate("Columns", "Method");
     case Column::Added: return QCoreApplication::translate("Columns", "Date Added");
     case Column::Location: return QCoreApplication::translate("Columns", "Location");
+    case Column::Rating: return QCoreApplication::translate("Columns", "Rating");
     case Column::Count: break;
     }
     return {};
@@ -73,6 +74,7 @@ int defaultWidth(Column column) {
     case Column::Location: return 200;
     case Column::PackedSize: return 90;
     case Column::Ratio: return 60;
+    case Column::Rating: return 100;
     case Column::Checksum: return 90;
     case Column::Method: return 130;
     default: return 150; // dates
@@ -86,7 +88,7 @@ bool rightAligned(Column column) {
 bool sortsDescendingFirst(Column column) {
     return column == Column::Size || column == Column::Modified || column == Column::Created ||
            column == Column::Accessed || column == Column::PackedSize || column == Column::Ratio ||
-           column == Column::Added;
+           column == Column::Added || column == Column::Rating;
 }
 
 } // namespace Columns

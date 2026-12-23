@@ -21,6 +21,8 @@
 #include <QSocketNotifier>
 #include <QThread>
 #include <QThreadPool>
+
+#include <climits>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QtConcurrent/QtConcurrentTask>
 
@@ -564,6 +566,8 @@ void FileModel::setFolder(const QString &path) {
     m_sizeCancel = std::make_shared<std::atomic<bool>>(false);
     m_folderSizes.clear();
     m_sizing.clear();
+    m_ratings.clear();
+    m_ratingsPending.clear();
     m_arrivals.clear();
     endResetModel();
     ++m_generation;
@@ -875,6 +879,7 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
         endResetModel();
         emit loaded();
         addUpIfAutomatic();
+        readRatings();
         return;
     }
 
@@ -947,6 +952,7 @@ void FileModel::apply(const QList<FileEntry> &read, bool merge) {
     if (!changed.isEmpty())
         addUpFolders(changed);
     addUpIfAutomatic();
+    readRatings();
 }
 
 
@@ -1011,6 +1017,97 @@ void FileModel::addUpIfAutomatic() {
             names << e.name;
     if (!names.isEmpty())
         addUpFolders(names);
+}
+
+void FileModel::setWantsRatings(bool on) {
+    m_wantsRatings = on;
+    readRatings();
+}
+
+void FileModel::readRatings() {
+    if (!m_wantsRatings || m_inArchive || m_folder.isEmpty() || !FileTags::canRead(FileTags::Kind::Picture))
+        return;
+    const auto start = [this](const QStringList &names, const QStringList &paths) {
+        const int request = ++m_requests;
+        for (const QString &name : names)
+            m_ratingsPending.insert(name, request);
+        auto *watcher = new QFutureWatcher<QList<int>>(this);
+        connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, names, request] {
+            watcher->deleteLater();
+            const QList<int> ratings = watcher->result();
+            int first = INT_MAX, last = -1;
+            for (int i = 0; i < ratings.size(); ++i) {
+                // Not of the file as it was, or a folder left since.
+                if (m_ratingsPending.value(names.at(i)) != request)
+                    continue;
+                m_ratingsPending.remove(names.at(i));
+                m_ratings.insert(names.at(i), ratings.at(i));
+                if (const int row = rowOf(names.at(i)); row >= 0) {
+                    first = qMin(first, row);
+                    last = qMax(last, row);
+                }
+            }
+            if (last >= 0)
+                emit dataChanged(index(first, int(Column::Rating)), index(last, int(Column::Rating)));
+        });
+        watcher->setFuture(QtConcurrent::run(sizePool(), [cancel = m_sizeCancel, paths] {
+            QList<int> ratings;
+            if (*cancel)
+                return ratings;
+            for (const FileTags::Result &one : FileTags::readAll(paths, FileTags::Kind::Picture))
+                ratings << qRound(one.values.value("rating").value(0).toDouble());
+            return ratings;
+        }));
+    };
+    // Some at a time, so the first show soon and leaving stops the rest.
+    QStringList names, paths;
+    for (int row = 0; row < m_entries.size(); ++row) {
+        const FileEntry &e = m_entries.at(row);
+        if (e.isDir || FileTags::kindOf(e.mimeName) != FileTags::Kind::Picture || m_ratings.contains(e.name) ||
+            m_ratingsPending.contains(e.name))
+            continue;
+        names << e.name;
+        paths << filePath(row);
+        if (names.size() == 100) {
+            start(names, paths);
+            names.clear();
+            paths.clear();
+        }
+    }
+    if (!names.isEmpty())
+        start(names, paths);
+}
+
+void FileModel::rate(int row, int stars) {
+    if (!canRate(row) || stars < 0 || stars > 5)
+        return;
+    struct Outcome {
+        bool done = false;
+        QString error;
+        FileTags::Values before;
+    };
+    const QString path = filePath(row);
+    auto *watcher = new QFutureWatcher<Outcome>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, path, stars, name = m_entries.at(row).name] {
+        watcher->deleteLater();
+        const Outcome out = watcher->result();
+        if (const int row = rowOf(name); out.done && row >= 0 && filePath(row) == path) {
+            m_ratings.insert(name, stars);
+            emit dataChanged(index(row, int(Column::Rating)), index(row, int(Column::Rating)));
+        }
+        emit ratingSet(path, out.before, out.error);
+    });
+    // One at a time: a second click on the same picture waits for the first.
+    static QThreadPool *const pool = [] {
+        auto *p = new QThreadPool(qApp);
+        p->setMaxThreadCount(1);
+        return p;
+    }();
+    watcher->setFuture(QtConcurrent::run(pool, [path, stars] {
+        Outcome out;
+        out.done = FileTags::write(path, {{"rating", stars ? QStringList{QString::number(stars)} : QStringList()}}, &out.error, &out.before);
+        return out;
+    }));
 }
 
 void FileModel::addUpFolders(const QStringList &wanted) {
@@ -1170,6 +1267,8 @@ void FileModel::forget(const QString &name) {
     m_thumbnailsPending.remove(name);
     m_facts.remove(name);
     m_factsPending.remove(name);
+    m_ratings.remove(name);
+    m_ratingsPending.remove(name);
 }
 
 bool FileModel::isOnNetwork() const {
@@ -1484,6 +1583,12 @@ QString FileModel::text(int row, Column column) const {
     case Column::Method: return e.method;
     case Column::Added: return dateText(e.added);
     case Column::Location: return e.folderPart();
+    case Column::Rating: {
+        if (!canRate(row))
+            return {};
+        const int stars = rating(row);
+        return QString(stars, QChar(0x2605)) + QString(5 - stars, QChar(0x2606));
+    }
     case Column::Count: break;
     }
     return {};

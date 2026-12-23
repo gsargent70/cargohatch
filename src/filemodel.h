@@ -18,6 +18,7 @@
 #include <optional>
 
 #include "filefacts.h"
+#include "filetags.h"
 #include "grouping.h"
 #include "viewformat.h"
 
@@ -201,6 +202,15 @@ public:
     // network drives (off at first).
     static void setAutoFolderSizes(bool on);
     static bool autoFolderSizes();
+    // VIEW-24: whether pictures' ratings are read, which takes a program and
+    // a moment, so only while something shows them.
+    void setWantsRatings(bool on);
+    // 0 to 5; 0 too for one that has none, or isn't read yet.
+    int rating(int row) const { return qBound(0, m_ratings.value(m_entries.at(row).name, 0), 5); }
+    // Whether the item in `row` can be given one: a picture, read already.
+    bool canRate(int row) const { return m_ratings.contains(m_entries.at(row).name); }
+    // Gives a picture that many stars, or none for 0; ratingSet() follows.
+    void rate(int row, int stars);
     // Adds up the folders not added up yet, if that's automatic.
     void addUpIfAutomatic();
     // SORT-06: items that arrive while the folder is shown go at the end
@@ -307,6 +317,8 @@ signals:
     // Every folder asked for has been added up (FCMD-10).
     void foldersAddedUp();
     void factsRead(int row);
+    // What rate() did; `before` is the tag as it was, for Undo.
+    void ratingSet(const QString &path, const FileTags::Values &before, const QString &error);
     // The folder couldn't be read: an archive that's damaged, say.
     void readFailed(const QString &message);
 
@@ -376,6 +388,11 @@ private:
     bool m_inArchive = false;
     // FCMD-10: added-up folder sizes by name, and the ones on their way.
     QHash<QString, qint64> m_folderSizes;
+    void readRatings();
+    bool m_wantsRatings = false;
+    // -1 to 5, for pictures that have been read, and those being read.
+    QHash<QString, int> m_ratings;
+    QHash<QString, int> m_ratingsPending;
     QHash<QString, int> m_arrivals;
     int m_arrived = 0;
     QSet<QString> m_sizing;

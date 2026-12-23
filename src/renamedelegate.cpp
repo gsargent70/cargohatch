@@ -416,6 +416,39 @@ void RenameDelegate::updateEditorGeometry(QWidget *editor, const QStyleOptionVie
     editor->setGeometry(r);
 }
 
+int RenameDelegate::starAt(const QStyleOptionViewItem &option, const QModelIndex &index, const QPoint &point) const {
+    if (Column(index.column()) != Column::Rating)
+        return 0;
+    QStyleOptionViewItem opt = option;
+    initStyleOption(&opt, index);
+    if (opt.text.size() != 5)
+        return 0;
+    const QStyle *style = opt.widget ? opt.widget->style() : QApplication::style();
+    const int margin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, &opt, opt.widget) + 1;
+    const int width = opt.fontMetrics.horizontalAdvance(opt.text);
+    const QRect text = QStyle::alignedRect(opt.direction, opt.displayAlignment, QSize(width, opt.rect.height()),
+                                           opt.rect.adjusted(margin, 0, -margin, 0));
+    if (width <= 0 || !text.contains(point) || !opt.rect.contains(point))
+        return 0;
+    // Stars have no direction of their own, so they go the way the cell does.
+    const int from = opt.direction == Qt::RightToLeft ? text.right() - point.x() : point.x() - text.left();
+    return qBound(1, from * 5 / width + 1, 5);
+}
+
+bool RenameDelegate::editorEvent(QEvent *event, QAbstractItemModel *model, const QStyleOptionViewItem &option,
+                                 const QModelIndex &index) {
+    // Only a plain click: with Ctrl or Shift it's selecting.
+    if (event->type() == QEvent::MouseButtonRelease) {
+        const auto *mouse = static_cast<QMouseEvent *>(event);
+        if (mouse->button() == Qt::LeftButton && mouse->modifiers() == Qt::NoModifier)
+            if (const int star = starAt(option, index, mouse->position().toPoint())) {
+                emit starClicked(index, star);
+                return true;
+            }
+    }
+    return QStyledItemDelegate::editorEvent(event, model, option, index);
+}
+
 bool RenameDelegate::eventFilter(QObject *watched, QEvent *event) {
     auto *editor = qobject_cast<QLineEdit *>(watched);
     // While a name is being typed, keys belong to the editor rather than

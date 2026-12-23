@@ -1007,7 +1007,8 @@ In Details and Power, **View → Columns** shows or hides each column:
 **Name**, **Extension**, **Size**, **Type**, **Modified**, **Created**,
 **Accessed**, **Permissions**, **Owner**, **Group**, **Link Target** (where a
 symbolic link points), **Full Path** and **Date Added** (when a link was
-made, which in a collection is when an item was added to it). Inside archives four more say how
+made, which in a collection is when an item was added to it) and **Rating**.
+Inside archives four more say how
 each file was packed: **Packed Size**, **Ratio** (the packed size as a share
 of the full size, so 30% is small), **CRC** (the checksum stored with it)
 and **Method** (such as Deflate, or AES-256 Deflate for a protected file).
@@ -1023,6 +1024,12 @@ columns off to the right; drag it back until they all fit, and it makes room
 for them again. When the columns don't fit, scroll sideways with the scroll bar, sideways
 on a touchpad, or by holding Shift and rolling the mouse wheel: the Name column stays at the left edge, with a line where the
 other columns slide under it, so you can always see which file a row is.
+
+**Rating** shows the stars pictures have, in JPEG, PNG, TIFF, WebP, HEIF and
+AVIF files. Click a star to give a picture that many, and the same star again
+to take them away; **Edit → Undo** works on it. The rating is kept in the
+picture itself, where other photo programs find it. It needs ExifTool (see
+*Tags in files*).
 
 **View → Columns → Column Appearance…** changes how a column looks in every
 tab: a heading of your own, the text's colour, bold or italic, its
