@@ -205,10 +205,11 @@ runs it without.
 ### Arch package
 
 The Arch package needs `qt6-base`, `qt6-wayland`,
-`qt6-multimedia`, `qt6-declarative`, `qt6-imageformats`, `libraw` and
-`libarchive`, which pacman installs with it. These are optional: `poppler` for previews
+`qt6-multimedia`, `qt6-declarative`, `qt6-imageformats`, `libraw`,
+`libarchive` and `taglib`, which pacman installs with it. These are optional: `poppler` for previews
 of PDFs, `kimageformats` for more kinds of pictures, such as AVIF, HEIF and
-JPEG XL, `imagemagick` for pictures nothing else reads, `7zip` for
+JPEG XL, `imagemagick` for pictures nothing else reads,
+`perl-image-exiftool` for the tags in pictures and PDFs, `7zip` for
 encrypted 7z and rar archives, `plocate` for quick searches, and `gvfs` with
 `gvfs-smb` for network shares.
 
