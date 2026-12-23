@@ -1,7 +1,9 @@
 #pragma once
 
 #include <QDateTime>
+#include <QList>
 #include <QMap>
+#include <QPair>
 #include <QString>
 #include <QStringList>
 
@@ -52,6 +54,9 @@ QStringList checked(const QString &field, const QStringList &values, QString *er
 // the changed fields were, for Undo; nothing if the file said that already.
 bool write(const QString &path, const Values &changes, QString *error, Values *before = nullptr);
 
+// VWR-19: how a photo was taken, as names and values to read: the camera,
+// the lens, the exposure and so on. Only what the file says.
+QList<QPair<QString, QString>> shotFacts(const QString &path);
 // FCMD-11: gives the picture `to` everything ExifTool can copy of what
 // `from` says about itself, but not what only fits the old picture: how it
 // was turned, its size and its thumbnail.

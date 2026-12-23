@@ -1667,6 +1667,11 @@ stepping through is quick.
 | 1 | Actual size |
 | R and L | Rotate right and left |
 | C | Crop: choose the part to keep |
+| I | Information about the picture |
+| H | Histogram |
+| Z | Magnifier |
+| G and Shift+G | Lighter and darker |
+| N | As light as it is |
 | Ctrl+S | Save the picture as turned and cropped |
 | Ctrl+Shift+S | Save it as another file |
 | F, F11 or Enter (or double-click) | Full screen, on black |
@@ -1681,6 +1686,19 @@ are fitted to it; smaller ones stay their own size, unless you turn on
 **Enlarge Small Pictures to Fit** in the right-click menu, which also has
 flipping. See-through parts show a checkerboard. Turning and flipping
 only change how the picture is shown, until you save it.
+
+**Look Closer** in the right-click menu has what helps to judge a photo:
+
+- **Information** (I) shows what's known about the picture in a corner: its
+  type and size, and with ExifTool installed also its title, the date it
+  was taken, the camera, lens and exposure.
+- **Histogram** (H) shows how many of its pixels are dark (left) and light
+  (right), for red, green and blue. A photo bunched up at one end is too
+  dark or too light.
+- **Magnifier** (Z) shows the part under the mouse three times as big.
+- **Lighter** and **Darker** (G and Shift+G) bring out what's hidden in
+  shadows or glare. Only what you see changes, never the file, and it stays
+  for the next pictures until you press N or close the viewer.
 
 To **crop** a picture, press C and drag over the part to keep. Drag its
 edges and corners to adjust it, or its inside to move it; hold Shift to keep

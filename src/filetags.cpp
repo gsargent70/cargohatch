@@ -1105,6 +1105,39 @@ bool FileTags::write(const QString &path, const Values &changes, QString *error,
     return true;
 }
 
+QList<QPair<QString, QString>> FileTags::shotFacts(const QString &path) {
+    if (!canRead(Kind::Picture))
+        return {};
+    QByteArray out;
+    QString error;
+    // ExifTool's own words for the values: "1/250", "35.0 mm".
+    if (!runExifTool({"-json", "-m", "-q", "-Make", "-Model", "-LensModel", "-LensID", "-ExposureTime", "-FNumber", "-ISO",
+                      "-FocalLength", "-ExposureCompensation", "-Flash", path},
+                     &out, &error))
+        return {};
+    const QJsonObject said = QJsonDocument::fromJson(out).array().first().toObject();
+    const auto text = [&said](const char *name) { return said.value(QLatin1String(name)).toVariant().toString().simplified(); };
+    QList<QPair<QString, QString>> facts;
+    const auto add = [&facts](const QString &title, const QString &value) {
+        if (!value.isEmpty())
+            facts << qMakePair(title, value);
+    };
+    // "Canon" and "Canon EOS R6" are said once.
+    const QString make = text("Make"), model = text("Model");
+    add(tr("Camera"), model.startsWith(make.section(' ', 0, 0), Qt::CaseInsensitive) ? model : QString(make + ' ' + model).trimmed());
+    add(tr("Lens"), text("LensModel").isEmpty() ? text("LensID") : text("LensModel"));
+    if (const QString time = text("ExposureTime"); !time.isEmpty())
+        add(tr("Exposure"), tr("%1 s").arg(time));
+    if (const QString stop = text("FNumber"); !stop.isEmpty())
+        add(tr("Aperture"), QStringLiteral("f/") + stop);
+    add(tr("ISO"), text("ISO"));
+    add(tr("Focal length"), text("FocalLength"));
+    if (const QString by = text("ExposureCompensation"); !by.isEmpty() && by != QLatin1String("0"))
+        add(tr("Exposure correction"), tr("%1 EV").arg(by));
+    add(tr("Flash"), text("Flash"));
+    return facts;
+}
+
 bool FileTags::copyDetails(const QString &from, const QString &to, QString *error) {
     QByteArray out;
     // Nothing to copy, or only a warning, is no failure: no "Error:" then.

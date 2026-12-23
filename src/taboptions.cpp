@@ -206,6 +206,8 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.frequentMinimum = qBound(1, settings.value("history/frequentMinimum", o.frequentMinimum).toInt(), 100);
     o.frequentExclusions = settings.value("history/frequentExclusions").toStringList();
     o.imageViewerEnlarge = settings.value("imageViewer/enlarge", o.imageViewerEnlarge).toBool();
+    o.viewerInfo = settings.value("imageViewer/info", o.viewerInfo).toBool();
+    o.viewerHistogram = settings.value("imageViewer/histogram", o.viewerHistogram).toBool();
     o.slideSeconds = qBound(1, settings.value("imageViewer/slideSeconds", o.slideSeconds).toInt(), 3600);
     o.slidesRandom = settings.value("imageViewer/slidesRandom", o.slidesRandom).toBool();
     o.slidesRepeat = settings.value("imageViewer/slidesRepeat", o.slidesRepeat).toBool();
@@ -408,6 +410,8 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("history/frequentMinimum", frequentMinimum);
     settings.setValue("history/frequentExclusions", frequentExclusions);
     settings.setValue("imageViewer/enlarge", imageViewerEnlarge);
+    settings.setValue("imageViewer/info", viewerInfo);
+    settings.setValue("imageViewer/histogram", viewerHistogram);
     settings.setValue("imageViewer/slideSeconds", slideSeconds);
     settings.setValue("imageViewer/slidesRandom", slidesRandom);
     settings.setValue("imageViewer/slidesRepeat", slidesRepeat);

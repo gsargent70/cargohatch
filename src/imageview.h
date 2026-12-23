@@ -39,6 +39,16 @@ public:
     int quarterTurns() const;
     // Both together, as ImageConvert says it.
     ImageConvert::Turn turned() const;
+    // VWR-19: 1 shows the picture as it is; more is lighter, less darker.
+    // From 0.2 to 5.
+    void setGamma(double gamma);
+    double gamma() const;
+    // A square about the mouse shows the picture three times as big.
+    void setMagnifying(bool on);
+    bool isMagnifying() const;
+    // The picture as it's painted, for tests.
+    QImage painted() const;
+
     // VWR-18: dragging chooses a part of the picture, and moves or resizes
     // the part chosen; with Shift, it keeps the picture's shape.
     void setCropping(bool on);

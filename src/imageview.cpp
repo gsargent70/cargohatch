@@ -67,10 +67,24 @@ public:
                                : QRect(m_crop.x(), m_shown.height() - m_crop.y() - m_crop.height(), m_crop.width(), m_crop.height()));
     }
     int turns() const { return m_turns; }
+    void setGamma(double gamma) {
+        m_gamma = qBound(0.2, gamma, 5.0);
+        colour();
+        update();
+    }
+    double gamma() const { return m_gamma; }
+    const QImage &painted() const { return m_drawn; }
+    void setMagnifying(bool on) {
+        m_magnifying = on;
+        m_mouse = mapFromGlobal(QCursor::pos());
+        setMouseTracking(m_cropping || m_magnifying);
+        update();
+    }
+    bool isMagnifying() const { return m_magnifying; }
     ImageConvert::Turn turned() const { return m_turned; }
     void setCropping(bool on) {
         m_cropping = on;
-        setMouseTracking(on);
+        setMouseTracking(m_cropping || m_magnifying);
         if (!on) {
             unsetCursor();
             setCrop({});
@@ -142,7 +156,7 @@ protected:
         }
         // Enlarged pixels stay sharp, so detail can be seen.
         painter.setRenderHint(QPainter::SmoothPixmapTransform, scale() < 1.0);
-        painter.drawImage(r, m_shown);
+        painter.drawImage(r, m_drawn);
         if (m_cropping && !m_crop.isEmpty()) {
             // What's cut away is dimmed; the edge shows on any picture.
             const QRectF part = seen(m_crop);
@@ -156,6 +170,35 @@ protected:
             painter.setPen(QPen(Qt::white, 1, Qt::DashLine));
             painter.drawRect(part.adjusted(-1, -1, 0, 0));
         }
+        if (m_magnifying && r.contains(m_mouse))
+            paintGlass(painter, r);
+    }
+    void paintGlass(QPainter &painter, const QRect &r) {
+        // At least the picture's own size, or three times what's shown.
+        const double by = qMax(1.0, scale() * 3);
+        const QPointF at((m_mouse.x() - r.x()) / scale(), (m_mouse.y() - r.y()) / scale());
+        const QRectF from(at.x() - kGlass / by / 2, at.y() - kGlass / by / 2, kGlass / by, kGlass / by);
+        const QRectF glass = glassRect();
+        painter.save();
+        painter.setClipRect(glass);
+        painter.fillRect(glass, Qt::black);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, by < 2);
+        // Only the part of it that's on the picture, in whole pixels, which
+        // are drawn exactly where they belong.
+        const QRect part = from.toAlignedRect().intersected(m_drawn.rect());
+        painter.drawImage(QRectF(glass.x() + (part.x() - from.x()) * by, glass.y() + (part.y() - from.y()) * by, part.width() * by, part.height() * by), m_drawn, part);
+        painter.restore();
+        painter.setPen(QPen(Qt::black, 3));
+        painter.setBrush(Qt::NoBrush);
+        painter.drawRect(glass);
+        painter.setPen(QPen(Qt::white, 1));
+        painter.drawRect(glass);
+    }
+    QRectF glassRect() const { return QRectF(m_mouse.x() - kGlass / 2, m_mouse.y() - kGlass / 2, kGlass, kGlass); }
+    void leaveEvent(QEvent *) override {
+        m_mouse = QPoint(-1000, -1000);
+        if (m_magnifying)
+            update();
     }
     void mousePressEvent(QMouseEvent *event) override {
         if (event->button() == Qt::LeftButton) {
@@ -172,6 +215,11 @@ protected:
             emit doubleClicked();
     }
     void mouseMoveEvent(QMouseEvent *event) override {
+        if (m_magnifying) {
+            const QRectF before = glassRect();
+            m_mouse = event->position().toPoint();
+            update(before.united(glassRect()).toAlignedRect().adjusted(-3, -3, 3, 3));
+        }
         if (!(event->buttons() & Qt::LeftButton)) {
             if (m_cropping)
                 setCursor(cursorFor(edgesAt(event->position())));
@@ -281,8 +329,25 @@ private:
 
     void transform() {
         m_shown = m_view.isIdentity() ? m_image : m_image.transformed(m_view);
+        colour();
         resizeToScale();
         update();
+    }
+    // What's painted: the picture, lighter or darker.
+    void colour() {
+        if (m_gamma == 1.0 || m_shown.isNull()) {
+            m_drawn = m_shown;
+            return;
+        }
+        uchar table[256];
+        for (int i = 0; i < 256; ++i)
+            table[i] = uchar(qRound(255 * std::pow(i / 255.0, 1 / m_gamma)));
+        m_drawn = m_shown.convertToFormat(m_shown.hasAlphaChannel() ? QImage::Format_ARGB32 : QImage::Format_RGB32);
+        for (int y = 0; y < m_drawn.height(); ++y) {
+            auto *line = reinterpret_cast<QRgb *>(m_drawn.scanLine(y));
+            for (int x = 0; x < m_drawn.width(); ++x)
+                line[x] = qRgba(table[qRed(line[x])], table[qGreen(line[x])], table[qBlue(line[x])], qAlpha(line[x]));
+        }
     }
     void resizeToScale() {
         if (!m_fit)
@@ -292,6 +357,11 @@ private:
 
     QImage m_image;
     QImage m_shown;
+    QImage m_drawn;
+    double m_gamma = 1.0;
+    bool m_magnifying = false;
+    QPoint m_mouse{-1000, -1000};
+    static constexpr double kGlass = 260;
     bool m_fit = true;
     bool m_enlarge = false;
     double m_scale = 1.0;
@@ -390,6 +460,27 @@ int ImageView::quarterTurns() const {
 
 ImageConvert::Turn ImageView::turned() const {
     return m_canvas->turned();
+}
+
+void ImageView::setGamma(double gamma) {
+    m_canvas->setGamma(gamma);
+    emit zoomChanged();
+}
+
+double ImageView::gamma() const {
+    return m_canvas->gamma();
+}
+
+void ImageView::setMagnifying(bool on) {
+    m_canvas->setMagnifying(on);
+}
+
+bool ImageView::isMagnifying() const {
+    return m_canvas->isMagnifying();
+}
+
+QImage ImageView::painted() const {
+    return m_canvas->painted();
 }
 
 void ImageView::setCropping(bool on) {

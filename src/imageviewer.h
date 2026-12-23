@@ -79,6 +79,19 @@ public:
     // Keeps the screen on while slides show; tests put their own here.
     static void setScreenKeeper(std::function<void(bool on)> keeper);
 
+    // VWR-19: panels over the picture: what's known about it, and how its
+    // light and dark are spread.
+    void setPanels(bool info, bool histogram);
+    bool isInfoShown() const { return m_infoShown; }
+    bool isHistogramShown() const { return m_histogramShown; }
+    QString infoText() const;
+    // How many of the picture's pixels have each value from 0 to 255, for
+    // red, green, blue and brightness; counted from a sample of a big one.
+    struct Histogram {
+        QList<int> red, green, blue, light;
+    };
+    static Histogram histogramOf(const QImage &image);
+
     // VWR-18: choosing the part of the picture to keep.
     void setCropping(bool on);
     // Whether turning, mirroring or cropping has left something to save.
@@ -107,6 +120,7 @@ signals:
     // Changed from the viewer's menu or keys.
     void slidesChanged(const ImageViewer::Slides &slides);
     void slideshowChanged(bool on);
+    void panelsChanged(bool info, bool histogram);
     // VWR-18: `path` is to be saved as `target`, which is itself for
     // replacing it.
     void saveRequested(const QString &path, const ImageConvert::Options &options, const QString &target);
@@ -115,6 +129,7 @@ protected:
     void keyPressEvent(QKeyEvent *event) override;
     void changeEvent(QEvent *event) override;
     void closeEvent(QCloseEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
@@ -125,6 +140,16 @@ private:
     void showMessage(const QString &text);
     void updateDetails();
     void updateTitle();
+    void updatePanels();
+    void placePanels();
+    void changeGamma(int steps);
+    void readFacts(const QString &path);
+    bool m_infoShown = false;
+    bool m_histogramShown = false;
+    QLabel *m_info, *m_histogram;
+    // What ExifTool said about each picture near, by path, as rows.
+    QHash<QString, QList<QPair<QString, QString>>> m_facts;
+    QSet<QString> m_askedFacts;
     bool canEdit() const;
     ImageConvert::Options edits() const;
     // Being saved in its own place, so what's seen is kept till it's there.

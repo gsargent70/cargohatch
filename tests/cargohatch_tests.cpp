@@ -9459,7 +9459,6 @@ private slots:
         tab.show();
         QVERIFY(QTest::qWaitForWindowExposed(&tab));
         QTRY_COMPARE(tab.itemCount(), 2);
-        const QColor red = Labels::color("red");
         const auto spots = [&](const QString &name) {
             const QModelIndex index = tab.proxy()->mapFromSource(tab.model()->index(tab.model()->rowOf(name), 0));
             const QRect cell = tab.fileView()->visualRect(index);
@@ -9468,7 +9467,7 @@ private slots:
             for (int y = 0; y < image.height(); ++y)
                 for (int x = 0; x < image.width(); ++x)
                     if (const QColor c = image.pixelColor(x, y);
-                        qAbs(c.red() - red.red()) + qAbs(c.green() - red.green()) + qAbs(c.blue() - red.blue()) < 40) {
+                        c.red() - qMax(c.green(), c.blue()) > 90) { // the row's own colour can lie over it
                         ++found.first;
                         found.second = qMax(found.second, int(x / image.devicePixelRatio()));
                     }
@@ -14232,6 +14231,106 @@ private slots:
         const Preview preview = Preview::load(path);
         QCOMPARE(preview.image.size(), QSize(20, 40));
         QCOMPARE(preview.imageSize, QSize(20, 40));
+    }
+
+    void picturesAreLookedAtCloser()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.path() + "/a <b>.png";
+        QImage grey(100, 50, QImage::Format_RGB32);
+        grey.fill(QColor(100, 100, 100));
+        grey.setPixelColor(50, 25, Qt::white);
+        QVERIFY(grey.save(path));
+        QVERIFY(quarters({100, 50}).save(dir.path() + "/b.png"));
+
+        const ImageViewer::Histogram h = ImageViewer::histogramOf(quarters({100, 50}));
+        QCOMPARE(h.red[255], 2500);
+        QCOMPARE(h.red[0], 2500);
+        QCOMPARE(h.blue[255], 2500);
+        // A big one is sampled, and adds up all the same.
+        const ImageViewer::Histogram big = ImageViewer::histogramOf(quarters({4000, 2000}));
+        QVERIFY(big.red[255] > 0 && big.red[255] == big.red[0] && big.red[0] < 1000000);
+
+        MainWindow w(dir.path());
+        w.show();
+        QTRY_COMPARE(w.activeTab()->itemCount(), 2);
+        QVERIFY(w.viewPictures(w.activeTab(), path));
+        ImageViewer *viewer = w.imageViewer();
+        viewer->resize(500, 400);
+        QTRY_VERIFY(!viewer->isLoading());
+        QTest::keyClick(viewer, Qt::Key_I);
+        QTest::keyClick(viewer, Qt::Key_H);
+        QVERIFY(w.tabOptions().viewerInfo && w.tabOptions().viewerHistogram);
+        QVERIFY2(viewer->infoText().contains("a &lt;b&gt;.png") && viewer->infoText().contains("100 × 50"), qPrintable(viewer->infoText()));
+        auto *graph = viewer->findChild<QLabel *>("pictureHistogram");
+        QVERIFY(graph && graph->isVisible() && !graph->pixmap().isNull());
+        // They stay for the next picture, and for the next time.
+        viewer->step(1);
+        QTRY_VERIFY(viewer->infoText().contains("b.png"));
+        viewer->step(-1);
+        QTRY_VERIFY(!viewer->isLoading());
+
+        // Lighter and darker, only as it's shown.
+        for (int i = 0; i < 10; ++i)
+            QTest::keyClick(viewer, Qt::Key_G);
+        QCOMPARE(viewer->view()->gamma(), 2.0);
+        QCOMPARE(viewer->view()->painted().pixelColor(1, 1).red(), 160);
+        QVERIFY(viewer->detailsText().contains("gamma 2"));
+        QVERIFY(!viewer->isEdited());
+        for (int i = 0; i < 10; ++i)
+            QTest::keyClick(viewer, Qt::Key_G, Qt::ShiftModifier);
+        QCOMPARE(viewer->view()->gamma(), 1.0);
+        QCOMPARE(viewer->view()->painted().pixelColor(1, 1).red(), 100);
+        QTest::keyClick(viewer, Qt::Key_G);
+        QTest::keyClick(viewer, Qt::Key_N);
+        QCOMPARE(viewer->view()->gamma(), 1.0);
+
+        // The magnifier shows what's under the mouse three times as big.
+        QTest::keyClick(viewer, Qt::Key_I);
+        QTest::keyClick(viewer, Qt::Key_H);
+        QTest::keyClick(viewer, Qt::Key_Z);
+        QVERIFY(viewer->view()->isMagnifying());
+        QWidget *canvas = viewer->view()->widget();
+        const QPoint middle = viewer->view()->imageRect().topLeft() + QPoint(50, 25);
+        QMouseEvent move(QEvent::MouseMove, middle, canvas->mapToGlobal(middle), Qt::NoButton, Qt::NoButton, {});
+        QApplication::sendEvent(canvas, &move);
+        QTRY_VERIFY(canvas->grab().toImage().pixelColor((middle + QPoint(2, 2)) * canvas->devicePixelRatioF()) == QColor(Qt::white));
+        const QImage seen = canvas->grab().toImage();
+        const auto at = [&](int x, int y) { return seen.pixelColor((middle + QPoint(x, y)) * canvas->devicePixelRatioF()); };
+        QCOMPARE(at(2, 2), QColor(Qt::white));
+        QCOMPARE(at(6, 0), QColor(100, 100, 100));
+        QCOMPARE(at(-100, 60), QColor(100, 100, 100));
+        viewer->close();
+        QVERIFY(!viewer->view()->isMagnifying());
+    }
+
+    void photosSayHowTheyWereTaken()
+    {
+        if (!FileTags::canRead(FileTags::Kind::Picture))
+            QSKIP("ExifTool isn't installed");
+        QTemporaryDir dir;
+        const QString path = dir.path() + "/a.jpg";
+        QVERIFY(quarters({64, 32}).save(path));
+        QCOMPARE(FileTags::shotFacts(path).size(), 0);
+        QProcess tool;
+        tool.start(QStandardPaths::findExecutable("exiftool", {"/usr/bin/vendor_perl", "/usr/bin"}),
+                   {"-q", "-overwrite_original", "-Make=Canon", "-Model=Canon EOS R6", "-ExposureTime=1/250", "-FNumber=2.8",
+                    "-ISO=400", "-FocalLength=35", "-Title=Beach", path});
+        QVERIFY(tool.waitForFinished() && tool.exitCode() == 0);
+        QMap<QString, QString> facts;
+        for (const auto &[title, value] : FileTags::shotFacts(path))
+            facts.insert(title, value);
+        QCOMPARE(facts.value("Camera"), QString("Canon EOS R6"));
+        QCOMPARE(facts.value("Exposure"), QString("1/250 s"));
+        QCOMPARE(facts.value("Aperture"), QString("f/2.8"));
+        QCOMPARE(facts.value("ISO"), QString("400"));
+        QVERIFY(facts.value("Focal length").startsWith("35"));
+        ImageViewer viewer;
+        viewer.setPanels(true, false);
+        viewer.show();
+        viewer.open({path}, 0);
+        QTRY_VERIFY(viewer.infoText().contains("Canon EOS R6"));
+        QVERIFY(viewer.infoText().contains("Beach"));
     }
 
     void slidesShowOneAfterAnother()

@@ -310,6 +310,9 @@ struct TabOptions {
     int frequentMinimum = 4;
     QStringList frequentExclusions;
     bool imageViewerEnlarge = false;
+    // VWR-19: the viewer's panels.
+    bool viewerInfo = false;
+    bool viewerHistogram = false;
     // VWR-17: the viewer's slideshow.
     int slideSeconds = 5;
     bool slidesRandom = false;

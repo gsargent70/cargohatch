@@ -1563,6 +1563,12 @@ bool MainWindow::viewPictures(FolderTab *tab, const QString &chosen) {
         m_imageViewer = new ImageViewer(this);
         applyViewerOptions();
         connect(m_imageViewer, &ImageViewer::saveRequested, this, &MainWindow::savePicture);
+        connect(m_imageViewer, &ImageViewer::panelsChanged, this, [this](bool info, bool histogram) {
+            TabOptions options = m_options;
+            options.viewerInfo = info;
+            options.viewerHistogram = histogram;
+            setTabOptions(options);
+        });
         connect(m_imageViewer, &ImageViewer::slidesChanged, this, [this](const ImageViewer::Slides &slides) {
             TabOptions options = m_options;
             options.slideSeconds = slides.seconds;
@@ -1597,6 +1603,7 @@ void MainWindow::savePicture(const QString &path, const ImageConvert::Options &o
 
 void MainWindow::applyViewerOptions() {
     m_imageViewer->setEnlarge(m_options.imageViewerEnlarge);
+    m_imageViewer->setPanels(m_options.viewerInfo, m_options.viewerHistogram);
     m_imageViewer->setSlides({m_options.slideSeconds, m_options.slidesRandom, m_options.slidesRepeat, m_options.slidesFade});
 }
 

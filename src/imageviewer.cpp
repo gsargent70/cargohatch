@@ -1,6 +1,7 @@
 #include "imageviewer.h"
 
 #include "filemodel.h"
+#include "filetags.h"
 #include "imageformats.h"
 #include "imageview.h"
 
@@ -33,6 +34,7 @@
 #include <QtConcurrent>
 
 #include <algorithm>
+#include <cmath>
 
 namespace {
 
@@ -105,7 +107,9 @@ ImageViewer::ImageViewer(QWidget *parent)
       m_pages(new QStackedWidget(this)),
       m_message(new QLabel(m_pages)),
       m_view(new ImageView(m_pages)),
-      m_details(new QLabel(this)) {
+      m_details(new QLabel(this)),
+      m_info(new QLabel(this)),
+      m_histogram(new QLabel(this)) {
     setObjectName("imageViewer");
     setAttribute(Qt::WA_DeleteOnClose, false);
     m_message->setAlignment(Qt::AlignCenter);
@@ -141,6 +145,15 @@ ImageViewer::ImageViewer(QWidget *parent)
     connect(m_watcher, &QFileSystemWatcher::fileChanged, m_changed, qOverload<>(&QTimer::start));
     connect(m_watcher, &QFileSystemWatcher::directoryChanged, m_changed, qOverload<>(&QTimer::start));
 
+    for (QLabel *panel : {m_info, m_histogram}) {
+        // Readable over any picture, whatever the theme.
+        panel->setAttribute(Qt::WA_TransparentForMouseEvents);
+        panel->setStyleSheet(QStringLiteral("background: rgba(0, 0, 0, 170); color: white; padding: 8px;"));
+        panel->hide();
+    }
+    m_info->setTextFormat(Qt::RichText);
+    m_info->setObjectName("pictureInfo");
+    m_histogram->setObjectName("pictureHistogram");
     m_slideTimer->setSingleShot(true);
     connect(m_slideTimer, &QTimer::timeout, this, &ImageViewer::nextSlide);
     m_pointerTimer->setSingleShot(true);
@@ -342,6 +355,7 @@ void ImageViewer::present(const Preview &preview) {
         break;
     }
     updateDetails();
+    updatePanels();
     watch();
     readAhead();
     m_unshown = m_pages->currentWidget() == m_view ? 0 : m_unshown + 1;
@@ -395,6 +409,7 @@ void ImageViewer::checkFiles() {
             watch();
             updateTitle();
             updateDetails();
+            updatePanels();
             showMessage(tr("%1 has been deleted or moved.").arg(gone));
             emit loaded();
             return;
@@ -406,6 +421,8 @@ void ImageViewer::checkFiles() {
     if (m_preview.path == current && stale(m_preview)) {
         // Read again; the zoom and turn stay, as it's the same picture.
         m_cache.remove(current);
+        m_facts.remove(current);
+        m_askedFacts.remove(current);
         m_loading = true;
         request(current);
         return;
@@ -469,6 +486,8 @@ void ImageViewer::updateDetails() {
         if (own > 0)
             parts << tr("%1%").arg(qRound(m_view->scale() * 100.0 * turned / own));
     }
+    if (m_view->gamma() != 1.0)
+        parts << tr("gamma %1").arg(QLocale().toString(m_view->gamma(), 'f', 1));
     if (p.size >= 0)
         parts << FileModel::sizeText(p.size);
     if (p.modified.isValid())
@@ -476,6 +495,144 @@ void ImageViewer::updateDetails() {
     if (!p.note.isEmpty() && (p.kind == Preview::Kind::Image || p.kind == Preview::Kind::Animation))
         parts << p.note;
     m_details->setText(parts.join(QStringLiteral(" · ")));
+}
+
+void ImageViewer::setPanels(bool info, bool histogram) {
+    if (info == m_infoShown && histogram == m_histogramShown)
+        return;
+    m_infoShown = info;
+    m_histogramShown = histogram;
+    updatePanels();
+    emit panelsChanged(info, histogram);
+}
+
+QString ImageViewer::infoText() const {
+    return m_info->isHidden() ? QString() : m_info->text();
+}
+
+ImageViewer::Histogram ImageViewer::histogramOf(const QImage &image) {
+    Histogram h{QList<int>(256), QList<int>(256), QList<int>(256), QList<int>(256)};
+    if (image.isNull())
+        return h;
+    // Half a million pixels say as much as twenty million.
+    const int step = qMax(1, int(std::sqrt(double(image.width()) * image.height() / 500000)));
+    for (int y = 0; y < image.height(); y += step) {
+        const QImage line = image.copy(0, y, image.width(), 1).convertToFormat(QImage::Format_ARGB32);
+        const auto *pixels = reinterpret_cast<const QRgb *>(line.constScanLine(0));
+        for (int x = 0; x < image.width(); x += step) {
+            const QRgb pixel = pixels[x];
+            if (qAlpha(pixel) == 0)
+                continue;
+            ++h.red[qRed(pixel)];
+            ++h.green[qGreen(pixel)];
+            ++h.blue[qBlue(pixel)];
+            ++h.light[qGray(pixel)];
+        }
+    }
+    return h;
+}
+
+void ImageViewer::changeGamma(int steps) {
+    // Rounded, so ten steps up and ten down come back to 1.
+    m_view->setGamma(qRound(m_view->gamma() * 10 + steps) / 10.0);
+}
+
+void ImageViewer::readFacts(const QString &file) {
+    if (m_askedFacts.contains(file))
+        return;
+    m_askedFacts.insert(file);
+    using Facts = QList<QPair<QString, QString>>;
+    auto *watcher = new QFutureWatcher<Facts>(this);
+    connect(watcher, &QFutureWatcher<Facts>::finished, this, [this, watcher, file] {
+        watcher->deleteLater();
+        // Saved again meanwhile, it has been asked anew.
+        if (!m_askedFacts.contains(file))
+            return;
+        m_facts.insert(file, watcher->result());
+        if (file == path())
+            updatePanels();
+    });
+    watcher->setFuture(QtConcurrent::run(m_pool, [file] {
+        Facts facts;
+        const FileTags::Values tags = FileTags::canRead(FileTags::Kind::Picture) ? FileTags::read(file) : FileTags::Values();
+        for (const QString &field : FileTags::fields(FileTags::Kind::Picture))
+            if (const QString value = tags.value(field).join(QStringLiteral(", ")); !value.isEmpty())
+                facts << qMakePair(FileTags::title(field), value);
+        return facts + FileTags::shotFacts(file);
+    }));
+}
+
+void ImageViewer::updatePanels() {
+    const Preview &p = m_preview;
+    const bool shown = m_pages->currentWidget() == m_view && !p.image.isNull();
+    m_info->setVisible(m_infoShown && shown);
+    m_histogram->setVisible(m_histogramShown && shown);
+    if (m_infoShown && shown) {
+        QList<QPair<QString, QString>> rows{{tr("Name"), p.name}, {tr("Type"), p.mimeComment}};
+        if (p.imageSize.isValid())
+            rows << qMakePair(tr("Dimensions"), tr("%1 × %2").arg(p.imageSize.width()).arg(p.imageSize.height()));
+        if (p.size >= 0)
+            rows << qMakePair(tr("Size"), FileModel::sizeText(p.size));
+        if (p.modified.isValid())
+            rows << qMakePair(tr("Modified"), QLocale().toString(p.modified, QLocale::ShortFormat));
+        rows += m_facts.value(p.path);
+        QString text = QStringLiteral("<table>");
+        for (const auto &[title, value] : std::as_const(rows)) {
+            // A description can go on for pages.
+            QString brief = value.simplified();
+            if (brief.size() > 200)
+                brief = brief.left(200) + QStringLiteral("…");
+            text += QStringLiteral("<tr><td style='padding-right:12px; color:#bbbbbb'>%1</td><td>%2</td></tr>")
+                        .arg(title.toHtmlEscaped(), brief.toHtmlEscaped());
+        }
+        m_info->setText(text + QStringLiteral("</table>"));
+        readFacts(p.path);
+    }
+    if (m_histogramShown && shown) {
+        const Histogram h = histogramOf(p.image);
+        const double ratio = devicePixelRatioF();
+        QPixmap graph(QSize(256, 100) * ratio);
+        graph.setDevicePixelRatio(ratio);
+        graph.fill(Qt::transparent);
+        QPainter painter(&graph);
+        // Pure black and white can dwarf the rest; they're left to run off
+        // the top.
+        int most = 1;
+        for (const QList<int> *channel : {&h.red, &h.green, &h.blue})
+            most = qMax(most, *std::max_element(channel->cbegin() + 1, channel->cend() - 1));
+        if (most == 1)
+            for (const QList<int> *channel : {&h.red, &h.green, &h.blue})
+                most = qMax(most, *std::max_element(channel->cbegin(), channel->cend()));
+        painter.setCompositionMode(QPainter::CompositionMode_Plus);
+        const auto draw = [&](const QList<int> &channel, const QColor &colour) {
+            for (int i = 0; i < 256; ++i)
+                painter.fillRect(QRectF(i, 100 - qMin(100.0, 100.0 * channel.at(i) / most), 1, 100), colour);
+        };
+        draw(h.red, QColor(200, 0, 0));
+        draw(h.green, QColor(0, 200, 0));
+        draw(h.blue, QColor(0, 0, 200));
+        painter.end();
+        m_histogram->setPixmap(graph);
+    }
+    placePanels();
+}
+
+void ImageViewer::placePanels() {
+    constexpr int gap = 12;
+    const QRect area = m_pages->geometry();
+    m_info->setMaximumWidth(qMax(100, area.width() / 2));
+    for (QLabel *panel : {m_info, m_histogram}) {
+        panel->adjustSize();
+        panel->raise();
+    }
+    m_info->move(area.left() + gap, area.top() + gap);
+    m_histogram->move(area.right() - gap - m_histogram->width(), area.bottom() - gap - m_histogram->height());
+}
+
+void ImageViewer::resizeEvent(QResizeEvent *event) {
+    QWidget::resizeEvent(event);
+    // Once the layout has placed the picture.
+    QTimer::singleShot(0, this, &ImageViewer::placePanels);
 }
 
 bool ImageViewer::canEdit() const {
@@ -575,6 +732,8 @@ void ImageViewer::savingDone(const QString &saved, bool ok) {
     m_saving.clear();
     if (ok) {
         m_cache.remove(saved);
+        m_facts.remove(saved);
+        m_askedFacts.remove(saved);
         if (saved == path()) {
             m_startAfresh = true;
             m_loading = true;
@@ -788,6 +947,21 @@ void ImageViewer::showMenu(const QPoint &at) {
     menu.addAction(tr("Save"), this, &ImageViewer::save)->setEnabled(isEdited());
     menu.addAction(tr("Save As…"), this, [this] { saveAs(); })->setEnabled(canEdit());
     menu.addSeparator();
+    QMenu *look = menu.addMenu(tr("Look Closer"));
+    const auto toggle = [look](const QString &text, bool on, auto change) {
+        QAction *action = look->addAction(text);
+        action->setCheckable(true);
+        action->setChecked(on);
+        QObject::connect(action, &QAction::toggled, look, change);
+    };
+    toggle(tr("Information"), m_infoShown, [this](bool on) { setPanels(on, m_histogramShown); });
+    toggle(tr("Histogram"), m_histogramShown, [this](bool on) { setPanels(m_infoShown, on); });
+    toggle(tr("Magnifier"), m_view->isMagnifying(), [this](bool on) { m_view->setMagnifying(on); });
+    look->addSeparator();
+    look->addAction(tr("Lighter"), this, [this] { changeGamma(1); });
+    look->addAction(tr("Darker"), this, [this] { changeGamma(-1); });
+    look->addAction(tr("As It Is"), this, [this] { m_view->setGamma(1.0); })->setEnabled(m_view->gamma() != 1.0);
+    menu.addSeparator();
     QAction *show = menu.addAction(m_slideshow ? tr("Stop Slideshow") : tr("Start Slideshow"), this,
                                    [this] { m_slideshow ? stopSlideshow() : startSlideshow(); });
     show->setEnabled(!m_paths.isEmpty());
@@ -895,6 +1069,21 @@ void ImageViewer::keyPressEvent(QKeyEvent *event) {
     case Qt::Key_Enter:
         setFullScreen(!m_fullScreen);
         return;
+    case Qt::Key_I:
+        setPanels(!m_infoShown, m_histogramShown);
+        return;
+    case Qt::Key_H:
+        setPanels(m_infoShown, !m_histogramShown);
+        return;
+    case Qt::Key_Z:
+        m_view->setMagnifying(!m_view->isMagnifying());
+        return;
+    case Qt::Key_G:
+        changeGamma(modifiers & Qt::ShiftModifier ? -1 : 1);
+        return;
+    case Qt::Key_N:
+        m_view->setGamma(1.0);
+        return;
     case Qt::Key_C:
         setCropping(!m_view->isCropping());
         return;
@@ -947,11 +1136,16 @@ void ImageViewer::closeEvent(QCloseEvent *event) {
     setFullScreen(false);
     clearMovie();
     m_cache.clear();
+    m_facts.clear();
+    m_askedFacts.clear();
+    m_view->setGamma(1.0);
+    m_view->setMagnifying(false);
     m_paths.clear();
     m_index = -1;
     m_preview = Preview();
     m_view->setImage(QImage());
     showMessage(QString());
+    updatePanels();
     QWidget::closeEvent(event);
 }
 
