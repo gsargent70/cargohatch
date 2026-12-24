@@ -23769,7 +23769,10 @@ private slots:
 
     void convertingNeverWritesThroughALink()
     {
-        QTemporaryDir dir;
+        // With its own trash, so nothing lands in the real one.
+        const FakeHome home;
+        QVERIFY(QDir().mkpath(home.path() + "/.local/share"));
+        QTemporaryDir dir(home.path() + "/pictures-XXXXXX");
         const QString d = canonical(dir.path());
         QVERIFY(QDir(d).mkpath("here") && QDir(d).mkpath("there"));
         const QString photo = d + "/here/a.png", second = d + "/here/b.png", elsewhere = d + "/other.png";
