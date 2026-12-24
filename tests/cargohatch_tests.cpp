@@ -24079,10 +24079,10 @@ private slots:
         // What place() says is where it's drawn: the corner at the top left.
         const QPointF corner = ModelPicture::place(*model, front, size, 5, 6, 37);
         QVERIFY((corner - QPointF(box.topLeft())).manhattanLength() < 3);
-        // The nearer one of two hides the other: a small box's front, in red
-        // light and shade, is the same with a wall behind it.
+        // The nearer one of two hides the other: the box's front is the same
+        // with a wall behind it, one that leans, so its shade is different.
         Model3D walled = *model;
-        for (const float v : {-20.f, 60.f, 0.f, 40.f, 60.f, 0.f, 10.f, 60.f, 60.f})
+        for (const float v : {-20.f, 40.f, 0.f, 40.f, 40.f, 0.f, 10.f, 90.f, 60.f})
             walled.points << v;
         walled.low = model->low;
         walled.high = model->high;
