@@ -24379,6 +24379,29 @@ private slots:
         QVERIFY(png.loadFromData(slicerPng(), "PNG"));
         QCOMPARE(readSliced(thumbnailComment("thumbnail_QOI", slicerQoi()), "a.gcode")->picture.convertToFormat(QImage::Format_ARGB32),
                  png.convertToFormat(QImage::Format_ARGB32));
+        // Another, whose neighbours differ by a little.
+        QImage cloud;
+        QVERIFY(cloud.loadFromData(QByteArray::fromBase64(
+            "iVBORw0KGgoAAAANSUhEUgAAABAAAAAMCAIAAADkharWAAACBElEQVQozwXByW7TQAAAUHsWO7ZnYjtekqZZS4MK7YkiuFFx4Au48Cv8DV/EAQ"
+            "m1IlKVAqGJE8eOt3HGy/Ce/PnbV6RJToGyvGvjisTRLztiqDs7xE4LUSHj01/ZGJBT5zGmaiUgfWnRKGwN0Fumf8hYuVJq28i2PE+ZMuMNlnr3"
+            "V0HMq8hdKKccN8iKAS/68h7L1mq6TrLLd+RH5vF+4C0koVzkx7lblD7SogcAtSZ6Cz++WXApEyBtE6xdWJRDZQN6GYu5lBiXvECeUdZ6s8vEye"
+            "zoLYPO7VAnhlRjKQ2SPRQoQ5z7qvD8/hay0fk8SXektjLSDZdbyhz4+tMdYUznF2mnegGgf5iMD3WKneRhM3suSirNx9f57mg8kSL1lEmNvKNp"
+            "tDTZhy1Y/HbQJWZhXd7Q5zxTQ72tuVxqW+iCVZzv7W2VC2S3WOzYzFWXsBqspbIrRkyMHotiSi2Cq+d0T7ptZJ5Hmgl3uqlCf/6+l2uDAXYoq/"
+            "rVVNGnZVxDmKU6oLc+Mmpn3ddXy23U14IwmMC7D18a+6BX+ZnvSh2nNqnd9jgMxZE2kl1gWaY6XtlCWxtGQniDhgowJa/2QTrBN9/ZE17/tF91"
+            "LN+wkOzpRizxf3VisQ0X5+EQwzM0Im6l+mPAGrFh1+1kLY+14F64Ub9DpABW88YBuQxAOAzVxnCz/yOCB2iZQbwmAAAAAElFTkSuQmCC"), "PNG"));
+        const QByteArray cloudQoi = QByteArray::fromBase64(
+            "cW9pZgAAABAAAAAMAwD+U6B5/lepef5qn33+XpSL/m+Zhv57iXX+VZpk/kyecv5sjGL+f4pl/oOAZv6IeUr+iYRi/pV9av5zbXf+emh2/jZ2TP"
+            "5Tfk/+XJlo/m9xbP5SkZb+bLWL/ly4gv5IlHT+T4Ni/m2mXf51mGH+kF99/nZhaf6AXn3+nmtz/oFucf5GZk7+TVxmrhH+cHpN/nF2Xv5ltZT+"
+            "aIp//nGEi/5bmJmt0f6XjZD+uHOG/oiJbf6ReFX+oHte/n5qkv5kZUz+UmBNpxT+X2JT/nGOaP54m4H+dnqC/oVzff5gf4v+WJ25/nGLqP6pio"
+            "/+lJN7hr7+h4lq/ox3df5FZUD+VW5R/lNmVf5ZVz7+V15W/maAX/5yd2r+kXxy/o2Tlf5bm57+gq7E/oePlP6ZjZf+f4+N/nBnZP6LZn/+THdf"
+            "/lxpT/5hYXT+UGRU/nZjWP6EX3n+mFlt/odvgv58WXOo+/5+lKH+o67F/pOIn/6UbKL+eFyY/od/h/5haG7+bGZs/l5NYf5OT3n+WGJ9/nxkdP"
+            "6FW2X+sXxp/qZjcP6TbXz+h46i/pu3rv6WnKH+dniX/mJ9gP5zdH/+cmZz/nFRav5+YWj+WWR0/nFJef50V3P+mE5k/s1aX/7DeXb+toWB/rF1"
+            "lf6dmrD+lImw/pFnqv6FaoKvMP5PVHD+ckd2/pBsdP6HdWv+d3Zt/pRsev61VV+ltv60XHb+t32u/sp9rP6vnpP+uJ2B/n9rhP6Zc23+gWCZ/m"
+            "ZokP5paHH+hmVnvjD+i4SIo1v+sWyI/rFmYv6xUnn+sWek/rN3qf6yl6j+unql/pt7ef6lgmX+n2t8/oBukv6PboYi/pKijf63cIT+mHVt/oZ9"
+            "lv6OjXj+mXZ9/pqLrv6le66iAv6Rip/+eYR4/pRxf/6Zbpj+nHqm/peBqP60hp/+saGHmrn+toBu/rWJgP6MjIyhP/6UjZj+nXa5/pqJu/6Gi6"
+            "z+e3GS/oF4j/6MjIwAAAAAAAAAAQ==");
+        QCOMPARE(readSliced(thumbnailComment("thumbnail_QOI", cloudQoi), "a.gcode")->picture.convertToFormat(QImage::Format_RGB32),
+                 cloud.convertToFormat(QImage::Format_RGB32));
         const QImage resin = readSliced(chituFile(), "a.photon")->picture;
         QCOMPARE(resin.pixelColor(0, 0), QColor(Qt::red));
         QCOMPARE(resin.pixelColor(1, 0), QColor(Qt::blue));
@@ -24504,7 +24527,7 @@ private slots:
         QVERIFY(red.save(d + "/made.png"));
         QDir().mkpath(d + "/thumbnailers");
         const QByteArray at = QFile::encodeName(d);
-        write(d + "/thumb.sh", "#!/bin/sh\necho run >> '" + at + "/runs'\ncase \"$1\" in *bad*) exit 1;; *slow*) exec sleep 60;; esac\n"
+        write(d + "/thumb.sh", "#!/bin/sh\necho run >> '" + at + "/runs'\ncase \"$1\" in *bad*) exit 1;; *slow*) echo $$ > '" + at + "/pid'; exec sleep 60;; esac\n"
                                "cp '" + at + "/made.png' \"$2\"\n");
         QFile::setPermissions(d + "/thumb.sh", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         write(d + "/thumbnailers/f3d.thumbnailer",
@@ -24531,6 +24554,9 @@ private slots:
         QTRY_COMPARE(read(d + "/runs").count('\n'), 3);
         show("words.step");
         QCOMPARE(pane.kind(), Preview::Kind::Text);
+        const QString running = "/proc/" + read(d + "/pid").trimmed();
+        QVERIFY(running.size() > 6);
+        QTRY_VERIFY_WITH_TIMEOUT(!QFileInfo::exists(running), 5000);
         QVERIFY(timer.elapsed() < 10000);
     }
 
