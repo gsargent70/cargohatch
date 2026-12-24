@@ -200,6 +200,7 @@
 #include "model3d.h"
 #include "modelpicture.h"
 #include "modelview.h"
+#include "slicedfile.h"
 #include "batchrename.h"
 #include "labelsdialog.h"
 #include "renamedialog.h"
@@ -24185,6 +24186,7 @@ private slots:
         QVERIFY(pane.messageText().contains("surfaces"));
         // Where nobody asked for models, they're still text to copy.
         QCOMPARE(Preview::load(dir.filePath("b.obj")).kind, Preview::Kind::Text);
+        QCOMPARE(Preview::load(dir.filePath("a.stl")).kind, Preview::Kind::Text);
     }
 
     void modelsHaveThumbnails()
@@ -24203,6 +24205,333 @@ private slots:
         // In a list, whatever the system calls the type.
         write(dir.filePath("b.3mf"), "not a zip");
         QVERIFY(Thumbnails::thumbnail(dir.filePath("b.3mf"), "application/x-made-up", 128).isNull());
+    }
+
+private:
+    // VWR-25: the same small picture as PNG and as QOI, both from ImageMagick.
+    static QByteArray slicerPng()
+    {
+        return QByteArray::fromBase64(
+            "iVBORw0KGgoAAAANSUhEUgAAAAwAAAAJCAYAAAAGuM1UAAAAIGNIUk0AAHomAACAhAAA+gAAAIDoAAB1MAAA6mAAADqYAAAXcJy6UTwAAAAGYktH"
+            "RAD/AP8A/6C9p5MAAAAHdElNRQfqDBgCEDvTGy8uAAAAJXRFWHRkYXRlOmNyZWF0ZQAyMDI2LTEyLTI0VDAyOjE2OjU5KzAwOjAwHgeM/gAA"
+            "ACV0RVh0ZGF0ZTptb2RpZnkAMjAyNi0xMi0yNFQwMjoxNjo1OSswMDowMG9aNEIAAAAodEVYdGRhdGU6dGltZXN0YW1wADIwMjYtMTItMjRU"
+            "MDI6MTY6NTkrMDA6MDA4TxWdAAAAU0lEQVQY02P8z8Dwn4EEwPKAQYEU9agaFjY8wKoovkEBu4YPDB+wakBWw/IQRQN2G5DVsDxgkEfSIIDD"
+            "BnlkDQpEaECoYVRguE9SsDIyMPwnSQMAdcwYxgwbaG4AAAAASUVORK5CYII=");
+    }
+    static QByteArray slicerQoi()
+    {
+        return QByteArray::fromBase64("cW9pZgAAAAwAAAAJBABayv7fACDK/r8AQMH+YIAgxDLB/p8AYMH+UIAwxDLB/oAAgMH+QIBAxP6AAIDB/mAA"
+                                      "n8H+MIBQxC7B/kAAv8H+IIBgxC7B/iAA38r+AAD/ygAAAAAAAAAB");
+    }
+    static QByteArray thumbnailComment(const QByteArray &kind, const QByteArray &picture)
+    {
+        const QByteArray text = picture.toBase64();
+        QByteArray out = "; " + kind + " begin 12x9 " + QByteArray::number(text.size()) + "\n";
+        for (qsizetype i = 0; i < text.size(); i += 78)
+            out += "; " + text.mid(i, 78) + '\n';
+        return out + "; " + kind + " end\n";
+    }
+    static std::shared_ptr<const SlicedFile> readSliced(const QByteArray &bytes, const QString &name)
+    {
+        QBuffer buffer;
+        buffer.setData(bytes);
+        buffer.open(QIODevice::ReadOnly);
+        return SlicedFile::read(&buffer, name);
+    }
+    static QByteArray little(quint64 value, int bytes)
+    {
+        QByteArray out;
+        for (int i = 0; i < bytes; ++i)
+            out += char(value >> (8 * i));
+        return out;
+    }
+    static QByteArray binaryGcode()
+    {
+        const auto block = [](int type, const QByteArray &about, const QByteArray &data, bool packed) {
+            // Without the length Qt puts first.
+            const QByteArray inside = packed ? qCompress(data).mid(4) : data;
+            return little(type, 2) + little(packed, 2) + little(data.size(), 4) + (packed ? little(inside.size(), 4) : QByteArray()) +
+                   about + inside + QByteArray(4, 'c');
+        };
+        return "GCDE" + little(1, 4) + little(1, 2) + block(0, little(0, 2), "Producer=PrusaSlicer\n", false) +
+               block(3, little(0, 2), "printer_model=MK4\nfilament used [g]=10.5\n", false) +
+               block(5, little(2, 2) + little(12, 2) + little(9, 2), slicerQoi(), false) +
+               block(4, little(0, 2), "filament used [mm]=3500.0\nestimated printing time (normal mode)=1h 2m 3s\n", true) +
+               block(2, little(0, 2), "layer_height=0.15\n", true) + block(1, little(0, 2), "G28\n", false);
+    }
+    static QByteArray chituFile()
+    {
+        const auto real = [](float v) {
+            quint32 bits;
+            memcpy(&bits, &v, 4);
+            return little(bits, 4);
+        };
+        // Red, blue three times over, then green, in two rows.
+        const QByteArray dots = little(31 << 11, 2) + little(31 | 0x20, 2) + little(0x3002, 2) + little(31 << 6, 2) + little(0, 2);
+        QByteArray settings(60, 0);
+        settings.replace(20, 8, real(12.5f) + real(13.75f));
+        QByteArray head(112, 0);
+        head.replace(0, 8, little(0x12fd0086, 4) + little(3, 4));
+        head.replace(32, 4, real(0.05f));
+        head.replace(60, 4, little(112, 4));
+        head.replace(68, 4, little(420, 4));
+        head.replace(76, 4, little(7260, 4));
+        head.replace(84, 4, little(112 + 16 + dots.size(), 4));
+        return head + little(3, 4) + little(2, 4) + little(128, 4) + little(dots.size(), 4) + dots + settings;
+    }
+    static QByteArray gooFile()
+    {
+        QByteArray out(195477, 0);
+        out.replace(0, 12, QByteArray("V3.0\x07\0\0\0DLP\0", 12));
+        const auto put = [&out](int at, quint32 value) {
+            char bytes[4];
+            qToBigEndian(value, bytes);
+            out.replace(at, 4, bytes, 4);
+        };
+        const auto real = [&put](int at, float value) {
+            quint32 bits;
+            memcpy(&bits, &value, 4);
+            put(at, bits);
+        };
+        for (int i = 0; i < 290 * 290; ++i)
+            out.replace(27108 + 2 * i, 2, i < 290 * 145 ? QByteArray("\xf8\x00", 2) : QByteArray("\x00\x1f", 2));
+        put(195310, 900);
+        real(195332, 0.03f);
+        put(195446, 5400);
+        real(195450, 25500);
+        real(195454, 28);
+        return out;
+    }
+
+private slots:
+    void slicedFilesAreRead_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QByteArray>("bytes");
+        QTest::addColumn<QSize>("picture");
+        QTest::addColumn<qint64>("seconds");
+        QTest::addColumn<double>("height");
+        QTest::addColumn<qint64>("layers");
+        QTest::addColumn<QList<double>>("used"); // grams, metres, millilitres
+        const QSize size(12, 9);
+        const QByteArray movements = QByteArray("G1 X1 Y1 E0.1 ; move\n").repeated(500000);
+        // The settings are at the far end, past what's read of the start.
+        QTest::newRow("Prusa") << "a.gcode"
+                               << "; generated by PrusaSlicer\n" + thumbnailComment("thumbnail", slicerPng()) + movements +
+                                      "; filament used [mm] = 38097.7\n; filament used [g] = 100.1, 13.5\n"
+                                      "; estimated printing time (normal mode) = 1d 9h 54m 3s\n"
+                                      "; estimated printing time (silent mode) = 2d 0h 0m 0s\n; layer_height = 0.07\n"
+                               << size << qint64(122043) << 0.07 << qint64(-1) << QList<double>{113.6, 38.0977, -1};
+        QTest::newRow("Prusa, QOI") << "a.gcode" << thumbnailComment("thumbnail_QOI", slicerQoi()) << size << qint64(-1) << -1.0
+                                    << qint64(-1) << QList<double>{-1, -1, -1};
+        QTest::newRow("Bambu") << "a.gcode"
+                               << QByteArray("; HEADER_BLOCK_START\n; model printing time: 5m 20s; total estimated time: 12m 2s\n"
+                                             "; total layer number: 50\n; total filament length [mm] : 1000.5,500\n"
+                                             "; total filament weight [g] : 3.25,1.5\n; layer_height = 0.2\n")
+                               << QSize() << qint64(722) << 0.2 << qint64(50) << QList<double>{4.75, 1.5005, -1};
+        QTest::newRow("Cura") << "a.gcode"
+                              << QByteArray(";FLAVOR:Marlin\r\n;TIME:6666\r\n;Filament used: 1.25m\r\n;Layer height: 0.2\r\n;LAYER_COUNT:99\r\n")
+                              << QSize() << qint64(6666) << 0.2 << qint64(99) << QList<double>{-1, 1.25, -1};
+        QTest::newRow("Simplify3D") << "a.gcode"
+                                    << QByteArray(";   layerHeight,0.25\n;   Build time: 1 hour 22 minutes\n"
+                                                  ";   Filament length: 1234.5 mm (1.23 m)\n;   Plastic weight: 3.68 g (0.01 lb)\n")
+                                    << QSize() << qint64(4920) << 0.25 << qint64(-1) << QList<double>{3.68, 1.2345, -1};
+        QTest::newRow("binary") << "a.bgcode" << binaryGcode() << size << qint64(3723) << 0.15 << qint64(-1)
+                                << QList<double>{10.5, 3.5, -1};
+        QTest::newRow("CTB") << "a.ctb" << chituFile() << QSize(3, 2) << qint64(7260) << 0.05 << qint64(420)
+                             << QList<double>{13.75, -1, 12.5};
+        QTest::newRow("GOO") << "a.goo" << gooFile() << QSize(290, 290) << qint64(5400) << 0.03 << qint64(900)
+                             << QList<double>{28, -1, 25.5};
+    }
+    void slicedFilesAreRead()
+    {
+        QFETCH(QString, name);
+        QFETCH(QByteArray, bytes);
+        QFETCH(QSize, picture);
+        QFETCH(QList<double>, used);
+        QVERIFY(SlicedFile::isSliced(name));
+        const auto file = readSliced(bytes, name);
+        QVERIFY(file);
+        QCOMPARE(file->picture.size(), picture.isValid() ? picture : QSize(0, 0));
+        QTEST(file->seconds, "seconds");
+        QTEST(file->layers, "layers");
+        QFETCH(double, height);
+        QVERIFY(qAbs(file->layerHeight - height) < 1e-6);
+        QVERIFY2(qAbs(file->grams - used.at(0)) < 1e-6, qPrintable(QString::number(file->grams)));
+        QVERIFY2(qAbs(file->metres - used.at(1)) < 1e-6, qPrintable(QString::number(file->metres)));
+        QVERIFY2(qAbs(file->millilitres - used.at(2)) < 1e-6, qPrintable(QString::number(file->millilitres)));
+        // Cut short or spoilt, nothing goes wrong.
+        const qsizetype most = qMin<qsizetype>(bytes.size(), 200000);
+        for (int round = 0; round < 60; ++round) {
+            QByteArray spoilt = bytes.left(1 + QRandomGenerator::global()->bounded(int(most)));
+            readSliced(spoilt, name);
+            spoilt = bytes.left(most);
+            for (int k = 0; k < 4; ++k)
+                spoilt[QRandomGenerator::global()->bounded(int(qMin<qsizetype>(most, 400)))] =
+                    char(QRandomGenerator::global()->bounded(256));
+            readSliced(spoilt, name);
+        }
+    }
+
+    void slicersPicturesAreRight()
+    {
+        QImage png;
+        QVERIFY(png.loadFromData(slicerPng(), "PNG"));
+        QCOMPARE(readSliced(thumbnailComment("thumbnail_QOI", slicerQoi()), "a.gcode")->picture.convertToFormat(QImage::Format_ARGB32),
+                 png.convertToFormat(QImage::Format_ARGB32));
+        const QImage resin = readSliced(chituFile(), "a.photon")->picture;
+        QCOMPARE(resin.pixelColor(0, 0), QColor(Qt::red));
+        QCOMPARE(resin.pixelColor(1, 0), QColor(Qt::blue));
+        QCOMPARE(resin.pixelColor(0, 1), QColor(Qt::blue));
+        QCOMPARE(resin.pixelColor(1, 1), QColor(Qt::green));
+        QCOMPARE(resin.pixelColor(2, 1), QColor(Qt::black));
+        const QImage goo = readSliced(gooFile(), "a.goo")->picture;
+        QCOMPARE(goo.pixelColor(100, 144), QColor(Qt::red));
+        QCOMPARE(goo.pixelColor(100, 145), QColor(Qt::blue));
+        // Not one of them after all.
+        QVERIFY(!readSliced("only words\n", "a.gcode"));
+        QVERIFY(!readSliced(QByteArray(200000, 'x'), "a.goo"));
+        QVERIFY(!readSliced("", "a.ctb"));
+    }
+
+    void slicedFilesShowInTheViewer()
+    {
+        QTemporaryDir dir;
+        write(dir.filePath("a.gcode"), thumbnailComment("thumbnail", slicerPng()) + ";TIME:7500\n;Layer height: 0.2\nG28\n");
+        write(dir.filePath("b.gcode"), ";TIME:120\nG28\n");
+        write(dir.filePath("c.ctb"), chituFile());
+        QByteArray secret(200, 0);
+        secret.replace(0, 4, little(0x12fd0107, 4));
+        write(dir.filePath("d.ctb"), secret);
+        const QList<QPair<QString, QByteArray>> bambu{
+            {"3D/3dmodel.model", model3mf("millimeter", "<resources/><build/>")},
+            {"Metadata/plate_2.png", "not this one"},
+            {"Metadata/plate_1.png", slicerPng()},
+            {"Metadata/plate_1.gcode", "G28\n"},
+            {"Metadata/project_settings.config", "{\"layer_height\": \"0.16\"}"},
+            {"Metadata/slice_info.config",
+             "<config><plate><metadata key=\"prediction\" value=\"3600\"/><metadata key=\"weight\" value=\"20.5\"/>"
+             "<filament id=\"1\" used_m=\"5.5\" used_g=\"20.5\"/></plate>"
+             "<plate><metadata key=\"prediction\" value=\"1800\"/><metadata key=\"weight\" value=\"1.5\"/></plate></config>"}};
+        write3mf(dir.filePath("e.gcode.3mf"), bambu);
+        write3mf(dir.filePath("f.3mf"), bambu);
+        // A project not sliced yet shows its model, though it has a picture too.
+        write3mf(dir.filePath("g.3mf"),
+                 {{"3D/3dmodel.model", model3mf("millimeter", "<resources><object id=\"1\">" + boxMesh(1) +
+                                                                  "</object></resources><build><item objectid=\"1\"/></build>")},
+                  {"Metadata/plate_1.png", slicerPng()}});
+        write3mf(dir.filePath("pack.zip"), {{"c.ctb", chituFile()}, {"box.stl", binaryStl()}});
+        ViewerPane pane;
+        pane.resize(500, 400);
+        pane.show();
+        QSignalSpy loaded(&pane, &ViewerPane::loaded);
+        const auto show = [&](const QString &name, Preview::Kind kind, const QStringList &facts) {
+            loaded.clear();
+            pane.showPath(dir.filePath(name));
+            QTRY_COMPARE(loaded.size(), 1);
+            QCOMPARE(pane.kind(), kind);
+            for (const QString &fact : facts)
+                QVERIFY2(pane.detailsText().contains(fact), qPrintable(name + ": " + pane.detailsText()));
+        };
+        using Kind = Preview::Kind;
+        show("a.gcode", Kind::Image, {"Print time: 2 h 5 min", "Layer height: 0.2 mm"});
+        // Without a picture, the words, with what's known under them.
+        show("b.gcode", Kind::Text, {"Print time: 2 min"});
+        QVERIFY(pane.contentText().contains("G28"));
+        show("c.ctb", Kind::Image, {"Print time: 2 h 1 min", "Resin: 13.8 g, 12.5 ml", "Layers: 420"});
+        QVERIFY2(!pane.detailsText().contains("Unknown", Qt::CaseInsensitive), qPrintable(pane.detailsText()));
+        show("d.ctb", Kind::Info, {});
+        QVERIFY(pane.messageText().contains("encrypted"));
+        for (const char *name : {"e.gcode.3mf", "f.3mf"})
+            show(name, Kind::Image, {"Plates: 2", "Print time: 1 h 30 min", "Filament: 22.0 g, 5.50 m", "Layer height: 0.16 mm"});
+        show("g.3mf", Kind::Model, {"Triangles: 12"});
+        show("pack.zip/c.ctb", Kind::Image, {"Layers: 420"});
+        // As text where that's asked for, such as to copy it.
+        QCOMPARE(Preview::load(dir.filePath("a.gcode")).kind, Kind::Text);
+
+        // In the lists too, inside an archive as well.
+        const QString was = Thumbnails::cacheFolder();
+        const auto usual = qScopeGuard([&] { Thumbnails::setCacheFolder(was); });
+        QTemporaryDir cache;
+        Thumbnails::setCacheFolder(cache.path());
+        for (const char *name : {"a.gcode", "c.ctb", "e.gcode.3mf", "f.3mf", "g.3mf"})
+            QVERIFY2(!Thumbnails::thumbnail(dir.filePath(name), "application/octet-stream", 128).isNull(), name);
+        FileModel model;
+        model.setThumbnailSize(64);
+        model.setFolder(dir.filePath("pack.zip"));
+        QTRY_COMPARE(model.rowCount(), 2);
+        for (const char *name : {"c.ctb", "box.stl"}) {
+            const auto shown = [&] {
+                const QModelIndex index = model.index(model.rowOf(name), 0);
+                index.data(Qt::DecorationRole);
+                return index.data(FileModel::PictureRole).isValid();
+            };
+            QTRY_VERIFY2(shown(), name);
+        }
+    }
+
+    void otherModelsAreDrawnByAnother()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        const auto usual = qScopeGuard([&] {
+            Thumbnails::setThumbnailerFolders({m_state.filePath("no-thumbnailers")});
+            Thumbnails::setThumbnailers(true);
+        });
+        const QByteArray bytes("\0\1\2 not a real one", 20);
+        write(d + "/a.fbx", bytes);
+        write(d + "/words.step", "ISO-10303-21;\nHEADER;\n");
+        const QMimeDatabase mimes;
+        const QByteArray type = mimes.mimeTypeForFile(d + "/a.fbx").name().toLatin1();
+        ViewerPane pane;
+        pane.resize(500, 400);
+        pane.show();
+        QSignalSpy loaded(&pane, &ViewerPane::loaded);
+        const auto show = [&](const QString &name) {
+            loaded.clear();
+            pane.showPath(d + '/' + name, true);
+            QTRY_COMPARE(loaded.size(), 1);
+        };
+        show("a.fbx");
+        QCOMPARE(pane.kind(), Preview::Kind::Info);
+        QVERIFY(pane.messageText().contains("F3D"));
+        // Words are still worth showing without it.
+        show("words.step");
+        QCOMPARE(pane.kind(), Preview::Kind::Text);
+
+        QImage red(40, 30, QImage::Format_ARGB32);
+        red.fill(Qt::red);
+        QVERIFY(red.save(d + "/made.png"));
+        QDir().mkpath(d + "/thumbnailers");
+        const QByteArray at = QFile::encodeName(d);
+        write(d + "/thumb.sh", "#!/bin/sh\necho run >> '" + at + "/runs'\ncase \"$1\" in *bad*) exit 1;; *slow*) exec sleep 60;; esac\n"
+                               "cp '" + at + "/made.png' \"$2\"\n");
+        QFile::setPermissions(d + "/thumb.sh", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        write(d + "/thumbnailers/f3d.thumbnailer",
+              "[Thumbnailer Entry]\nTryExec=sh\nExec=" + at + "/thumb.sh %i %o %s\nMimeType=" + type + ";\n");
+        Thumbnails::setThumbnailerFolders({d + "/thumbnailers"});
+        // Turned off for the lists, it still draws what's looked at.
+        Thumbnails::setThumbnailers(false);
+        show("a.fbx");
+        QCOMPARE(pane.kind(), Preview::Kind::Image);
+        // Kept, so going back to it doesn't draw it again.
+        show("words.step");
+        show("a.fbx");
+        QCOMPARE(pane.kind(), Preview::Kind::Image);
+        QCOMPARE(read(d + "/runs").count('\n'), 1);
+        write(d + "/bad.fbx", bytes);
+        show("bad.fbx");
+        QCOMPARE(pane.kind(), Preview::Kind::Info);
+        QVERIFY(pane.messageText().contains("couldn't be drawn"));
+        // Moving on from a slow one stops it.
+        write(d + "/slow.fbx", bytes);
+        QElapsedTimer timer;
+        timer.start();
+        pane.showPath(d + "/slow.fbx");
+        QTRY_COMPARE(read(d + "/runs").count('\n'), 3);
+        show("words.step");
+        QCOMPARE(pane.kind(), Preview::Kind::Text);
+        QVERIFY(timer.elapsed() < 10000);
     }
 
     void convertingNeverWritesThroughALink()

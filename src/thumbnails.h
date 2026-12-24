@@ -6,6 +6,10 @@
 #include <QString>
 #include <QStringList>
 
+#include <functional>
+
+class QIODevice;
+
 // VIEW-10: thumbnails kept the freedesktop.org way, in ~/.cache/thumbnails,
 // shared with other file managers and image viewers: one they made is used
 // here, and one made here is used there. What Qt and VWR-08 can't read
@@ -20,6 +24,18 @@ namespace Thumbnails {
 QImage thumbnail(const QString &path, const QString &mimeName, int size);
 // Whether a thumbnail could be made for this type, by Qt or a thumbnailer.
 bool canMake(const QString &mimeName);
+
+// The picture of a 3D model, or the one a slicer put in its file (VWR-24,
+// VWR-25), `size` pixels a side at most. Null when `fileName` is neither.
+QImage ofModel(QIODevice *device, const QString &fileName, int size);
+
+// VWR-26: kinds of 3D model CargoHatch doesn't read itself, going by the
+// extension. The system's thumbnailer for them, F3D, draws a picture for the
+// viewer pane, whether or not the lists use thumbnailers. Null when there's
+// none (`missing`), it failed, `wanted` said no or it was too `slow`.
+bool isOtherModel(const QString &fileName);
+QImage drawOtherModel(const QString &path, const QString &mimeName, int size, const std::function<bool()> &wanted,
+                      bool *missing, bool *slow);
 
 // Whether made thumbnails are saved in the cache (on at first), and
 // whether the system's thumbnailers are used (on at first).

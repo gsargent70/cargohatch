@@ -1,13 +1,12 @@
 #include "model3d.h"
 
+#include "zipdevice.h"
+
 #include <QFileInfo>
 #include <QHash>
 #include <QIODevice>
 #include <QXmlStreamReader>
 #include <QtEndian>
-
-#include <archive.h>
-#include <archive_entry.h>
 
 #include <array>
 #include <charconv>
@@ -522,33 +521,6 @@ struct ModelFile {
     double unit = 1;
 };
 
-// One file in a 3MF, a zip, read as it's unpacked.
-class ZipEntry : public QIODevice {
-public:
-    explicit ZipEntry(archive *from) : m_archive(from) { QIODevice::open(QIODevice::ReadOnly); }
-    bool isSequential() const override { return true; }
-    bool atEnd() const override { return m_ended && QIODevice::atEnd(); }
-
-protected:
-    qint64 readData(char *data, qint64 size) override {
-        if (m_ended)
-            return -1;
-        // Qt asks for nothing at times, which isn't the end.
-        if (size <= 0)
-            return 0;
-        const la_ssize_t got = archive_read_data(m_archive, data, size_t(size));
-        if (got > 0)
-            return got;
-        m_ended = true;
-        return got < 0 ? -1 : 0;
-    }
-    qint64 writeData(const char *, qint64) override { return -1; }
-
-private:
-    archive *m_archive;
-    bool m_ended = false;
-};
-
 double unitOf(QStringView name) {
     if (name == u"micron")
         return 0.001;
@@ -647,59 +619,25 @@ void place(const QHash<QString, ModelFile> &files, const QString &inFile, const 
         place(files, name, inner, here, unit, depth + 1, steps, out);
 }
 
-struct Source {
-    QIODevice *device;
-    QByteArray piece;
-};
-
 void read3mf(QIODevice *device, Builder *out) {
-    Source source{device, {}};
-    archive *zip = archive_read_new();
-    archive_read_support_format_zip(zip);
-    archive_read_set_callback_data(zip, &source);
-    archive_read_set_read_callback(zip, [](archive *, void *data, const void **buffer) -> la_ssize_t {
-        auto *from = static_cast<Source *>(data);
-        from->piece = from->device->read(kPiece);
-        *buffer = from->piece.constData();
-        return from->piece.size();
-    });
-    archive_read_set_seek_callback(zip, [](archive *, void *data, la_int64_t offset, int whence) -> la_int64_t {
-        QIODevice *from = static_cast<Source *>(data)->device;
-        const qint64 to = offset + (whence == SEEK_SET ? 0 : whence == SEEK_CUR ? from->pos() : from->size());
-        return to >= 0 && from->seek(to) ? to : ARCHIVE_FATAL;
-    });
-    archive_read_set_skip_callback(zip, [](archive *, void *data, la_int64_t request) -> la_int64_t {
-        QIODevice *from = static_cast<Source *>(data)->device;
-        const qint64 step = qMin<qint64>(request, from->size() - from->pos());
-        return step > 0 && from->seek(from->pos() + step) ? step : 0;
-    });
     QHash<QString, ModelFile> files;
     QString main;
     qint64 counted = 0;
-    if (archive_read_open1(zip) == ARCHIVE_OK) {
-        archive_entry *entry = nullptr;
-        while (out->goOn() && archive_read_next_header(zip, &entry) == ARCHIVE_OK) {
-            const char *utf8 = archive_entry_pathname_utf8(entry);
-            QString name = QString::fromUtf8(utf8 ? utf8 : archive_entry_pathname(entry));
-            while (name.startsWith('/'))
-                name.remove(0, 1);
-            if (name.endsWith(QLatin1String(".model"), Qt::CaseInsensitive)) {
-                ZipEntry contents(zip);
-                files.insert(name, readModelFile(&contents, out, &counted));
-            } else if (name == QLatin1String("_rels/.rels")) {
-                ZipEntry contents(zip);
-                QXmlStreamReader xml(&contents);
-                while (!xml.atEnd())
-                    if (xml.readNext() == QXmlStreamReader::StartElement && xml.name() == u"Relationship" &&
-                        xml.attributes().value(u"Type").endsWith(u"/3dmodel")) {
-                        main = xml.attributes().value(u"Target").toString();
-                        while (main.startsWith('/'))
-                            main.remove(0, 1);
-                    }
-            }
+    ZipDevice::each(device, [&](const QString &name, QIODevice *contents) {
+        if (name.endsWith(QLatin1String(".model"), Qt::CaseInsensitive)) {
+            files.insert(name, readModelFile(contents, out, &counted));
+        } else if (name == QLatin1String("_rels/.rels")) {
+            QXmlStreamReader xml(contents);
+            while (!xml.atEnd())
+                if (xml.readNext() == QXmlStreamReader::StartElement && xml.name() == u"Relationship" &&
+                    xml.attributes().value(u"Type").endsWith(u"/3dmodel")) {
+                    main = xml.attributes().value(u"Target").toString();
+                    while (main.startsWith('/'))
+                        main.remove(0, 1);
+                }
         }
-    }
-    archive_read_free(zip);
+        return out->goOn();
+    });
     if (files.isEmpty())
         return out->fail(Problem::NotAModel);
     if (!files.contains(main)) {

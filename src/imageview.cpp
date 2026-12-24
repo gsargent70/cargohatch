@@ -127,6 +127,12 @@ public:
             size.scale(this->size(), Qt::KeepAspectRatio);
         return QRect(QPoint((width() - size.width()) / 2, (height() - size.height()) / 2), size);
     }
+    void setCheckered(bool on) {
+        if (on == m_checkered)
+            return;
+        m_checkered = on;
+        update();
+    }
     void setBackdrop(const QColor &colour) {
         m_backdrop = colour;
         update();
@@ -152,7 +158,7 @@ protected:
             return;
         const QRect r = imageRect();
         // A checkerboard behind see-through images, so their edges show.
-        if (m_shown.hasAlphaChannel()) {
+        if (m_checkered && m_shown.hasAlphaChannel()) {
             const QColor light = palette().color(QPalette::Base);
             const QColor dark = palette().color(QPalette::AlternateBase).darker(110);
             painter.save();
@@ -388,6 +394,7 @@ private:
     QPoint m_from;
     QTransform m_view;
     QColor m_backdrop;
+    bool m_checkered = true;
     QPoint m_pressed, m_last;
     bool m_moved = false;
 };
@@ -550,6 +557,10 @@ QSize ImageView::shownSize() const {
 
 QRect ImageView::imageRect() const {
     return m_canvas->imageRect();
+}
+
+void ImageView::setCheckered(bool on) {
+    m_canvas->setCheckered(on);
 }
 
 void ImageView::setBackdrop(const QColor &colour) {

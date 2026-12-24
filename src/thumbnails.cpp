@@ -3,12 +3,14 @@
 #include "imageformats.h"
 #include "model3d.h"
 #include "modelpicture.h"
+#include "slicedfile.h"
 
 #include <QBuffer>
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QDirIterator>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QHash>
@@ -234,7 +236,8 @@ QString thumbnailerFor(const QString &mimeName) {
     return {};
 }
 
-QImage runThumbnailer(const QString &exec, const QString &path, const QByteArray &uri, int size) {
+QImage runThumbnailer(const QString &exec, const QString &path, const QByteArray &uri, int size,
+                      const std::function<bool()> &wanted = {}, bool *slow = nullptr) {
     QTemporaryDir scratch;
     if (!scratch.isValid())
         return {};
@@ -266,7 +269,14 @@ QImage runThumbnailer(const QString &exec, const QString &path, const QByteArray
     QProcess process;
     process.start(args.takeFirst(), args);
     // A thumbnailer stuck on one file mustn't hold the others up for long.
-    if (!process.waitForFinished(15000)) {
+    QElapsedTimer timer;
+    timer.start();
+    while (!process.waitForFinished(100)) {
+        const bool late = timer.elapsed() > 15000;
+        if (process.state() != QProcess::NotRunning && !late && (!wanted || wanted()))
+            continue;
+        if (slow)
+            *slow = late;
         process.kill();
         process.waitForFinished(1000);
         return {};
@@ -318,6 +328,36 @@ bool Thumbnails::canMake(const QString &mimeName) {
     return s_useThumbnailers && !thumbnailerFor(mimeName).isEmpty();
 }
 
+QImage Thumbnails::ofModel(QIODevice *device, const QString &fileName, int size) {
+    const auto ofSliced = [&]() -> QImage {
+        const auto file = SlicedFile::read(device, fileName);
+        return file && !file->picture.isNull() ? fitted(file->picture, size) : QImage();
+    };
+    if (SlicedFile::isSliced(fileName))
+        if (const QImage image = ofSliced(); !image.isNull() || !Model3D::isModel(fileName))
+            return image;
+    if (!Model3D::isModel(fileName) || !device->seek(0))
+        return {};
+    Model3D::Problem problem{};
+    if (const auto model = Model3D::read(device, fileName, &problem))
+        return ModelPicture::draw(*model, {}, {size, size}, {});
+    // A sliced 3MF, called no more than that.
+    return problem == Model3D::Problem::NoSurfaces && device->seek(0) ? ofSliced() : QImage();
+}
+
+bool Thumbnails::isOtherModel(const QString &fileName) {
+    static const QStringList kinds{"step", "stp",  "iges", "igs",  "brep", "fbx",  "gltf", "glb", "3ds", "dae", "dxf",
+                                   "off",  "wrl",  "vrml", "usd",  "usda", "usdc", "usdz", "abc", "amf", "drc", "fcstd"};
+    return kinds.contains(QFileInfo(fileName).suffix().toLower());
+}
+
+QImage Thumbnails::drawOtherModel(const QString &path, const QString &mimeName, int size,
+                                  const std::function<bool()> &wanted, bool *missing, bool *slow) {
+    const QString exec = thumbnailerFor(mimeName);
+    *missing = exec.isEmpty();
+    return *missing ? QImage() : runThumbnailer(exec, path, uriOf(path), size, wanted, slow);
+}
+
 QImage Thumbnails::thumbnail(const QString &path, const QString &mimeName, int size) {
     const QFileInfo info(path);
     if (!info.isFile())
@@ -345,10 +385,9 @@ QImage Thumbnails::thumbnail(const QString &path, const QString &mimeName, int s
     if (mimeName.startsWith(QLatin1String("image/")) || ImageFormats::hasConverter(info.fileName()))
         image = ImageFormats::read(path, mimeName, made).image;
     // VWR-24: drawn here, so every model in a folder is seen the same way.
-    if (image.isNull() && Model3D::isModel(info.fileName()))
+    if (image.isNull() && (Model3D::isModel(info.fileName()) || SlicedFile::isSliced(info.fileName())))
         if (QFile file(path); file.open(QIODevice::ReadOnly))
-            if (const auto model = Model3D::read(&file, info.fileName(), nullptr))
-                image = ModelPicture::draw(*model, {}, {made, made}, {});
+            image = ofModel(&file, info.fileName(), made);
     if (image.isNull() && s_useThumbnailers) {
         const QString exec = thumbnailerFor(mimeName);
         if (!exec.isEmpty()) {

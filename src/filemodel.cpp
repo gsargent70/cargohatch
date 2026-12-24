@@ -32,6 +32,7 @@
 #include "foldersize.h"
 #include "imageformats.h"
 #include "model3d.h"
+#include "slicedfile.h"
 
 #include <cerrno>
 #include <cstring>
@@ -1399,7 +1400,8 @@ FileModel::Makers FileModel::makersFor(const FileEntry &e) const {
         it = m_makers.insert(e.mimeName, makers);
     }
     Makers makers = *it;
-    makers.picture = makers.picture || ImageFormats::hasConverter(e.name) || Model3D::isModel(e.name);
+    makers.picture = makers.picture || ImageFormats::hasConverter(e.name) || Model3D::isModel(e.name) ||
+                     SlicedFile::isSliced(e.name);
     return makers;
 }
 
@@ -1511,6 +1513,12 @@ void FileModel::requestThumbnail(int row) const {
                 if (full.isValid() && (full.width() > asked || full.height() > asked))
                     reader.setScaledSize(full.scaled(asked, asked, Qt::KeepAspectRatio));
                 image = reader.read();
+            }
+            if (image.isNull() && (Model3D::isModel(inner) || SlicedFile::isSliced(inner))) {
+                QBuffer buffer;
+                buffer.setData(data);
+                buffer.open(QIODevice::ReadOnly);
+                image = Thumbnails::ofModel(&buffer, inner, asked);
             }
             if (image.isNull() && makers.text) {
                 image = ThumbMakers::textPage(data.left(ThumbMakers::kTextBytes), side);

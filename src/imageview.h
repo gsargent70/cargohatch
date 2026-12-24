@@ -74,6 +74,8 @@ public:
     // What's drawn under the picture where it's not covering: the window's
     // colour, or another (black for full screen).
     void setBackdrop(const QColor &colour);
+    // Whether see-through parts have a checkerboard behind them, as at first.
+    void setCheckered(bool on);
 
 signals:
     void clicked();

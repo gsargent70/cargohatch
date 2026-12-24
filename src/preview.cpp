@@ -3,6 +3,8 @@
 #include "archives.h"
 #include "imageformats.h"
 #include "model3d.h"
+#include "slicedfile.h"
+#include "thumbnails.h"
 #include "officepages.h"
 
 #include <QBuffer>
@@ -169,6 +171,26 @@ void readDocument(const QString &path, const Preview::Limits &limits, Preview *p
     }
 }
 
+// VWR-25. False when what it holds is to be shown as well as can be, with
+// the facts under it, if any.
+bool readSliced(QIODevice *device, Preview *p) {
+    p->sliced = SlicedFile::read(device, p->name);
+    if (!p->sliced)
+        return false;
+    p->image = p->sliced->picture;
+    p->kind = p->image.isNull() ? Preview::Kind::Info : Preview::Kind::Image;
+    p->ofModel = true;
+    if (!p->image.isNull())
+        return true;
+    // G-code is words, which show instead.
+    device->seek(0);
+    if (!device->peek(512).contains('\0'))
+        return false;
+    p->note = p->sliced->encrypted ? tr("The slicer encrypted this file, so its picture can't be shown.")
+                                   : tr("The slicer put no picture in this file.");
+    return true;
+}
+
 // VWR-23. False when it's something else under the name, shown as that.
 bool readModel(QIODevice *device, const Preview::Limits &limits, Preview *p) {
     Model3D::Problem problem = Model3D::Problem::None;
@@ -180,6 +202,9 @@ bool readModel(QIODevice *device, const Preview::Limits &limits, Preview *p) {
     case Model3D::Problem::NotAModel:
         return false;
     case Model3D::Problem::NoSurfaces:
+        // A sliced 3MF, called no more than that.
+        if (p->name.endsWith(".3mf", Qt::CaseInsensitive) && device->seek(0) && readSliced(device, p))
+            return true;
         p->note = tr("There are no surfaces in this file to show.");
         break;
     case Model3D::Problem::TooBig:
@@ -189,6 +214,59 @@ bool readModel(QIODevice *device, const Preview::Limits &limits, Preview *p) {
         break;
     }
     p->kind = Preview::Kind::Info;
+    return true;
+}
+
+// VWR-25, VWR-23: a sliced file may be a 3MF as well.
+bool readPrintable(QIODevice *device, const Preview::Limits &limits, Preview *p) {
+    if (SlicedFile::isSliced(p->name)) {
+        if (readSliced(device, p))
+            return true;
+        if (!device->seek(0))
+            return false;
+    }
+    return Model3D::isModel(p->name) && readModel(device, limits, p);
+}
+
+bool isPrintable(const QString &name) {
+    return Model3D::isModel(name) || SlicedFile::isSliced(name);
+}
+
+// Models are words or bytes under the same name.
+bool mayBeWords(const QString &name) {
+    return isPrintable(name) || Thumbnails::isOtherModel(name);
+}
+
+// VWR-26. False when it's shown as text instead.
+bool readOtherModel(const QString &path, const Preview::Limits &limits, Preview *p) {
+    static std::mutex drawnMutex;
+    static QCache<QString, QImage> drawn(20);
+    const QString key = path + '\n' + QString::number(p->size) + '\n' + QString::number(p->modified.toMSecsSinceEpoch());
+    {
+        std::lock_guard<std::mutex> lock(drawnMutex);
+        if (const QImage *image = drawn.object(key))
+            p->image = *image;
+    }
+    bool missing = false, slow = false;
+    if (p->image.isNull()) {
+        p->image = Thumbnails::drawOtherModel(path, p->mimeName, limits.pdfSide, limits.wanted, &missing, &slow);
+        if (!p->image.isNull()) {
+            std::lock_guard<std::mutex> lock(drawnMutex);
+            drawn.insert(key, new QImage(p->image));
+        }
+    }
+    p->kind = p->image.isNull() ? Preview::Kind::Info : Preview::Kind::Image;
+    p->ofModel = true;
+    if (!p->image.isNull())
+        return true;
+    QString error;
+    bool isText = false;
+    Preview::decodeText(readStart(path, 4096, &error), &isText);
+    if (isText)
+        return false;
+    p->note = missing ? tr("Install F3D to see 3D models of this kind here.")
+              : slow  ? tr("This model took too long to draw.")
+                      : tr("This model couldn't be drawn. It may be damaged.");
     return true;
 }
 
@@ -243,9 +321,9 @@ Preview loadInArchive(const QString &path, const QString &archive, const QString
         p.note = tr("The file is empty.");
         return p;
     }
-    const bool picture = byName.name().startsWith("image/"), model = limits.models && Model3D::isModel(p.name);
+    const bool picture = byName.name().startsWith("image/"), model = limits.models && isPrintable(p.name);
     const qint64 want = model ? limits.modelBytes : picture ? limits.animationBytes
-                                : (isTextMime(byName) || byName.isDefault() ? limits.textBytes : limits.hexBytes);
+                                : (isTextMime(byName) || byName.isDefault() || mayBeWords(p.name) ? limits.textBytes : limits.hexBytes);
     bool whole = false;
     const QByteArray bytes = Archives::read(archive, inner, want, &error, &whole);
     if (bytes.isEmpty() && !error.isEmpty()) {
@@ -259,7 +337,7 @@ Preview loadInArchive(const QString &path, const QString &archive, const QString
         QBuffer buffer;
         buffer.setData(bytes);
         buffer.open(QIODevice::ReadOnly);
-        if (readModel(&buffer, limits, &p))
+        if (readPrintable(&buffer, limits, &p))
             return p;
     }
     if (mime.name().startsWith("image/")) {
@@ -292,7 +370,7 @@ Preview loadInArchive(const QString &path, const QString &archive, const QString
         return p;
     }
     bool isText = false;
-    if (isTextMime(mime) || mime.isDefault())
+    if (isTextMime(mime) || mime.isDefault() || mayBeWords(p.name))
         p.text = Preview::decodeText(bytes.left(limits.textBytes), &isText);
     if (isText) {
         p.kind = Kind::Text;
@@ -371,11 +449,13 @@ Preview Preview::load(const QString &path, const Limits &limits) {
         p.note = tr("The file is empty.");
         return p;
     }
-    if (limits.models && Model3D::isModel(p.name)) {
+    if (limits.models && isPrintable(p.name)) {
         QFile file(path);
-        if (file.open(QIODevice::ReadOnly) && readModel(&file, limits, &p))
+        if (file.open(QIODevice::ReadOnly) && readPrintable(&file, limits, &p))
             return p;
     }
+    if (limits.models && Thumbnails::isOtherModel(p.name) && readOtherModel(path, limits, &p))
+        return p;
     if ((mime.name().startsWith("image/") || ImageFormats::hasConverter(path)) &&
         readImage(path, mime.name(), limits, &p))
         return p;
@@ -403,8 +483,8 @@ Preview Preview::load(const QString &path, const Limits &limits) {
     }
     bool isText = false;
     // Files with no type of their own, such as most settings files, are
-    // shown as text when that's what they hold.
-    if (textual || mime.isDefault()) {
+    // shown as text when that's what they hold, and so are models.
+    if (textual || mime.isDefault() || mayBeWords(p.name)) {
         if (!textual && p.size > bytes.size())
             bytes += readStart(path, limits.textBytes, &error).mid(bytes.size());
         p.text = decodeText(bytes, &isText);

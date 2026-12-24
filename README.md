@@ -82,7 +82,8 @@ on a real desktop, and settings carry forward from one version to the next.
 - A viewer pane (F11), beside or below the files, previews what's under the
   cursor: images, text, a hex dump of anything else, the first page of a
   PDF, audio (with its tags and waveform) and video, and how much is in a
-  folder. Lock it to keep a file
+  folder. 3D models (STL, OBJ, PLY and 3MF) turn with the mouse, and files
+  sliced for a 3D printer show their picture and print time. Lock it to keep a file
   in view while you move on. Space shows the same, big, in QuickShow.
 - Pictures of most kinds, camera RAW files included, by the preview the
   camera saved in them; your own converter commands handle the rest.
@@ -197,7 +198,7 @@ download.
 What the AppImage can't do that the package can: pictures read through
 `kimageformats` (AVIF, HEIF, JPEG XL), whose plugins only fit the system's
 own Qt. ImageMagick, if installed, still reads them. PDF previews
-(`poppler`), previews of documents (`libreoffice`), tags in pictures (ExifTool), turning
+(`poppler`), previews of documents (`libreoffice`), pictures of STEP and other 3D models (`f3d`), tags in pictures (ExifTool), turning
 JPEGs without loss (`jpegtran`), printing (`cups`), encrypted archives
 (`7zip`), quick searches (`plocate`) and network shares (`gvfs`) use the system's programs, as the package does.
 If it won't start, your system may lack FUSE: `--appimage-extract-and-run`
@@ -211,7 +212,7 @@ The Arch package needs `qt6-base`, `qt6-wayland`,
 of PDFs, `kimageformats` for more kinds of pictures, such as AVIF, HEIF and
 JPEG XL, `imagemagick` for pictures nothing else reads,
 `perl-image-exiftool` for the tags in pictures and PDFs, `libreoffice` for
-previews of documents, `libjpeg-turbo` for turning JPEGs without loss, `cups`
+previews of documents, `f3d` for pictures of STEP, FBX, glTF and other 3D models, `libjpeg-turbo` for turning JPEGs without loss, `cups`
 for printing lists, `7zip` for
 encrypted 7z and rar archives, `plocate` for quick searches, and `gvfs` with
 `gvfs-smb` for network shares.

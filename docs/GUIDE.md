@@ -959,6 +959,8 @@ In Thumbnails mode:
   folders inside when they have none of their own. A picture named `folder`,
   `cover`, `front` or `albumart…` shows alone. Folders on network drives
   keep their plain icon, as looking inside each would be slow.
+- **3D models** (STL, OBJ, PLY and 3MF) show as they do in the [viewer
+  pane](#3d-models), and sliced files the picture inside them.
 - **Text files** show their first lines.
 - **Music and sounds** without a cover picture show their waveform: how loud
   they are from start to end.
@@ -1539,6 +1541,10 @@ side:
   Left**, **Rotate Right**, **Flip Horizontally** and **Flip Vertically**.
   These only change how it's shown, never the file, and the next picture
   starts upright and fitted again.
+- **3D models**, from STL, OBJ, PLY and 3MF files, and other kinds as a
+  still picture. See [3D models](#3d-models).
+- **Files sliced for a 3D printer**: the picture the slicer put in, and what
+  it says about the print. See [Sliced files](#sliced-files).
 - **Text**, from the first 512 KB of a file. Its Hex button switches to a
   hex dump and back. With the keyboard in the text (click in it), Ctrl+F
   finds something in it: Enter or Down goes to the next match, Up to the one
@@ -1572,8 +1578,9 @@ version, keeping your place in text. If the file is deleted or moved away,
 the pane says so, unlocks if it was locked, and follows the selection again.
 
 **Preferences → Viewer** has **Keep the last item when nothing is
-selected**, **Wrap long lines of text**, and **Play audio and video when
-shown**, which starts them playing without pressing Play.
+selected**, **Wrap long lines of text**, **Play audio and video when
+shown**, which starts them playing without pressing Play, and **Show a grid
+under 3D models**.
 
 **Preferences → Viewer → Folders Without Previews…** lists folders where
 the pane shows only a file's name, type, size and date, without opening it:
@@ -1583,6 +1590,48 @@ with the folders inside it included; `*` and `?` stand for any characters
 and `~` for your home folder, so `~/Private` or `/mnt/backup*`. **Add
 Current Folder** adds the folder you're in. **Network drives** treats every
 share from another computer the same way.
+
+### 3D models
+
+STL, OBJ, PLY and 3MF files show as solid objects in the viewer pane and in
+QuickShow (Space), from inside zips and other archives too:
+
+- **Drag** to turn the model, or use the arrow keys once you've clicked it.
+- **Shift+drag**, or drag with the middle button, to move it about.
+- **Turn the wheel** to zoom in on what's under the mouse, or press + and -.
+- **Double-click**, or press Home, to go back to how it was at first.
+- **Wireframe**, in the pane's title, shows the edges of the triangles it's
+  made of.
+- Right-click it for **Zoom In**, **Zoom Out**, **Reset View**,
+  **Wireframe** and **Grid**.
+
+The grid under the model is for scale. Its squares are 10 mm, or 100 mm and
+so on for something big, and the line below the model says which. That line
+also has the model's width, depth and height, how many triangles it has and
+its volume. The volume is what the solid takes up: a print with infill uses
+less plastic. It's left out for a model with holes in its surface, which has
+no inside to measure.
+
+STL, OBJ and PLY files don't say what they're measured in, so the numbers
+are taken as millimetres, as slicers do. A model of more than ten million
+triangles isn't shown.
+
+Other kinds, such as STEP, IGES, FBX, glTF, 3DS, COLLADA and USD, show as a
+still picture if [F3D](https://f3d.app) is installed.
+
+### Sliced files
+
+For a file a slicer made for a 3D printer, the pane shows the picture of the
+print inside it. Below are the print time, the filament or resin it takes,
+the height of a layer and how many there are, as far as the file says. It
+reads G-code (`.gcode`), Prusa's binary G-code (`.bgcode`), Bambu Studio's
+and OrcaSlicer's `.gcode.3mf`, and the resin printers' `.ctb`, `.cbddlp`,
+`.photon` and `.goo`. For a file with several plates, the picture is the
+first one's and the rest is for all of them together.
+
+G-code without a picture shows as text, with the same facts below. Slicers
+put a picture in only when the printer's settings ask for one. Some newer
+`.ctb` files are encrypted, and the pane says so.
 
 ### Splitting and joining files
 

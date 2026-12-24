@@ -6,6 +6,7 @@
 #include "imageview.h"
 #include "model3d.h"
 #include "modelview.h"
+#include "slicedfile.h"
 #include "listlook.h"
 #include "icons.h"
 #include "taboptions.h"
@@ -462,6 +463,7 @@ void ViewerPane::showImage(const QImage &image) {
     // where the last one was.
     const bool same = m_preview.path == m_orientedPath;
     m_orientedPath = m_preview.path;
+    m_image->setCheckered(!m_preview.ofModel);
     m_image->setImage(image);
     if (!same || m_image->isFit() == m_actualSize) {
         m_image->setFit(!m_actualSize);
@@ -727,7 +729,8 @@ void ViewerPane::updateButtons() {
 void ViewerPane::updateDetails() {
     const Preview &p = m_preview;
     QStringList parts;
-    if (!p.mimeComment.isEmpty())
+    // The system doesn't know most sliced files, and "Unknown" isn't so.
+    if (!p.mimeComment.isEmpty() && !(p.sliced && p.mimeName == "application/octet-stream"))
         parts << p.mimeComment;
     if (p.imageSize.isValid())
         parts << tr("%1 × %2").arg(p.imageSize.width()).arg(p.imageSize.height());
@@ -741,6 +744,32 @@ void ViewerPane::updateDetails() {
         parts << tr("Triangles: %1").arg(numbers.toString(p.model->triangles()));
         if (m_model->hasGrid())
             parts << tr("Grid: %1 mm").arg(numbers.toString(m_model->gridStep()));
+    }
+    if (p.sliced) {
+        const QLocale numbers;
+        const SlicedFile &print = *p.sliced;
+        const auto number = [&numbers](double value) { return numbers.toString(value, 'f', value < 10 ? 2 : 1); };
+        if (print.plates > 1)
+            parts << tr("Plates: %1").arg(print.plates);
+        if (print.seconds > 0) {
+            const qint64 minutes = qMax<qint64>(1, qRound64(print.seconds / 60.0));
+            parts << tr("Print time: %1")
+                         .arg(minutes < 60 ? tr("%1 min").arg(minutes)
+                                           : tr("%1 h %2 min").arg(numbers.toString(minutes / 60)).arg(minutes % 60));
+        }
+        QStringList used;
+        if (print.grams > 0)
+            used << tr("%1 g").arg(number(print.grams));
+        if (print.metres > 0)
+            used << tr("%1 m").arg(number(print.metres));
+        if (print.millilitres > 0)
+            used << tr("%1 ml").arg(number(print.millilitres));
+        if (!used.isEmpty())
+            parts << (print.millilitres > 0 ? tr("Resin: %1") : tr("Filament: %1")).arg(used.join(QStringLiteral(", ")));
+        if (print.layerHeight > 0)
+            parts << tr("Layer height: %1 mm").arg(numbers.toString(qRound(print.layerHeight * 1000) / 1000.0));
+        if (print.layers > 0)
+            parts << tr("Layers: %1").arg(numbers.toString(print.layers));
     }
     // How big it's shown, against the picture's own size, when not fitted.
     if ((p.kind == Preview::Kind::Image || p.kind == Preview::Kind::Pdf || p.kind == Preview::Kind::Animation) &&
