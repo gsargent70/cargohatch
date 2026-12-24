@@ -126,9 +126,11 @@ on a real desktop, and settings carry forward from one version to the next.
   choose what happens to folders that aren't empty.
 - F2 renames in place; press it again to select the whole name or the
   extension. Shift+F2 renames several at once: find and replace by text,
-  wildcards or a regular expression, work out the names with a short
-  script or paste a list of them, number them and change their
-  capitalisation, previewed before anything changes, with presets.
+  wildcards or a regular expression, or from a list of replacements;
+  remove, add and move parts of names; change extensions; work out the
+  names with a short script or paste a list of them; number them and change
+  their capitalisation. It's all previewed before anything changes, with
+  presets.
   Ctrl+Z undoes the last copy, move, rename or trip to the trash, and
   Ctrl+Shift+Z redoes it.
 - Create a folder, a path of folders, or many at once (`Disc {01..12}`).

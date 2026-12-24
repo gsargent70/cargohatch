@@ -332,14 +332,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("rename/select", renameSelect);
     for (const char *key : {"mode", "script", "matchCase", "ignoreExtension", "applyWithoutMatch", "case", "extensionCase"})
         settings.remove(QStringLiteral("rename/") + key);
-    BatchRename last = renameRules;
-    last.find.clear();
-    last.replace.clear();
-    for (BatchRename &step : last.earlier) {
-        step.find.clear();
-        step.replace.clear();
-    }
-    settings.setValue("rename/rules", last.toMap());
+    settings.setValue("rename/rules", renameRules.withoutWords().toMap());
     QVariantMap presets;
     for (auto it = renamePresets.begin(); it != renamePresets.end(); ++it)
         presets.insert(it.key(), it.value().toMap());

@@ -92,6 +92,8 @@ class FileModel : public QAbstractTableModel {
     Q_OBJECT
 
 public:
+    // Whether the folder is on a network drive, looked up once.
+    bool isOnNetwork() const;
     // True for an item that has been cut and not pasted yet (CLIP-01).
     static constexpr int CutRole = Qt::UserRole + 1;
     // Whether the item is a folder.
@@ -356,8 +358,6 @@ private:
     void requestThumbnail(int row) const;
     void keepFacts(const QString &name, const FileFacts &facts);
     void forget(const QString &name);
-    // Whether the folder is on a network drive, looked up once.
-    bool isOnNetwork() const;
 
     QString m_folder;
     QList<FileEntry> m_entries;

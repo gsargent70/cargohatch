@@ -21,7 +21,9 @@
 #include <QDesktopServices>
 #include <QDir>
 #include <QEvent>
+#include <QEventLoop>
 #include <QFileInfo>
+#include <QFutureWatcher>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QKeyEvent>
@@ -30,18 +32,23 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QFrame>
+#include <QProgressDialog>
 #include <QPushButton>
 #include <QRegularExpression>
 #include <QScopeGuard>
 #include <QLabel>
 #include <QStackedWidget>
 #include <QStorageInfo>
+#include <QThread>
 #include <QTimer>
 #include <QUuid>
 #include <QToolButton>
 #include <QTreeView>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QtConcurrentRun>
+#include <atomic>
+#include <memory>
 
 #include "breadcrumb.h"
 #include "collections.h"
@@ -54,6 +61,7 @@
 #include "filesortproxy.h"
 #include "ownorder.h"
 #include "icons.h"
+#include "jobs.h"
 #include "selectpattern.h"
 #include "textsize.h"
 #include "thumbdelegate.h"
@@ -1667,6 +1675,68 @@ QSet<QString> FolderTab::itemNames() const {
     return names;
 }
 
+// REN-33: a few are done before anyone could look away. More of them, or
+// ones on a network drive, are renamed on another thread while a window says
+// how far it's got, so this window stays alive and it can be stopped.
+QStringList FolderTab::performRename(const QList<BatchRename::Item> &items, QStringList *renamed,
+                                     QList<QPair<QString, QString>> *moves, bool *stopped) {
+    const int count = int(std::count_if(items.cbegin(), items.cend(), [](const BatchRename::Item &item) { return item.changes() && item.problem.isEmpty(); }));
+    if (count <= s_renameAtOnce && !m_model->isOnNetwork())
+        return BatchRename::perform(m_path, items, renamed, moves);
+    // Kept by the work itself, whatever becomes of this tab.
+    struct Work {
+        std::atomic<int> done = 0;
+        std::atomic<bool> stop = false;
+        QStringList renamed, errors;
+        QList<QPair<QString, QString>> moves;
+    };
+    const auto work = std::make_shared<Work>();
+    const QPointer<FolderTab> self(this);
+    QEventLoop loop;
+    QFutureWatcher<void> watcher;
+    connect(&watcher, &QFutureWatcherBase::finished, &loop, &QEventLoop::quit);
+    Jobs::instance()->otherWorkStarted();
+    watcher.setFuture(QtConcurrent::run([work, items, path = m_path, slowly = s_renameSlowlyMs] {
+        work->errors = BatchRename::perform(path, items, &work->renamed, &work->moves, [work, slowly](int done) {
+            work->done = done;
+            if (slowly > 0)
+                QThread::msleep(slowly);
+            return !work->stop;
+        });
+    }));
+    // Nothing typed or clicked gets in between, and it's often over by now.
+    QTimer soon;
+    soon.setSingleShot(true);
+    connect(&soon, &QTimer::timeout, &loop, &QEventLoop::quit);
+    soon.start(400);
+    if (!watcher.isFinished())
+        loop.exec(QEventLoop::ExcludeUserInputEvents);
+    if (!watcher.isFinished() && self) {
+        QProgressDialog progress(tr("%n items", "", count), tr("Stop"), 0, count, window());
+        progress.setObjectName(QStringLiteral("renameProgress"));
+        progress.setWindowTitle(tr("Rename Several"));
+        progress.setWindowModality(Qt::WindowModal);
+        progress.setAutoClose(false);
+        progress.setAutoReset(false);
+        progress.setMinimumDuration(0);
+        connect(&progress, &QProgressDialog::canceled, &watcher, [work] { work->stop = true; });
+        QTimer often;
+        connect(&often, &QTimer::timeout, &progress, [&progress, work] {
+            if (!work->stop)
+                progress.setValue(work->done);
+        });
+        often.start(100);
+        progress.show();
+        loop.exec();
+    }
+    watcher.waitForFinished();
+    Jobs::instance()->otherWorkFinished(!work->errors.isEmpty());
+    *renamed = work->renamed;
+    *moves = work->moves;
+    *stopped = work->stop && work->renamed.size() + work->errors.size() < count;
+    return work->errors;
+}
+
 bool FolderTab::renameItems(const QList<BatchRename::Item> &items) {
     rememberSelection();
     if (m_inArchive) {
@@ -1682,7 +1752,13 @@ bool FolderTab::renameItems(const QList<BatchRename::Item> &items) {
     }
     QStringList renamed;
     QList<QPair<QString, QString>> moves;
-    const QStringList errors = BatchRename::perform(m_path, items, &renamed, &moves);
+    bool stopped = false;
+    const QPointer<FolderTab> self(this);
+    QStringList errors = performRename(items, &renamed, &moves, &stopped);
+    if (!self)
+        return false;
+    if (stopped)
+        errors << tr("Stopped. Renamed: %1").arg(renamed.size());
     if (!moves.isEmpty())
         emit this->renamed(m_path, moves);
     // Where they are now, if the folder they're in was renamed after them;

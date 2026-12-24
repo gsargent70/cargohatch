@@ -17,15 +17,18 @@ class QListWidget;
 class QMenu;
 class QPlainTextEdit;
 class QPushButton;
+class QTableWidget;
 class QToolButton;
 class QSpinBox;
 class QTimer;
 class QTreeWidget;
+class PlaceEdit;
 
 // Rename Several (REN-03, REN-04, REN-05, REN-06, REN-09, REN-10): find and
 // replace in the selected names by text, wildcards or a regular expression,
 // work them out with a script, or take them from a list; number them and
-// change their capitalisation, with a preview of every new name that
+// change their capitalisation; take parts out, add and move them, replace
+// from a table and change extensions (REN-15 to REN-20, REN-25); with a preview of every new name that
 // updates as the choices change. Choices can be kept as presets, and the
 // last few come back from the Presets menu. Rename stays off while nothing
 // would change or a new name has a problem.
@@ -67,7 +70,13 @@ public:
     void savePreset(const QString &name);
     void deletePreset(const QString &name);
 
+    // REN-18: the table of replacements, from and to a text file. They say
+    // why, if they couldn't.
+    QString loadTable(const QString &path);
+    QString saveTable(const QString &path) const;
+
     // For tests.
+    QTableWidget *replacementsTable() const { return m_table; }
     QLineEdit *findField() const { return m_find; }
     QLineEdit *replaceField() const { return m_replace; }
     QTreeWidget *previewList() const { return m_preview; }
@@ -94,11 +103,22 @@ public:
     static QString modeTitle(BatchRename::Mode mode);
     static QString caseTitle(BatchRename::Case how);
     static QString extensionCaseTitle(BatchRename::ExtensionCase how);
+    static QString removeTitle(BatchRename::Remove what);
+    static QString addTitle(BatchRename::Add what);
+    static QString extensionChangeTitle(BatchRename::ExtensionChange how);
     // A short line for the rules in the Recent menu.
     static QString describe(const BatchRename &rules);
 
 private:
     void updatePreview();
+    void makeStepFields();
+    void setRowLabel(QWidget *field, const QString &text);
+    QList<BatchRename::Pair> table() const;
+    void setTable(const QList<BatchRename::Pair> &table);
+    // Always an empty row at the end, to type another in.
+    void growTable();
+    // REN-20: a file that would open in something else by its new name.
+    QString openedElsewhere() const;
     void updateMode();
     // The choices showing, for one step.
     BatchRename fields() const;
@@ -162,6 +182,28 @@ private:
     QWidget *m_listHelp;
     QCheckBox *m_matchCase;
     QCheckBox *m_ignoreExtension;
+    QComboBox *m_which;
+    QCheckBox *m_anywhere;
+    QComboBox *m_remove;
+    QSpinBox *m_count;
+    PlaceEdit *m_from;
+    PlaceEdit *m_to;
+    QCheckBox *m_everyRange;
+    QComboBox *m_add;
+    PlaceEdit *m_at;
+    QWidget *m_tableRow;
+    QTableWidget *m_table;
+    QComboBox *m_extensionChange;
+    QCheckBox *m_onlyPart;
+    PlaceEdit *m_partFrom;
+    PlaceEdit *m_partTo;
+    QWidget *m_capitalChecks;
+    QCheckBox *m_keepCapitals;
+    QCheckBox *m_romanCapitals;
+    QLineEdit *m_smallWords;
+    QLineEdit *m_ownWords;
+    // Whether files that end in one thing open elsewhere ending in another.
+    mutable QHash<QString, bool> m_opensElsewhere;
     QComboBox *m_case;
     QComboBox *m_extensionCase;
     QCheckBox *m_applyWithoutMatch;

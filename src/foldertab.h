@@ -413,6 +413,12 @@ public:
     // Renames them as planned, then selects the new names; false, with the
     // errors shown, if any couldn't be renamed.
     bool renameItems(const QList<BatchRename::Item> &items);
+    // How many it renames without going to another thread, and how long each
+    // takes there; for tests.
+    static void setRenameAtOnce(int most, int slowlyMs = 0) {
+        s_renameAtOnce = most;
+        s_renameSlowlyMs = slowlyMs;
+    }
     // The same on disk alone; returns what went wrong, or an empty string.
     static QString renameOnDisk(const QString &folder, const QString &oldName, const QString &newName);
     // Which part of the name inline rename starts with selected.
@@ -532,6 +538,10 @@ protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+    static inline int s_renameAtOnce = 100;
+    static inline int s_renameSlowlyMs = 0;
+    QStringList performRename(const QList<BatchRename::Item> &items, QStringList *renamed, QList<QPair<QString, QString>> *moves,
+                              bool *stopped);
     bool navigate(const QString &path, bool record);
     // True, after asking for the folder to open elsewhere, if a lock keeps
     // this tab where it is.

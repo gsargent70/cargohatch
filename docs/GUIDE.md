@@ -2587,22 +2587,47 @@ problem is sorted out.
   `if (isFolder) return;` skips folders. The script can't reach your files
   or anything else, and one that runs for more than two seconds is stopped.
   A mistake in it is shown with its line number.
+- **Pieces of the name**: Find is a pattern for the whole name, where `%1`,
+  `%2` and so on are pieces of it, and Replace with uses them in any order.
+  So `%1 - %2` to `%2 - %1` turns `Bach - Air.mp3` into `Air - Bach.mp3`.
+- **Removing parts**, **Adding and moving text**, **List of replacements**
+  and **Extensions** need no patterns. They're described
+  [below](#removing-adding-and-moving-parts-of-names).
 - **List of names**: each line is the new name for the item in the same
   place in the list, and an empty line leaves its item as it is. The list
   starts as the names as they are. **Paste Names** fills it from the
   clipboard, and **Copy Current Names** copies the names, to edit in another
   program and paste back.
 
-The options below apply to them all:
+**Which** chooses the matches to replace: every one, the first, second and
+so on, the last or the second to last, or only one right at the start or end
+of the name. Wildcards have it with **Find it anywhere in the name** on,
+which also lets the pattern match a part of the name, so `(*)` finds
+anything in brackets.
+
+With Regular expression and Pieces of the name, Replace with can change the
+capitals of what it puts in: `\U` makes everything after it UPPER case and
+`\L` lower case, up to `\E` or the end, and `\u` and `\l` do it for one
+letter. So `\U%1\E - %2` turns `bach - Air` into `BACH - Air`.
+
+The options below apply to most of them. Those that don't fit what you've
+chosen are hidden or can't be changed:
 
 - **Match case**: Find matches only the same capitals.
 - **Leave extensions out of it**: Find, Replace with and the capitalisation
   leave each file's extension alone, and a script or list gives just the
   stem. With wildcards, which always cover the whole name, it only keeps the
   extension out of the capitalisation. Folders never have extensions.
+- **Change only part of the name**: the changes are made only between two
+  [places](#places-in-a-name), such as inside the brackets, or after the
+  second dash. The rest of the name stays as it is, and so does a name
+  without those places. Not for scripts, lists of names and extensions.
 - **Capitalisation**: **Leave as it is**, **lower case**, **UPPER CASE**,
-  **First word capitalised** or **Every Word Capitalised**.
-- **Extensions**: leave them as they are, or make them lower or UPPER case.
+  **First word capitalised**, **Every Word Capitalised**, **Capital after
+  each full stop**, or **Title with Small Words in lower case**. There's
+  more on these under [Capitals](#capitals-in-names).
+- **Extensions**: leave them as they are, make them lower or UPPER case, or
+  make only the **First letter a capital**, as in `Jpg`.
 - **Change capitalisation even where Find doesn't match**: otherwise names
   Find doesn't match are left alone.
 - **Add (2), (3)… to names that are taken**: a new name that's already
@@ -2631,6 +2656,84 @@ name and what's renamed are for the whole rename.
 
 One rename can change up to 20,000 items. Inside an archive, only the
 selected items are renamed.
+
+A big rename, or one on a network drive, works in the background, and shows
+how far it is if it takes more than a moment. **Stop** ends it there: each
+item then has either its old name or its new one, and Undo puts back those
+that changed.
+
+### Removing, adding and moving parts of names
+
+**Removing parts** takes out what you choose beside **Remove**:
+
+- **The first characters** or **The last characters**: as many as you say.
+- **From one place to another**, **Everything before a place** or
+  **Everything after a place**; see [Places in a name](#places-in-a-name).
+  From one place to another has **Every time they come up** when it starts
+  at some text, to take out everything in brackets, say, however many there
+  are.
+- **Characters you choose**: each one typed, wherever it is. `a-f` is all
+  the letters from a to f; put a `-` first or last to remove dashes.
+- **Words you choose**: whole words only, so `the` leaves `theme` alone.
+  Type them with spaces between, or with commas for some that have spaces
+  in them: `final version, copy`.
+- **Digits**, **Letters**, **Symbols and punctuation** or **Emoji**.
+- **Spaces at the ends, and doubled ones**.
+- **Dots at the start**, which make a file hidden.
+- **Accents (é to e)**.
+
+**Adding and moving text** puts in what you choose beside **Add**, at the
+place under **Put it**:
+
+- **Text**: what you type, which can have numbers and codes in it, as
+  Replace with does.
+- **A piece of the name, moved** or **copied**: what's between two places.
+  The **Separator** goes between it and the rest of the name.
+- **What earlier steps removed**: with a step that removes something before
+  this one, puts it back somewhere else.
+- **A space before each capital**: `MyHoliday` becomes `My Holiday`, and
+  `MyPDFFile` becomes `My PDF File`.
+
+**List of replacements** has a row for each thing to find and what to
+replace it with, read as text, wildcards or a regular expression. They're
+all replaced in one go, so what one row puts in isn't changed by another:
+with `cat` to `dog` and `dog` to `cat`, the two trade places. Where two rows
+find something at the same place, the upper one is used. **Save List** and
+**Open List** keep it in a text file, which you can also write yourself: a
+line for each, with what to find, a tab, and what to replace it with. For
+one that isn't plain text, add another tab and `wildcards` or `regex`. A
+list can have up to 1,000 rows.
+
+**Extensions** replaces each file's extension, adds another after it (as in
+`notes.txt.bak`), or removes it. **Only these** limits it to the extensions
+you type, such as `jpeg jpe`. A new extension doesn't convert the file; for
+pictures, there's [Converting pictures](#converting-pictures). When a file would open in
+something else because of its new extension, the line under the list says so.
+
+### Places in a name
+
+A place is counted from the start or the end of the name, or is just before
+or after some text: **Characters from the start**, **Characters from the
+end**, **Before this text** and **After this text**. For text, choose which
+one of them if it's there more than once: the first, the second, the last
+and so on. An emoji, or a letter with an accent, counts as one character.
+
+Where there are two places, text for the second is looked for after the
+first. So from after `(` to before `)` is what's inside the brackets.
+
+### Capitals in names
+
+With a capitalisation chosen, there are more choices under it:
+
+- **Leave words in capitals, such as NASA**: words that are all capitals
+  stay so.
+- **Roman numerals in capitals**: `part iii` becomes `Part III`. It knows
+  those from I to XXXIX.
+- **Small words**, for titles: these get no capital, except as the first or
+  last word. The list starts with the usual ones for your language, and you
+  can change it.
+- **Always written**: words to write one way whatever else is chosen, such
+  as `iPhone NASA PDF`.
 
 ### Numbering
 

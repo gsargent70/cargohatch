@@ -101,6 +101,8 @@
 #include <QtEndian>
 #include <array>
 #include <QInputDialog>
+#include <QProgressDialog>
+#include <QTableWidget>
 #include <QTreeWidget>
 #include "findbar.h"
 #include "namematch.h"
@@ -25426,6 +25428,630 @@ private slots:
         QCOMPARE(dialog.listField()->toPlainText(), QString("first.txt\nsecond"));
         QCOMPARE(dialog.previewList()->topLevelItem(1)->text(1), QString("second.txt"));
         QVERIFY(dialog.canRename());
+    }
+
+    // --- v1.9.0: everyday renaming ----------------------------------------
+
+    // REN-15
+    void renameSeveralRemovesParts()
+    {
+        using R = BatchRename::Remove;
+        using By = NameParts::Place::By;
+        const auto removed = [](R what, const QString &name, const QString &find = {}, int count = 1) {
+            BatchRename r;
+            r.mode = BatchRename::Mode::Remove;
+            r.remove = what;
+            r.find = find;
+            r.count = count;
+            return r.apply(name, false);
+        };
+        QCOMPARE(removed(R::First, "IMG_0001.jpg", {}, 4), QString("0001.jpg"));
+        QCOMPARE(removed(R::Last, "IMG_0001.jpg", {}, 5), QString("IMG.jpg"));
+        QCOMPARE(removed(R::First, "ab.jpg", {}, 9), QString(".jpg"));
+        // Characters as people see them: a flag, a family, an e and its accent.
+        QCOMPARE(removed(R::First, QString::fromUtf8("🇳🇱e\u0301x.txt"), {}, 2), QString("x.txt"));
+        QCOMPARE(removed(R::Last, QString::fromUtf8("x👍🏽.txt")), QString("x.txt"));
+        QCOMPARE(removed(R::Characters, "a_b-c [1].txt", "_[]-"), QString("abc 1.txt"));
+        QCOMPARE(removed(R::Characters, "Alphabet 2026.txt", "a-c0-5"), QString("lphet 6.txt"));
+        QCOMPARE(removed(R::Words, "my draft photo copy.txt", "draft copy"), QString("my photo.txt"));
+        QCOMPARE(removed(R::Words, "draft_photo-DRAFT2.txt", "draft"), QString("photo-DRAFT2.txt"));
+        QCOMPARE(removed(R::Words, "Copy of drafts.txt", "copy of, draft"), QString("drafts.txt"));
+        QCOMPARE(removed(R::Digits, "a1b22c.mp3"), QString("abc.mp3"));
+        QCOMPARE(removed(R::Letters, QString::fromUtf8("é1 b2.mp3")), QString("1 2.mp3"));
+        QCOMPARE(removed(R::Symbols, "a_b (c) #1!.mp3"), QString("ab c 1.mp3"));
+        QCOMPARE(removed(R::Emoji, QString::fromUtf8("a😀b👨‍👩‍👧c1️⃣❤️d é.mp3")), QString::fromUtf8("abcd é.mp3"));
+        QCOMPARE(removed(R::Symbols, QString::fromUtf8("a😀-b.mp3")), QString::fromUtf8("a😀b.mp3"));
+        QCOMPARE(removed(R::Spaces, "  a   b  .mp3"), QString("a b.mp3"));
+        QCOMPARE(removed(R::Dots, "..hidden.txt"), QString("hidden.txt"));
+        QCOMPARE(removed(R::Dots, ".bashrc"), QString("bashrc"));
+        QCOMPARE(removed(R::Accents, QString::fromUtf8("Crème brûlée Øl Straße Ελλάδα.txt")), QString::fromUtf8("Creme brulee Ol Strasse Ελλαδα.txt"));
+        // The marks of these are part of the word.
+        for (const QString &kept : {QString::fromUtf8("हिन्दी.txt"), QString::fromUtf8("йод.txt"), QString::fromUtf8("ที่.txt"), QString::fromUtf8("が.txt")})
+            QCOMPARE(removed(R::Accents, kept), kept);
+
+        BatchRename r;
+        r.mode = BatchRename::Mode::Remove;
+        r.remove = R::Range;
+        r.from = {By::Start, 2};
+        r.to = {By::End, 1};
+        QCOMPARE(r.apply("abcdef.txt", false), QString("abf.txt"));
+        QCOMPARE(r.apply("ab.txt", false), QString("ab.txt"));
+        // With the brackets, or without; the first, or every one.
+        r.from = {By::Before, 0, "("};
+        r.to = {By::After, 0, ")"};
+        QCOMPARE(r.apply("a) b (c) d (e) f.txt", false), QString("a) b  d (e) f.txt"));
+        r.everyRange = true;
+        QCOMPARE(r.apply("a) b (c) d (e) f.txt", false), QString("a) b  d  f.txt"));
+        r.from.by = By::After;
+        r.to.by = By::Before;
+        QCOMPARE(r.apply("a (c) (e).txt", false), QString("a () ().txt"));
+        r.from = {By::Before, 0, "'"};
+        r.to = {By::After, 0, "'"};
+        QCOMPARE(r.apply("say 'hi' 'yo' it's.txt", false), QString("say   it's.txt"));
+        bool matched = true;
+        QCOMPARE(r.apply("plain.txt", false, &matched), QString("plain.txt"));
+        QVERIFY(!matched);
+        // Before and after the nth, counted from either end.
+        r.remove = R::Before;
+        r.from = {By::After, 0, " - ", 2};
+        QCOMPARE(r.apply("a - b - c - d.txt", false), QString("c - d.txt"));
+        r.remove = R::After;
+        r.from = {By::Before, 0, " - ", -1};
+        QCOMPARE(r.apply("a - b - c - d.txt", false), QString("a - b - c.txt"));
+        r.from.which = 9;
+        QCOMPARE(r.apply("a - b.txt", false), QString("a - b.txt"));
+    }
+
+    // REN-16
+    void renameSeveralAddsAndMovesText()
+    {
+        using A = BatchRename::Add;
+        using By = NameParts::Place::By;
+        BatchRename r;
+        r.mode = BatchRename::Mode::Add;
+        r.replace = "New ";
+        QCOMPARE(r.apply("song.mp3", false), QString("New song.mp3"));
+        r.at = {By::End, 0};
+        r.replace = " [##]";
+        const QList<BatchRename::Item> plan = r.plan({{"a.txt", false}, {"b.txt", false}}, {});
+        QCOMPARE(plan.at(1).newName, QString("b 02.txt"));
+        r.at = {By::End, 2};
+        r.replace = "-";
+        QCOMPARE(r.apply("2026.txt", false), QString("20-26.txt"));
+        r.at = {By::After, 0, "a", 2};
+        QCOMPARE(r.apply("banana.txt", false), QString("bana-na.txt"));
+        bool matched = true;
+        r.at.text = "z";
+        QCOMPARE(r.apply("banana.txt", false, &matched), QString("banana.txt"));
+        QVERIFY(!matched);
+
+        // A piece from one end to the other, and copied to the middle.
+        r.add = A::Move;
+        r.replace = " - ";
+        r.from = {By::Start, 0};
+        r.to = {By::Start, 4};
+        r.at = {By::End, 0};
+        QCOMPARE(r.apply("2026Holiday.jpg", false), QString("Holiday - 2026.jpg"));
+        r.add = A::Copy;
+        r.at = {By::Start, 4};
+        r.replace = "_";
+        QCOMPARE(r.apply("2026Holiday.jpg", false), QString("2026_2026_Holiday.jpg"));
+
+        // What an earlier step took out, all of it, goes back somewhere else.
+        BatchRename take;
+        take.mode = BatchRename::Mode::Remove;
+        take.remove = BatchRename::Remove::Digits;
+        BatchRename put;
+        put.mode = BatchRename::Mode::Add;
+        put.add = A::Removed;
+        put.replace = " ";
+        put.earlier = {take};
+        QCOMPARE(put.apply("beach12b.jpg", false), QString("12 beachb.jpg"));
+        QCOMPARE(put.apply("beach.jpg", false), QString("beach.jpg"));
+
+        r = BatchRename();
+        r.mode = BatchRename::Mode::Add;
+        r.add = A::Spaces;
+        QCOMPARE(r.apply("MyHolidayPhoto.jpg", false), QString("My Holiday Photo.jpg"));
+        QCOMPARE(r.apply("MyPDFFile2Go NASA.jpg", false), QString("My PDF File2 Go NASA.jpg"));
+    }
+
+    // REN-17
+    void renameSeveralFindsFiner()
+    {
+        BatchRename r;
+        r.find = "a";
+        r.replace = "X";
+        const QList<QPair<int, QString>> which{{NameParts::kEvery, "bXnXnX"}, {1, "bXnana"}, {2, "banXna"}, {-1, "bananX"}, {-2, "banXna"},
+                                               {4, "banana"}, {-4, "banana"}, {NameParts::kAtStart, "banana"}, {NameParts::kAtEnd, "bananX"}};
+        for (const auto mode : {BatchRename::Mode::Text, BatchRename::Mode::Wildcards, BatchRename::Mode::RegularExpression})
+            for (const auto &[one, expected] : which) {
+                r.mode = mode;
+                r.anywhere = true;
+                r.which = one;
+                QCOMPARE(r.apply("banana.txt", false), expected + ".txt");
+            }
+        // The end is the end, even where matches from the start miss it.
+        r.which = NameParts::kAtEnd;
+        r.find = "aa";
+        for (const auto mode : {BatchRename::Mode::Text, BatchRename::Mode::RegularExpression}) {
+            r.mode = mode;
+            QCOMPARE(r.apply("aaa.txt", false), QString("aX.txt"));
+        }
+
+        BatchRename w;
+        w.mode = BatchRename::Mode::Wildcards;
+        w.anywhere = true;
+        w.find = "(*)";
+        w.replace = "[*]";
+        QCOMPARE(w.apply("a (b) (c) d.txt", false), QString("a [b] [c] d.txt"));
+        w.find = "copy*";
+        w.replace = "";
+        QCOMPARE(w.apply("a copy 2.txt", false), QString("a .txt"));
+        w.find = "*";
+        w.replace = "x";
+        QCOMPARE(w.apply("abc.txt", false), QString("x.txt"));
+
+        BatchRename p;
+        p.mode = BatchRename::Mode::Pieces;
+        p.find = "%1 - %2";
+        p.replace = "%2 - %1";
+        QCOMPARE(p.apply("Artist - Song - Live.mp3", false), QString("Song - Live - Artist.mp3"));
+        bool matched = true;
+        QCOMPARE(p.apply("Song.mp3", false, &matched), QString("Song.mp3"));
+        QVERIFY(!matched);
+        p.find = "%3_%1_%3";
+        p.replace = "\\U%1\\E 100% %3 %2";
+        QCOMPARE(p.apply("a_mid_a.mp3", false), QString("MID 100% a %2.mp3"));
+        QCOMPARE(p.apply("a_mid_b.mp3", false), QString("a_mid_b.mp3"));
+
+        // \U and the others, over pieces, text and what a file says.
+        BatchRename x;
+        x.mode = BatchRename::Mode::RegularExpression;
+        x.find = "(\\w+) (\\w+)";
+        x.replace = "\\U\\1\\E \\u\\2";
+        QCOMPARE(x.apply("john smith.txt", false), QString("JOHN Smith.txt"));
+        x.replace = "\\u\\L\\1 AND\\E \\2";
+        QCOMPARE(x.apply("JOHN SMITH.txt", false), QString("John and SMITH.txt"));
+        x.find = "^.*$";
+        x.replace = "\\U{artist}\\E {artist} \\l{artist} \\0";
+        x.details.insert("a.mp3", {{"artist", "Kate Bush"}});
+        QCOMPARE(x.apply("a.mp3", false), QString("KATE BUSH Kate Bush kate Bush a.mp3"));
+
+        // Without those, as Qt's own replace has it.
+        QRandomGenerator random(19);
+        const QStringList finds{"a", "(a)|(b)", "(\\w)(\\w)", "a*", "^", "$", "(b)(c)?", "\\d+", "(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)(.)"};
+        const QStringList replaces{"", "x", "\\1", "\\2\\1", "[\\11]", "\\3", "\\", "\\1\\\\1", "a\\9b"};
+        for (const QString &find : finds)
+            for (const QString &replace : replaces)
+                for (int i = 0; i < 30; ++i) {
+                    QString name = "n";
+                    for (int length = random.bounded(14); length > 0; --length)
+                        name += QStringLiteral("aabbcc1 -").at(random.bounded(9));
+                    BatchRename one;
+                    one.mode = BatchRename::Mode::RegularExpression;
+                    one.matchCase = true;
+                    one.find = find;
+                    one.replace = replace;
+                    QString expected = name;
+                    expected.replace(QRegularExpression(find), replace);
+                    QCOMPARE(one.apply(name, true), expected);
+                }
+    }
+
+    // REN-18
+    void renameSeveralReplacesFromATable()
+    {
+        using M = BatchRename::Mode;
+        BatchRename r;
+        r.mode = M::Table;
+        r.table = {{"cat", "dog"}, {"dog", "cat"}, {QString::fromUtf8("ß"), "ss"}, {":", " -"}, {"(*)", "[*]", M::Wildcards}, {"(\\d+)x(\\d+)", "\\2x\\1", M::RegularExpression}};
+        bool matched = false;
+        // All at once, so two can be swapped.
+        QCOMPARE(r.apply(QString::fromUtf8("Cat: dog Straße (cat) 12x34.txt"), false, &matched), QString("dog - cat Strasse [cat] 34x12.txt"));
+        QVERIFY(matched);
+        QCOMPARE(r.apply("bird.txt", false, &matched), QString("bird.txt"));
+        QVERIFY(!matched);
+        r.matchCase = true;
+        QCOMPARE(r.apply("Cat cat.txt", false), QString("Cat dog.txt"));
+        // Ones that match nothing at all get somewhere too.
+        r.table = {{"^", "<", M::RegularExpression}, {"$", ">", M::RegularExpression}, {"b*", "-", M::RegularExpression}};
+        QCOMPARE(r.apply("abc", true).at(0), QChar('<'));
+        r.table = {{"ok", "fine"}, {"(", "", M::RegularExpression}};
+        QString error;
+        QVERIFY(!r.plan({{"ok.txt", false}}, {}, &error).first().changes());
+        QVERIFY2(error.contains("2") && error.contains("regular expression"), qPrintable(error));
+
+        r.table = {{"a b", ""}, {"*x", "?", M::Wildcards}, {"\\d", "#", M::RegularExpression}, {" ", "_"}};
+        QCOMPARE(BatchRename::tableFrom(BatchRename::tableText(r.table)), r.table);
+        QCOMPARE(BatchRename::tableFrom("a\r\n\n\tnothing\nb\tc\todd\nd\te\tRegex\textra"),
+                 QList<BatchRename::Pair>({{"a", ""}, {"b", "c"}, {"d", "e", M::RegularExpression}}));
+        QCOMPARE(BatchRename::tableFrom(QString("a\tb\n").repeated(5000)).size(), BatchRename::kMostPairs);
+    }
+
+    // REN-19
+    void renameSeveralCapitalisesBetter()
+    {
+        using C = BatchRename::Case;
+        BatchRename r;
+        const auto now = [&r](C how, const QString &text) {
+            r.nameCase = how;
+            return r.apply(text + ".txt", false).chopped(4);
+        };
+        QCOMPARE(now(C::Sentences, "THE end. it's over! yes v1.2.beta"), QString("The end. It's over! Yes v1.2.beta"));
+        QCOMPARE(now(C::Title, "01 the lord OF the rings - the return of the king (a new cut) to"),
+                 QString("01 The Lord of the Rings - The Return of the King (A New Cut) To"));
+        QCOMPARE(now(C::Title, "man-of-war"), QString("Man-of-War"));
+        r.smallWords = "";
+        QCOMPARE(now(C::Title, "lord of the rings"), QString("Lord Of The Rings"));
+        r.smallWords = "der, das";
+        QCOMPARE(now(C::Title, "das ist der hund"), QString("Das Ist der Hund"));
+
+        r.keepCapitals = true;
+        QCOMPARE(now(C::EveryWord, "NASA and MP3 a B"), QString("NASA And MP3 A B"));
+        QCOMPARE(now(C::Lower, "NASA Launch"), QString("NASA launch"));
+        r.keepCapitals = false;
+        r.romanCapitals = true;
+        QCOMPARE(now(C::EveryWord, "part iii mix civil xiv xl"), QString("Part III Mix Civil XIV Xl"));
+        r.romanCapitals = false;
+        r.ownWords = "iPhone NASA Wi-Fi";
+        QCOMPARE(now(C::EveryWord, "iphone nasa WI-FI nasal"), QString("iPhone NASA Wi-Fi Nasal"));
+        QCOMPARE(now(C::Lower, "IPHONE CASE"), QString("iPhone case"));
+        // Off, these are the ones from before.
+        r = BatchRename();
+        for (const C how : {C::Lower, C::Upper, C::FirstWord, C::EveryWord})
+            for (const QString &text : {QString("01 don't STOP-me 3rd now"), QString::fromUtf8("élan 4x4 a_b.c")}) {
+                NameParts::CapitalRules none;
+                using P = NameParts::Capitals;
+                const P as = how == C::Lower ? P::Lower : how == C::Upper ? P::Upper : how == C::FirstWord ? P::FirstWord : P::EveryWord;
+                QCOMPARE(NameParts::capitals(text, as, none), BatchRename::changeCase(text, how));
+            }
+        r.extensionCase = BatchRename::ExtensionCase::FirstLetter;
+        QCOMPARE(r.apply("a.JPG", false), QString("a.Jpg"));
+    }
+
+    // REN-20
+    void renameSeveralChangesExtensions()
+    {
+        using E = BatchRename::ExtensionChange;
+        BatchRename r;
+        r.mode = BatchRename::Mode::Extension;
+        r.replace = ".jpg";
+        QCOMPARE(r.apply("a.b.jpeg", false), QString("a.b.jpg"));
+        QCOMPARE(r.apply("photos.2026", true), QString("photos.2026"));
+        QCOMPARE(r.apply("README", false), QString("README"));
+        QCOMPARE(r.apply(".bashrc", false), QString(".bashrc"));
+        r.find = "jpeg, *.JPE .tar.gz";
+        QCOMPARE(r.apply("a.jpe", false), QString("a.jpg"));
+        QCOMPARE(r.apply("a.tar.gz", false), QString("a.jpg"));
+        QCOMPARE(r.apply("a.png", false), QString("a.png"));
+        r.extensionChange = E::Remove;
+        QCOMPARE(r.apply("a.JPEG", false), QString("a"));
+        r.find.clear();
+        QCOMPARE(r.apply("a.tar.gz", false), QString("a.tar"));
+        r.extensionChange = E::Add;
+        r.replace = "bak";
+        QCOMPARE(r.apply("a.txt", false), QString("a.txt.bak"));
+        QCOMPARE(r.apply("README", false), QString("README.bak"));
+        r.replace = " . ";
+        QCOMPARE(r.apply("a.txt", false), QString("a.txt"));
+
+        // Files that go together keep one name, each with its own endings.
+        BatchRename prefix;
+        prefix.mode = BatchRename::Mode::Add;
+        prefix.replace = "x ";
+        r.replace = "bak";
+        r.earlier = {prefix};
+        r.together = true;
+        QStringList names;
+        const QList<QPair<QString, bool>> photo{{"a.cr2", false}, {"a.jpg", false}, {"a.jpg.xmp", false}};
+        for (const BatchRename::Item &item : r.plan(photo, {})) {
+            QVERIFY2(item.problem.isEmpty(), qPrintable(item.problem));
+            names << item.newName;
+        }
+        QCOMPARE(names, QStringList({"x a.cr2.bak", "x a.jpg.bak", "x a.jpg.bak.xmp"}));
+    }
+
+    // REN-25
+    void renameSeveralChangesOnlyAPart()
+    {
+        using By = NameParts::Place::By;
+        BatchRename r;
+        r.nameCase = BatchRename::Case::Upper;
+        r.onlyPart = true;
+        r.partFrom = {By::After, 0, "("};
+        r.partTo = {By::Before, 0, ")"};
+        bool matched = false;
+        QCOMPARE(r.apply("a (live) b.mp3", false, &matched), QString("a (LIVE) b.mp3"));
+        QVERIFY(matched);
+        QCOMPARE(r.apply("a b.mp3", false, &matched), QString("a b.mp3"));
+        QVERIFY(!matched);
+        // After the second dash, to the end.
+        r.nameCase = BatchRename::Case::Keep;
+        r.find = "_";
+        r.replace = " ";
+        r.partFrom = {By::After, 0, "-", 2};
+        r.partTo = {By::End, 0};
+        QCOMPARE(r.apply("a_b-c_d-e_f_g.mp3", false), QString("a_b-c_d-e f g.mp3"));
+        // Whole-name patterns are for the whole of the part.
+        r.mode = BatchRename::Mode::Wildcards;
+        r.find = "*_*";
+        r.replace = "*+*";
+        r.partFrom = {By::Start, 0};
+        r.partTo = {By::Before, 0, "-"};
+        QCOMPARE(r.apply("a_b-c_d.mp3", false), QString("a+b-c_d.mp3"));
+        // These have no use for it.
+        r.mode = BatchRename::Mode::Extension;
+        r.find.clear();
+        r.replace = "ogg";
+        QCOMPARE(r.apply("ab.mp3", false), QString("ab.ogg"));
+    }
+
+    void renameStepsAreKeptAndTakeAnything()
+    {
+        using By = NameParts::Place::By;
+        BatchRename r;
+        r.mode = BatchRename::Mode::Remove;
+        r.find = "x";
+        r.which = NameParts::kAtEnd;
+        r.anywhere = true;
+        r.remove = BatchRename::Remove::Range;
+        r.count = 7;
+        r.from = {By::After, 0, "(", -2};
+        r.to = {By::End, 3};
+        r.everyRange = true;
+        r.add = BatchRename::Add::Copy;
+        r.at = {By::Before, 0, "\t|", 3};
+        r.table = {{"a", "b"}, {"*", "?", BatchRename::Mode::Wildcards}};
+        r.extensionChange = BatchRename::ExtensionChange::Remove;
+        r.onlyPart = true;
+        r.partFrom = {By::Start, 2};
+        r.partTo = {By::Before, 0, "z"};
+        r.nameCase = BatchRename::Case::Title;
+        r.extensionCase = BatchRename::ExtensionCase::FirstLetter;
+        r.keepCapitals = r.romanCapitals = true;
+        r.smallWords = "";
+        r.ownWords = "iPhone";
+        BatchRename both;
+        both.mode = BatchRename::Mode::Pieces;
+        both.earlier = {r};
+        QTemporaryDir dir;
+        {
+            QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+            settings.setValue("r", both.toMap());
+        }
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        const BatchRename back = BatchRename::fromMap(settings.value("r").toMap());
+        QCOMPARE(back.toMap(), both.toMap());
+        const BatchRename &step = back.earlier.first();
+        QCOMPARE(step.table, r.table);
+        QVERIFY(step.from == r.from && step.to == r.to && step.at == r.at && step.partFrom == r.partFrom && step.partTo == r.partTo);
+        QVERIFY(step.smallWords.isEmpty() && !step.smallWords.isNull());
+        QVERIFY(step.everyRange && step.onlyPart && step.anywhere && step.which == NameParts::kAtEnd && step.count == 7);
+        QVERIFY(step.withoutWords().table.isEmpty() && step.withoutWords().find.isEmpty() && !step.withoutWords().onlyPart);
+        // Rules from before have nothing new in them, so they stay the same.
+        const QStringList before{"applyWithoutMatch", "case", "extensionCase", "find", "ignoreExtension", "matchCase", "mode",
+                                 "numberClashes", "numberFrom", "numberStep", "replace", "script", "together"};
+        QCOMPARE(BatchRename().toMap().keys(), before);
+
+        // Settings somebody has been in, and names of every kind.
+        QRandomGenerator random(23);
+        const QString some = QString::fromUtf8("aB1 _-.()é😀👨‍👩‍👧\u0301\u200d'%\\*?+[ß") + QChar(0xd800) + QChar(0xfdd0) + QChar(0);
+        const auto text = [&](int most) {
+            QString out;
+            for (int length = random.bounded(most); length > 0; --length)
+                out += some.at(random.bounded(int(some.size())));
+            return out;
+        };
+        const auto place = [&] {
+            return QVariantMap{{"by", random.bounded(-1, 6)}, {"count", random.bounded(-3, 12)}, {"text", text(3)}, {"which", random.bounded(-4, 5)}};
+        };
+        for (int i = 0; i < 20000; ++i) {
+            QVariantMap map{{"mode", random.bounded(-1, 12)}, {"find", text(5)}, {"replace", text(6)}, {"which", QList<int>{0, 1, -1, 3, 1000, 1001, 5000}.at(random.bounded(7))},
+                            {"anywhere", random.bounded(2)}, {"remove", random.bounded(-1, 16)}, {"count", random.bounded(-2, 9)}, {"from", place()}, {"to", place()},
+                            {"everyRange", random.bounded(2)}, {"add", random.bounded(-1, 7)}, {"at", place()}, {"table", text(3) + '\t' + text(3) + "\tregex\n" + text(2) + '\t' + text(2)},
+                            {"extensionChange", random.bounded(-1, 5)}, {"onlyPart", random.bounded(2)}, {"partFrom", place()}, {"partTo", place()}, {"case", random.bounded(-1, 9)},
+                            {"extensionCase", random.bounded(-1, 6)}, {"keepCapitals", random.bounded(2)}, {"romanCapitals", random.bounded(2)}, {"ownWords", text(6)},
+                            {"ignoreExtension", random.bounded(2)}, {"applyWithoutMatch", random.bounded(2)}};
+            if (map.value("mode").toInt() == int(BatchRename::Mode::Script))
+                continue;
+            BatchRename one = BatchRename::fromMap(map);
+            one.together = random.bounded(2);
+            one.plan({{text(12), false}, {text(12) + ".txt", bool(random.bounded(2))}}, {});
+        }
+    }
+
+    void renameSeveralDialogHasEveryStep()
+    {
+        using M = BatchRename::Mode;
+        using By = NameParts::Place::By;
+        // What's chosen comes back as it was, whichever step it's in.
+        BatchRename take, table, last;
+        take.mode = M::Remove;
+        take.remove = BatchRename::Remove::Range;
+        take.from = {By::Before, 0, "(", -1};
+        take.to = {By::After, 0, ")", 1};
+        take.everyRange = true;
+        take.onlyPart = true;
+        take.partTo = {By::Before, 0, "-", 7};
+        table.mode = M::Table;
+        table.table = {{"a", "b"}, {"*", "?", M::Wildcards}};
+        table.nameCase = BatchRename::Case::Title;
+        table.smallWords = "van de";
+        table.ownWords = "iPhone";
+        table.keepCapitals = table.romanCapitals = true;
+        last.mode = M::Add;
+        last.add = BatchRename::Add::Removed;
+        last.at = {By::End, 3};
+        last.which = NameParts::kAtStart;
+        last.anywhere = true;
+        last.count = 4;
+        last.extensionChange = BatchRename::ExtensionChange::Add;
+        last.extensionCase = BatchRename::ExtensionCase::FirstLetter;
+        last.earlier = {take, table};
+        RenameDialog dialog(last, {{"x.txt", false}}, {});
+        QCOMPARE(dialog.stepsList()->count(), 3);
+        for (int row : {1, 2, 0, 2})
+            dialog.stepsList()->setCurrentRow(row);
+        QCOMPARE(dialog.rules().toMap(), last.toMap());
+        // The usual small words aren't kept, so they follow the language.
+        QVERIFY(dialog.rules().smallWords.isNull());
+
+        // Each way shows its own choices, and says what it is.
+        RenameDialog one(BatchRename(), {{"IMG_1 (a).jpg", false}}, {});
+        const auto field = [&one](const char *name) { return one.findChild<QWidget *>(QLatin1String(name)); };
+        const auto shown = [&](const QStringList &names) {
+            for (const char *name : {"renameFind", "renameWhich", "renameReplace", "renameRemove", "renameCount", "renameFrom", "renameTo",
+                                     "renameAdd", "renameAt", "renameTable", "renameExtension", "renameOnlyPart"}) {
+                const bool visible = field(name)->isVisibleTo(&one);
+                if (visible != names.contains(QLatin1String(name)))
+                    return QString("%1 %2").arg(name).arg(visible);
+            }
+            return QString();
+        };
+        const auto choose = [&](const char *name, int data) {
+            auto *box = qobject_cast<QComboBox *>(field(name));
+            box->setCurrentIndex(box->findData(data));
+        };
+        QCOMPARE(shown({"renameFind", "renameWhich", "renameReplace", "renameOnlyPart"}), QString());
+        choose("renameBy", int(M::Wildcards));
+        QCOMPARE(shown({"renameFind", "renameReplace", "renameOnlyPart"}), QString());
+        choose("renameBy", int(M::Extension));
+        QCOMPARE(shown({"renameFind", "renameReplace", "renameExtension"}), QString());
+        choose("renameExtension", int(BatchRename::ExtensionChange::Remove));
+        QCOMPARE(shown({"renameFind", "renameExtension"}), QString());
+        choose("renameBy", int(M::Add));
+        QCOMPARE(shown({"renameReplace", "renameAdd", "renameAt", "renameOnlyPart"}), QString());
+        choose("renameAdd", int(BatchRename::Add::Spaces));
+        QCOMPARE(shown({"renameAdd", "renameOnlyPart"}), QString());
+        choose("renameBy", int(M::List));
+        QCOMPARE(shown({}), QString());
+        choose("renameBy", int(M::Remove));
+        QCOMPARE(shown({"renameRemove", "renameCount", "renameOnlyPart"}), QString());
+        QCOMPARE(one.previewList()->topLevelItem(0)->text(1), QString("MG_1 (a).jpg"));
+        choose("renameRemove", int(BatchRename::Remove::Range));
+        QCOMPARE(shown({"renameRemove", "renameFrom", "renameTo", "renameOnlyPart"}), QString());
+        choose("renameRemove", int(BatchRename::Remove::Words));
+        QCOMPARE(shown({"renameRemove", "renameFind", "renameOnlyPart"}), QString());
+
+        // The table: a new row as the last is filled, and a file of them.
+        choose("renameBy", int(M::Table));
+        QTableWidget *rows = one.replacementsTable();
+        QCOMPARE(rows->rowCount(), 1);
+        rows->setItem(0, 0, new QTableWidgetItem("IMG_"));
+        QCOMPARE(rows->rowCount(), 2);
+        rows->setItem(0, 1, new QTableWidgetItem("Photo "));
+        QCOMPARE(one.previewList()->topLevelItem(0)->text(1), QString("Photo 1 (a).jpg"));
+        QTemporaryDir dir;
+        const QString file = dir.path() + "/list.txt";
+        QCOMPARE(one.saveTable(file), QString());
+        write(file, QByteArray("\xef\xbb\xbf(*)\tz\twildcards\n") + QByteArray("IMG\tPic\r\n"));
+        QCOMPARE(one.loadTable(file), QString());
+        QCOMPARE(rows->rowCount(), 3);
+        QCOMPARE(one.previewList()->topLevelItem(0)->text(1), QString("Pic_1 z.jpg"));
+        write(file, "\n\n");
+        QVERIFY(!one.loadTable(file).isEmpty());
+        QVERIFY(!one.loadTable(dir.path() + "/none.txt").isEmpty());
+        QVERIFY(!one.saveTable(dir.path() + "/none/list.txt").isEmpty());
+        QCOMPARE(rows->rowCount(), 3);
+    }
+
+    // REN-20: said, but not in the way.
+    void renameSeveralSaysWhatOpensElsewhere()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QDir(d).mkpath("data/applications");
+        QDir(d).mkpath("config");
+        for (const char *app : {"pictures", "words"})
+            write(d + "/data/applications/" + app + ".desktop", QByteArray("[Desktop Entry]\nType=Application\nName=") + app + "\nExec=true %f\n");
+        write(d + "/config/mimeapps.list", "[Default Applications]\nimage/jpeg=pictures.desktop\nimage/png=pictures.desktop\ntext/plain=words.desktop\n");
+        Applications::setFolders({d + "/data"}, d + "/config");
+        const auto usual = qScopeGuard([] { Applications::setFolders({}, {}); });
+        BatchRename r;
+        r.mode = BatchRename::Mode::Extension;
+        r.replace = "png";
+        RenameDialog dialog(r, {{"a.jpeg", false}, {"b.jpeg", false}}, {});
+        QVERIFY2(!dialog.summary().contains("a.png"), qPrintable(dialog.summary()));
+        dialog.replaceField()->setText("txt");
+        QVERIFY2(dialog.summary().contains("a.txt"), qPrintable(dialog.summary()));
+        QVERIFY(dialog.canRename());
+    }
+
+    // IDEA-58
+    void bigRenamesDontHoldTheWindowUp()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QList<QPair<QString, bool>> items;
+        for (int i = 0; i < 300; ++i) {
+            items << qMakePair(QString("%1.txt").arg(i, 3, 10, QChar('0')), false);
+            write(d + '/' + items.last().first, "");
+        }
+        // Told how far it is, and stopped, each file has one name or the other.
+        BatchRename r;
+        r.mode = BatchRename::Mode::Add;
+        r.replace = "n";
+        QStringList renamed;
+        QList<QPair<QString, QString>> moves;
+        int most = 0;
+        QVERIFY(BatchRename::perform(d, r.plan(items, {}), &renamed, &moves, [&most](int done) { return (most = done) < 40; }).isEmpty());
+        QCOMPARE(most, 40);
+        QCOMPARE(renamed.size(), 40);
+        QCOMPARE(moves.size(), 40);
+        QCOMPARE(QDir(d).entryList({"n*"}, QDir::Files).size(), 40);
+        QCOMPARE(QDir(d).entryList(QDir::Files | QDir::Hidden).size(), 300);
+        // Even names that go round in a circle aren't left halfway.
+        QList<BatchRename::Item> circle(3);
+        const QStringList names{"n000.txt", "n001.txt", "n002.txt"};
+        for (int i = 0; i < 3; ++i) {
+            circle[i].oldName = names.at(i);
+            circle[i].newName = names.at((i + 1) % 3);
+        }
+        int asked = 0;
+        QVERIFY(BatchRename::perform(d, circle, nullptr, nullptr, [&asked](int) { return ++asked < 2; }).isEmpty());
+        QCOMPARE(QDir(d).entryList(QDir::Files | QDir::Hidden).size(), 300);
+        QVERIFY(QDir(d).entryList({".*"}, QDir::Files | QDir::Hidden).isEmpty());
+
+        // From a tab, on another thread, with the signal Undo goes by.
+        FolderTab::setRenameAtOnce(0);
+        const auto usual = qScopeGuard([] { FolderTab::setRenameAtOnce(100); });
+        FolderTab tab(d);
+        tab.show();
+        QTRY_COMPARE(tab.model()->itemCount(), 300);
+        QSignalSpy signal(&tab, &FolderTab::renamed);
+        BatchRename back;
+        back.mode = BatchRename::Mode::Remove;
+        QList<QPair<QString, bool>> now;
+        for (const QString &name : QDir(d).entryList({"n*"}, QDir::Files))
+            now << qMakePair(name, false);
+        QVERIFY(tab.renameItems(back.plan(now, {})));
+        QCOMPARE(signal.size(), 1);
+        QCOMPARE(QDir(d).entryList({"n*"}, QDir::Files).size(), 0);
+        QCOMPARE(QDir(d).entryList(QDir::Files).size(), 300);
+
+        // One that takes a while says how far it is, and can be stopped.
+        FolderTab::setRenameAtOnce(0, 10);
+        signal.clear();
+        int seen = -1;
+        QTimer look;
+        connect(&look, &QTimer::timeout, &tab, [&] {
+            auto *progress = tab.findChild<QProgressDialog *>("renameProgress");
+            if (!progress || !progress->isVisible() || progress->value() < 1)
+                return;
+            seen = progress->value();
+            look.stop();
+            QTest::keyClick(progress, Qt::Key_Escape);
+        });
+        look.start(20);
+        QVERIFY(!tab.renameItems(r.plan(items, {})));
+        QVERIFY(seen > 0 && seen < 300);
+        const int done = int(QDir(d).entryList({"n*"}, QDir::Files).size());
+        QVERIFY(done >= seen && done < 300);
+        QVERIFY2(tab.statusText().contains(QString::number(done)), qPrintable(tab.statusText()));
+        QCOMPARE(signal.size(), 1);
+        QCOMPARE((signal.first().at(1).value<QList<QPair<QString, QString>>>().size()), done);
+        QCOMPARE(QDir(d).entryList(QDir::Files | QDir::Hidden).size(), 300);
     }
 
     void renameSeveralKeepsPresets()
