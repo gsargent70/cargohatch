@@ -3123,5 +3123,7 @@
  "Filament: %1": "Filamento: %1",
  "Layer height: %1 mm": "Altezza strato: %1 mm",
  "Layers: %1": "Strati: %1",
- "Show the edges of the triangles": "Mostra i bordi dei triangoli"
+ "Show the edges of the triangles": "Mostra i bordi dei triangoli",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 contiene un video o altro oltre all'immagine, che andrebbe perso, quindi non è stato sostituito.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 ha perso ciò che lo rende più luminoso su uno schermo HDR. L'originale è nel cestino."
 }

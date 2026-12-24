@@ -73,6 +73,11 @@ QSize sizeFor(const QSize &size, const Options &options);
 // only the first is converted.
 bool hasSeveral(const QString &path);
 
+// What the new picture won't have of what follows the one in a JPEG: a
+// phone's video of the moment, or what an HDR screen makes brighter.
+enum class Loss { Nothing, Video, Hdr };
+Loss lossOf(const QString &source, const Options &options);
+
 // Makes the new picture in the folder `scratch`, and returns its path;
 // empty, with `error`, if it couldn't. `warning` says why a picture that was
 // made lost its details.

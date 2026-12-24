@@ -1038,6 +1038,12 @@ bool FileOperation::convertPicture(const QString &source, const QString &folder,
         return true;
     }
 
+    const ImageConvert::Loss loss = replace ? ImageConvert::lossOf(source, m_conversion) : ImageConvert::Loss::Nothing;
+    if (loss == ImageConvert::Loss::Video) {
+        fail(tr("%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.").arg(name));
+        return true;
+    }
+
     // Made before anything that's there is touched.
     QString made;
     const auto tidy = qScopeGuard([&made] {
@@ -1178,6 +1184,8 @@ bool FileOperation::convertPicture(const QString &source, const QString &folder,
     settle();
     if (!warning.isEmpty())
         m_skipped << tr("%1 lost its details, such as the date taken: %2").arg(name, warning);
+    if (loss == ImageConvert::Loss::Hdr)
+        m_skipped << tr("%1 lost what makes it brighter on an HDR screen. The original is in the trash.").arg(name);
     // A failure here isn't one to try the whole picture again for.
     if (replace && !itself)
         trash(source);

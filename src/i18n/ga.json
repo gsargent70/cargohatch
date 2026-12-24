@@ -3331,5 +3331,7 @@
  "Filament: %1": "Filiméad: %1",
  "Layer height: %1 mm": "Airde sraithe: %1 mm",
  "Layers: %1": "Sraitheanna: %1",
- "Show the edges of the triangles": "Taispeáin imill na dtriantán"
+ "Show the edges of the triangles": "Taispeáin imill na dtriantán",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "Tá físeán nó rud éigin eile in %1 seachas a phictiúr, rud a chaillfí, mar sin níor athraíodh é.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "Chaill %1 an rud a dhéanann níos gile é ar scáileán HDR. Tá an bunchóip sa bhruscar."
 }

@@ -2915,5 +2915,7 @@
  "Filament: %1": "Filamen: %1",
  "Layer height: %1 mm": "Tinggi lapisan: %1 mm",
  "Layers: %1": "Lapisan: %1",
- "Show the edges of the triangles": "Tunjukkan tepi segi tiga"
+ "Show the edges of the triangles": "Tunjukkan tepi segi tiga",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 mengandungi video atau sesuatu yang lain selain gambarnya, yang akan hilang, jadi ia tidak diganti.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 kehilangan perkara yang menjadikannya lebih cerah pada skrin HDR. Yang asal ada dalam tong sampah."
 }

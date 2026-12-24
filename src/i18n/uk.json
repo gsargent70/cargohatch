@@ -3227,5 +3227,7 @@
  "Filament: %1": "Філамент: %1",
  "Layer height: %1 mm": "Висота шару: %1 мм",
  "Layers: %1": "Шари: %1",
- "Show the edges of the triangles": "Показати ребра трикутників"
+ "Show the edges of the triangles": "Показати ребра трикутників",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 містить, крім зображення, відео або щось інше, що було б утрачено, тому файл не замінено.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 втратив те, що робить його яскравішим на екрані HDR. Оригінал у смітнику."
 }

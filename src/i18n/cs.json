@@ -3123,5 +3123,7 @@
  "Filament: %1": "Filament: %1",
  "Layer height: %1 mm": "Výška vrstvy: %1 mm",
  "Layers: %1": "Vrstvy: %1",
- "Show the edges of the triangles": "Zobrazit hrany trojúhelníků"
+ "Show the edges of the triangles": "Zobrazit hrany trojúhelníků",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 obsahuje kromě obrázku i video nebo něco jiného, co by se ztratilo, proto nebyl nahrazen.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 ztratil to, díky čemu je na obrazovce HDR jasnější. Originál je v koši."
 }
