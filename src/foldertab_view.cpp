@@ -37,6 +37,7 @@
 #include <QStackedWidget>
 #include <QStorageInfo>
 #include <QTimer>
+#include <QUuid>
 #include <QToolButton>
 #include <QTreeView>
 #include <QUrl>
@@ -1545,17 +1546,27 @@ QString FolderTab::renameOnDisk(const QString &folder, const QString &oldName, c
     if (::renameat2(AT_FDCWD, from.constData(), AT_FDCWD, to.constData(), RENAME_NOREPLACE) == 0)
         return {};
     int error = errno;
-    if (error == EINVAL || error == ENOSYS) {
+    if (error == EINVAL || error == ENOSYS || error == EEXIST) {
         struct stat a {}, b {};
         const bool taken = ::lstat(to.constData(), &b) == 0;
         // On a filesystem that ignores case, "Photo" and "photo" are the
-        // same file, and changing the case is allowed.
-        const bool same = taken && ::lstat(from.constData(), &a) == 0 && a.st_ino == b.st_ino && a.st_dev == b.st_dev;
+        // same file, and changing the case is allowed. Two hard links to one
+        // file can look like that too, and have two names.
+        const bool same = taken && newName.compare(oldName, Qt::CaseInsensitive) == 0 && ::lstat(from.constData(), &a) == 0 &&
+                          a.st_ino == b.st_ino && a.st_dev == b.st_dev && (S_ISDIR(a.st_mode) || a.st_nlink == 1);
         if (taken && !same)
             return tr("%1 already exists.").arg(newName);
-        if (::rename(from.constData(), to.constData()) == 0)
-            return {};
-        error = errno;
+        // Straight from one to the other, the system finds they're the same
+        // and does nothing.
+        const QByteArray aside = QFile::encodeName(folder + "/.cargohatch-rename-" + QUuid::createUuid().toString(QUuid::Id128).left(12));
+        if (::rename(from.constData(), same ? aside.constData() : to.constData()) == 0) {
+            if (!same || ::rename(aside.constData(), to.constData()) == 0)
+                return {};
+            error = errno;
+            ::rename(aside.constData(), from.constData());
+        } else {
+            error = errno;
+        }
     }
     if (error == EEXIST)
         return tr("%1 already exists.").arg(newName);
@@ -1681,14 +1692,15 @@ bool FolderTab::renameItems(const QList<BatchRename::Item> &items) {
     for (const BatchRename::Item &item : items)
         if (item.isDir)
             folders.insert(item.oldName);
-    QList<QPair<QString, QString>> movedFolders;
+    QHash<QString, QString> movedFolders;
     for (const auto &move : std::as_const(moves))
         if (folders.contains(move.first))
-            movedFolders << move;
+            movedFolders.insert(move.first, move.second);
     for (QString name : std::as_const(renamed)) {
-        for (const auto &[from, to] : std::as_const(movedFolders))
-            if (name.startsWith(from + '/'))
-                name.replace(0, from.size(), to);
+        // The folders it's in, from the inside out.
+        for (qsizetype slash = name.lastIndexOf('/'); slash > 0; slash = name.lastIndexOf('/', slash - 1))
+            if (const auto to = movedFolders.constFind(name.left(slash)); to != movedFolders.cend())
+                name.replace(0, slash, *to);
         if (m_model->isFlat() || !name.contains('/'))
             now << name;
     }

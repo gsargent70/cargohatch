@@ -1736,7 +1736,8 @@ OperationRunner *MainWindow::convertPictures(const ImageConvert::Options *chosen
         tab->showError(tr("Pictures inside an archive can't be converted. Extract them first."));
         return nullptr;
     }
-    const QStringList pictures = tab->picturePaths(true);
+    // A collection's pictures are converted where they are.
+    const QStringList pictures = Collections::resolve(tab->picturePaths(true));
     if (pictures.isEmpty()) {
         tab->showError(tr("Select the pictures to convert first."));
         return nullptr;
@@ -1749,7 +1750,7 @@ OperationRunner *MainWindow::convertPictures(const ImageConvert::Options *chosen
         // The other side, when it's another folder on the disk.
         const FolderTab *side = destinationTab();
         QString other = side && !side->isInArchive() ? side->currentPath() : QString();
-        if (other == tab->currentPath() || !QFileInfo(other).isDir())
+        if (other == tab->currentPath() || !QFileInfo(other).isDir() || Collections::isInside(other))
             other.clear();
         ConvertDialog dialog(pictures, other, m_settings ? ConvertDialog::load(*m_settings) : ImageConvert::Options(), this);
         if (dialog.exec() != QDialog::Accepted)
@@ -1761,6 +1762,11 @@ OperationRunner *MainWindow::convertPictures(const ImageConvert::Options *chosen
     }
     if ((where.isEmpty() || options.replace) && tab->refuseIfReadOnly())
         return nullptr;
+    if (const FolderTab *side = where.isEmpty() ? nullptr : destinationTab();
+        side && side->currentPath() == QDir::cleanPath(where) && side->refusesChanges()) {
+        tab->showError(tr("The other side is read-only."));
+        return nullptr;
+    }
     auto *operation = new FileOperation(FileOperation::Kind::Convert, pictures, where);
     operation->setConversion(options);
     OperationRunner *runner = startOperation(operation, tab);
@@ -1814,6 +1820,10 @@ OperationRunner *MainWindow::joinFiles(const QString &name) {
         }
     } else {
         files = SplitJoin::inOrder(files);
+        if (const QString missing = SplitJoin::missingFrom(files); !missing.isEmpty()) {
+            tab->showError(tr("%1 is missing.").arg(missing));
+            return nullptr;
+        }
     }
     if (tab->refuseIfReadOnly())
         return nullptr;

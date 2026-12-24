@@ -2,6 +2,7 @@
 
 #include <QColorSpace>
 #include <QCoreApplication>
+#include <QDeadlineTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QImageReader>
@@ -36,16 +37,22 @@ QString jpegTran() {
     return s_jpegTranSet ? s_jpegTran : QStandardPaths::findExecutable(QStringLiteral("jpegtran"));
 }
 
-bool run(const QString &program, const QStringList &arguments) {
+using Stopped = std::function<bool()>;
+
+bool run(const QString &program, const QStringList &arguments, const Stopped &stopped) {
     QProcess process;
     process.setStandardInputFile(QProcess::nullDevice());
     process.setStandardOutputFile(QProcess::nullDevice());
     process.start(program, arguments);
-    if (!process.waitForStarted() || !process.waitForFinished(300000)) {
-        process.kill();
-        process.waitForFinished();
+    if (!process.waitForStarted())
         return false;
-    }
+    const QDeadlineTimer deadline(300000);
+    while (!process.waitForFinished(200) && process.state() != QProcess::NotRunning)
+        if (deadline.hasExpired() || (stopped && stopped())) {
+            process.kill();
+            process.waitForFinished();
+            return false;
+        }
     return process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
 }
 
@@ -82,7 +89,7 @@ Turn uprightTurn(const QString &path) {
 }
 
 // A JPEG only turned stays exactly what it was, if its sides allow.
-bool turnJpeg(const QString &source, const QString &target, const Turn &turn) {
+bool turnJpeg(const QString &source, const QString &target, const Turn &turn, const Stopped &stopped) {
     const QString program = jpegTran();
     if (program.isEmpty())
         return false;
@@ -94,7 +101,7 @@ bool turnJpeg(const QString &source, const QString &target, const Turn &turn) {
     static const QStringList plain[] = {{}, {"-rotate", "90"}, {"-rotate", "180"}, {"-rotate", "270"}};
     static const QStringList mirrored[] = {{"-flip", "horizontal"}, {"-transverse"}, {"-flip", "vertical"}, {"-transpose"}};
     const QStringList how = whole.mirrored ? mirrored[whole.quarters] : plain[whole.quarters];
-    if (!run(program, QStringList{"-copy", "all", "-perfect"} + how + QStringList{"-outfile", target, source}))
+    if (!run(program, QStringList{"-copy", "all", "-perfect"} + how + QStringList{"-outfile", target, source}, stopped))
         return false;
     if (!FileTags::canRead(FileTags::Kind::Picture))
         return true;
@@ -234,7 +241,8 @@ bool hasSeveral(const QString &path) {
     return reader.supportsAnimation() && reader.canRead() && !reader.read().isNull() && reader.canRead();
 }
 
-QString make(const QString &source, const Options &options, const QString &scratch, QString *error, QString *warning) {
+QString make(const QString &source, const Options &options, const QString &scratch, QString *error, QString *warning,
+             const std::function<bool()> &stopped) {
     const auto fail = [error](const QString &why) {
         *error = why;
         return QString();
@@ -256,7 +264,7 @@ QString make(const QString &source, const Options &options, const QString &scrat
 
     if (kind == "jpeg" && format.id == "jpeg" && options.crop.isEmpty() && options.size == Options::Size::Same &&
         options.keepDetails && !options.turn.isNone()) {
-        if (turnJpeg(source, target, options.turn))
+        if (turnJpeg(source, target, options.turn, stopped))
             return target;
         QFile::remove(target);
     }
@@ -312,7 +320,7 @@ QString make(const QString &source, const Options &options, const QString &scrat
     } else {
         const QString between = scratch + "/between.png";
         const QString why = writeImage(image, between, "png", [](QImageWriter &writer) { writer.setCompression(1); });
-        const bool made = why.isEmpty() && run(ImageFormats::imageMagick(), {between, "-quality", QString::number(options.quality), target});
+        const bool made = why.isEmpty() && run(ImageFormats::imageMagick(), {between, "-quality", QString::number(options.quality), target}, stopped);
         QFile::remove(between);
         if (!made || QFileInfo(target).size() == 0)
             return fail(tr("%1 couldn't be made: %2")
@@ -323,7 +331,14 @@ QString make(const QString &source, const Options &options, const QString &scrat
             *warning = tr("that needs ExifTool (the perl-image-exiftool package).");
     } else if (options.keepDetails && format.details) {
         QString why;
-        if (!FileTags::copyDetails(source, target, &why))
+        // ExifTool takes "%d" and the like in this name for codes, so it
+        // gets a plain one.
+        const QString plain = scratch + "/source";
+        QFile::remove(plain);
+        const bool linked = QFile::link(QFileInfo(source).absoluteFilePath(), plain);
+        const bool copied = FileTags::copyDetails(linked ? plain : source, target, &why);
+        QFile::remove(plain);
+        if (!copied)
             *warning = why.isEmpty() ? tr("ExifTool couldn't copy them.") : why;
     }
     return target;

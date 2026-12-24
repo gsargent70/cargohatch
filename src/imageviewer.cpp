@@ -1,5 +1,8 @@
 #include "imageviewer.h"
 
+#include "collections.h"
+#include "filefacts.h"
+
 #include "filemodel.h"
 #include "filetags.h"
 #include "imageformats.h"
@@ -156,8 +159,12 @@ ImageViewer::ImageViewer(QWidget *parent)
         child->setFocusPolicy(Qt::NoFocus);
     connect(m_view, &ImageView::doubleClickedAt, this, [this](const QPoint &at) {
         // At an edge it's two clicks, not one of these.
-        if (edgeStep(at.x()) == 0)
-            act(m_mouse.doubleClick);
+        if (edgeStep(at.x()) != 0)
+            return;
+        // The window may have another size when the button comes up, and an
+        // edge there.
+        m_view->endClick();
+        act(m_mouse.doubleClick);
     });
     connect(m_view, &ImageView::clickedAt, this, [this](const QPoint &at) {
         if (const int delta = edgeStep(at.x()))
@@ -656,19 +663,31 @@ void ImageViewer::readFacts(const QString &file) {
     if (m_askedFacts.contains(file))
         return;
     m_askedFacts.insert(file);
-    using Facts = QList<QPair<QString, QString>>;
+    using Facts = std::optional<QList<QPair<QString, QString>>>;
     auto *watcher = new QFutureWatcher<Facts>(this);
     connect(watcher, &QFutureWatcher<Facts>::finished, this, [this, watcher, file] {
         watcher->deleteLater();
         // Saved again meanwhile, it has been asked anew.
         if (!m_askedFacts.contains(file))
             return;
-        m_facts.insert(file, watcher->result());
+        const Facts facts = watcher->result();
+        if (!facts) {
+            // Passed over; perhaps come back to.
+            m_askedFacts.remove(file);
+            if (file == path())
+                updatePanels();
+            return;
+        }
+        m_facts.insert(file, *facts);
         if (file == path())
             updatePanels();
     });
-    watcher->setFuture(QtConcurrent::run(m_pool, [file] {
-        Facts facts;
+    // Not among the pictures being read, which would wait for ExifTool; and
+    // not for one that has been stepped past.
+    watcher->setFuture(QtConcurrent::run(MediaWork::pool(), [file, latest = m_latestFacts, mine = ++*m_latestFacts]() -> Facts {
+        if (*latest != mine || MediaWork::stopping)
+            return std::nullopt;
+        QList<QPair<QString, QString>> facts;
         const FileTags::Values tags = FileTags::canRead(FileTags::Kind::Picture) ? FileTags::read(file) : FileTags::Values();
         for (const QString &field : FileTags::fields(FileTags::Kind::Picture))
             if (const QString value = tags.value(field).join(QStringLiteral(", ")); !value.isEmpty())
@@ -679,11 +698,13 @@ void ImageViewer::readFacts(const QString &file) {
 
 void ImageViewer::updatePanels() {
     const Preview &p = m_preview;
-    const bool shown = m_pages->currentWidget() == m_view && !p.image.isNull();
+    const bool shown = m_pages->currentWidget() == m_view;
     m_mark->setText(QStringLiteral("★ ") + tr("Marked"));
     m_mark->setVisible(isMarked(path()) && !path().isEmpty());
     m_info->setVisible(m_infoShown && shown);
-    m_histogram->setVisible(m_histogramShown && shown);
+    // Of one that moves, the picture that's up now.
+    const QImage counted = m_histogramShown && shown ? (p.image.isNull() ? m_view->painted() : p.image) : QImage();
+    m_histogram->setVisible(!counted.isNull());
     if (m_infoShown && shown) {
         QList<QPair<QString, QString>> rows{{tr("Name"), p.name}, {tr("Type"), p.mimeComment}};
         if (p.imageSize.isValid())
@@ -705,8 +726,8 @@ void ImageViewer::updatePanels() {
         m_info->setText(text + QStringLiteral("</table>"));
         readFacts(p.path);
     }
-    if (m_histogramShown && shown) {
-        const Histogram h = histogramOf(p.image);
+    if (!counted.isNull()) {
+        const Histogram h = histogramOf(counted);
         const double ratio = devicePixelRatioF();
         QPixmap graph(QSize(256, 100) * ratio);
         graph.setDevicePixelRatio(ratio);
@@ -801,6 +822,8 @@ void ImageViewer::saveAs(const QString &chosen) {
     if (target.isEmpty()) {
         QStringList filters;
         QString first;
+        // Beside the picture itself, not in a collection it's in.
+        const QString real = Collections::resolve({source}).value(0, source);
         const QString suffix = QFileInfo(source).suffix().toLower();
         for (const ImageConvert::Format &format : ImageConvert::formats()) {
             if (!format.available)
@@ -809,18 +832,30 @@ void ImageViewer::saveAs(const QString &chosen) {
             if (format.extension == suffix || (format.id == "jpeg" && suffix == "jpeg"))
                 first = filters.constLast();
         }
-        const QString start = first.isEmpty() ? QFileInfo(source).path() + '/' + QFileInfo(source).completeBaseName() + ".jpg" : source;
-        QFileDialog dialog(this, tr("Save Picture As"), QFileInfo(start).path());
-        dialog.setAcceptMode(QFileDialog::AcceptSave);
-        dialog.setNameFilters(filters);
-        dialog.selectNameFilter(first.isEmpty() ? filters.first() : first);
-        dialog.selectFile(QFileInfo(start).fileName());
-        if (dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty())
-            return;
-        target = dialog.selectedFiles().constFirst();
-        // Named without an extension: the kind chosen in the list.
-        if (QFileInfo(target).suffix().isEmpty())
-            target += '.' + dialog.selectedNameFilter().section(QStringLiteral("*."), 1).remove(')');
+        QString start = first.isEmpty() ? QFileInfo(real).path() + '/' + QFileInfo(real).completeBaseName() + ".jpg" : real;
+        QString filter = first.isEmpty() ? filters.first() : first;
+        while (target.isEmpty()) {
+            QFileDialog dialog(this, tr("Save Picture As"), QFileInfo(start).path());
+            dialog.setAcceptMode(QFileDialog::AcceptSave);
+            dialog.setNameFilters(filters);
+            dialog.selectNameFilter(filter);
+            dialog.selectFile(QFileInfo(start).fileName());
+            if (dialog.exec() != QDialog::Accepted || dialog.selectedFiles().isEmpty())
+                return;
+            target = dialog.selectedFiles().constFirst();
+            if (!QFileInfo(target).suffix().isEmpty())
+                break;
+            // Named without an extension: the kind chosen in the list. The
+            // dialog hasn't asked about a file of that name, so it's shown
+            // again with it.
+            filter = dialog.selectedNameFilter();
+            target += '.' + filter.section(QStringLiteral("*."), 1).remove(')');
+            if (QFileInfo::exists(target)) {
+                QMessageBox::warning(this, tr("Save Picture As"), tr("%1 already exists.").arg(QFileInfo(target).fileName()));
+                start = target;
+                target.clear();
+            }
+        }
     }
     // Stepped on meanwhile, or the picture's gone: nothing to save.
     if (path() != source || !canEdit())
@@ -836,7 +871,8 @@ void ImageViewer::saveAs(const QString &chosen) {
                                  .arg(QFileInfo(target).fileName()));
         return;
     }
-    if (QFileInfo(target).absoluteFilePath() == QFileInfo(source).absoluteFilePath()) {
+    if (const QString to = QFileInfo(target).absoluteFilePath();
+        to == QFileInfo(source).absoluteFilePath() || to == Collections::resolve({source}).value(0)) {
         options.replace = true;
         m_saving = source;
         updateDetails();

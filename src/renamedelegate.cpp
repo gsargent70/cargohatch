@@ -498,7 +498,7 @@ QWidget *RenameDelegate::createEditor(QWidget *parent, const QStyleOptionViewIte
             const int before = editor->property("typedSize").toInt();
             editor->setProperty("typedSize", editor->cursorPosition());
             Q_UNUSED(text);
-            if (index.isValid() && editor->cursorPosition() > before)
+            if (index.isValid() && editor->cursorPosition() > before && !editor->property("deleting").toBool())
                 suggest(editor, index);
         });
     return editor;
@@ -602,6 +602,7 @@ bool RenameDelegate::eventFilter(QObject *watched, QEvent *event) {
     }
     if (editor && event->type() == QEvent::KeyPress) {
         auto *key = static_cast<QKeyEvent *>(event);
+        editor->setProperty("deleting", key->key() == Qt::Key_Backspace || key->key() == Qt::Key_Delete);
         // REN-14: in a path, these are for the folders it offers. The view
         // gives this filter the keys before the completer.
         if (const auto *paths = editor->findChild<PathCompleter *>(); paths && editor->text().contains('/')) {

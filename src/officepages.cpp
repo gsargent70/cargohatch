@@ -1,5 +1,6 @@
 #include "officepages.h"
 
+#include <QCoreApplication>
 #include <QDeadlineTimer>
 #include <QDir>
 #include <QFile>
@@ -7,10 +8,13 @@
 #include <QMimeDatabase>
 #include <QMutex>
 #include <QProcess>
+#include <QSaveFile>
 #include <QStandardPaths>
 #include <QStringList>
 #include <QUrl>
 
+#include <algorithm>
+#include <atomic>
 #include <mutex>
 
 #include <fcntl.h>
@@ -27,6 +31,10 @@ QString programOverride;
 bool programSet = false;
 
 constexpr int kLongestMs = 30000;
+
+// Two can't share the settings, so one runs at a time.
+QMutex one;
+std::atomic<bool> stopping{false};
 
 bool startsWithAny(const QString &name, const QStringList &starts) {
     for (const QString &start : starts)
@@ -58,25 +66,31 @@ bool isLetter(const QString &mime) {
                                 "application/rtf", "text/rtf"});
 }
 
-// The folder with LibreOffice's settings for this, made if need be.
+// The folder with LibreOffice's settings for this, made if need be; empty if
+// they can't be, as it isn't to run without them.
 QString settingsFolder() {
     const QString folder = QStandardPaths::writableLocation(QStandardPaths::GenericCacheLocation) + "/cargohatch/office";
     const QString path = folder + "/user/registrymodifications.xcu";
-    if (QFileInfo::exists(path))
-        return folder;
+    static const char *const kNames[] = {"DisableMacrosExecution", "DisableActiveContent", "BlockUntrustedRefererLinks"};
+    // LibreOffice adds to them, so they're never quite as they were written.
+    if (QFile old(path); old.open(QIODevice::ReadOnly)) {
+        const QByteArray text = old.readAll();
+        if (std::all_of(std::begin(kNames), std::end(kNames), [&text](const char *name) { return text.contains(name); }))
+            return folder;
+    }
     QDir().mkpath(folder + "/user");
-    QFile file(path);
+    QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly))
-        return folder;
+        return {};
     QByteArray text = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                       "<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\" "
                       "xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" "
                       "xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\n";
-    for (const char *name : {"DisableMacrosExecution", "DisableActiveContent", "BlockUntrustedRefererLinks"})
+    for (const char *name : kNames)
         text += QByteArray("<item oor:path=\"/org.openoffice.Office.Common/Security/Scripting\"><prop oor:name=\"") + name +
                 "\" oor:op=\"fuse\"><value>true</value></prop></item>\n";
     file.write(text + "</oor:items>\n");
-    return folder;
+    return file.commit() ? folder : QString();
 }
 
 // Writes to a file under /proc; only calls that are safe after a fork.
@@ -97,16 +111,22 @@ bool isDocument(const QString &mimeName) {
 QString toPdf(const QString &path, const QString &mimeName, const QString &folder,
               const std::function<bool()> &wanted, bool *slow) {
     *slow = false;
+    static const bool ends = [] {
+        qAddPostRoutine(stop);
+        return true;
+    }();
+    Q_UNUSED(ends);
     const QString office = program();
-    // Two can't share the settings.
-    static QMutex one;
     while (!one.tryLock(50))
-        if (!wanted())
+        if (!wanted() || stopping)
             return {};
     const std::unique_lock lock(one, std::adopt_lock);
-    if (office.isEmpty() || !wanted())
+    if (office.isEmpty() || !wanted() || stopping)
         return {};
 
+    const QString settings = settingsFolder();
+    if (settings.isEmpty())
+        return {};
     // By a plain name, whatever the file is called.
     const QString suffix = QMimeDatabase().suffixForFileName(path);
     const QString link = folder + "/document" + (suffix.isEmpty() ? QString() : '.' + suffix);
@@ -118,7 +138,7 @@ QString toPdf(const QString &path, const QString &mimeName, const QString &folde
                                                  : QStringLiteral("writer");
     QProcess process;
     process.setProgram(office);
-    process.setArguments({"-env:UserInstallation=" + QUrl::fromLocalFile(settingsFolder()).toString(QUrl::FullyEncoded),
+    process.setArguments({"-env:UserInstallation=" + QUrl::fromLocalFile(settings).toString(QUrl::FullyEncoded),
                           "--headless", "--norestore", "--convert-to",
                           "pdf:" + filter + "_pdf_Export:{\"PageRange\":{\"type\":\"string\",\"value\":\"1\"}}", "--outdir",
                           folder, link});
@@ -147,9 +167,12 @@ QString toPdf(const QString &path, const QString &mimeName, const QString &folde
         if (process.state() == QProcess::NotRunning)
             break;
         *slow = deadline.hasExpired();
-        if (*slow || !wanted()) {
+        if (*slow || !wanted() || stopping) {
             ::kill(-group, SIGKILL);
             process.waitForFinished(1000);
+            // The program may be gone before whoever made the folder can.
+            if (stopping)
+                QDir(folder).removeRecursively();
             return {};
         }
     }
@@ -166,6 +189,13 @@ void setProgram(const QString &program) {
     const QMutexLocker lock(&programMutex);
     programOverride = program;
     programSet = true;
+    stopping = false;
+}
+
+void stop() {
+    stopping = true;
+    if (one.tryLock(2000))
+        one.unlock();
 }
 
 } // namespace OfficePages

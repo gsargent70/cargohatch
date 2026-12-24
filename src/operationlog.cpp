@@ -53,12 +53,15 @@ QJsonObject toJson(const LoggedStep &s) {
             names.append(QJsonArray{from, to});
         o["names"] = names;
     }
-    if (!s.tags.isEmpty()) {
+    const auto put = [&o](const char *key, const FileTags::Values &values) {
         QJsonObject tags;
-        for (auto it = s.tags.cbegin(); it != s.tags.cend(); ++it)
+        for (auto it = values.cbegin(); it != values.cend(); ++it)
             tags[it.key()] = QJsonArray::fromStringList(it.value());
-        o["tags"] = tags;
-    }
+        if (!tags.isEmpty())
+            o[QLatin1String(key)] = tags;
+    };
+    put("tags", s.tags);
+    put("written", s.written);
     if (s.size >= 0)
         o["size"] = s.size;
     if (s.modified.isValid())
@@ -76,16 +79,41 @@ LoggedStep stepFromJson(const QJsonObject &o) {
     s.to = o["to"].toString();
     for (const QJsonValue &pair : o["names"].toArray())
         s.names << qMakePair(pair.toArray().at(0).toString(), pair.toArray().at(1).toString());
-    const QJsonObject tags = o["tags"].toObject();
-    for (auto it = tags.begin(); it != tags.end(); ++it) {
-        QStringList values;
-        for (const QJsonValue &value : it.value().toArray())
-            values << value.toString();
-        s.tags.insert(it.key(), values);
-    }
+    const auto take = [&o](const char *key) {
+        FileTags::Values values;
+        const QJsonObject tags = o[QLatin1String(key)].toObject();
+        for (auto it = tags.begin(); it != tags.end(); ++it) {
+            QStringList list;
+            for (const QJsonValue &value : it.value().toArray())
+                list << value.toString();
+            values.insert(it.key(), list);
+        }
+        return values;
+    };
+    s.tags = take("tags");
+    s.written = take("written");
     s.size = o["size"].toInteger(-1);
     s.modified = QDateTime::fromString(o["modified"].toString(), Qt::ISODateWithMs);
     return s;
+}
+
+// What the file says now in those fields; nothing if it can't be read.
+FileTags::Values saysNow(const QString &path, LoggedStep::Kind kind, const QStringList &fields) {
+    FileTags::Values all, some;
+    if (kind == LoggedStep::Kind::Noted) {
+        const FileNotes notes = FileNotes::read(path);
+        if (!notes.sure)
+            return {};
+        all = {{"labels", notes.labels}, {"comment", notes.comment.isEmpty() ? QStringList() : QStringList{notes.comment}}};
+    } else {
+        QString error;
+        all = FileTags::read(path, &error);
+        if (!error.isEmpty())
+            return {};
+    }
+    for (const QString &field : fields)
+        some.insert(field, all.value(field));
+    return some;
 }
 
 bool exists(const QString &path) {
@@ -177,12 +205,16 @@ LoggedStep LoggedStep::tagged(const QString &path, const FileTags::Values &befor
     s.kind = Kind::Tagged;
     s.from = path;
     s.tags = before;
+    s.written = saysNow(path, s.kind, before.keys());
     return s;
 }
 
 LoggedStep LoggedStep::noted(const QString &path, const FileTags::Values &before) {
-    LoggedStep s = tagged(path, before);
+    LoggedStep s;
     s.kind = Kind::Noted;
+    s.from = path;
+    s.tags = before;
+    s.written = saysNow(path, s.kind, before.keys());
     return s;
 }
 
@@ -244,6 +276,10 @@ void OperationLog::invert(const QList<LoggedStep> &steps, QList<LoggedStep> *inv
     for (auto it = steps.crbegin(); it != steps.crend(); ++it) {
         const LoggedStep &s = *it;
         QString error;
+        if (!s.written.isEmpty() && exists(s.from) && saysNow(s.from, s.kind, s.written.keys()) != s.written) {
+            *problems << tr("%1 has changed since, so it was left.").arg(shortPath(s.from));
+            continue;
+        }
         switch (s.kind) {
         case LoggedStep::Kind::Moved:
             if (!exists(s.to)) {

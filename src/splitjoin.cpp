@@ -73,6 +73,27 @@ QStringList partsOf(const QString &path, QString *error) {
     return parts;
 }
 
+QString missingFrom(const QStringList &files) {
+    QString first;
+    int expected = 1;
+    for (const QString &file : files) {
+        QString stem;
+        int number = 0;
+        if (!read(QFileInfo(file).fileName(), &stem, &number) || (!first.isEmpty() && stem != first))
+            return {};
+        if (first.isEmpty() && number == 0)
+            expected = 0;
+        first = stem;
+        if (number > expected)
+            return partName(stem, expected);
+        // Two with one number are from two folders: whoever chose them knows.
+        if (number < expected)
+            return {};
+        ++expected;
+    }
+    return {};
+}
+
 QString joinedName(const QStringList &files) {
     if (files.isEmpty())
         return {};

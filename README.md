@@ -197,15 +197,16 @@ download.
 What the AppImage can't do that the package can: pictures read through
 `kimageformats` (AVIF, HEIF, JPEG XL), whose plugins only fit the system's
 own Qt. ImageMagick, if installed, still reads them. PDF previews
-(`poppler`), previews of documents (`libreoffice`), printing (`cups`), encrypted archives (`7zip`), quick searches (`plocate`) and
-network shares (`gvfs`) use the system's programs, as the package does.
+(`poppler`), previews of documents (`libreoffice`), tags in pictures (ExifTool), turning
+JPEGs without loss (`jpegtran`), printing (`cups`), encrypted archives
+(`7zip`), quick searches (`plocate`) and network shares (`gvfs`) use the system's programs, as the package does.
 If it won't start, your system may lack FUSE: `--appimage-extract-and-run`
 runs it without.
 
 ### Arch package
 
 The Arch package needs `qt6-base`, `qt6-wayland`,
-`qt6-multimedia`, `qt6-declarative`, `qt6-imageformats`, `libraw`,
+`qt6-multimedia`, `qt6-declarative`, `qt6-imageformats`, `qt6-svg`, `libraw`,
 `libarchive` and `taglib`, which pacman installs with it. These are optional: `poppler` for previews
 of PDFs, `kimageformats` for more kinds of pictures, such as AVIF, HEIF and
 JPEG XL, `imagemagick` for pictures nothing else reads,

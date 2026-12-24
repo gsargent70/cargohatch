@@ -462,20 +462,38 @@ QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &it
         QHash<QString, int> byName;
         for (int i = 0; i < out.size(); ++i)
             byName.insert(out.at(i).oldName, i);
-        for (Item &item : out) {
+        // The file one goes by the whole name of, as a.jpg.xmp does; or -1.
+        const auto leadOf = [&](const Item &item) {
+            const int with = byName.value(RenameScope::group(item.oldName, item.isDir), -1);
+            return with >= 0 && !out.at(with).isDir && out.at(with).oldName != item.oldName ? with : -1;
+        };
+        QList<int> named;
+        for (int i = 0; i < out.size(); ++i) {
+            Item &item = out[i];
             const QString group = RenameScope::group(item.oldName, item.isDir);
             if (group.isEmpty())
                 continue;
-            const QString folder = item.oldName.left(item.oldName.lastIndexOf('/') + 1);
-            if (const int with = byName.value(group, -1); with >= 0 && !out.at(with).isDir && out.at(with).oldName != item.oldName) {
-                item.newName = out.at(with).newName + item.oldName.mid(group.size());
-                item.matched = out.at(with).matched;
-                item.problem.clear();
+            if (leadOf(item) >= 0) {
+                named << i;
             } else if (const int first = leaders.value(group, -1); first >= 0 && (!item.matched || !item.problem.isEmpty())) {
+                const QString folder = item.oldName.left(item.oldName.lastIndexOf('/') + 1);
                 item.newName.remove(0, folder.size());
                 follow(&item, out.at(first));
                 item.newName.prepend(folder);
             }
+        }
+        // Only now do those have their names; shorter ones first, as one of
+        // these can go by another.
+        std::stable_sort(named.begin(), named.end(), [&](int a, int b) { return out.at(a).oldName.size() < out.at(b).oldName.size(); });
+        for (const int i : std::as_const(named)) {
+            const Item lead = out.at(leadOf(out.at(i)));
+            Item &item = out[i];
+            const QString added = item.oldName.mid(lead.oldName.size());
+            item.newName = lead.newName + (extensions == ExtensionCase::Lower   ? added.toLower()
+                                           : extensions == ExtensionCase::Upper ? added.toUpper()
+                                                                                : added);
+            item.matched = lead.matched || item.newName != item.oldName;
+            item.problem.clear();
         }
     }
     for (const Item &item : std::as_const(out))
@@ -523,14 +541,23 @@ QList<BatchRename::Item> BatchRename::plan(const QList<QPair<QString, bool>> &it
                 sets[at] << i;
             }
         }
+        // Where the count got to for a name, so thousands given one name
+        // don't each start over. Not for those named after another file.
+        QHash<QString, int> reached;
         for (const QList<int> &set : std::as_const(sets)) {
             QStringList names;
-            for (int n = 1;; ++n) {
+            QString key;
+            for (const int i : set)
+                key += leads(out.at(i)) < 0 ? out.at(i).newName + '\n' : QStringLiteral("\n\n");
+            const bool plain = !key.contains(QLatin1String("\n\n"));
+            for (int n = plain ? reached.value(key, 1) : 1;; ++n) {
                 names.clear();
                 for (const int i : set)
                     names << (n == 1 ? out.at(i).newName : numbered(out.at(i), n));
-                if (std::none_of(names.cbegin(), names.cend(), [&used](const QString &name) { return used.contains(name); }))
+                if (std::none_of(names.cbegin(), names.cend(), [&used](const QString &name) { return used.contains(name); })) {
+                    reached.insert(key, n);
                     break;
+                }
             }
             for (int i = 0; i < set.size(); ++i) {
                 Item &item = out[set.at(i)];
@@ -628,7 +655,6 @@ QStringList BatchRename::perform(const QString &folder, const QList<Item> &items
     for (const QString &in : std::as_const(order)) {
         const QString path = in.isEmpty() ? folder : folder + '/' + in.chopped(1);
         QList<Item> changing;
-        QSet<QString> leaving;
         for (Item item : folders.value(in)) {
             item.oldName.remove(0, in.size());
             if (!item.newName.startsWith(in)) {
@@ -637,45 +663,66 @@ QStringList BatchRename::perform(const QString &folder, const QList<Item> &items
             }
             item.newName.remove(0, in.size());
             changing << item;
-            leaving.insert(item.oldName);
         }
-        // A new name that another item is leaving, or one that differs only
-        // in case (the same file on some filesystems), needs a step in between.
-        bool twoSteps = false;
-        for (const Item &item : std::as_const(changing))
-            if (leaving.contains(item.newName) || item.newName.compare(item.oldName, Qt::CaseInsensitive) == 0)
-                twoSteps = true;
-
+        // Each once the name it gets is free: what has it goes first. Only
+        // where they go round in a circle does one step aside, so hardly any
+        // are ever under a name nobody would know them by.
+        const int n = int(changing.size());
+        const QString tag = QUuid::createUuid().toString(QUuid::Id128).left(12);
         QStringList current;
-        for (const Item &item : std::as_const(changing))
-            current << item.oldName;
-        if (twoSteps) {
-            const QString tag = QUuid::createUuid().toString(QUuid::Id128).left(12);
-            for (int i = 0; i < changing.size(); ++i) {
-                const QString temporary = QString(".cargohatch-rename-%1-%2").arg(tag).arg(i);
-                const QString error = FolderTab::renameOnDisk(path, current.at(i), temporary);
-                if (error.isEmpty())
-                    current[i] = temporary;
-                else
-                    errors << error;
-            }
+        QHash<QString, int> holds;
+        for (int i = 0; i < n; ++i) {
+            current << changing.at(i).oldName;
+            holds.insert(changing.at(i).oldName, i);
         }
-        for (int i = 0; i < changing.size(); ++i) {
+        QList<bool> finished(n, false), waited(n, false), waiting(n, false), done(n, false);
+        const auto finish = [&](int i) {
             const Item &item = changing.at(i);
-            if (twoSteps && current.at(i) == item.oldName)
-                continue; // it never left, and its error is listed
+            finished[i] = true;
             const QString error = FolderTab::renameOnDisk(path, current.at(i), item.newName);
             if (error.isEmpty()) {
-                if (renamed)
-                    *renamed << in + item.newName;
-                if (moves)
-                    *moves << qMakePair(in + item.oldName, in + item.newName);
-                continue;
+                holds.remove(current.at(i));
+                done[i] = true;
+                return;
             }
             errors << error;
             // Back to where it was rather than left under a temporary name.
             if (current.at(i) != item.oldName && !FolderTab::renameOnDisk(path, current.at(i), item.oldName).isEmpty())
                 errors << tr("%1 is now called %2.").arg(item.oldName, current.at(i));
+        };
+        for (int first = 0; first < n; ++first) {
+            QList<int> chain{first};
+            while (!chain.isEmpty()) {
+                const int i = chain.last();
+                const int other = finished.at(i) ? -1 : holds.value(changing.at(i).newName, -1);
+                if (other >= 0 && !finished.at(other) && !waited.at(i)) {
+                    waited[i] = waiting[i] = true;
+                    if (!waiting.at(other)) {
+                        chain << other;
+                        continue;
+                    }
+                    const QString aside = QString(".cargohatch-rename-%1-%2").arg(tag).arg(other);
+                    if (const QString error = FolderTab::renameOnDisk(path, current.at(other), aside); error.isEmpty()) {
+                        holds.remove(current.at(other));
+                        current[other] = aside;
+                    } else {
+                        errors << error;
+                    }
+                    continue;
+                }
+                if (!finished.at(i))
+                    finish(i);
+                waiting[i] = false;
+                chain.removeLast();
+            }
+        }
+        for (int i = 0; i < n; ++i) {
+            if (!done.at(i))
+                continue;
+            if (renamed)
+                *renamed << in + changing.at(i).newName;
+            if (moves)
+                *moves << qMakePair(in + changing.at(i).oldName, in + changing.at(i).newName);
         }
     }
     return errors;

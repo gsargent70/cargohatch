@@ -250,6 +250,8 @@ FolderTab::FolderTab(const QString &path, QWidget *parent)
                                  now.groupColumn() == Column::Rating);
     });
     connect(m_detailsDelegate, &RenameDelegate::starClicked, this, [this](const QModelIndex &index, int star) {
+        if (refuseIfReadOnly())
+            return;
         const int row = m_proxy->mapToSource(index).row();
         // The star it has already takes the rating away.
         m_model->rate(row, star == m_model->rating(row) ? 0 : star);

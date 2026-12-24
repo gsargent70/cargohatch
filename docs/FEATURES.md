@@ -24,7 +24,7 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
-The next new one is IDEA-58.
+The next new one is IDEA-60.
 
 | ID | Idea | Notes |
 |---|---|---|
@@ -36,6 +36,8 @@ The next new one is IDEA-58.
 | IDEA-55 | Stars for music in the Rating column | Raised 2026-12-23 building VIEW-24: MP3, Ogg and M4A players each keep ratings their own way, so which one to follow has to be chosen |
 | IDEA-56 | Add a keyword, artist or genre to several files, keeping what each has | Raised 2026-12-23 building LST-10: typing in a field replaces it in all of them |
 | IDEA-57 | Choose tags used before from a list while typing | Raised 2026-12-23 building LST-10 (from FCMD-06's "tag history popup") |
+| IDEA-58 | Rename Several on a worker thread, with progress and Cancel | Raised 2026-12-23 by the review before 1.7.0: thousands of names on a network drive hold the window up. Names no longer all go through a temporary one, so an end halfway leaves each file under its old name or its new one |
+| IDEA-59 | Say so, or keep it, when a JPEG holds something after its picture (a phone's motion photo) and it's turned and saved | Raised 2026-12-23 by the review before 1.7.0, not tried with a real one: the video would stay only in the original, which goes to the trash |
 
 ---
 
@@ -418,7 +420,7 @@ A "Lister" is a file-manager window. Each Lister has one or two file displays, a
 | VWR-07 | Text viewer with hex mode, find/replace, go to line, UTF-8 detection | L | L | Done (unreleased) | In the viewer pane, with the keyboard in the text: Ctrl+F finds, F3 goes on, Ctrl+G goes to a line. UTF-8, UTF-16 and UTF-32 with a mark, otherwise Latin-1. The hex dump was there already (VWR-01). Replacing was left out: the pane never changes a file |
 | VWR-08 | Image formats: JPEG, PNG, GIF (animated), BMP, PCX, TGA, WebP, JPEG2000, camera RAW (LibRaw/dcraw settings), PNM; external converter commands for unknown formats | L | L | Done v0.5.0 | Every picture reader goes through one place, for the viewer pane, QuickShow and thumbnails. qt6-imageformats (WebP, TIFF, TGA, WBMP, ICNS) and libraw are now required. Camera RAW by the embedded preview, turned by the camera's orientation; developed at half size when there's none. kimageformats (AVIF, HEIF, JPEG XL, JPEG 2000, PCX, PSD, XCF…) and ImageMagick optional, the latter as a fallback. Settings → Viewer Pane → Image Converters…: "extensions: command %f" lines, tried first. RAW development settings not done |
 | VWR-09 | Audio tags and waveform thumbnails; movie thumbnails/preview | L (ffmpeg) | M | Done v1.5.0 | Title, artist, album and genre, and a waveform to click in, in the viewer pane; waveforms as thumbnails when there's no cover. Read by Qt Multimedia, kept in CargoHatch's own cache. Video thumbnails come with VIEW-10, through ffmpegthumbnailer when it's installed. Writing tags is FCMD-06 |
-| VWR-10 | Document preview (Office/PDF via a plugin) | A (poppler; LibreOffice optional) | L | Done (unreleased) | The first page of a PDF shows in the viewer pane (VWR-01), and of Word, Excel, PowerPoint, OpenDocument and RTF files through LibreOffice (optional), run out of sight with its own settings, no macros and no network. Not inside archives yet |
+| VWR-10 | Document preview (Office/PDF via a plugin) | A (poppler; LibreOffice optional) | L | Done (unreleased) | The first page of a PDF shows in the viewer pane (VWR-01), and of Word, Excel, PowerPoint, OpenDocument and RTF files through LibreOffice (optional), run out of sight with its own settings, no macros and, where the system allows it, no network. Not inside archives yet |
 | VWR-11 | Text-file thumbnails | L | S | Done v1.5.0 | The first lines, on a page, in Thumbnails mode; inside archives too |
 | VWR-12 | Viewer pane exclusions by folder | L | S | Done v0.5.0 | Settings → Viewer Pane → Folders Without Previews…: patterns as for tab colours (path or wildcards, folders inside included, ~ for home), Add Current Folder, and network drives (nfs, cifs/smb, sshfs, rclone, gvfs, davfs and the like). Excluded items load details only (type by name, no folder count), checked off the main thread |
 | VWR-13 | Map lookup of GPS coordinates (online services) | L | S | Done (unreleased) | Show on Map on the Tags page opens openstreetmap.org, only when pressed |

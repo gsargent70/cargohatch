@@ -290,7 +290,7 @@ void TagsPanel::revert() {
 }
 
 void TagsPanel::save() {
-    if (!isChanged() || isBusy())
+    if (!isChanged() || isBusy() || (m_refuses && m_refuses()))
         return;
     FileTags::Values changes;
     for (const QString &id : std::as_const(m_touched)) {

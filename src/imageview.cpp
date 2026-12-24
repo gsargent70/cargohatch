@@ -69,11 +69,18 @@ public:
     int turns() const { return m_turns; }
     void setGamma(double gamma) {
         m_gamma = qBound(0.2, gamma, 5.0);
-        colour();
+        // Once for all the presses that are waiting: every pixel changes.
+        m_stale = true;
         update();
     }
     double gamma() const { return m_gamma; }
-    const QImage &painted() const { return m_drawn; }
+    const QImage &painted() {
+        if (m_stale)
+            colour();
+        return m_drawn;
+    }
+    // The button that's down makes no click when it comes up.
+    void endClick() { m_moved = true; }
     void setMagnifying(bool on) {
         m_magnifying = on;
         m_mouse = mapFromGlobal(QCursor::pos());
@@ -158,7 +165,7 @@ protected:
         }
         // Enlarged pixels stay sharp, so detail can be seen.
         painter.setRenderHint(QPainter::SmoothPixmapTransform, scale() < 1.0);
-        painter.drawImage(r, m_drawn);
+        painter.drawImage(r, painted());
         if (m_cropping && !m_crop.isEmpty()) {
             // What's cut away is dimmed; the edge shows on any picture.
             const QRectF part = seen(m_crop);
@@ -187,7 +194,7 @@ protected:
         painter.setRenderHint(QPainter::SmoothPixmapTransform, by < 2);
         // Only the part of it that's on the picture, in whole pixels, which
         // are drawn exactly where they belong.
-        const QRect part = from.toAlignedRect().intersected(m_drawn.rect());
+        const QRect part = from.toAlignedRect().intersected(painted().rect());
         painter.drawImage(QRectF(glass.x() + (part.x() - from.x()) * by, glass.y() + (part.y() - from.y()) * by, part.width() * by, part.height() * by), m_drawn, part);
         painter.restore();
         painter.setPen(QPen(Qt::black, 3));
@@ -341,6 +348,7 @@ private:
     }
     // What's painted: the picture, lighter or darker.
     void colour() {
+        m_stale = false;
         if (m_gamma == 1.0 || m_shown.isNull()) {
             m_drawn = m_shown;
             return;
@@ -365,6 +373,7 @@ private:
     QImage m_shown;
     QImage m_drawn;
     double m_gamma = 1.0;
+    bool m_stale = false;
     bool m_magnifying = false;
     QPoint m_mouse{-1000, -1000};
     static constexpr double kGlass = 260;
@@ -505,6 +514,10 @@ void ImageView::setMagnifying(bool on) {
 
 bool ImageView::isMagnifying() const {
     return m_canvas->isMagnifying();
+}
+
+void ImageView::endClick() {
+    m_canvas->endClick();
 }
 
 QImage ImageView::painted() const {

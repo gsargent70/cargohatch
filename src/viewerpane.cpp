@@ -42,6 +42,7 @@
 #include <QVideoFrame>
 #include <QVideoSink>
 #include <QVideoWidget>
+#include <QApplication>
 #include <QtConcurrent>
 
 #include <algorithm>
@@ -464,7 +465,10 @@ void ViewerPane::showMedia() {
         m_position = new QSlider(Qt::Horizontal, m_mediaPage);
         m_position->setFocusPolicy(Qt::NoFocus);
         m_time = new QLabel(m_mediaPage);
-        auto *controls = new QHBoxLayout;
+        // Left to right in every language, as the waveform is.
+        auto *row = new QWidget(m_mediaPage);
+        row->setLayoutDirection(Qt::LeftToRight);
+        auto *controls = new QHBoxLayout(row);
         controls->setContentsMargins(6, 2, 6, 2);
         controls->addWidget(m_position, 1);
         controls->addWidget(m_time);
@@ -475,7 +479,7 @@ void ViewerPane::showMedia() {
         m_waveform = new WaveformView(m_mediaPage);
         m_waveform->hide();
         layout->addWidget(m_waveform, 1);
-        layout->addLayout(controls);
+        layout->addWidget(row);
         m_pages->addWidget(m_mediaPage);
 
         m_player = new QMediaPlayer(this);
@@ -624,6 +628,8 @@ void ViewerPane::setHex(bool hex) {
     m_hexButton->setChecked(hex);
     if (m_preview.kind == Preview::Kind::Text)
         showText();
+    if (!canFind() && m_find->isVisible())
+        closeFind(m_find->isAncestorOf(QApplication::focusWidget()));
     updateButtons();
 }
 

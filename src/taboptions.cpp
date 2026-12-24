@@ -334,6 +334,10 @@ void TabOptions::save(QSettings &settings) const {
     BatchRename last = renameRules;
     last.find.clear();
     last.replace.clear();
+    for (BatchRename &step : last.earlier) {
+        step.find.clear();
+        step.replace.clear();
+    }
     settings.setValue("rename/rules", last.toMap());
     QVariantMap presets;
     for (auto it = renamePresets.begin(); it != renamePresets.end(); ++it)

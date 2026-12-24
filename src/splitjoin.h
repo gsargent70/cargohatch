@@ -21,6 +21,9 @@ qint64 bytesFor(qint64 size, int parts);
 bool isPart(const QString &path);
 // Every part `path` is one of, in order, from the first to the last one in
 // the folder. Empty, with `error`, if one between them is missing.
+// The first part missing among `files`, in order; empty if none is, or they
+// aren't all parts of one file.
+QString missingFrom(const QStringList &files);
 QStringList partsOf(const QString &path, QString *error);
 // What parts make once together: "film.mkv" for "film.mkv.001", and a name
 // after the first for files that aren't parts.

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include <QRectF>
 #include <QSize>
 #include <QString>
@@ -74,7 +76,8 @@ bool hasSeveral(const QString &path);
 // Makes the new picture in the folder `scratch`, and returns its path;
 // empty, with `error`, if it couldn't. `warning` says why a picture that was
 // made lost its details.
-QString make(const QString &source, const Options &options, const QString &scratch, QString *error, QString *warning);
+QString make(const QString &source, const Options &options, const QString &scratch, QString *error, QString *warning,
+             const std::function<bool()> &stopped = {});
 
 // The program jpegtran, which turns JPEGs without losing anything; for
 // tests, somewhere it isn't.

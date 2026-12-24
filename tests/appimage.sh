@@ -50,6 +50,9 @@ for need in platforms/libqwayland.so platforms/libqxcb.so imageformats/libqjpeg.
     multimedia/libffmpegmediaplugin.so tls/libqopensslbackend.so printsupport/libcupsprintersupport.so; do
     [ -f "$ROOT/usr/plugins/$need" ] || fail "no plugin $need"
 done
+for need in cargohatch/LICENSE qt6/LGPL-3 ffmpeg/LGPL-2.1 taglib/COPYING.LGPL; do
+    [ -f "$ROOT/usr/share/licenses/$need" ] || fail "no licence $need"
+done
 [ -z "$(find "$ROOT/usr/lib" -name "libcups*")" ] || fail "CUPS is bundled; it should be the computer's own"
 
 # Every library found, with nothing but the RUNPATHs to help.

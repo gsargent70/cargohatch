@@ -27,6 +27,11 @@ for size in 16 32 48 64 128 256 512; do
         "$appdir/usr/share/icons/hicolor/${size}x${size}/apps/cargohatch.png"
 done
 install -Dm644 LICENSE "$appdir/usr/share/licenses/cargohatch/LICENSE"
+# Of the libraries that don't come from Ubuntu's packages, whose licences
+# linuxdeploy brings along: Qt, the FFmpeg in it, and TagLib.
+install -Dm644 -t "$appdir/usr/share/licenses/taglib" /usr/share/licenses/taglib/*
+install -Dm644 -t "$appdir/usr/share/licenses/qt6" /usr/share/common-licenses/LGPL-3 /usr/share/common-licenses/GPL-3
+install -Dm644 -t "$appdir/usr/share/licenses/ffmpeg" /usr/share/common-licenses/LGPL-2.1
 
 # Qt's libraries and plugins, and the libraries they need that a desktop
 # may not have, with RUNPATHs pointing at them; no LD_LIBRARY_PATH, which

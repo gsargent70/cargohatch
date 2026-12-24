@@ -37,6 +37,7 @@ RUN set -e; cd /tmp; \
     cmake -S "taglib-${TAGLIB_VERSION}" -B taglib-build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
         -DBUILD_TESTING=OFF -DCMAKE_INSTALL_PREFIX=/usr -DCMAKE_INSTALL_LIBDIR=lib/x86_64-linux-gnu; \
     cmake --build taglib-build --parallel 4; cmake --install taglib-build; ldconfig; \
+    install -Dm644 -t /usr/share/licenses/taglib "taglib-${TAGLIB_VERSION}"/COPYING.*; \
     rm -rf taglib.tar.gz "taglib-${TAGLIB_VERSION}" taglib-build
 
 # linuxdeploy with its Qt plugin, and appimagetool, pinned and checked

@@ -115,8 +115,10 @@ QList<HelpSearch::Entry> HelpSearch::rank(const QList<Entry> &entries, const QSt
                                           "want", "make", "get", "some"};
     QStringList words;
     for (const QString &word :
-         folded(typed).split(QRegularExpression(QStringLiteral("[^\\w']+")), Qt::SkipEmptyParts))
-        if (word.size() > 1 && !skipped.contains(word))
+         folded(typed).split(QRegularExpression(QStringLiteral("[^\\w\\p{M}']+"), QRegularExpression::UseUnicodePropertiesOption),
+                             Qt::SkipEmptyParts))
+        // One letter says nothing, but one Chinese character is a word.
+        if ((word.size() > 1 || word.at(0).unicode() >= 0x2e80) && !skipped.contains(word))
             words << word;
     if (words.isEmpty()) {
         if (!typed.trimmed().isEmpty())

@@ -925,11 +925,21 @@ namespace {
 // are made; `entry` gets what's there, when it's there already.
 bool takenIn(const QString &archive, const QString &path, const FileOperation::Rewrite &r, FileEntry *entry) {
     for (const auto &add : r.adds)
-        if (add.second == path)
+        if (add.second == path) {
+            if (entry) {
+                const Stat s = statOf(add.first);
+                entry->isDir = s.isDir();
+                entry->size = s.isFile() ? s.st.st_size : 0;
+                entry->modified = modified(s);
+            }
             return true;
+        }
     for (const QString &folder : r.newFolders)
-        if (folder == path)
+        if (folder == path) {
+            if (entry)
+                entry->isDir = true;
             return true;
+        }
     for (const QHash<QString, QString> *moved : {&r.renames, &r.copies})
         for (auto it = moved->cbegin(); it != moved->cend(); ++it)
             if (it.value() == path)
@@ -977,6 +987,10 @@ bool FileOperation::planAdd(const QString &archive, const QString &source, const
     if (taken(target, &existing)) {
         if (s.isDir() && existing.isDir)
             return children(target); // folders merge
+        // Two of these items with one name: neither takes the other's place,
+        // as the one replaced would be lost if they're being moved.
+        const bool ours = std::any_of(r.adds.cbegin(), r.adds.cend(), [&](const auto &add) { return add.second == target; }) ||
+                          r.newFolders.contains(target);
         Conflict c;
         c.source = source;
         c.target = archive + '/' + target;
@@ -1001,6 +1015,8 @@ bool FileOperation::planAdd(const QString &archive, const QString &source, const
         }
         const QString folder = parentIn(target);
         const QString name = nameIn(target);
+        if (ours && action != WhenExists::Skip && action != WhenExists::Ask && action != WhenExists::Count && newName.isEmpty())
+            action = WhenExists::RenameNew;
         switch (action) {
         case WhenExists::KeepNewer:
             if (c.sourceModified <= c.targetModified)
@@ -1278,7 +1294,12 @@ void FileOperation::addIntoArchive(const QString &archive, const QString &inner)
     Rewrite r;
     r.archive = archive;
     QList<QPair<QString, QString>> placed;
-    for (const QString &source : m_sources) {
+    for (int i = 0; i < m_sources.size(); ++i) {
+        const QString &source = m_sources.at(i);
+        // VIEW-14: each to its own sub-folder, made if need be.
+        QString folder = inner;
+        if (!m_targets.isEmpty())
+            Archives::split(QDir::cleanPath(m_targets.value(i)), nullptr, &folder);
         if (QString in; Archives::split(source, nullptr, &in) && !in.isEmpty()) {
             fail(tr("Items can't go straight from one archive into another yet. Copy them out first: %1").arg(source));
             continue;
@@ -1287,13 +1308,28 @@ void FileOperation::addIntoArchive(const QString &archive, const QString &inner)
             fail(tr("%1 can't go into an archive inside itself.").arg(source));
             continue;
         }
+        bool blocked = false;
+        for (qsizetype at = inner.isEmpty() ? 0 : inner.size() + 1; at < folder.size() && !blocked;) {
+            const qsizetype slash = folder.indexOf('/', at);
+            const QString part = slash < 0 ? folder : folder.left(slash);
+            FileEntry entry;
+            if (!takenIn(archive, part, r, &entry))
+                r.newFolders << part;
+            else if (!entry.isDir)
+                blocked = true;
+            if (blocked)
+                fail(tr("%1 already exists.").arg(archive + '/' + part));
+            at = part.size() + 1;
+        }
+        if (blocked)
+            continue;
         const int before = int(r.adds.size());
-        if (!planAdd(archive, source, joinIn(inner, QFileInfo(source).fileName()), r))
+        if (!planAdd(archive, source, joinIn(folder, QFileInfo(source).fileName()), r))
             continue;
         // A merged folder adds nothing of its own; it's there already.
         const QString at = r.adds.size() > before && r.adds.at(before).first == source
                                ? r.adds.at(before).second
-                               : joinIn(inner, QFileInfo(source).fileName());
+                               : joinIn(folder, QFileInfo(source).fileName());
         placed.append({source, at});
     }
     if (m_cancelled || (r.adds.isEmpty() && r.remove.isEmpty() && r.renames.isEmpty()))

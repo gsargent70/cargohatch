@@ -140,6 +140,10 @@ private:
     void regroupOnes();
     mutable QHash<QString, int> m_ownSizes;
     mutable bool m_ownSizesDirty = true;
+    // The groups that had one item when the rows were last sorted, and
+    // whether rows have come or gone since: both can move others.
+    QSet<QString> m_alone;
+    bool m_rowsChanged = false;
     QSet<QString> m_collapsed;
     mutable QDate m_today;
     mutable QHash<int, GroupKey> m_keys;

@@ -912,16 +912,28 @@ void MainWindow::editComment() {
     const QStringList names = tab->selectedNames();
     if (names.isEmpty() || tab->isInArchive() || tab->refuseIfReadOnly())
         return;
-    QStringList comments;
-    for (const QString &name : names)
-        if (const int row = tab->model()->rowOf(name); row >= 0)
-            if (const QString comment = tab->model()->entry(row).notes.comment; !comments.contains(comment))
+    // As the files say it now: the list may not have read them yet, on a
+    // network drive, and what isn't seen would be written over.
+    using Comments = QStringList;
+    auto *watcher = new QFutureWatcher<Comments>(this);
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, names, tab = QPointer<FolderTab>(tab)] {
+        watcher->deleteLater();
+        if (!tab || tab != activeTab() || tab->selectedNames() != names)
+            return;
+        const QStringList comments = watcher->result();
+        const bool differ = comments.size() > 1;
+        CommentDialog dialog(names.size() == 1 ? names.first().section('/', -1) : tr("%n items", nullptr, int(names.size())),
+                             differ ? QString() : comments.value(0), differ, this);
+        if (dialog.exec() == QDialog::Accepted)
+            setComment(dialog.comment());
+    });
+    watcher->setFuture(QtConcurrent::run([paths = tab->selectedPaths()] {
+        Comments comments;
+        for (const QString &path : paths)
+            if (const QString comment = FileNotes::read(path).comment; !comments.contains(comment))
                 comments << comment;
-    const bool differ = comments.size() > 1;
-    CommentDialog dialog(names.size() == 1 ? names.first().section('/', -1) : tr("%n items", nullptr, int(names.size())),
-                         differ ? QString() : comments.value(0), differ, this);
-    if (dialog.exec() == QDialog::Accepted)
-        setComment(dialog.comment());
+        return comments;
+    }));
 }
 
 void MainWindow::setComment(const QString &comment) {
@@ -1043,6 +1055,7 @@ void MainWindow::createUtilityPanel() {
     connect(m_logPanel, &LogPanel::redoRequested, this, &MainWindow::redo);
     m_tagsPanel = new TagsPanel(m_utility);
     m_utility->addPage(QStringLiteral("tags"), m_tagsPanel);
+    m_tagsPanel->setRefuses([this] { return activeTab()->refuseIfReadOnly(); });
     connect(m_tagsPanel, &TagsPanel::saved, this, [this](const QStringList &files, const QStringList &problems) {
         if (!problems.isEmpty())
             activeTab()->showError(problems.size() == 1 ? problems.first()

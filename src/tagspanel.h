@@ -2,6 +2,8 @@
 
 #include "filetags.h"
 
+#include <functional>
+
 #include <QHash>
 #include <QStringList>
 #include <QUrl>
@@ -32,6 +34,8 @@ public:
     bool isBusy() const { return m_loading || m_saving; }
     // Saves the changes, on a worker thread; saved() follows.
     void save();
+    // Asked before saving: true if nothing may be changed, having said so.
+    void setRefuses(const std::function<bool()> &refuses) { m_refuses = refuses; }
     void revert();
     QLineEdit *field(const QString &id) const { return m_fields.value(id); }
     QString note() const;
@@ -82,4 +86,5 @@ private:
     QGridLayout *m_grid;
     QLabel *m_note;
     QPushButton *m_map, *m_save, *m_revert;
+    std::function<bool()> m_refuses;
 };

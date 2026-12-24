@@ -54,6 +54,8 @@ public:
     bool isMagnifying() const;
     // The picture as it's painted, for tests.
     QImage painted() const;
+    // Nothing is clicked when the button that's down comes up.
+    void endClick();
 
     // VWR-18: dragging chooses a part of the picture, and moves or resizes
     // the part chosen; with Shift, it keeps the picture's shape.

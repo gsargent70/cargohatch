@@ -33,6 +33,9 @@ struct LoggedStep {
     QString from, to;
     QList<QPair<QString, QString>> names;
     FileTags::Values tags;
+    // What they were changed to, read back: once the file says something
+    // else, Undo leaves it. Empty where that isn't known.
+    FileTags::Values written;
     qint64 size = -1;
     QDateTime modified;
     // COPY-19: a folder made to move things into: undone only once they're
@@ -51,6 +54,7 @@ struct LoggedStep {
     // The same for names in sub-folders, in the order they were renamed: a
     // step for each folder, so Undo goes back through them.
     static QList<LoggedStep> renamedIn(const QString &folder, const QList<QPair<QString, QString>> &names);
+    // These read the file as it is now, which can take a moment.
     static LoggedStep tagged(const QString &path, const FileTags::Values &before);
     static LoggedStep noted(const QString &path, const FileTags::Values &before);
     static LoggedStep replaced(const QString &path);

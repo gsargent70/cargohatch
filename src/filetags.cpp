@@ -1140,12 +1140,11 @@ QList<QPair<QString, QString>> FileTags::shotFacts(const QString &path) {
 
 bool FileTags::copyDetails(const QString &from, const QString &to, QString *error) {
     QByteArray out;
-    // Nothing to copy, or only a warning, is no failure: no "Error:" then.
+    // Nothing to copy, or only a warning, is no failure.
     return runExifTool({"-m", "-q", "-overwrite_original", "-TagsFromFile", from, "-all:all", "--Orientation",
                         "--ThumbnailImage", "--PreviewImage", "--JpgFromRaw", "--IFD1:all", "--SubIFD:all",
                         "--ExifImageWidth", "--ExifImageHeight", "--ImageWidth", "--ImageHeight", to},
-                       &out, error) ||
-           error->isEmpty();
+                       &out, error);
 }
 
 bool FileTags::tidyTurned(const QString &path, QString *error) {

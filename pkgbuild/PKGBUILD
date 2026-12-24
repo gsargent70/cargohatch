@@ -5,7 +5,7 @@ pkgdesc='A power-user file manager for Linux'
 arch=('x86_64' 'aarch64')
 url='https://github.com/gsargent70/cargohatch'
 license=('MIT')
-depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-multimedia' 'qt6-imageformats' 'libraw' 'libarchive' 'taglib')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-multimedia' 'qt6-imageformats' 'qt6-svg' 'libraw' 'libarchive' 'taglib')
 optdepends=('perl-image-exiftool: tags in pictures and PDFs'
             'poppler: previews of PDFs'
             'libreoffice-fresh: previews of documents, with poppler'

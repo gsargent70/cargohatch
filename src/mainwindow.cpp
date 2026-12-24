@@ -1623,10 +1623,13 @@ void MainWindow::savePicture(const QString &path, const ImageConvert::Options &o
         QMessageBox::warning(m_imageViewer, tr("Save"), tr("The tab this picture is in is read-only, so it can't be saved there."));
         return;
     }
+    // A collection's picture is saved where it is.
+    const QString real = Collections::resolve({path}).value(0, path);
+    const QFileInfo to(target == path ? real : target);
     // A job like any other, so Undo puts the old picture back.
-    auto *operation = new FileOperation(FileOperation::Kind::Convert, {path}, QFileInfo(target).absolutePath());
+    auto *operation = new FileOperation(FileOperation::Kind::Convert, {real}, to.absolutePath());
     operation->setConversion(options);
-    operation->setTargetNames({QFileInfo(target).fileName()});
+    operation->setTargetNames({to.fileName()});
     OperationRunner *runner = startOperation(operation, activeTab());
     connect(runner, &OperationRunner::finished, m_imageViewer, [viewer = m_imageViewer, path](FileOperation *op) {
         viewer->savingDone(path, op->errors().isEmpty() && !op->isCancelled());

@@ -24,9 +24,18 @@ FileSortProxy::FileSortProxy(FileModel *model, QObject *parent) :
     m_collator.setCaseSensitivity(Qt::CaseInsensitive);
     m_headerTimer.setSingleShot(true);
     m_headerTimer.setInterval(0);
-    connect(&m_headerTimer, &QTimer::timeout, this, &FileSortProxy::updateHeaders);
+    connect(&m_headerTimer, &QTimer::timeout, this, [this] {
+        const QSet<QString> before = m_alone;
+        updateHeaders();
+        if (m_grouped && m_onesTogether && (m_rowsChanged || m_alone != before))
+            resort();
+        m_rowsChanged = false;
+    });
     for (auto signal : {&QAbstractItemModel::rowsInserted, &QAbstractItemModel::rowsRemoved})
-        connect(model, signal, this, &FileSortProxy::sourceChanged);
+        connect(model, signal, this, [this] {
+            m_rowsChanged = true;
+            sourceChanged();
+        });
     connect(model, &QAbstractItemModel::modelReset, this, &FileSortProxy::sourceChanged);
     connect(model, &QAbstractItemModel::dataChanged, this,
             [this](const QModelIndex &, const QModelIndex &, const QList<int> &roles) {
@@ -136,6 +145,13 @@ void FileSortProxy::updateHeaders() {
                 groups << key;
             }
         }
+    }
+    m_alone.clear();
+    if (m_grouped && m_onesTogether) {
+        ownGroupSize({}); // counted again if need be
+        for (auto it = m_ownSizes.cbegin(); it != m_ownSizes.cend(); ++it)
+            if (it.value() == 1)
+                m_alone.insert(it.key());
     }
     m_model->setGroupHeaders(groups);
     // Headings show by what's in their groups, which may have changed.

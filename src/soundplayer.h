@@ -1,5 +1,8 @@
 #pragma once
 
+#include <atomic>
+#include <memory>
+
 #include <QSet>
 #include <QStringList>
 #include <QWidget>
@@ -66,4 +69,5 @@ private:
     WaveformView *m_waveform;
     QSlider *m_position, *m_volume;
     QToolButton *m_previous, *m_play, *m_next;
+    std::shared_ptr<std::atomic<int>> m_latest = std::make_shared<std::atomic<int>>(0);
 };

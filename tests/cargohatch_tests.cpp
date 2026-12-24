@@ -116,6 +116,7 @@
 #include <QSpinBox>
 #include <QStatusBar>
 #include <sys/stat.h>
+#include <sys/inotify.h>
 #include <sys/xattr.h>
 #include <unistd.h>
 #include "operationrunner.h"
@@ -2655,12 +2656,20 @@ private slots:
         w.setDriveEjector(&fake);
         w.viewerPane()->showPath(drive + "/song.txt");
 
+        // So does the sound player.
+        writeWav(drive + "/tone.wav", 5);
+        QTRY_VERIFY(w.activeTab()->model()->rowOf("tone.wav") >= 0);
+        w.activeTab()->focusName("tone.wav");
+        QVERIFY(w.playSounds());
+        w.soundPlayer()->player()->audioOutput()->setMuted(true);
+
         w.setSwapFolders({drive + "/no-swaps-here"});
         fake.result.ok = fake.result.removable = true;
         w.ejectMount(drive, "/dev/sdz1", "STICK");
         QTRY_COMPARE(fake.device, QString("/dev/sdz1"));
         // The viewer lets go of what it was showing from the drive.
         QVERIFY(w.viewerPane()->path().isEmpty());
+        QVERIFY(w.soundPlayer()->player()->source().isEmpty());
         QTRY_COMPARE(w.statusBar()->currentMessage(), QString("STICK can be removed safely"));
         // Said on the desktop too, where it isn't missed.
         QVERIFY(s_notified.contains("STICK can be removed safely"));
@@ -23754,6 +23763,549 @@ private slots:
         QVERIFY(dialog.hasOwnItems());
         QCOMPARE(BatchRename::perform(dir.path(), dialog.plan()), QStringList());
         QCOMPARE(QDir(dir.path()).entryList(QDir::Files, QDir::Name), (QStringList{"Beach.cr2", "Beach.jpg", "Beach.jpg.xmp", "ab.jpg"}));
+    }
+
+    // The review before 1.7.0 -----------------------------------------------
+
+    void convertingNeverWritesThroughALink()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkpath("here") && QDir(d).mkpath("there"));
+        const QString photo = d + "/here/a.png", second = d + "/here/b.png", elsewhere = d + "/other.png";
+        for (const QString &path : {photo, second, elsewhere})
+            QVERIFY(quarters({64, 32}).save(path));
+        const QByteArray before = read(photo), other = read(elsewhere);
+        QVERIFY(QFile::link(photo, d + "/there/a.png"));
+        QVERIFY(QFile::link(elsewhere, d + "/there/b.png"));
+        ImageConvert::Options o;
+        o.format = "png";
+        o.size = ImageConvert::Options::Size::Percent;
+        o.percent = 50;
+        FileOperation op(FileOperation::Kind::Convert, {photo, second}, d + "/there");
+        op.setConversion(o);
+        op.setWhenExists(WhenExists::Replace);
+        op.run();
+        QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+        QCOMPARE(read(photo), before);
+        QCOMPARE(read(elsewhere), other);
+        // The link to the picture itself stays; one to another file makes way.
+        QVERIFY(QFileInfo(d + "/there/a.png").isSymLink());
+        QCOMPARE(QImage(d + "/there/a (2).png").size(), QSize(32, 16));
+        QVERIFY(!QFileInfo(d + "/there/b.png").isSymLink());
+        QCOMPARE(QImage(d + "/there/b.png").size(), QSize(32, 16));
+
+        // Save As over a link takes the link's place too.
+        QVERIFY(QFile::link(elsewhere, d + "/there/c.png"));
+        FileOperation as(FileOperation::Kind::Convert, {photo}, d + "/there");
+        as.setConversion(o);
+        as.setTargetNames({"c.png"});
+        as.run();
+        QVERIFY2(as.errors().isEmpty(), qPrintable(as.errors().join('\n')));
+        QCOMPARE(read(elsewhere), other);
+        QVERIFY(!QFileInfo(d + "/there/c.png").isSymLink());
+        QCOMPARE(QImage(d + "/there/c.png").size(), QSize(32, 16));
+    }
+
+    void convertingKeepsWhatWasThereUntilItWorks()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkpath("here") && QDir(d).mkpath("there"));
+        write(d + "/here/bad.png", "nothing");
+        write(d + "/there/bad.jpg", "good");
+        ImageConvert::Options o;
+        o.format = "jpeg";
+        FileOperation failing(FileOperation::Kind::Convert, {d + "/here/bad.png"}, d + "/there");
+        failing.setConversion(o);
+        failing.setWhenExists(WhenExists::RenameOld);
+        failing.run();
+        QCOMPARE(failing.errors().size(), 1);
+        QCOMPARE(read(d + "/there/bad.jpg"), QByteArray("good"));
+
+        // The same picture there already isn't the smaller one asked for.
+        QVERIFY(quarters({64, 32}).save(d + "/here/a.png"));
+        QVERIFY(QFile::copy(d + "/here/a.png", d + "/there/a.png"));
+        const QDateTime when(QDate(2020, 5, 4), QTime(3, 2, 1));
+        for (const char *name : {"/here/a.png", "/there/a.png"}) {
+            QFile file(d + name);
+            QVERIFY(file.open(QIODevice::ReadWrite) && file.setFileTime(when, QFileDevice::FileModificationTime));
+        }
+        o.format = "png";
+        o.size = ImageConvert::Options::Size::Percent;
+        o.percent = 50;
+        FileOperation same(FileOperation::Kind::Convert, {d + "/here/a.png"}, d + "/there");
+        same.setConversion(o);
+        same.setSkipIdentical(true);
+        same.setWhenExists(WhenExists::Replace);
+        same.run();
+        QCOMPARE(QImage(d + "/there/a.png").size(), QSize(32, 16));
+
+        // Read-only, and agreed to.
+        QVERIFY(QFile::setPermissions(d + "/there/a.png", QFile::ReadOwner));
+        o.percent = 25;
+        FileOperation locked(FileOperation::Kind::Convert, {d + "/here/a.png"}, d + "/there");
+        locked.setConversion(o);
+        locked.setWhenExists(WhenExists::Replace);
+        locked.setAskBeforeReplacingReadOnly(false);
+        locked.run();
+        QVERIFY2(locked.errors().isEmpty(), qPrintable(locked.errors().join('\n')));
+        QCOMPARE(QImage(d + "/there/a.png").size(), QSize(16, 8));
+    }
+
+    void detailsAreCopiedWhateverTheName()
+    {
+        if (!FileTags::canRead(FileTags::Kind::Picture))
+            QSKIP("ExifTool isn't installed");
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path()) + "/100%free";
+        QVERIFY(QDir().mkpath(d));
+        const QString path = d + "/summer%20trip.jpg";
+        QVERIFY(quarters({64, 32}).save(path, "jpeg", 95));
+        QString error;
+        QVERIFY2(FileTags::write(path, {{"title", {"Beach"}}}, &error), qPrintable(error));
+        ImageConvert::Options o;
+        o.format = "png";
+        FileOperation op(FileOperation::Kind::Convert, {path});
+        op.setConversion(o);
+        op.run();
+        QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+        QCOMPARE(FileTags::read(d + "/summer%20trip.png").value("title"), QStringList{"Beach"});
+    }
+
+    void convertingAndRatingAskTheTabFirst()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkpath("here") && QDir(d).mkpath("there"));
+        QVERIFY(quarters({64, 32}).save(d + "/here/a.jpg"));
+        MainWindow w(d + "/here");
+        w.setDual(true);
+        FolderTab *tab = w.activeTab(), *other = w.display(1)->currentTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        other->openPath(d + "/there");
+        QTRY_COMPARE(other->currentPath(), d + "/there");
+        other->setReadOnly(true);
+        tab->selectAll();
+        const ImageConvert::Options o;
+        QVERIFY(!w.convertPictures(&o, d + "/there"));
+        QVERIFY(tab->errorId());
+        tab->clearError();
+
+        // A star in a read-only tab changes nothing.
+        tab->setReadOnly(true);
+        const QByteArray before = read(d + "/here/a.jpg");
+        for (RenameDelegate *delegate : tab->findChildren<RenameDelegate *>())
+            emit delegate->starClicked(tab->proxy()->index(0, 0), 4);
+        QVERIFY(tab->errorId());
+        QTest::qWait(700);
+        QCOMPARE(read(d + "/here/a.jpg"), before);
+    }
+
+    void theTagsPageLeavesReadOnlyTabsAlone()
+    {
+        const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg");
+        if (ffmpeg.isEmpty())
+            QSKIP("ffmpeg isn't installed");
+        QTemporaryDir dir;
+        const QString file = canonical(dir.path()) + "/a.flac";
+        QCOMPARE(QProcess::execute(ffmpeg, {"-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-c:a", "flac", file}), 0);
+        MainWindow w(canonical(dir.path()));
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        TagsPanel *panel = w.showTags();
+        tab->selectNames({"a.flac"});
+        QTRY_COMPARE(panel->files().size(), 1);
+        QTRY_VERIFY(panel->field("title")->isEnabled());
+        tab->setReadOnly(true);
+        panel->field("title")->setFocus();
+        QTest::keyClicks(panel->field("title"), "New");
+        panel->save();
+        QVERIFY(!panel->isBusy());
+        QVERIFY(tab->errorId());
+        QCOMPARE(FileTags::read(file).value("title"), QStringList());
+
+        // Undo leaves what's been changed since.
+        QString error;
+        FileTags::Values before;
+        QVERIFY(FileTags::write(file, {{"title", {"Ours"}}}, &error, &before));
+        const LoggedStep step = LoggedStep::tagged(file, before);
+        QVERIFY(FileTags::write(file, {{"title", {"Theirs"}}}, &error));
+        QList<LoggedStep> back;
+        QStringList problems;
+        OperationLog::invert({step}, &back, &problems);
+        QCOMPARE(problems.size(), 1);
+        QVERIFY(back.isEmpty());
+        QCOMPARE(FileTags::read(file).value("title"), QStringList{"Theirs"});
+        // Another field changed since is no reason to.
+        QVERIFY(FileTags::write(file, {{"title", {"Ours"}}, {"artist", {"Someone"}}}, &error));
+        problems.clear();
+        OperationLog::invert({step}, &back, &problems);
+        QCOMPARE(problems, QStringList());
+        QCOMPARE(FileTags::read(file).value("title"), QStringList());
+    }
+
+    void commentsAreReadBeforeTheyAreChanged()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        write(d + "/a.txt", "a");
+        if (!keepsNotes(d))
+            QSKIP("This drive keeps no labels");
+        MainWindow w(d);
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        tab->selectNames({"a.txt"});
+        // Written since the list was, which doesn't know of it yet.
+        QString error;
+        QVERIFY(FileNotes::write(d + "/a.txt", {{"comment", {"Keep me"}}}, &error));
+        QString shown;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, this, [&] {
+            if (auto *dialog = qobject_cast<CommentDialog *>(QApplication::activeModalWidget())) {
+                shown = dialog->comment();
+                dialog->reject();
+            }
+        });
+        answer.start(10);
+        w.editComment();
+        QTRY_COMPARE(shown, QString("Keep me"));
+
+        // Undo of a comment changed since leaves it.
+        FileTags::Values before;
+        QVERIFY(FileNotes::write(d + "/a.txt", {{"comment", {"Ours"}}}, &error, &before));
+        const LoggedStep step = LoggedStep::noted(d + "/a.txt", before);
+        QVERIFY(FileNotes::write(d + "/a.txt", {{"comment", {"Theirs"}}}, &error));
+        QList<LoggedStep> back;
+        QStringList problems;
+        OperationLog::invert({step}, &back, &problems);
+        QCOMPARE(problems.size(), 1);
+        QCOMPARE(FileNotes::read(d + "/a.txt").comment, QString("Theirs"));
+    }
+
+    void joiningNoticesAMissingPart()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        for (const char *name : {"/f.bin.001", "/f.bin.003"})
+            write(d + name, name);
+        MainWindow w(d);
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        tab->selectAll();
+        QVERIFY(!w.joinFiles("f.bin"));
+        QVERIFY(tab->statusText().contains("f.bin.002"));
+        QVERIFY(!QFile::exists(d + "/f.bin"));
+    }
+
+    void picturesInACollectionConvertWhereTheyAre()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(quarters({64, 32}).save(d + "/a.png"));
+        QVERIFY(Collections::create("Review"));
+        const QString collection = Collections::folderOf("Review");
+        QCOMPARE(Collections::add(collection, {d + "/a.png"}), QStringList{collection + "/a.png"});
+        MainWindow w(collection);
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        tab->selectAll();
+        ImageConvert::Options o;
+        o.format = "bmp";
+        QVERIFY(w.convertPictures(&o, {}));
+        QTRY_VERIFY(QFile::exists(d + "/a.bmp"));
+        QVERIFY(!QFile::exists(collection + "/a.bmp"));
+        QCOMPARE(Collections::remove({collection}), 1);
+    }
+
+    void flatItemsKeepTheirFoldersInArchives()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkpath("from/x") && QDir(d).mkpath("from/y"));
+        write(d + "/from/x/a.txt", "x");
+        write(d + "/from/y/a.txt", "y");
+        write(d + "/first.txt", "1");
+        const QString zip = d + "/z.zip";
+        QCOMPARE(QProcess::execute("bsdtar", {"--format", "zip", "-cf", zip, "-C", d, "first.txt"}), 0);
+        const QStringList sources{d + "/from/x/a.txt", d + "/from/y/a.txt"};
+        FileOperation keep(FileOperation::Kind::Copy, sources, zip);
+        keep.setTargets({zip + "/x", zip + "/y"});
+        keep.run();
+        QVERIFY2(keep.errors().isEmpty(), qPrintable(keep.errors().join('\n')));
+        bool found = false;
+        Archives::entry(zip, "x/a.txt", &found);
+        QVERIFY(found);
+        Archives::entry(zip, "y/a.txt", &found);
+        QVERIFY(found);
+        // In one folder, neither takes the other's place.
+        FileOperation one(FileOperation::Kind::Move, sources, zip);
+        one.setWhenExists(WhenExists::Replace);
+        one.run();
+        QVERIFY2(one.errors().isEmpty(), qPrintable(one.errors().join('\n')));
+        Archives::entry(zip, "a.txt", &found);
+        QVERIFY(found);
+        Archives::entry(zip, "a (2).txt", &found);
+        QVERIFY(found);
+    }
+
+    void renamingHidesNoMoreThanItMust()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QList<BatchRename::Item> items;
+        for (int i = 0; i < 20; ++i) {
+            write(d + QString("/File%1").arg(i), QByteArray::number(i));
+            items << BatchRename::Item{QString("File%1").arg(i), false, QString("file%1").arg(i), true, {}};
+        }
+        // A chain, last first, and two that trade places.
+        for (const char *name : {"/a", "/b", "/one", "/two"})
+            write(d + name, name);
+        items << BatchRename::Item{"a", false, "b", true, {}} << BatchRename::Item{"b", false, "c", true, {}}
+              << BatchRename::Item{"one", false, "two", true, {}} << BatchRename::Item{"two", false, "one", true, {}};
+        // Every name given is seen here.
+        const int watch = ::inotify_init1(IN_NONBLOCK);
+        QVERIFY(watch >= 0 && ::inotify_add_watch(watch, QFile::encodeName(d).constData(), IN_MOVED_TO) >= 0);
+        QStringList renamed;
+        QCOMPARE(BatchRename::perform(d, items, &renamed), QStringList());
+        QCOMPARE(renamed.size(), items.size());
+        QCOMPARE(renamed.first(), QString("file0"));
+        int hidden = 0;
+        alignas(inotify_event) char buffer[65536];
+        for (ssize_t size = ::read(watch, buffer, sizeof buffer); size > 0; size = ::read(watch, buffer, sizeof buffer))
+            for (ssize_t at = 0; at < size;) {
+                const auto *event = reinterpret_cast<const inotify_event *>(buffer + at);
+                hidden += QByteArray(event->name).startsWith(".cargohatch-rename");
+                at += ssize_t(sizeof(inotify_event)) + event->len;
+            }
+        ::close(watch);
+        QCOMPARE(hidden, 1);
+        QCOMPARE(read(d + "/b"), QByteArray("/a"));
+        QCOMPARE(read(d + "/c"), QByteArray("/b"));
+        QCOMPARE(read(d + "/one"), QByteArray("/two"));
+        QCOMPARE(read(d + "/two"), QByteArray("/one"));
+        QCOMPARE(read(d + "/file7"), QByteArray("7"));
+    }
+
+    // Run by hand where case is ignored: CARGOHATCH_NOCASE=/such/a/folder
+    void caseChangesWhereCaseIsIgnored()
+    {
+        const QString d = qEnvironmentVariable("CARGOHATCH_NOCASE");
+        if (d.isEmpty())
+            QSKIP("CARGOHATCH_NOCASE names no folder");
+        write(d + "/Photo.jpg", "p");
+        write(d + "/other.jpg", "o");
+        QCOMPARE(FolderTab::renameOnDisk(d, "Photo.jpg", "photo.jpg"), QString());
+        QCOMPARE(QDir(d).entryList(QDir::Files | QDir::Hidden, QDir::Name), (QStringList{"other.jpg", "photo.jpg"}));
+        QVERIFY(!FolderTab::renameOnDisk(d, "photo.jpg", "OTHER.jpg").isEmpty());
+        QCOMPARE(read(d + "/other.jpg"), QByteArray("o"));
+    }
+
+    void sidecarsFollowInAnyOrder()
+    {
+        const auto names = [](const BatchRename &r, const QStringList &files) {
+            QList<QPair<QString, bool>> items;
+            for (const QString &file : files)
+                items << qMakePair(file, false);
+            QStringList out;
+            for (const BatchRename::Item &item : r.plan(items, {}))
+                out << item.newName;
+            return out;
+        };
+        BatchRename r;
+        r.together = true;
+        r.mode = BatchRename::Mode::Wildcards;
+        r.find = "*.cr2";
+        r.replace = "New *.cr2";
+        QCOMPARE(names(r, {"a.jpg.xmp", "a.jpg", "a.cr2"}), (QStringList{"New a.jpg.xmp", "New a.jpg", "New a.cr2"}));
+        BatchRename lower;
+        lower.together = true;
+        lower.extensionCase = BatchRename::ExtensionCase::Lower;
+        QCOMPARE(names(lower, {"A.JPG.XMP", "A.JPG"}), (QStringList{"A.jpg.xmp", "A.jpg"}));
+
+        // Thousands given one name are numbered without starting over.
+        BatchRename same;
+        same.replace = "Holiday";
+        same.numberClashes = true;
+        QStringList many;
+        for (int i = 0; i < 20000; ++i)
+            many << QString("p%1.jpg").arg(i);
+        QElapsedTimer timer;
+        timer.start();
+        const QStringList out = names(same, many);
+        QCOMPARE(out.first(), QString("Holiday.jpg"));
+        QCOMPARE(out.last(), QString("Holiday (20000).jpg"));
+        QVERIFY2(timer.elapsed() < 5000, qPrintable(QString::number(timer.elapsed())));
+
+        // Earlier steps start empty next time too.
+        QTemporaryDir dir;
+        QSettings settings(dir.path() + "/c.conf", QSettings::IniFormat);
+        TabOptions o;
+        BatchRename first;
+        first.find = "old";
+        first.replace = "new";
+        o.renameRules.earlier << first;
+        o.save(settings);
+        for (const BatchRename &step : TabOptions::load(settings).renameRules.earlier)
+            QVERIFY(step.find.isEmpty() && step.replace.isEmpty());
+    }
+
+    void nothingIsSuggestedForADeletion()
+    {
+        QTemporaryDir dir;
+        write(dir.path() + "/hol.txt", "1");
+        write(dir.path() + "/ho.txt", "2");
+        write(dir.path() + "/holiday.txt", "3");
+        FolderTab tab(dir.path());
+        tab.show();
+        QVERIFY(QTest::qWaitForWindowActive(&tab));
+        QTRY_COMPARE(tab.itemCount(), 3);
+        const auto off = qScopeGuard([] { RenameDelegate::setSuggests(false); });
+        RenameDelegate::setSuggests(true);
+        tab.focusName("hol.txt");
+        tab.startRename();
+        QLineEdit *editor = nullptr;
+        QTRY_VERIFY((editor = tab.fileView()->viewport()->findChild<QLineEdit *>()));
+        QTRY_COMPARE(editor->selectedText(), QString("hol"));
+        editor->setCursorPosition(3);
+        QTest::keyClick(editor, Qt::Key_Backspace);
+        QCOMPARE(editor->text(), QString("ho.txt"));
+    }
+
+    void groupsOfOneSortAgain()
+    {
+        QTemporaryDir dir;
+        for (const char *name : {"/a.txt", "/b.txt", "/photo.jpg", "/z.png"})
+            write(dir.path() + name, name);
+        FolderTab tab(dir.path());
+        QTRY_COMPARE(tab.itemCount(), 4);
+        tab.setGrouping(true, Column::Extension);
+        tab.setGroupOptions(false, false, true);
+        const QString ones = "[" + FileSortProxy::onesId() + "]";
+        QTRY_COMPARE(shownRows(tab), (QStringList{"[txt]", "a.txt", "b.txt", ones, "photo.jpg", "z.png"}));
+        write(dir.path() + "/c.jpg", "c");
+        QTRY_COMPARE(shownRows(tab), (QStringList{"[jpg]", "c.jpg", "photo.jpg", "[txt]", "a.txt", "b.txt", ones, "z.png"}));
+        QVERIFY(QFile::remove(dir.path() + "/a.txt"));
+        QTRY_COMPARE(shownRows(tab), (QStringList{"[jpg]", "c.jpg", "photo.jpg", ones, "b.txt", "z.png"}));
+    }
+
+    void helpIsFoundInEveryScript()
+    {
+        const auto entry = [](const QString &title) {
+            HelpSearch::Entry e;
+            e.kind = HelpSearch::Entry::Kind::Command;
+            e.title = title;
+            return e;
+        };
+        const QList<HelpSearch::Entry> entries{entry(QString::fromUtf8("Отменить")), entry(QString::fromUtf8("元に戻す")),
+                                               entry(QString::fromUtf8("Skrót łączący"))};
+        QCOMPARE(HelpSearch::rank(entries, QString::fromUtf8("отменить")).value(0).title, entries.at(0).title);
+        QCOMPARE(HelpSearch::rank(entries, QString::fromUtf8("戻")).value(0).title, entries.at(1).title);
+        QCOMPARE(HelpSearch::rank(entries, QString::fromUtf8("łąc")).value(0).title, entries.at(2).title);
+        // The windows new in 1.7.0 have their own parts of the guide.
+        QStringList windows;
+        for (const auto &[name, heading] : HelpHere::sections())
+            windows << name;
+        for (const char *name : {"SoundPlayer", "LabelsDialog", "CommentDialog", "SplitDialog", "JoinDialog", "TypeSummaryDialog", "ListingDialog"})
+            QVERIFY2(windows.contains(name), name);
+    }
+
+    void documentHelpersEndWithTheProgram()
+    {
+        const QTemporaryDir kept;
+        const QByteArray cache = qgetenv("XDG_CACHE_HOME");
+        const auto cacheBack = qScopeGuard([&] { cache.isNull() ? qunsetenv("XDG_CACHE_HOME") : qputenv("XDG_CACHE_HOME", cache); });
+        qputenv("XDG_CACHE_HOME", QFile::encodeName(kept.path()));
+        const QString settings = kept.path() + "/cargohatch/office/user/registrymodifications.xcu";
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        write(d + "/a.rtf", "{\\rtf1 Hello}");
+        write(d + "/office", "#!/bin/sh\nsleep 20 &\necho $! > '" + QFile::encodeName(d) + "/pid'\nwait\n");
+        QFile::setPermissions(d + "/office", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+        const QString office = OfficePages::program();
+        const auto back = qScopeGuard([&] { OfficePages::setProgram(office); });
+        OfficePages::setProgram(d + "/office");
+        // Settings left half-written are made again.
+        QVERIFY(QDir().mkpath(QFileInfo(settings).path()));
+        write(settings, "");
+        QVERIFY(QDir(d).mkdir("out"));
+        QFuture<QString> made = QtConcurrent::run([&] {
+            bool slow = false;
+            return OfficePages::toPdf(d + "/a.rtf", "application/rtf", d + "/out", [] { return true; }, &slow);
+        });
+        QTRY_VERIFY(QFileInfo(d + "/pid").size() > 0);
+        QVERIFY(read(settings).contains("BlockUntrustedRefererLinks"));
+        QElapsedTimer timer;
+        timer.start();
+        OfficePages::stop();
+        QVERIFY(timer.elapsed() < 2500);
+        QVERIFY(!QFile::exists(d + "/out"));
+        QCOMPARE(made.result(), QString());
+        QTRY_VERIFY(!read("/proc/" + read(d + "/pid").trimmed() + "/cmdline").contains("sleep"));
+    }
+
+    void viewersMindTheDetails()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        write(d + "/moves.gif",
+              QByteArray::fromHex("47494638396101000100800000ff000000ff0021f90400640000002c00000000010001000002024401"
+                                  "0021f90400640000002c00000000010001000002024401003b"));
+        ImageViewer viewer;
+        viewer.resize(500, 400);
+        viewer.open({d + "/moves.gif"}, 0);
+        viewer.show();
+        viewer.setPanels(true, true);
+        QTRY_VERIFY(!viewer.isLoading());
+        QTRY_VERIFY(viewer.findChild<QLabel *>("pictureInfo")->isVisible());
+        QTRY_VERIFY(viewer.findChild<QLabel *>("pictureHistogram")->isVisible());
+
+        // Find goes with the text when the bytes are shown.
+        write(d + "/a.txt", "some words\n");
+        ViewerPane pane;
+        pane.resize(400, 300);
+        pane.show();
+        pane.showPath(d + "/a.txt");
+        QTRY_COMPARE(pane.contentText(), QString("some words\n"));
+        pane.openFind();
+        QVERIFY(pane.findBar()->isVisible());
+        pane.setHex(true);
+        QVERIFY(!pane.findBar()->isVisible());
+
+        // Time runs left to right in every language, as the waveform does.
+        SoundPlayer player;
+        player.setLayoutDirection(Qt::RightToLeft);
+        player.show();
+        const auto sliders = player.findChildren<QSlider *>();
+        QCOMPARE(sliders.size(), 2);
+        for (QSlider *slider : sliders)
+            QCOMPARE(slider->layoutDirection(), Qt::LeftToRight);
+    }
+
+    void aDoubleClickIsNoStep()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        for (const char *name : {"/a.png", "/b.png"})
+            QVERIFY(quarters({64, 32}).save(d + name));
+        ImageViewer viewer;
+        viewer.resize(500, 400);
+        viewer.open({d + "/a.png", d + "/b.png"}, 0);
+        viewer.show();
+        QTRY_VERIFY(!viewer.isLoading());
+        ImageViewer::Mouse mouse;
+        mouse.edgeClicks = true;
+        mouse.doubleClick = ImageViewer::Click::ActualSize;
+        viewer.setMouse(mouse);
+        QWidget *on = viewer.childAt(250, 200);
+        // The button comes up over what's an edge by then.
+        const QPoint middle = on->mapFrom(&viewer, QPoint(250, 200)), edge = on->mapFrom(&viewer, QPoint(490, 200));
+        QMouseEvent twice(QEvent::MouseButtonDblClick, middle, on->mapToGlobal(middle), Qt::LeftButton, Qt::LeftButton, {});
+        QApplication::sendEvent(on, &twice);
+        QMouseEvent up(QEvent::MouseButtonRelease, edge, on->mapToGlobal(middle), Qt::LeftButton, Qt::NoButton, {});
+        QApplication::sendEvent(on, &up);
+        QCOMPARE(viewer.index(), 0);
     }
 
     void renameSeveralInFlatView()

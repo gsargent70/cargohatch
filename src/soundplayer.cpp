@@ -49,7 +49,11 @@ SoundPlayer::SoundPlayer(QWidget *parent)
     for (QToolButton *button : {m_previous, m_play, m_next})
         button->setAutoRaise(true);
 
-    auto *controls = new QHBoxLayout;
+    // Left to right in every language, as the waveform is.
+    auto *row = new QWidget(this);
+    row->setLayoutDirection(Qt::LeftToRight);
+    auto *controls = new QHBoxLayout(row);
+    controls->setContentsMargins(0, 0, 0, 0);
     controls->addWidget(m_previous);
     controls->addWidget(m_play);
     controls->addWidget(m_next);
@@ -60,7 +64,7 @@ SoundPlayer::SoundPlayer(QWidget *parent)
     layout->addWidget(m_name);
     layout->addWidget(m_about);
     layout->addWidget(m_waveform, 1);
-    layout->addLayout(controls);
+    layout->addWidget(row);
     resize(fontMetrics().averageCharWidth() * 70, fontMetrics().height() * 11);
     // Every key comes to the window.
     setFocusPolicy(Qt::StrongFocus);
@@ -158,7 +162,10 @@ void SoundPlayer::play(int index) {
         showText();
     });
     m_about->setProperty("facts", QString());
-    watcher->setFuture(QtConcurrent::run(MediaWork::pool(), [file] {
+    watcher->setFuture(QtConcurrent::run(MediaWork::pool(), [file, latest = m_latest, mine = ++*m_latest] {
+        // Skipped past while it waited its turn.
+        if (*latest != mine)
+            return Found{};
         return Found{Waveform::peaks(file), FileFacts::read(file, QMimeDatabase().mimeTypeForFile(file).name())};
     }));
 }

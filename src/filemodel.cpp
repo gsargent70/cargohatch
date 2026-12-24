@@ -1183,7 +1183,7 @@ void FileModel::rate(int row, int stars) {
     struct Outcome {
         bool done = false;
         QString error;
-        FileTags::Values before;
+        QList<LoggedStep> steps;
     };
     const QString path = filePath(row);
     // The program's, not the list's: a tab can close while it's written, and
@@ -1192,8 +1192,8 @@ void FileModel::rate(int row, int stars) {
     connect(watcher, &QFutureWatcherBase::finished, qApp, [this, self = QPointer<FileModel>(this), watcher, path, stars, name = m_entries.at(row).name] {
         watcher->deleteLater();
         const Outcome out = watcher->result();
-        if (!out.before.isEmpty())
-            OperationLog::instance()->record(tr("Rating"), {LoggedStep::tagged(path, out.before)}, {}, false,
+        if (!out.steps.isEmpty())
+            OperationLog::instance()->record(tr("Rating"), out.steps, {}, false,
                                              tr("Rate %1").arg(QFileInfo(path).fileName()));
         if (!self)
             return;
@@ -1212,7 +1212,10 @@ void FileModel::rate(int row, int stars) {
     }();
     watcher->setFuture(QtConcurrent::run(pool, [path, stars] {
         Outcome out;
-        out.done = FileTags::write(path, {{"rating", stars ? QStringList{QString::number(stars)} : QStringList()}}, &out.error, &out.before);
+        FileTags::Values before;
+        out.done = FileTags::write(path, {{"rating", stars ? QStringList{QString::number(stars)} : QStringList()}}, &out.error, &before);
+        if (!before.isEmpty())
+            out.steps << LoggedStep::tagged(path, before);
         return out;
     }));
 }

@@ -2,6 +2,8 @@
 
 #include "mainwindow.h"
 
+#include "soundplayer.h"
+
 #include <QAbstractItemView>
 #include <QAction>
 #include <QActionGroup>
@@ -175,6 +177,8 @@ void MainWindow::ejectNow(const QString &mountPoint, const QString &device, cons
         m_viewer->stop();
         m_viewer->showPath({}, true);
     }
+    if (m_soundPlayer && m_soundPlayer->path().startsWith(mountPoint + '/'))
+        m_soundPlayer->close();
     showBriefly(tr("Ejecting %1…").arg(name));
     static UDisksEjector udisks;
     DriveEjector *ejector = m_ejector ? m_ejector : &udisks;

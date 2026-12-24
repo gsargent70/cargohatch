@@ -3,6 +3,10 @@
 #include "imageconvert.h"
 #include "preview.h"
 
+#include <atomic>
+#include <memory>
+#include <optional>
+
 #include <QHash>
 #include <QPixmap>
 #include <QSet>
@@ -200,6 +204,7 @@ private:
     // What ExifTool said about each picture near, by path, as rows.
     QHash<QString, QList<QPair<QString, QString>>> m_facts;
     QSet<QString> m_askedFacts;
+    std::shared_ptr<std::atomic<int>> m_latestFacts = std::make_shared<std::atomic<int>>(0);
     bool canEdit() const;
     ImageConvert::Options edits() const;
     // Being saved in its own place, so what's seen is kept till it's there.
