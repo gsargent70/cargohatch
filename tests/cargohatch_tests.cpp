@@ -17144,11 +17144,14 @@ private slots:
             }
             return QPoint(-1, -1);
         };
+        const auto noted = [] { return OperationLog::instance()->entries().size(); };
+        const auto atFirst = noted();
         QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, place("a.jpg", 4));
         QTRY_COMPARE(model->rating(row("a.jpg")), 4);
         QCOMPARE(kept("a.jpg"), QString("4"));
         QCOMPARE(kept("c.jpg"), QString("2"));
-        const auto noted = [] { return OperationLog::instance()->entries().size(); };
+        // The list can read the file again before the click is noted.
+        QTRY_COMPARE(noted(), atFirst + 1);
         const auto before = noted();
         // The same star takes it away.
         QTest::mouseClick(view->viewport(), Qt::LeftButton, Qt::NoModifier, place("a.jpg", 4));
