@@ -3435,5 +3435,7 @@
  "Filament: %1": "الخيط: %1",
  "Layer height: %1 mm": "ارتفاع الطبقة: %1 مم",
  "Layers: %1": "الطبقات: %1",
- "Show the edges of the triangles": "إظهار حواف المثلثات"
+ "Show the edges of the triangles": "إظهار حواف المثلثات",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "يحتوي %1 على فيديو أو شيء آخر إلى جانب صورته، وكان سيضيع، لذلك لم يُستبدل.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "فقد %1 ما يجعله أكثر سطوعًا على شاشة HDR. الأصل في سلة المهملات."
 }

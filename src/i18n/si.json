@@ -3019,5 +3019,7 @@
  "Filament: %1": "ෆිලමන්ට්: %1",
  "Layer height: %1 mm": "ස්ථර උස: %1 මි.මී.",
  "Layers: %1": "ස්ථර: %1",
- "Show the edges of the triangles": "ත්‍රිකෝණවල දාර පෙන්වන්න"
+ "Show the edges of the triangles": "ත්‍රිකෝණවල දාර පෙන්වන්න",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 හි පින්තූරයට අමතරව වීඩියෝවක් හෝ වෙනත් දෙයක් ඇත, එය නැති වන බැවින් එය ප්‍රතිස්ථාපනය නොකළේය.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "HDR තිරයක %1 වඩා දීප්තිමත් කරන දේ එයට අහිමි විය. මුල් පිටපත කුණු කූඩයේ ඇත."
 }

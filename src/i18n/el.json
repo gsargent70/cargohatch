@@ -3019,5 +3019,7 @@
  "Filament: %1": "Νήμα: %1",
  "Layer height: %1 mm": "Ύψος στρώσης: %1 mm",
  "Layers: %1": "Στρώσεις: %1",
- "Show the edges of the triangles": "Εμφάνιση των ακμών των τριγώνων"
+ "Show the edges of the triangles": "Εμφάνιση των ακμών των τριγώνων",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "Το %1 περιέχει ένα βίντεο ή κάτι άλλο εκτός από την εικόνα του, που θα χανόταν, γι' αυτό δεν αντικαταστάθηκε.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "Το %1 έχασε αυτό που το κάνει φωτεινότερο σε οθόνη HDR. Το πρωτότυπο είναι στον κάδο απορριμμάτων."
 }
