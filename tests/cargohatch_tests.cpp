@@ -24511,10 +24511,11 @@ private slots:
             Thumbnails::setThumbnailers(true);
         });
         const QByteArray bytes("\0\1\2 not a real one", 20);
-        write(d + "/a.fbx", bytes);
+        write(d + "/a.glb", bytes);
         write(d + "/words.step", "ISO-10303-21;\nHEADER;\n");
+        // A type every system knows; F3D brings those of .fbx and others.
         const QMimeDatabase mimes;
-        const QByteArray type = mimes.mimeTypeForFile(d + "/a.fbx").name().toLatin1();
+        const QByteArray type = mimes.mimeTypeForFile(d + "/a.glb").name().toLatin1();
         ViewerPane pane;
         pane.resize(500, 400);
         pane.show();
@@ -24524,7 +24525,7 @@ private slots:
             pane.showPath(d + '/' + name, true);
             QTRY_COMPARE(loaded.size(), 1);
         };
-        show("a.fbx");
+        show("a.glb");
         QCOMPARE(pane.kind(), Preview::Kind::Info);
         QVERIFY(pane.messageText().contains("F3D"));
         // Words are still worth showing without it.
@@ -24544,22 +24545,22 @@ private slots:
         Thumbnails::setThumbnailerFolders({d + "/thumbnailers"});
         // Turned off for the lists, it still draws what's looked at.
         Thumbnails::setThumbnailers(false);
-        show("a.fbx");
+        show("a.glb");
         QCOMPARE(pane.kind(), Preview::Kind::Image);
         // Kept, so going back to it doesn't draw it again.
         show("words.step");
-        show("a.fbx");
+        show("a.glb");
         QCOMPARE(pane.kind(), Preview::Kind::Image);
         QCOMPARE(read(d + "/runs").count('\n'), 1);
-        write(d + "/bad.fbx", bytes);
-        show("bad.fbx");
+        write(d + "/bad.glb", bytes);
+        show("bad.glb");
         QCOMPARE(pane.kind(), Preview::Kind::Info);
         QVERIFY(pane.messageText().contains("couldn't be drawn"));
         // Moving on from a slow one stops it.
-        write(d + "/slow.fbx", bytes);
+        write(d + "/slow.glb", bytes);
         QElapsedTimer timer;
         timer.start();
-        pane.showPath(d + "/slow.fbx");
+        pane.showPath(d + "/slow.glb");
         QTRY_COMPARE(read(d + "/runs").count('\n'), 3);
         show("words.step");
         QCOMPARE(pane.kind(), Preview::Kind::Text);
