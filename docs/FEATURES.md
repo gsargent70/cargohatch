@@ -24,7 +24,7 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
-The next new one is IDEA-62.
+The next new one is IDEA-63.
 
 | ID | Idea | Notes |
 |---|---|---|
@@ -32,6 +32,7 @@ The next new one is IDEA-62.
 | IDEA-40 | Flat View inside archives | Raised 2026-12-11 building VIEW-14: archives are listed a folder at a time, so Flat View is off inside them for now |
 | IDEA-60 | More fields for Rename Several: what a video says about itself (length, frame rate, codec) and a document (pages, title); and an empty field that takes the text around it away too, so no stray " - " is left | Raised 2026-12-23, from a check of what dedicated renaming programs do. What REN-07 left out |
 | IDEA-61 | Files kept together in Rename Several: choose which extension leads, and find the matching files in other folders too | Raised 2026-12-23, from a check of what dedicated renaming programs do. What REN-08 left out |
+| IDEA-62 | 3D models in the viewer pane, QuickShow and thumbnails: STL first, then every mesh format that can be shown (3MF, OBJ, PLY and more), to turn and zoom with the mouse | Raised 2026-12-23 by the user, who 3D prints and uses this all the time. To be decided: built in or a viewer plugin (VWR-21), and which release |
 | IDEA-43 | Grouping (VIEW-15) and folders that open in place (VIEW-13) in the icon, List, Thumbnails and Tiles modes too | Raised 2026-12-11: wave 5 does them in Details and Power only, the user's choice |
 | IDEA-46 | My Own Order reversed: keep items that aren't in the order (new files) at the bottom, instead of mirroring the whole list | Raised 2026-12-11 by the pre-release code review; Reverse mirrors on purpose for now (ownOrderIsDraggedIntoPlaceAndKept), the user may prefer this |
 | IDEA-54 | Tags in office documents (ODF, Word) on the Tags page | Raised 2026-12-23 building FCMD-06: ExifTool reads these but can't write them, so another way is needed |
