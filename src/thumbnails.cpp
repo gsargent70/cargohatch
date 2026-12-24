@@ -25,6 +25,7 @@
 
 #include <array>
 #include <atomic>
+#include <mutex>
 
 namespace {
 
@@ -338,6 +339,11 @@ QImage Thumbnails::ofModel(QIODevice *device, const QString &fileName, int size)
             return image;
     if (!Model3D::isModel(fileName) || !device->seek(0))
         return {};
+    // Big ones take a few hundred megabytes, so one at a time.
+    static std::mutex bigMutex;
+    std::unique_lock<std::mutex> one(bigMutex, std::defer_lock);
+    if (device->size() > 32 << 20)
+        one.lock();
     Model3D::Problem problem{};
     if (const auto model = Model3D::read(device, fileName, &problem))
         return ModelPicture::draw(*model, {}, {size, size}, {});

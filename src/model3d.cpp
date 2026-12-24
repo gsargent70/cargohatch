@@ -380,6 +380,11 @@ private:
     qsizetype m_at = 0;
 };
 
+// A count or a place in a list; less than nothing for what can't be one.
+qint64 whole(double value) {
+    return value >= 0 && value < 1e15 ? qint64(value) : -1;
+}
+
 void readPly(QIODevice *device, Builder *out) {
     if (device->readLine(100).trimmed() != "ply")
         return out->fail(Problem::NotAModel);
@@ -445,10 +450,10 @@ void readPly(QIODevice *device, Builder *out) {
                         point[property.name.at(0) - 'x'] = float(value);
                     continue;
                 }
-                const qint64 many = qint64(numbers.next(property.countType));
+                const qint64 many = whole(numbers.next(property.countType));
                 const bool corners = faces && (property.name == "vertex_indices" || property.name == "vertex_index");
                 for (qint64 k = 0; k < many && !numbers.ended(); ++k) {
-                    const qint64 at = qint64(numbers.next(property.type));
+                    const qint64 at = whole(numbers.next(property.type));
                     if (corners && k < 100000)
                         face << at;
                 }
@@ -605,6 +610,8 @@ void place(const QHash<QString, ModelFile> &files, const QString &inFile, const 
         return;
     const Placing here = part.placing.then(around);
     QList<QVector3D> points;
+    // Copying many points many times over takes long, too.
+    *steps += int(qMin<qint64>(object->points.size() / 1000, 100000));
     points.reserve(object->points.size());
     for (const QVector3D &p : object->points)
         points << here.of(p) * float(unit);

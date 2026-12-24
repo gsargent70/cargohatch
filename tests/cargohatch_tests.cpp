@@ -24008,6 +24008,15 @@ private slots:
         model = read();
         QVERIFY(model);
         QVERIFY2(timer.elapsed() < 20000, qPrintable(QString::number(timer.elapsed())));
+        // So does one with a great many points put in a great many places,
+        // which has next to nothing to draw.
+        const QByteArray points = "<object id=\"1\"><mesh><vertices>" + QByteArray("<vertex x=\"1\" y=\"2\" z=\"3\"/>").repeated(200000) +
+                                  "</vertices><triangles/></mesh></object>";
+        write3mf(path, {{"3D/main.model", model3mf("millimeter", "<resources>" + points + "</resources><build>" +
+                                                                     QByteArray("<item objectid=\"1\"/>").repeated(90000) + "</build>")}});
+        timer.restart();
+        QVERIFY(!read());
+        QVERIFY2(timer.elapsed() < 10000, qPrintable(QString::number(timer.elapsed())));
         // Nothing to show, and no zip at all.
         Model3D::Problem problem{};
         write3mf(path, {{"3D/main.model", model3mf("millimeter", "<resources/><build/>")}});

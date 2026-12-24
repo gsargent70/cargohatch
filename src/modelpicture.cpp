@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cmath>
 #include <memory>
+#include <system_error>
 #include <thread>
 #include <vector>
 
@@ -29,8 +30,12 @@ struct Turned {
 // `work` on every one of `threads` at once, this one included.
 template <typename Work> void together(int threads, Work work) {
     std::vector<std::thread> others;
-    for (int i = 1; i < threads; ++i)
-        others.emplace_back(work);
+    try {
+        for (int i = 1; i < threads; ++i)
+            others.emplace_back(work);
+    } catch (const std::system_error &) {
+        // No more to be had: those there are share it.
+    }
     work();
     for (std::thread &t : others)
         t.join();
