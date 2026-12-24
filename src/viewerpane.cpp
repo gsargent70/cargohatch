@@ -4,6 +4,8 @@
 #include "findbar.h"
 #include "filemodel.h"
 #include "imageview.h"
+#include "model3d.h"
+#include "modelview.h"
 #include "listlook.h"
 #include "icons.h"
 #include "taboptions.h"
@@ -83,11 +85,13 @@ ViewerPane::ViewerPane(QWidget *parent)
       m_next(new QToolButton(this)),
       m_fit(new QToolButton(this)),
       m_hexButton(new QToolButton(this)),
+      m_wireframe(new QToolButton(this)),
       m_play(new QToolButton(this)),
       m_lock(new QToolButton(this)),
       m_pages(new QStackedWidget(this)),
       m_message(new QLabel(m_pages)),
       m_image(new ImageView(m_pages)),
+      m_model(new ModelView(m_pages)),
       m_text(new QPlainTextEdit(m_pages)),
       m_find(new FindBar(this)),
       m_details(new QLabel(this)) {
@@ -112,12 +116,14 @@ ViewerPane::ViewerPane(QWidget *parent)
 
     // For the keyboard to be put here when nothing in it can take it (LST-27).
     setFocusPolicy(Qt::ClickFocus);
-    for (QToolButton *button : {m_previous, m_next, m_fit, m_hexButton, m_play, m_lock}) {
+    for (QToolButton *button : {m_previous, m_next, m_fit, m_hexButton, m_wireframe, m_play, m_lock}) {
         button->setAutoRaise(true);
         button->setFocusPolicy(Qt::NoFocus);
     }
     m_fit->setCheckable(true);
     m_hexButton->setCheckable(true);
+    m_wireframe->setCheckable(true);
+    connect(m_wireframe, &QToolButton::toggled, m_model, &ModelView::setWireframe);
     m_lock->setCheckable(true);
     connect(m_previous, &QToolButton::clicked, this, &ViewerPane::previousRequested);
     connect(m_next, &QToolButton::clicked, this, &ViewerPane::nextRequested);
@@ -144,7 +150,7 @@ ViewerPane::ViewerPane(QWidget *parent)
     bar->setContentsMargins(6, 2, 2, 2);
     bar->setSpacing(2);
     bar->addWidget(m_title, 1);
-    for (QToolButton *button : {m_play, m_fit, m_hexButton, m_previous, m_next, m_lock})
+    for (QToolButton *button : {m_play, m_fit, m_hexButton, m_wireframe, m_previous, m_next, m_lock})
         bar->addWidget(button);
 
     m_message->setAlignment(Qt::AlignCenter);
@@ -176,6 +182,26 @@ ViewerPane::ViewerPane(QWidget *parent)
         connect(menu.addAction(tr("Flip Vertically")), &QAction::triggered, this, [this] { flip(false); });
         menu.exec(at);
     });
+    connect(m_model, &ModelView::menuRequested, this, [this](const QPoint &at) {
+        QMenu menu(this);
+        connect(menu.addAction(tr("Zoom In")), &QAction::triggered, this, [this] { zoomBy(1.25); });
+        connect(menu.addAction(tr("Zoom Out")), &QAction::triggered, this, [this] { zoomBy(1 / 1.25); });
+        connect(menu.addAction(tr("Reset View")), &QAction::triggered, m_model, &ModelView::resetView);
+        menu.addSeparator();
+        QAction *wireframe = menu.addAction(tr("Wireframe"));
+        wireframe->setCheckable(true);
+        wireframe->setChecked(m_wireframe->isChecked());
+        connect(wireframe, &QAction::toggled, m_wireframe, &QToolButton::setChecked);
+        QAction *grid = menu.addAction(tr("Grid"));
+        grid->setCheckable(true);
+        grid->setChecked(m_model->hasGrid());
+        connect(grid, &QAction::toggled, this, [this](bool on) {
+            m_model->setGrid(on);
+            updateDetails();
+            emit gridChosen(on);
+        });
+        menu.exec(at);
+    });
     m_text->setObjectName("viewerText");
     m_text->setReadOnly(true);
     m_text->setFrameShape(QFrame::NoFrame);
@@ -183,6 +209,7 @@ ViewerPane::ViewerPane(QWidget *parent)
     m_text->setLineWrapMode(QPlainTextEdit::NoWrap);
     m_pages->addWidget(m_message);
     m_pages->addWidget(m_image);
+    m_pages->addWidget(m_model);
     m_pages->addWidget(m_text);
     m_text->installEventFilter(this);
     m_text->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -257,6 +284,7 @@ void ViewerPane::startLoad() {
         Preview::Limits limits;
         if (!isExcluded(path, exclusions, network)) {
             limits.documents = true;
+            limits.models = true;
             limits.wanted = [latest, generation] { return *latest == generation; };
             return Preview::load(path, limits);
         }
@@ -298,6 +326,9 @@ bool ViewerPane::isExcluded(const QString &path, const QStringList &expanded, bo
 void ViewerPane::present(const Preview &preview) {
     m_preview = preview;
     clearMovie();
+    // A big one's memory is given back as soon as something else shows.
+    if (preview.kind != Preview::Kind::Model)
+        m_model->setModel({});
     using Kind = Preview::Kind;
     switch (preview.kind) {
     case Kind::None:
@@ -336,6 +367,11 @@ void ViewerPane::present(const Preview &preview) {
         connect(m_movie, &QMovie::frameChanged, this, [this] { m_image->setImage(m_movie->currentImage()); });
         showImage(QImage());
         m_movie->start();
+        break;
+    case Kind::Model:
+        m_model->setModel(preview.model, preview.path == m_orientedPath);
+        m_orientedPath = preview.path;
+        m_pages->setCurrentWidget(m_model);
         break;
     case Kind::Text:
     case Kind::Hex:
@@ -645,6 +681,15 @@ void ViewerPane::setActualSize(bool actual) {
 void ViewerPane::zoomBy(double factor, QPoint at) {
     if (m_pages->currentWidget() == m_image)
         m_image->zoomBy(factor, at);
+    else if (m_pages->currentWidget() == m_model)
+        m_model->zoomBy(factor, at);
+}
+
+void ViewerPane::setModelGrid(bool on) {
+    if (on == m_model->hasGrid())
+        return;
+    m_model->setGrid(on);
+    updateDetails();
 }
 
 double ViewerPane::zoom() const {
@@ -674,6 +719,7 @@ void ViewerPane::updateButtons() {
     m_fit->setText(m_image->isFit() ? tr("Actual Size") : tr("Fit"));
     m_hexButton->setVisible(kind == Kind::Text);
     m_hexButton->setText(m_hex ? tr("Text") : tr("Hex"));
+    m_wireframe->setVisible(kind == Kind::Model);
     m_play->setVisible(kind == Kind::Media && m_pages->currentWidget() == m_mediaPage);
     m_play->setText(isPlaying() ? tr("Pause") : tr("Play"));
 }
@@ -685,6 +731,17 @@ void ViewerPane::updateDetails() {
         parts << p.mimeComment;
     if (p.imageSize.isValid())
         parts << tr("%1 × %2").arg(p.imageSize.width()).arg(p.imageSize.height());
+    if (p.kind == Preview::Kind::Model && p.model) {
+        const QLocale numbers;
+        const auto number = [&numbers](double value) { return numbers.toString(value, 'f', 1); };
+        const QVector3D size = p.model->size();
+        parts << tr("%1 × %2 × %3 mm").arg(number(size.x()), number(size.y()), number(size.z()));
+        if (p.model->volume >= 0)
+            parts << tr("Volume: %1 cm³").arg(numbers.toString(p.model->volume / 1000, 'f', p.model->volume < 100000 ? 2 : 0));
+        parts << tr("Triangles: %1").arg(numbers.toString(p.model->triangles()));
+        if (m_model->hasGrid())
+            parts << tr("Grid: %1 mm").arg(numbers.toString(m_model->gridStep()));
+    }
     // How big it's shown, against the picture's own size, when not fitted.
     if ((p.kind == Preview::Kind::Image || p.kind == Preview::Kind::Pdf || p.kind == Preview::Kind::Animation) &&
         !m_image->isFit() && !p.image.isNull() && p.imageSize.isValid() && p.imageSize.width() > 0)
@@ -726,6 +783,8 @@ void ViewerPane::retranslate() {
     m_next->setToolTip(tr("Next Item"));
     m_lock->setToolTip(m_locked ? tr("Locked: keeps this file while the selection moves") : tr("Lock Viewer Pane"));
     m_fit->setToolTip(tr("Show the image at its own size, or fitted to the pane"));
+    m_wireframe->setText(tr("Wireframe"));
+    m_wireframe->setToolTip(tr("Show the edges of the triangles"));
     m_hexButton->setToolTip(tr("Show the bytes of the file"));
     const bool rtl = isRightToLeft();
     m_previous->setIcon(Icons::arrow(rtl ? Qt::RightArrow : Qt::LeftArrow, palette()));
@@ -908,7 +967,7 @@ bool ViewerPane::eventFilter(QObject *watched, QEvent *event) {
 
 void ViewerPane::takeFocus() {
     QWidget *page = m_pages->currentWidget();
-    if (page == m_text || page == m_image)
+    if (page == m_text || page == m_image || page == m_model)
         page->setFocus(Qt::OtherFocusReason);
     else
         setFocus(Qt::OtherFocusReason);

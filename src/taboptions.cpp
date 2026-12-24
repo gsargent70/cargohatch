@@ -154,6 +154,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.completePopup = settings.value("completion/popup", o.completePopup).toBool();
     o.completeOnArrows = settings.value("completion/onArrows", o.completeOnArrows).toBool();
     o.viewerKeepLast = settings.value("viewer/keepLast", o.viewerKeepLast).toBool();
+    o.viewerGrid = settings.value("viewer/grid", o.viewerGrid).toBool();
     o.viewerWrap = settings.value("viewer/wrap", o.viewerWrap).toBool();
     o.viewerAutoPlay = settings.value("viewer/autoPlay", o.viewerAutoPlay).toBool();
     o.quickShowOnSpace = settings.value("viewer/quickShow", o.quickShowOnSpace).toBool();
@@ -383,6 +384,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("completion/onArrows", completeOnArrows);
     settings.setValue("viewer/keepLast", viewerKeepLast);
     settings.setValue("viewer/wrap", viewerWrap);
+    settings.setValue("viewer/grid", viewerGrid);
     settings.setValue("viewer/autoPlay", viewerAutoPlay);
     settings.setValue("viewer/quickShow", quickShowOnSpace);
     settings.setValue("imageViewer/openPictures", picturesInViewer);

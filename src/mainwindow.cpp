@@ -139,6 +139,12 @@ MainWindow::MainWindow(const ListerState &state, QSettings *settings, ListerMana
     connect(m_viewer, &ViewerPane::previousRequested, this, [this] { activeTab()->stepSelection(-1); });
     m_quickShow = new QuickShow(this);
     m_quickShow->hide();
+    for (ViewerPane *pane : {m_viewer, m_quickShow->pane()})
+        connect(pane, &ViewerPane::gridChosen, this, [this](bool on) {
+            TabOptions options = m_options;
+            options.viewerGrid = on;
+            setTabOptions(options);
+        });
     connect(m_quickShow, &QuickShow::previousRequested, this, [this] { activeTab()->stepSelection(-1); });
     connect(m_quickShow, &QuickShow::nextRequested, this, [this] { activeTab()->stepSelection(1); });
     connect(m_viewer, &ViewerPane::nextRequested, this, [this] { activeTab()->stepSelection(1); });
@@ -635,6 +641,8 @@ void MainWindow::applyTabOptions(const TabOptions &options) {
     m_favoritesBar->setFavorites(options.favorites.bar);
     m_favoritesBar->setVisible(options.favoritesBar);
     m_viewer->setWrapText(options.viewerWrap);
+    m_viewer->setModelGrid(options.viewerGrid);
+    m_quickShow->pane()->setModelGrid(options.viewerGrid);
     m_viewer->setAutoPlay(options.viewerAutoPlay);
     m_viewer->setExclusions(options.viewerExclusions, options.viewerSkipNetwork);
     m_quickShow->pane()->setWrapText(options.viewerWrap);

@@ -7,6 +7,9 @@
 #include <QString>
 
 #include <functional>
+#include <memory>
+
+struct Model3D;
 
 // What the viewer pane shows for one file or folder (VWR-01). Loading reads
 // the disk, perhaps a slow network mount, so it runs on a worker thread and
@@ -22,6 +25,7 @@ struct Preview {
         Hex,       // `data` holds the start of the file
         Pdf,       // `image` is the first page, of a PDF or a document
         Media,     // played by Qt Multimedia; `video` or audio
+        Model,     // `model`, from an STL, OBJ, PLY or 3MF file
         Info,      // only the details: an empty file, a PDF with no pdftoppm
     };
 
@@ -34,12 +38,16 @@ struct Preview {
         int imageSide = 4096;
         int folderItems = 10000;
         int pdfSide = 1600;
+        // The largest 3D model read from inside an archive, into memory.
+        qint64 modelBytes = 256 * 1024 * 1024;
         // Only the name, type, size and date, read without opening the
         // file or folder, where previews are turned off (VWR-12).
         bool detailsOnly = false;
         // VWR-10: LibreOffice draws the first page of documents, which takes
         // a second or more; otherwise they're bytes, or text, like the rest.
         bool documents = false;
+        // VWR-23: 3D models; otherwise they're text or bytes too.
+        bool models = false;
         // Says when nobody waits for it any more, so that can stop.
         std::function<bool()> wanted;
     };
@@ -60,6 +68,7 @@ struct Preview {
 
     QImage image;
     QSize imageSize;
+    std::shared_ptr<const Model3D> model;
     QByteArray data;
     QString text;
     // How much of the file `text` is.

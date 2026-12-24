@@ -31,6 +31,7 @@
 #include "fileclipboard.h"
 #include "foldersize.h"
 #include "imageformats.h"
+#include "model3d.h"
 
 #include <cerrno>
 #include <cstring>
@@ -1398,7 +1399,7 @@ FileModel::Makers FileModel::makersFor(const FileEntry &e) const {
         it = m_makers.insert(e.mimeName, makers);
     }
     Makers makers = *it;
-    makers.picture = makers.picture || ImageFormats::hasConverter(e.name);
+    makers.picture = makers.picture || ImageFormats::hasConverter(e.name) || Model3D::isModel(e.name);
     return makers;
 }
 

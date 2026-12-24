@@ -1,6 +1,8 @@
 #include "thumbnails.h"
 
 #include "imageformats.h"
+#include "model3d.h"
+#include "modelpicture.h"
 
 #include <QBuffer>
 #include <QCoreApplication>
@@ -342,6 +344,11 @@ QImage Thumbnails::thumbnail(const QString &path, const QString &mimeName, int s
     bool triedThumbnailer = false;
     if (mimeName.startsWith(QLatin1String("image/")) || ImageFormats::hasConverter(info.fileName()))
         image = ImageFormats::read(path, mimeName, made).image;
+    // VWR-24: drawn here, so every model in a folder is seen the same way.
+    if (image.isNull() && Model3D::isModel(info.fileName()))
+        if (QFile file(path); file.open(QIODevice::ReadOnly))
+            if (const auto model = Model3D::read(&file, info.fileName(), nullptr))
+                image = ModelPicture::draw(*model, {}, {made, made}, {});
     if (image.isNull() && s_useThumbnailers) {
         const QString exec = thumbnailerFor(mimeName);
         if (!exec.isEmpty()) {

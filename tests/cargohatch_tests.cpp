@@ -197,6 +197,9 @@
 #include "translator.h"
 #include "preview.h"
 #include "officepages.h"
+#include "model3d.h"
+#include "modelpicture.h"
+#include "modelview.h"
 #include "batchrename.h"
 #include "labelsdialog.h"
 #include "renamedialog.h"
@@ -23769,6 +23772,438 @@ private slots:
     }
 
     // The review before 1.7.0 -----------------------------------------------
+
+private:
+    // VWR-23: a box 10 by 20 by 30, standing at (5, 6, 7), as each kind of
+    // file writes it.
+    static QList<QVector3D> boxCorners()
+    {
+        QList<QVector3D> corners;
+        for (int i = 0; i < 8; ++i)
+            corners << QVector3D(5 + (i & 1 ? 10 : 0), 6 + (i & 2 ? 20 : 0), 7 + (i & 4 ? 30 : 0));
+        return corners;
+    }
+    static QList<std::array<int, 4>> boxSides()
+    {
+        // Seen from outside, each goes round against the clock.
+        return {{0, 2, 3, 1}, {4, 5, 7, 6}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}};
+    }
+    static QList<std::array<int, 3>> boxTriangles()
+    {
+        QList<std::array<int, 3>> out;
+        for (const auto &s : boxSides())
+            out << std::array<int, 3>{s[0], s[1], s[2]} << std::array<int, 3>{s[0], s[2], s[3]};
+        return out;
+    }
+    static QByteArray binaryStl(const QByteArray &head = "made by a test")
+    {
+        QByteArray out = head.leftJustified(80, ' ');
+        const auto triangles = boxTriangles();
+        const auto put = [&out](auto value) {
+            char bytes[sizeof value];
+            qToLittleEndian(value, bytes);
+            out.append(bytes, sizeof value);
+        };
+        put(quint32(triangles.size()));
+        for (const auto &t : triangles) {
+            for (int i = 0; i < 3; ++i)
+                put(0.0f);
+            for (const int corner : t)
+                for (int k = 0; k < 3; ++k)
+                    put(boxCorners().at(corner)[k]);
+            put(quint16(0));
+        }
+        return out;
+    }
+    static QByteArray textStl()
+    {
+        QByteArray out = "solid box\n";
+        for (const auto &t : boxTriangles()) {
+            out += " facet normal 0 0 0\n  outer loop\n";
+            for (const int corner : t) {
+                const QVector3D p = boxCorners().at(corner);
+                out += QString("   vertex %1 %2 %3\n").arg(p.x(), 0, 'e', 4).arg(p.y()).arg(p.z()).toLatin1();
+            }
+            out += "  endloop\n endfacet\n";
+        }
+        return out + "endsolid box\n";
+    }
+    static QByteArray boxObj()
+    {
+        QByteArray out = "# a box\r\nmtllib none.mtl\no box\n";
+        for (const QVector3D &p : boxCorners())
+            out += QString("v %1 %2 %3 0.5 0.5 0.5\n").arg(p.x()).arg(p.y()).arg(p.z()).toLatin1();
+        int side = 0;
+        for (const auto &s : boxSides()) {
+            // Whole sides, some counted back from the end, some with more to
+            // each corner, one over two lines.
+            const bool back = ++side % 2;
+            out += "f";
+            for (const int corner : s)
+                out += ' ' + QByteArray::number(back ? corner - 8 : corner + 1) + (back ? "" : "/1/2") +
+                       (side == 3 && corner == s[1] ? " \\\n" : "");
+            out += '\n';
+        }
+        return out;
+    }
+    static QByteArray boxPly(const QByteArray &format)
+    {
+        QByteArray out = "ply\nformat " + format + " 1.0\ncomment a box\nelement vertex 8\nproperty uchar red\n"
+                         "property float x\nproperty double y\nproperty float z\nelement other 1\n"
+                         "property list uchar short skipped\nelement face 6\nproperty list uchar int vertex_indices\nend_header\n";
+        const bool text = format == "ascii", big = format == "binary_big_endian";
+        const auto put = [&](auto value) {
+            if (text) {
+                out += QByteArray::number(value) + ' ';
+                return;
+            }
+            char bytes[sizeof value];
+            big ? qToBigEndian(value, bytes) : qToLittleEndian(value, bytes);
+            out.append(bytes, sizeof value);
+        };
+        const auto line = [&] { out += text ? "\n" : ""; };
+        for (const QVector3D &p : boxCorners()) {
+            put(quint8(200));
+            put(p.x());
+            put(double(p.y()));
+            put(p.z());
+            line();
+        }
+        put(quint8(2));
+        put(qint16(7));
+        put(qint16(-7));
+        line();
+        for (const auto &s : boxSides()) {
+            put(quint8(4));
+            for (const int corner : s)
+                put(qint32(corner));
+            line();
+        }
+        return out;
+    }
+    static QByteArray boxMesh(double by)
+    {
+        QByteArray out = "<mesh><vertices>";
+        for (const QVector3D &p : boxCorners())
+            out += QString("<vertex x=\"%1\" y=\"%2\" z=\"%3\"/>").arg(p.x() * by).arg(p.y() * by).arg(p.z() * by).toLatin1();
+        out += "</vertices><triangles>";
+        for (const auto &t : boxTriangles())
+            out += QString("<triangle v1=\"%1\" v2=\"%2\" v3=\"%3\"/>").arg(t[0]).arg(t[1]).arg(t[2]).toLatin1();
+        return out + "</triangles></mesh>";
+    }
+    static QByteArray model3mf(const QByteArray &unit, const QByteArray &inside)
+    {
+        return "<?xml version=\"1.0\"?><model unit=\"" + unit +
+               "\" xmlns=\"http://schemas.microsoft.com/3dmanufacturing/core/2015/02\" "
+               "xmlns:p=\"http://schemas.microsoft.com/3dmanufacturing/production/2015/06\">" + inside + "</model>";
+    }
+    static void write3mf(const QString &path, const QList<QPair<QString, QByteArray>> &files)
+    {
+        QFile out(path);
+        QVERIFY(out.open(QIODevice::WriteOnly));
+        Archives::Writer writer;
+        QVERIFY(writer.open(out.handle(), Archives::Format::Zip, 6));
+        for (const auto &[name, contents] : files) {
+            struct stat st {};
+            st.st_mode = S_IFREG | 0644;
+            st.st_size = contents.size();
+            QVERIFY(writer.add(name, st) && writer.write(contents.constData(), contents.size()));
+        }
+        QVERIFY(writer.close());
+    }
+    static std::shared_ptr<const Model3D> readModel(const QByteArray &bytes, const QString &name,
+                                                    Model3D::Problem *problem = nullptr)
+    {
+        QBuffer buffer;
+        buffer.setData(bytes);
+        buffer.open(QIODevice::ReadOnly);
+        return Model3D::read(&buffer, name, problem);
+    }
+    static const inline QByteArray kRels =
+        "<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">"
+        "<Relationship Target=\"/3D/main.model\" Id=\"r\" "
+        "Type=\"http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel\"/></Relationships>";
+
+private slots:
+    void modelsAreRead_data()
+    {
+        QTest::addColumn<QString>("name");
+        QTest::addColumn<QByteArray>("bytes");
+        QTest::newRow("binary STL") << "box.stl" << binaryStl();
+        // Several programs do this, and it isn't a text one.
+        QTest::newRow("binary STL called solid") << "BOX.STL" << binaryStl("solid facet normal");
+        QTest::newRow("text STL") << "box.stl" << textStl();
+        QTest::newRow("OBJ") << "box.obj" << boxObj();
+        for (const char *format : {"ascii", "binary_little_endian", "binary_big_endian"})
+            QTest::newRow(format) << "box.ply" << boxPly(format);
+    }
+    void modelsAreRead()
+    {
+        QFETCH(QString, name);
+        QFETCH(QByteArray, bytes);
+        QVERIFY(Model3D::isModel(name));
+        Model3D::Problem problem{};
+        const auto model = readModel(bytes, name, &problem);
+        QVERIFY2(model, qPrintable(QString::number(int(problem))));
+        QCOMPARE(model->triangles(), 12);
+        QCOMPARE(model->low, QVector3D(5, 6, 7));
+        QCOMPARE(model->size(), QVector3D(10, 20, 30));
+        QCOMPARE(qRound(model->volume), 6000);
+        // Cut short anywhere, or with rubbish in it, nothing goes wrong.
+        for (qsizetype at = 0; at < bytes.size(); at += 7)
+            readModel(bytes.left(at), name);
+        for (int round = 0; round < 400; ++round) {
+            QByteArray spoilt = bytes;
+            for (int k = 0; k < 4; ++k)
+                spoilt[QRandomGenerator::global()->bounded(int(spoilt.size()))] = char(QRandomGenerator::global()->bounded(256));
+            readModel(spoilt, name);
+        }
+        // Without one side there's no inside to measure.
+        if (name.endsWith("obj")) {
+            const auto open = readModel(bytes.left(bytes.lastIndexOf('f')), name);
+            QVERIFY(open);
+            QVERIFY(open->volume < 0);
+        }
+    }
+
+    void modelsIn3mfAreRead()
+    {
+        QTemporaryDir dir;
+        const QString path = dir.filePath("parts.3mf");
+        const auto read = [&](Model3D::Problem *problem = nullptr) {
+            QFile file(path);
+            file.open(QIODevice::ReadOnly);
+            return Model3D::read(&file, path, problem);
+        };
+        // As slicers write it: the shapes in a file of their own, put
+        // together in another, in centimetres here; the shape alone isn't in
+        // the build, so it doesn't show by itself.
+        write3mf(path, {{"_rels/.rels", kRels},
+                        {"3D/Objects/shape.model", model3mf("centimeter", "<resources><object id=\"7\" type=\"model\">" + boxMesh(0.1) +
+                                                                              "</object></resources><build/>")},
+                        {"3D/main.model",
+                         model3mf("centimeter",
+                                  "<resources><object id=\"2\" type=\"model\"><components>"
+                                  "<component p:path=\"/3D/Objects/shape.model\" objectid=\"7\"/>"
+                                  "<component p:path=\"/3D/Objects/shape.model\" objectid=\"7\" "
+                                  "transform=\"0 1 0 -1 0 0 0 0 1 10 0 0\"/></components></object></resources>"
+                                  "<build><item objectid=\"2\" transform=\"1 0 0 0 1 0 0 0 1 0 0 -0.7\"/></build>")}});
+        auto model = read();
+        QVERIFY(model);
+        QCOMPARE(model->triangles(), 24);
+        QCOMPARE(qRound(model->volume), 12000);
+        // The second turned a quarter: x is 100 less its y, y its x.
+        QCOMPARE(model->low.toPoint(), QPoint(5, 5));
+        QCOMPARE(model->high.toPoint(), QPoint(94, 26));
+        QCOMPARE(qRound(model->low.z()), 0);
+        QCOMPARE(qRound(model->high.z()), 30);
+        // One that holds itself, over and over, comes to an end.
+        write3mf(path, {{"3D/main.model",
+                         model3mf("millimeter", "<resources><object id=\"1\">" + boxMesh(1) + "</object><object id=\"2\"><components>" +
+                                                    QByteArray("<component objectid=\"2\"/><component objectid=\"1\"/>").repeated(8) +
+                                                    "</components></object></resources><build><item objectid=\"2\"/></build>")}});
+        QElapsedTimer timer;
+        timer.start();
+        model = read();
+        QVERIFY(model);
+        QVERIFY2(timer.elapsed() < 20000, qPrintable(QString::number(timer.elapsed())));
+        // Nothing to show, and no zip at all.
+        Model3D::Problem problem{};
+        write3mf(path, {{"3D/main.model", model3mf("millimeter", "<resources/><build/>")}});
+        QVERIFY(!read(&problem));
+        QCOMPARE(problem, Model3D::Problem::NoSurfaces);
+        write(path, "not a zip");
+        QVERIFY(!read(&problem));
+        QCOMPARE(problem, Model3D::Problem::NotAModel);
+    }
+
+    void strangeModelsAreRefused()
+    {
+        Model3D::Problem problem{};
+        // A compiler's .obj, and words.
+        QVERIFY(!readModel(QByteArray("\x64\x86\x02\x00\x00\x00\x00\x00", 8).repeated(20), "main.obj", &problem));
+        QCOMPARE(problem, Model3D::Problem::NotAModel);
+        QVERIFY(!readModel("Dear all,\nthese are words\n", "letter.obj", &problem));
+        QCOMPARE(problem, Model3D::Problem::NotAModel);
+        QVERIFY(!readModel("Only words, long enough to have a head and more, so many that they go past it all.....", "a.stl", &problem));
+        QCOMPARE(problem, Model3D::Problem::NotAModel);
+        // Points only, as a scanner writes.
+        QVERIFY(!readModel("v 1 2 3\nv 4 5 6\n", "scan.obj", &problem));
+        QCOMPARE(problem, Model3D::Problem::NoSurfaces);
+        // Says it has thousands of millions.
+        QByteArray huge = "ply\nformat binary_little_endian 1.0\nelement vertex 4000000000\nproperty float x\nend_header\n";
+        QVERIFY(!readModel(huge, "huge.ply", &problem));
+        QCOMPARE(problem, Model3D::Problem::TooBig);
+        // Told to stop.
+        QBuffer buffer;
+        buffer.setData(binaryStl());
+        buffer.open(QIODevice::ReadOnly);
+        QVERIFY(!Model3D::read(&buffer, "box.stl", &problem, [] { return false; }));
+        QCOMPARE(problem, Model3D::Problem::Stopped);
+    }
+
+    void modelsAreDrawnRight()
+    {
+        const auto model = readModel(binaryStl(), "box.stl");
+        QVERIFY(model);
+        const QSize size(300, 300);
+        // From the front: 10 wide and 30 high, in the middle, and nothing round it.
+        ModelPicture::View front;
+        front.turn = front.tilt = 0;
+        const auto filled = [](const QImage &image) {
+            QRect box;
+            for (int y = 0; y < image.height(); ++y)
+                for (int x = 0; x < image.width(); ++x)
+                    if (qAlpha(image.pixel(x, y)) > 127)
+                        box |= QRect(x, y, 1, 1);
+            return box;
+        };
+        const QImage picture = ModelPicture::draw(*model, front, size, {});
+        const double scale = ModelPicture::scaleFor(*model, front, size);
+        const QRect box = filled(picture);
+        QVERIFY2(qAbs(box.width() - 10 * scale) <= 1.5 && qAbs(box.height() - 30 * scale) <= 1.5,
+                 qPrintable(QString("%1x%2 at %3").arg(box.width()).arg(box.height()).arg(scale)));
+        QVERIFY(qAbs(box.center().x() - 150) <= 1 && qAbs(box.center().y() - 150) <= 1);
+        // No gaps between its triangles.
+        for (int y = box.top() + 1; y < box.bottom(); ++y)
+            for (int x = box.left() + 1; x < box.right(); ++x)
+                QCOMPARE(qAlpha(picture.pixel(x, y)), 255);
+        // From above it's 10 by 20, and further round, 20 wide.
+        ModelPicture::View above = front;
+        above.tilt = 90;
+        QCOMPARE(qRound(filled(ModelPicture::draw(*model, above, size, {})).height() / scale), 20);
+        ModelPicture::View beside = front;
+        beside.turn = 90;
+        QCOMPARE(qRound(filled(ModelPicture::draw(*model, beside, size, {})).width() / scale), 20);
+        // What place() says is where it's drawn: the corner at the top left.
+        const QPointF corner = ModelPicture::place(*model, front, size, 5, 6, 37);
+        QVERIFY((corner - QPointF(box.topLeft())).manhattanLength() < 3);
+        // The nearer one of two hides the other: a small box's front, in red
+        // light and shade, is the same with a wall behind it.
+        Model3D walled = *model;
+        for (const float v : {-20.f, 60.f, 0.f, 40.f, 60.f, 0.f, 10.f, 60.f, 60.f})
+            walled.points << v;
+        walled.low = model->low;
+        walled.high = model->high;
+        const QImage behind = ModelPicture::draw(walled, front, size, {});
+        QCOMPARE(behind.pixel(box.center()), picture.pixel(box.center()));
+        QVERIFY(qAlpha(behind.pixel(box.right() + 6, box.center().y())) > 0);
+        // The same again and again, however the threads share it out.
+        for (int i = 0; i < 5; ++i)
+            QCOMPARE(ModelPicture::draw(walled, front, size, {}), behind);
+        // The edges only: bright, with darker between.
+        ModelPicture::Look wires;
+        wires.wireframe = true;
+        const QImage wire = ModelPicture::draw(*model, front, size, wires);
+        // Off the diagonal.
+        const QPoint between(box.left() + box.width() / 4, box.top() + box.height() / 4);
+        QVERIFY(qGray(wire.pixel(between)) < qGray(picture.pixel(between)) / 2);
+        int bright = 0;
+        for (int x = box.left(); x <= box.right(); ++x)
+            bright += qGray(wire.pixel(x, between.y())) > qGray(wire.pixel(between)) * 2 ? 1 : 0;
+        // The diagonal and perhaps the sides, no more.
+        QVERIFY2(bright >= 1 && bright <= 8, qPrintable(QString::number(bright)));
+        QVERIFY(ModelPicture::draw(*model, front, size, {}, [] { return false; }).isNull());
+    }
+
+    void modelsShowInTheViewer()
+    {
+        QTemporaryDir dir;
+        write(dir.filePath("a.stl"), binaryStl());
+        write(dir.filePath("b.obj"), boxObj());
+        write(dir.filePath("c.obj"), "Only words.\n");
+        write(dir.filePath("d.obj"), "v 1 2 3\n");
+        write3mf(dir.filePath("pack.zip"), {{"in/box.ply", boxPly("ascii")}});
+        ViewerPane pane;
+        pane.resize(500, 400);
+        pane.show();
+        QSignalSpy loaded(&pane, &ViewerPane::loaded);
+        const auto show = [&](const QString &name) {
+            loaded.clear();
+            pane.showPath(dir.filePath(name));
+            QTRY_COMPARE(loaded.size(), 1);
+        };
+        ModelView *view = pane.modelView();
+        show("a.stl");
+        QCOMPARE(pane.kind(), Preview::Kind::Model);
+        QVERIFY(view->isVisible());
+        QTRY_VERIFY(!view->isDrawing());
+        const QImage first = view->picture();
+        QVERIFY(qAlpha(first.pixel(first.rect().center())) == 255);
+        const QString details = pane.detailsText();
+        for (const char *fact : {"10.0 × 20.0 × 30.0 mm", "6.00 cm³", "Triangles: 12", "Grid: 10 mm"})
+            QVERIFY2(details.contains(QString::fromUtf8(fact)), qPrintable(details));
+        // Dragged, it turns; with Shift, it moves; the wheel zooms where the
+        // pointer is; a double-click puts it back.
+        const QPoint middle = view->rect().center();
+        QTest::mousePress(view, Qt::LeftButton, Qt::NoModifier, middle);
+        QMouseEvent drag(QEvent::MouseMove, middle + QPoint(40, 0), view->mapToGlobal(middle + QPoint(40, 0)), Qt::NoButton,
+                         Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(view, &drag);
+        QVERIFY(view->view().turn > 36);
+        QCOMPARE(view->view().tilt, 30.0);
+        QMouseEvent slide(QEvent::MouseMove, middle + QPoint(40, 30), view->mapToGlobal(middle + QPoint(40, 30)), Qt::NoButton,
+                          Qt::LeftButton, Qt::ShiftModifier);
+        QCoreApplication::sendEvent(view, &slide);
+        QCOMPARE(view->view().tilt, 30.0);
+        QVERIFY(view->view().moved.y() > 0);
+        QTest::mouseRelease(view, Qt::LeftButton, Qt::NoModifier, middle);
+        QTRY_VERIFY(!view->isDrawing());
+        QVERIFY(view->picture() != first);
+        const auto place = [&] {
+            return ModelPicture::place(*view->model(), view->view(), view->size(), 15, 26, 37);
+        };
+        const QPointF before = place();
+        view->zoomBy(2, before.toPoint());
+        QCOMPARE(view->view().zoom, 2.0);
+        QVERIFY2((place() - before).manhattanLength() < 2, qPrintable(QString::number((place() - before).manhattanLength())));
+        QTest::mouseDClick(view, Qt::LeftButton, Qt::NoModifier, middle);
+        QVERIFY(view->view() == ModelPicture::View());
+        QTRY_VERIFY(!view->isDrawing());
+        QCOMPARE(view->picture(), first);
+        // As QuickShow's + key does it.
+        pane.zoomBy(1.25);
+        QCOMPARE(view->view().zoom, 1.25);
+        // Saved again, it's still looked at the same way.
+        loaded.clear();
+        write(dir.filePath("a.stl"), textStl());
+        QTRY_COMPARE(loaded.size(), 1);
+        QCOMPARE(view->view().zoom, 1.25);
+        // The next one starts afresh, from inside an archive too.
+        show("b.obj");
+        QCOMPARE(pane.kind(), Preview::Kind::Model);
+        QCOMPARE(view->view().zoom, 1.0);
+        show("pack.zip/in/box.ply");
+        QCOMPARE(pane.kind(), Preview::Kind::Model);
+        QCOMPARE(view->model()->triangles(), 12);
+        // What only has the name is shown as what it is; its memory is given back.
+        show("c.obj");
+        QCOMPARE(pane.kind(), Preview::Kind::Text);
+        QVERIFY(!view->model());
+        show("d.obj");
+        QCOMPARE(pane.kind(), Preview::Kind::Info);
+        QVERIFY(pane.messageText().contains("surfaces"));
+        // Where nobody asked for models, they're still text to copy.
+        QCOMPARE(Preview::load(dir.filePath("b.obj")).kind, Preview::Kind::Text);
+    }
+
+    void modelsHaveThumbnails()
+    {
+        QTemporaryDir dir, cache;
+        const QString was = Thumbnails::cacheFolder();
+        const auto usual = qScopeGuard([&] { Thumbnails::setCacheFolder(was); });
+        Thumbnails::setCacheFolder(cache.path());
+        const QString path = dir.filePath("a.stl");
+        write(path, binaryStl());
+        const QImage made = Thumbnails::thumbnail(path, "model/stl", 128);
+        QCOMPARE(made.size(), QSize(128, 128));
+        QCOMPARE(qAlpha(made.pixel(64, 64)), 255);
+        QCOMPARE(qAlpha(made.pixel(1, 1)), 0);
+        QVERIFY(QFile::exists(cache.path() + "/normal/" + Thumbnails::cacheName(path)));
+        // In a list, whatever the system calls the type.
+        write(dir.filePath("b.3mf"), "not a zip");
+        QVERIFY(Thumbnails::thumbnail(dir.filePath("b.3mf"), "application/x-made-up", 128).isNull());
+    }
 
     void convertingNeverWritesThroughALink()
     {

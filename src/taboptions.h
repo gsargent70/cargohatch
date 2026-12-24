@@ -240,6 +240,8 @@ struct TabOptions {
     // selected, and wrap long lines of text.
     bool viewerKeepLast = false;
     bool viewerWrap = false;
+    // VWR-23: lines under 3D models, for scale.
+    bool viewerGrid = true;
     // Audio and video play as soon as they're shown (VWR-16).
     bool viewerAutoPlay = false;
     // VWR-05: Space in a file list opens QuickShow rather than selecting.

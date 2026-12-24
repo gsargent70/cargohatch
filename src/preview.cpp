@@ -2,6 +2,7 @@
 
 #include "archives.h"
 #include "imageformats.h"
+#include "model3d.h"
 #include "officepages.h"
 
 #include <QBuffer>
@@ -168,6 +169,29 @@ void readDocument(const QString &path, const Preview::Limits &limits, Preview *p
     }
 }
 
+// VWR-23. False when it's something else under the name, shown as that.
+bool readModel(QIODevice *device, const Preview::Limits &limits, Preview *p) {
+    Model3D::Problem problem = Model3D::Problem::None;
+    p->model = Model3D::read(device, p->name, &problem, limits.wanted);
+    switch (problem) {
+    case Model3D::Problem::None:
+        p->kind = Preview::Kind::Model;
+        return true;
+    case Model3D::Problem::NotAModel:
+        return false;
+    case Model3D::Problem::NoSurfaces:
+        p->note = tr("There are no surfaces in this file to show.");
+        break;
+    case Model3D::Problem::TooBig:
+        p->note = tr("This model is too detailed to show here.");
+        break;
+    case Model3D::Problem::Stopped:
+        break;
+    }
+    p->kind = Preview::Kind::Info;
+    return true;
+}
+
 // ARC-01: a file or folder inside an archive, read from the archive into
 // memory.
 Preview loadInArchive(const QString &path, const QString &archive, const QString &inner,
@@ -219,8 +243,8 @@ Preview loadInArchive(const QString &path, const QString &archive, const QString
         p.note = tr("The file is empty.");
         return p;
     }
-    const bool picture = byName.name().startsWith("image/");
-    const qint64 want = picture ? limits.animationBytes
+    const bool picture = byName.name().startsWith("image/"), model = limits.models && Model3D::isModel(p.name);
+    const qint64 want = model ? limits.modelBytes : picture ? limits.animationBytes
                                 : (isTextMime(byName) || byName.isDefault() ? limits.textBytes : limits.hexBytes);
     bool whole = false;
     const QByteArray bytes = Archives::read(archive, inner, want, &error, &whole);
@@ -231,6 +255,13 @@ Preview loadInArchive(const QString &path, const QString &archive, const QString
     }
     const QMimeType mime = db.mimeTypeForFileNameAndData(p.name, bytes.left(4096));
     setType(mime);
+    if (model && whole) {
+        QBuffer buffer;
+        buffer.setData(bytes);
+        buffer.open(QIODevice::ReadOnly);
+        if (readModel(&buffer, limits, &p))
+            return p;
+    }
     if (mime.name().startsWith("image/")) {
         QBuffer buffer;
         buffer.setData(bytes);
@@ -262,12 +293,12 @@ Preview loadInArchive(const QString &path, const QString &archive, const QString
     }
     bool isText = false;
     if (isTextMime(mime) || mime.isDefault())
-        p.text = Preview::decodeText(bytes, &isText);
+        p.text = Preview::decodeText(bytes.left(limits.textBytes), &isText);
     if (isText) {
         p.kind = Kind::Text;
         p.data = bytes.left(limits.hexBytes);
-        p.textBytes = bytes.size();
-        p.truncated = !whole;
+        p.textBytes = qMin<qint64>(bytes.size(), limits.textBytes);
+        p.truncated = !whole || bytes.size() > limits.textBytes;
         return p;
     }
     p.kind = Kind::Hex;
@@ -339,6 +370,11 @@ Preview Preview::load(const QString &path, const Limits &limits) {
         p.kind = Kind::Info;
         p.note = tr("The file is empty.");
         return p;
+    }
+    if (limits.models && Model3D::isModel(p.name)) {
+        QFile file(path);
+        if (file.open(QIODevice::ReadOnly) && readModel(&file, limits, &p))
+            return p;
     }
     if ((mime.name().startsWith("image/") || ImageFormats::hasConverter(path)) &&
         readImage(path, mime.name(), limits, &p))

@@ -26,6 +26,7 @@ class QToolButton;
 class QVideoWidget;
 class FindBar;
 class ImageView;
+class ModelView;
 
 // The window's viewer pane (LST-09, VWR-01): a preview of the file or folder
 // under the cursor in the active side's list. Images, text, a hex dump of
@@ -83,6 +84,10 @@ public:
     int quarterTurns() const;
     QSize shownImageSize() const;
 
+    // VWR-23: the 3D model on show, if one is.
+    ModelView *modelView() const { return m_model; }
+    void setModelGrid(bool on);
+
     // Stops any playing audio or video.
     void stop();
     // Audio and video start playing when shown, rather than waiting for
@@ -110,6 +115,8 @@ signals:
     void previousRequested();
     void nextRequested();
     void lockChanged(bool locked);
+    // Chosen in a 3D model's menu.
+    void gridChosen(bool on);
     // A preview has been shown (or a load failed).
     void loaded();
     // The file shown was deleted or moved away (VWR-14).
@@ -171,11 +178,13 @@ private:
     QToolButton *m_next;
     QToolButton *m_fit;
     QToolButton *m_hexButton;
+    QToolButton *m_wireframe;
     QToolButton *m_play;
     QToolButton *m_lock;
     QStackedWidget *m_pages;
     QLabel *m_message;
     ImageView *m_image;
+    ModelView *m_model;
     QPlainTextEdit *m_text;
     FindBar *m_find;
     // Where the matches start, and the one gone to.

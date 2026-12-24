@@ -676,6 +676,7 @@ void MainWindow::fillPreferences(PreferencesDialog *d) {
     flag(tr("Keep the last item when nothing is selected"), &TabOptions::viewerKeepLast);
     flag(tr("Wrap long lines of text"), &TabOptions::viewerWrap);
     flag(tr("Play audio and video when shown"), &TabOptions::viewerAutoPlay);
+    flag(tr("Show a grid under 3D models"), &TabOptions::viewerGrid);
     d->addButton(tr("Folders Without Previews…"), [this, d] { editViewerExclusions(d); });
     d->addKeywords(QT_TR_NOOP("network exclusions"));
     d->addGroup(tr("Double-clicked files"));
