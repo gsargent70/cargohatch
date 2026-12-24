@@ -14444,6 +14444,90 @@ private slots:
             }
     }
 
+    // VWR-27: a phone's motion photo is a JPEG with a video after it.
+    void turnedPhotosKeepTheirVideo()
+    {
+        // With its own trash, so nothing lands in the real one.
+        const FakeHome home;
+        QVERIFY(QDir().mkpath(home.path() + "/.local/share"));
+        QTemporaryDir dir(home.path() + "/pictures-XXXXXX"), scratch;
+        const QString path = canonical(dir.path()) + "/a.jpg";
+        QVERIFY(quarters({64, 32}).save(path, "jpeg", 95));
+        const auto bytes = [](const QString &name) {
+            QFile f(name);
+            return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        };
+        const QByteArray plain = bytes(path);
+        // It starts with zeros, and has the ends and starts of JPEGs in it.
+        const QByteArray video = QByteArray::fromHex("000000186674797069736f6d00000000ffd9ffd8ffd90000") + QByteArray(3 << 20, 'v');
+        QByteArray gain = plain;
+        gain.insert(2, QByteArray::fromHex("ffe1002c") + QByteArray("http://ns.adobe.com/hdr-gain-map/1.0/").leftJustified(42, ' '));
+        const QByteArray gap(7, '\0');
+        const auto usual = qScopeGuard([] { ImageConvert::setJpegTran(QStandardPaths::findExecutable("jpegtran")); });
+        ImageConvert::Options turn;
+        turn.replace = true;
+        turn.turn = {false, 1};
+        using Loss = ImageConvert::Loss;
+
+        struct Case { const char *what; QByteArray after; bool kept; Loss loss; };
+        const QList<Case> cases{{"nothing", {}, false, Loss::Nothing},
+                                {"padding", gap, false, Loss::Nothing},
+                                {"a video", video, true, Loss::Nothing},
+                                {"a preview", plain, false, Loss::Nothing},
+                                {"brightness", gap + gain, false, Loss::Hdr},
+                                {"brightness and a video", gain + video, true, Loss::Hdr}};
+        for (const bool program : {false, true}) {
+            ImageConvert::setJpegTran(program ? QStandardPaths::findExecutable("jpegtran") : QString());
+            for (const Case &c : cases) {
+                write(path, plain + c.after);
+                QVERIFY2(ImageConvert::lossOf(path, turn) == c.loss, c.what);
+                FileOperation op(FileOperation::Kind::Convert, {path});
+                op.setConversion(turn);
+                op.run();
+                QVERIFY2(op.errors().isEmpty(), qPrintable(op.errors().join('\n')));
+                QCOMPARE(op.skipped().size(), c.loss == Loss::Hdr ? 1 : 0);
+                const QByteArray now = bytes(path);
+                QCOMPARE(QImage(path).size(), QSize(32, 64));
+                QVERIFY2(now.endsWith(video) == c.kept, c.what);
+                if (c.kept)
+                    QCOMPARE(now.count(QByteArray::fromHex("66747970")), 1);
+                else
+                    QVERIFY2(now.endsWith(QByteArray::fromHex("ffd9")), c.what);
+            }
+        }
+
+        // Where it can't come along, the photo stays as it is.
+        write(path, plain + video);
+        ImageConvert::Options other = turn, bare = turn;
+        other.format = "png";
+        bare.keepDetails = false;
+        for (ImageConvert::Options o : {other, bare}) {
+            QVERIFY(ImageConvert::lossOf(path, o) == Loss::Video);
+            FileOperation op(FileOperation::Kind::Convert, {path});
+            op.setConversion(o);
+            op.run();
+            QCOMPARE(op.errors().size(), 1);
+            QCOMPARE(bytes(path), plain + video);
+            // A copy takes nothing from it, so that's fine, without it.
+            o.replace = false;
+            QString error, warning;
+            const QString made = ImageConvert::make(path, o, scratch.path(), &error, &warning);
+            QVERIFY(!made.isEmpty() && !bytes(made).contains("ftypisom"));
+        }
+
+        // Cut short or not a JPEG at all: nothing to find, nothing read past.
+        for (const int length : {0, 1, 2, 3, 4, 20, 21, 200, int(plain.size()) - 1}) {
+            write(path, plain.left(length));
+            QVERIFY(ImageConvert::lossOf(path, other) == Loss::Nothing);
+        }
+        for (int i = 2; i < plain.size(); ++i) {
+            QByteArray broken = plain + video.left(40);
+            broken[i] = char(0xff);
+            write(path, broken);
+            ImageConvert::lossOf(path, other);
+        }
+    }
+
     void originalsAreNotLostInConverting()
     {
         QTemporaryDir dir;

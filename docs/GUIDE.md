@@ -1632,6 +1632,12 @@ the other details of the originals, if ExifTool is installed (the
 `perl-image-exiftool` package) and the kind has room for them: BMP and GIF
 haven't. They keep the file's date too, unless you say otherwise.
 
+Some phones save a short video in a photo, or a layer that makes it brighter
+on an HDR screen. The video stays in when a JPEG is turned, cropped, resized
+or saved again as a JPEG with its details. Where it can't, the original is
+never replaced; a copy beside it is fine. The HDR layer isn't kept, and
+CargoHatch says so when the original has gone to the trash.
+
 When a name is taken, it goes as it does for copying (see [When a name is
 taken](#when-a-name-is-taken)), but a picture never takes the place of
 another made at the same time. **Edit → Undo** takes the new pictures away

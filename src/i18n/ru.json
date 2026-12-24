@@ -3200,5 +3200,7 @@
  "Find in Text…": "Найти в тексте…",
  "CSV": "CSV",
  "Save or Print List…": "Сохранить или напечатать список…",
- "Go to Line…": "Перейти к строке…"
+ "Go to Line…": "Перейти к строке…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 содержит, кроме изображения, видео или что-то ещё, что было бы потеряно, поэтому файл не заменён.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 потерял то, что делает его ярче на экране HDR. Оригинал в корзине."
 }

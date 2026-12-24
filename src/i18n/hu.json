@@ -2992,5 +2992,7 @@
  "Find in Text…": "Keresés a szövegben…",
  "CSV": "CSV",
  "Save or Print List…": "Lista mentése vagy nyomtatása…",
- "Go to Line…": "Ugrás sorra…"
+ "Go to Line…": "Ugrás sorra…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "A(z) %1 a képén kívül videót vagy mást is tartalmaz, ami elveszne, ezért nem lett lecserélve.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "A(z) %1 elvesztette azt, amitől HDR-képernyőn világosabb. Az eredeti a kukában van."
 }

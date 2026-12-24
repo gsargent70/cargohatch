@@ -3096,5 +3096,7 @@
  "Find in Text…": "Najít v textu…",
  "CSV": "CSV",
  "Save or Print List…": "Uložit nebo vytisknout seznam…",
- "Go to Line…": "Přejít na řádek…"
+ "Go to Line…": "Přejít na řádek…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 obsahuje kromě obrázku i video nebo něco jiného, co by se ztratilo, proto nebyl nahrazen.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 ztratil to, díky čemu je na obrazovce HDR jasnější. Originál je v koši."
 }

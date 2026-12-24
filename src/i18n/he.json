@@ -3096,5 +3096,7 @@
  "Find in Text…": "חיפוש בטקסט…",
  "CSV": "CSV",
  "Save or Print List…": "שמירה או הדפסה של הרשימה…",
- "Go to Line…": "מעבר לשורה…"
+ "Go to Line…": "מעבר לשורה…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 מכיל סרטון או משהו אחר מלבד התמונה, שהיה הולך לאיבוד, ולכן הוא לא הוחלף.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 איבד את מה שהופך אותו לבהיר יותר במסך HDR. המקור נמצא באשפה."
 }

@@ -3096,5 +3096,7 @@
  "Find in Text…": "Meklēt tekstā…",
  "CSV": "CSV",
  "Save or Print List…": "Saglabāt vai drukāt sarakstu…",
- "Go to Line…": "Iet uz rindu…"
+ "Go to Line…": "Iet uz rindu…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 bez attēla satur arī video vai ko citu, kas tiktu zaudēts, tāpēc tas netika aizstāts.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 zaudēja to, kas to padara gaišāku HDR ekrānā. Oriģināls ir atkritnē."
 }

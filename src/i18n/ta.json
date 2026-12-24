@@ -2992,5 +2992,7 @@
  "Find in Text…": "உரையில் தேடு…",
  "CSV": "CSV",
  "Save or Print List…": "பட்டியலைச் சேமி அல்லது அச்சிடு…",
- "Go to Line…": "வரிக்குச் செல்…"
+ "Go to Line…": "வரிக்குச் செல்…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 இல் படத்துடன் ஒரு வீடியோ அல்லது வேறு ஏதோ உள்ளது, அது இழக்கப்படும் என்பதால் அது மாற்றப்படவில்லை.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "HDR திரையில் %1 ஐ அதிக பிரகாசமாக்குவதை அது இழந்தது. அசல் குப்பையில் உள்ளது."
 }

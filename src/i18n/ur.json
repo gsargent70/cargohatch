@@ -2992,5 +2992,7 @@
  "Find in Text…": "متن میں تلاش کریں…",
  "CSV": "CSV",
  "Save or Print List…": "فہرست محفوظ یا پرنٹ کریں…",
- "Go to Line…": "سطر پر جائیں…"
+ "Go to Line…": "سطر پر جائیں…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 میں تصویر کے علاوہ کوئی ویڈیو یا کچھ اور بھی ہے جو ضائع ہو جاتا، اس لیے اسے تبدیل نہیں کیا گیا۔",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 نے وہ چیز کھو دی جو اسے HDR اسکرین پر زیادہ روشن بناتی ہے۔ اصل ردی کی ٹوکری میں ہے۔"
 }

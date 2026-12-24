@@ -3096,5 +3096,7 @@
  "Find in Text…": "Rechercher dans le texte…",
  "CSV": "CSV",
  "Save or Print List…": "Enregistrer ou imprimer la liste…",
- "Go to Line…": "Aller à la ligne…"
+ "Go to Line…": "Aller à la ligne…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 contient une vidéo ou autre chose en plus de son image, qui serait perdue ; il n'a donc pas été remplacé.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 a perdu ce qui le rend plus lumineux sur un écran HDR. L'original est dans la corbeille."
 }

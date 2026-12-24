@@ -2992,5 +2992,7 @@
  "Find in Text…": "Etsi tekstistä…",
  "CSV": "CSV",
  "Save or Print List…": "Tallenna tai tulosta luettelo…",
- "Go to Line…": "Siirry riville…"
+ "Go to Line…": "Siirry riville…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 sisältää kuvansa lisäksi videon tai jotain muuta, joka katoaisi, joten sitä ei korvattu.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 menetti sen, mikä tekee siitä kirkkaamman HDR-näytöllä. Alkuperäinen on roskakorissa."
 }

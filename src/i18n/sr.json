@@ -3096,5 +3096,7 @@
  "Find in Text…": "Пронађи у тексту…",
  "CSV": "CSV",
  "Save or Print List…": "Сачувај или одштампај списак…",
- "Go to Line…": "Иди на ред…"
+ "Go to Line…": "Иди на ред…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 осим слике садржи видео или нешто друго што би се изгубило, па није замењен.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 је изгубио оно што га чини светлијим на HDR екрану. Оригинал је у смећу."
 }

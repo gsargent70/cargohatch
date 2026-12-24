@@ -109,6 +109,90 @@ bool turnJpeg(const QString &source, const QString &target, const Turn &turn, co
     return FileTags::tidyTurned(target, &error);
 }
 
+// Where the JPEG that starts at `from` ends, or -1 if it doesn't.
+qint64 jpegEnd(const uchar *data, qint64 size, qint64 from) {
+    if (from + 4 > size || data[from] != 0xff || data[from + 1] != 0xd8)
+        return -1;
+    qint64 at = from + 2;
+    while (at + 1 < size) {
+        // In the picture itself, 0xff is followed by 0 or a restart's
+        // number; between the blocks there can be any number of them.
+        if (data[at] != 0xff || data[at + 1] == 0xff || data[at + 1] == 0) {
+            ++at;
+            continue;
+        }
+        const uchar kind = data[at + 1];
+        at += 2;
+        if (kind == 0xd9)
+            return at;
+        if (kind == 0x01 || (kind >= 0xd0 && kind <= 0xd8))
+            continue;
+        if (at + 2 > size)
+            return -1;
+        at += qMax(2, data[at] << 8 | data[at + 1]);
+    }
+    return -1;
+}
+
+// What follows a JPEG's picture: other pictures (a preview, or how bright
+// it gets on an HDR screen), then anything else, from `rest` on, which is a
+// phone's video of the moment as a rule. -1 if there's nothing else.
+struct After {
+    qint64 rest = -1;
+    bool hdr = false;
+};
+
+After afterJpeg(const QString &path) {
+    After after;
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly) || file.peek(2) != QByteArray("\xff\xd8", 2))
+        return after;
+    const qint64 size = file.size();
+    const uchar *data = file.map(0, size);
+    if (!data)
+        return after;
+    qint64 at = jpegEnd(data, size, 0);
+    while (at >= 0 && at < size) {
+        // Some leave a gap before the next picture; a video starts with
+        // zeros of its own.
+        qint64 next = at;
+        while (next < size && data[next] == 0)
+            ++next;
+        if (next == size)
+            break;
+        const qint64 end = jpegEnd(data, size, next);
+        if (end < 0) {
+            after.rest = at;
+            break;
+        }
+        const QByteArray picture = QByteArray::fromRawData(reinterpret_cast<const char *>(data + next), end - next);
+        after.hdr = after.hdr || picture.contains("hdr-gain-map") || picture.contains("iso:ts:21496");
+        at = end;
+    }
+    return after;
+}
+
+// Puts what followed the picture in `source` after the one in `target`.
+// Phones find their video by counting back from the end of the file. Says
+// why, if it couldn't.
+QString appendRest(const QString &source, qint64 from, const QString &target) {
+    QFile in(source), out(target);
+    if (!in.open(QIODevice::ReadOnly) || !in.seek(from))
+        return in.errorString();
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Append))
+        return out.errorString();
+    qint64 left = in.size() - from;
+    while (left > 0) {
+        const QByteArray part = in.read(qMin<qint64>(left, 1 << 20));
+        if (part.isEmpty())
+            return in.errorString();
+        if (out.write(part) != part.size())
+            return out.errorString();
+        left -= part.size();
+    }
+    return out.flush() ? QString() : out.errorString();
+}
+
 // A PNG that moves says so before its first picture; readers that don't
 // know about it see that one alone.
 bool isMovingPng(const QString &path) {
@@ -241,6 +325,14 @@ bool hasSeveral(const QString &path) {
     return reader.supportsAnimation() && reader.canRead() && !reader.read().isNull() && reader.canRead();
 }
 
+Loss lossOf(const QString &source, const Options &options) {
+    const After after = afterJpeg(source);
+    const QString format = options.format.isEmpty() ? QStringLiteral("jpeg") : options.format;
+    if (after.rest >= 0 && (format != "jpeg" || !options.keepDetails))
+        return Loss::Video;
+    return after.hdr ? Loss::Hdr : Loss::Nothing;
+}
+
 QString make(const QString &source, const Options &options, const QString &scratch, QString *error, QString *warning,
              const std::function<bool()> &stopped) {
     const auto fail = [error](const QString &why) {
@@ -262,10 +354,23 @@ QString make(const QString &source, const Options &options, const QString &scrat
     const QString target = scratch + "/picture." + format.extension;
     QFile::remove(target);
 
+    // A video that's part of the photo stays with it, but one that's to say
+    // nothing of where it was taken can't keep that.
+    const auto finished = [&] {
+        if (kind != "jpeg" || format.id != "jpeg" || !options.keepDetails)
+            return target;
+        const qint64 rest = afterJpeg(source).rest;
+        const QString why = rest < 0 ? QString() : appendRest(source, rest, target);
+        if (why.isEmpty())
+            return target;
+        QFile::remove(target);
+        return fail(tr("%1 couldn't be made: %2").arg(nameFor(source, options), why));
+    };
+
     if (kind == "jpeg" && format.id == "jpeg" && options.crop.isEmpty() && options.size == Options::Size::Same &&
         options.keepDetails && !options.turn.isNone()) {
         if (turnJpeg(source, target, options.turn, stopped))
-            return target;
+            return finished();
         QFile::remove(target);
     }
 
@@ -341,7 +446,7 @@ QString make(const QString &source, const Options &options, const QString &scrat
         if (!copied)
             *warning = why.isEmpty() ? tr("ExifTool couldn't copy them.") : why;
     }
-    return target;
+    return finished();
 }
 
 } // namespace ImageConvert

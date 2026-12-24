@@ -2992,5 +2992,7 @@
  "Find in Text…": "Maghanap sa Text…",
  "CSV": "CSV",
  "Save or Print List…": "I-save o I-print ang Listahan…",
- "Go to Line…": "Pumunta sa Linya…"
+ "Go to Line…": "Pumunta sa Linya…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "May video o iba pang laman ang %1 bukod sa larawan nito, na mawawala, kaya hindi ito pinalitan.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "Nawala sa %1 ang nagpapaliwanag dito sa HDR na screen. Nasa basurahan ang orihinal."
 }

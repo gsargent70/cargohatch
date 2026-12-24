@@ -2992,5 +2992,7 @@
  "Find in Text…": "Εύρεση στο κείμενο…",
  "CSV": "CSV",
  "Save or Print List…": "Αποθήκευση ή εκτύπωση λίστας…",
- "Go to Line…": "Μετάβαση σε γραμμή…"
+ "Go to Line…": "Μετάβαση σε γραμμή…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "Το %1 περιέχει ένα βίντεο ή κάτι άλλο εκτός από την εικόνα του, που θα χανόταν, γι' αυτό δεν αντικαταστάθηκε.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "Το %1 έχασε αυτό που το κάνει φωτεινότερο σε οθόνη HDR. Το πρωτότυπο είναι στον κάδο απορριμμάτων."
 }

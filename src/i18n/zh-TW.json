@@ -2888,5 +2888,7 @@
  "Find in Text…": "在文字中尋找…",
  "CSV": "CSV",
  "Save or Print List…": "儲存或列印清單…",
- "Go to Line…": "前往行…"
+ "Go to Line…": "前往行…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 除了圖片還包含影片或其他內容，取代會使其遺失，因此沒有取代。",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 失去了使其在 HDR 螢幕上更亮的資訊。原始檔案在垃圾桶中。"
 }

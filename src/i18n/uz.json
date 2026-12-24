@@ -2992,5 +2992,7 @@
  "Find in Text…": "Matndan topish…",
  "CSV": "CSV",
  "Save or Print List…": "Roʻyxatni saqlash yoki chop etish…",
- "Go to Line…": "Satrga oʻtish…"
+ "Go to Line…": "Satrga oʻtish…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 ichida rasmdan tashqari video yoki boshqa narsa bor va u yo'qolardi, shuning uchun u almashtirilmadi.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 uni HDR ekranda yorqinroq qiladigan narsani yo'qotdi. Asli chiqindi qutisida."
 }

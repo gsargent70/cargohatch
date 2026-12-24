@@ -2888,5 +2888,7 @@
  "Find in Text…": "ค้นหาในข้อความ…",
  "CSV": "CSV",
  "Save or Print List…": "บันทึกหรือพิมพ์รายการ…",
- "Go to Line…": "ไปที่บรรทัด…"
+ "Go to Line…": "ไปที่บรรทัด…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 มีวิดีโอหรือสิ่งอื่นนอกเหนือจากภาพ ซึ่งจะสูญหายไป จึงไม่ได้ถูกแทนที่",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 สูญเสียส่วนที่ทำให้สว่างขึ้นบนหน้าจอ HDR ต้นฉบับอยู่ในถังขยะ"
 }

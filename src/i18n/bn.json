@@ -2992,5 +2992,7 @@
  "Find in Text…": "টেক্সটে খুঁজুন…",
  "CSV": "CSV",
  "Save or Print List…": "তালিকা সংরক্ষণ বা প্রিন্ট করুন…",
- "Go to Line…": "লাইনে যান…"
+ "Go to Line…": "লাইনে যান…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1-এ ছবির পাশাপাশি একটি ভিডিও বা অন্য কিছু আছে, যা হারিয়ে যেত, তাই এটি প্রতিস্থাপন করা হয়নি।",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "HDR স্ক্রিনে যা %1-কে আরও উজ্জ্বল করে তা হারিয়ে গেছে। আসলটি ট্র্যাশে আছে।"
 }

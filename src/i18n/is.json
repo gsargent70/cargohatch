@@ -2992,5 +2992,7 @@
  "Find in Text…": "Finna í textanum…",
  "CSV": "CSV",
  "Save or Print List…": "Vista eða prenta listann…",
- "Go to Line…": "Fara í línu…"
+ "Go to Line…": "Fara í línu…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 inniheldur myndskeið eða eitthvað annað auk myndarinnar sem myndi glatast, svo henni var ekki skipt út.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 missti það sem gerir hana bjartari á HDR-skjá. Frumritið er í ruslinu."
 }

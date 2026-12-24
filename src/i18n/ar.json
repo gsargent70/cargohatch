@@ -3408,5 +3408,7 @@
  "Find in Text…": "بحث في النص…",
  "CSV": "CSV",
  "Save or Print List…": "حفظ القائمة أو طباعتها…",
- "Go to Line…": "الانتقال إلى سطر…"
+ "Go to Line…": "الانتقال إلى سطر…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "يحتوي %1 على فيديو أو شيء آخر إلى جانب صورته، وكان سيضيع، لذلك لم يُستبدل.",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "فقد %1 ما يجعله أكثر سطوعًا على شاشة HDR. الأصل في سلة المهملات."
 }

@@ -2888,5 +2888,7 @@
  "Find in Text…": "在文本中查找…",
  "CSV": "CSV",
  "Save or Print List…": "保存或打印列表…",
- "Go to Line…": "转到行…"
+ "Go to Line…": "转到行…",
+ "%1 holds a video or something else besides its picture, which would be lost, so it wasn't replaced.": "%1 除了图片还包含视频或其他内容，替换会使其丢失，因此没有替换。",
+ "%1 lost what makes it brighter on an HDR screen. The original is in the trash.": "%1 失去了使其在 HDR 屏幕上更亮的信息。原件在回收站中。"
 }
