@@ -24,7 +24,7 @@ CargoHatch is a native Linux file manager for power users. This is the project's
 
 ## Ideas inbox
 
-The next new one is IDEA-63.
+The next new one is IDEA-64.
 
 | ID | Idea | Notes |
 |---|---|---|
@@ -38,6 +38,7 @@ The next new one is IDEA-63.
 | IDEA-55 | Stars for music in the Rating column | Raised 2026-12-23 building VIEW-24: MP3, Ogg and M4A players each keep ratings their own way, so which one to follow has to be chosen |
 | IDEA-56 | Add a keyword, artist or genre to several files, keeping what each has | Raised 2026-12-23 building LST-10: typing in a field replaces it in all of them |
 | IDEA-57 | Choose tags used before from a list while typing | Raised 2026-12-23 building LST-10 (from FCMD-06's "tag history popup") |
+| IDEA-63 | In a list saved or copied as CSV or text with tabs, keep a spreadsheet from reading a name that starts with `=`, `+`, `-` or `@` as a formula | Raised 2026-12-24 by a review before 1.7.0. Such cells are written just as they are, by File → Save or Print List… and by Copy Names → Columns as CSV. A mark in front would stop a spreadsheet, but it shows there, and it changes names such as `-old` for other programs that read the file. To be decided: leave it, always mark them, or a box to tick |
 
 ---
 
