@@ -24074,6 +24074,53 @@ private slots:
         QCOMPARE(FileNotes::read(d + "/a.txt").comment, QString("Theirs"));
     }
 
+    void commentsGoToTheFilesTheyWereAskedFor()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        write(d + "/a.txt", "a");
+        write(d + "/b.txt", "b");
+        if (!keepsNotes(d))
+            QSKIP("This drive keeps no labels");
+        QString error;
+        QVERIFY(FileNotes::write(d + "/b.txt", {{"comment", {"Theirs"}}}, &error));
+        MainWindow w(d);
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 2);
+        // While the window is open the selection moves on, as it does when
+        // a job ends: first to another file, then to nothing.
+        QStringList then;
+        QString typed;
+        bool answered = false;
+        QTimer answer;
+        connect(&answer, &QTimer::timeout, this, [&] {
+            if (auto *dialog = qobject_cast<CommentDialog *>(QApplication::activeModalWidget())) {
+                tab->selectNames(then);
+                dialog->field()->setPlainText(typed);
+                answered = true;
+                dialog->accept();
+            }
+        });
+        answer.start(10);
+
+        tab->selectNames({"a.txt"});
+        then = {"b.txt"};
+        typed = "Mine";
+        w.editComment();
+        QTRY_VERIFY(answered);
+        QTRY_COMPARE(FileNotes::read(d + "/a.txt").comment, QString("Mine"));
+        QCOMPARE(FileNotes::read(d + "/b.txt").comment, QString("Theirs"));
+
+        answered = false;
+        tab->selectNames({"a.txt"});
+        then = {};
+        typed = "Mine too";
+        w.editComment();
+        QTRY_VERIFY(answered);
+        QTRY_COMPARE(FileNotes::read(d + "/a.txt").comment, QString("Mine too"));
+        QCOMPARE(FileNotes::read(d + "/b.txt").comment, QString("Theirs"));
+    }
+
     void joiningNoticesAMissingPart()
     {
         QTemporaryDir dir;

@@ -813,10 +813,9 @@ bool MainWindow::turn(bool undoing) {
     return true;
 }
 
-void MainWindow::changeNotes(const QString &title, const QString &what,
+void MainWindow::changeNotes(const QStringList &paths, const QString &title, const QString &what,
                              const std::function<FileTags::Values(const FileNotes &)> &change) {
     FolderTab *tab = activeTab();
-    const QStringList paths = tab->selectedPaths();
     if (paths.isEmpty() || tab->isInArchive() || tab->refuseIfReadOnly())
         return;
     struct Outcome {
@@ -864,12 +863,12 @@ void MainWindow::toggleLabel(const QString &name) {
     const QStringList paths = tab->selectedPaths();
     const QString what = paths.size() == 1 ? OperationLog::nameOf(paths.first()) : tr("%n items", nullptr, int(paths.size()));
     if (name.isEmpty()) {
-        changeNotes(tr("Labels"), tr("Take the labels off %1").arg(what), [](const FileNotes &) { return FileTags::Values{{"labels", {}}}; });
+        changeNotes(paths, tr("Labels"), tr("Take the labels off %1").arg(what), [](const FileNotes &) { return FileTags::Values{{"labels", {}}}; });
         return;
     }
     // Known already from the list, so what the menu showed is what's done.
     const bool on = !allLabelled(name);
-    changeNotes(tr("Labels"), on ? tr("Label %1 “%2”").arg(what, name) : tr("Take the label “%2” off %1").arg(what, name),
+    changeNotes(paths, tr("Labels"), on ? tr("Label %1 “%2”").arg(what, name) : tr("Take the label “%2” off %1").arg(what, name),
                 [name, on](const FileNotes &now) { return FileTags::Values{{"labels", Labels::with(now.labels, name, on)}}; });
 }
 
@@ -912,11 +911,12 @@ void MainWindow::editComment() {
     const QStringList names = tab->selectedNames();
     if (names.isEmpty() || tab->isInArchive() || tab->refuseIfReadOnly())
         return;
+    const QStringList paths = tab->selectedPaths();
     // As the files say it now: the list may not have read them yet, on a
     // network drive, and what isn't seen would be written over.
     using Comments = QStringList;
     auto *watcher = new QFutureWatcher<Comments>(this);
-    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, names, tab = QPointer<FolderTab>(tab)] {
+    connect(watcher, &QFutureWatcherBase::finished, this, [this, watcher, names, paths, tab = QPointer<FolderTab>(tab)] {
         watcher->deleteLater();
         if (!tab || tab != activeTab() || tab->selectedNames() != names)
             return;
@@ -924,10 +924,12 @@ void MainWindow::editComment() {
         const bool differ = comments.size() > 1;
         CommentDialog dialog(names.size() == 1 ? names.first().section('/', -1) : tr("%n items", nullptr, int(names.size())),
                              differ ? QString() : comments.value(0), differ, this);
+        // The items it was opened for: a job that ends meanwhile changes
+        // what's selected.
         if (dialog.exec() == QDialog::Accepted)
-            setComment(dialog.comment());
+            setComment(paths, dialog.comment());
     });
-    watcher->setFuture(QtConcurrent::run([paths = tab->selectedPaths()] {
+    watcher->setFuture(QtConcurrent::run([paths] {
         Comments comments;
         for (const QString &path : paths)
             if (const QString comment = FileNotes::read(path).comment; !comments.contains(comment))
@@ -937,8 +939,11 @@ void MainWindow::editComment() {
 }
 
 void MainWindow::setComment(const QString &comment) {
-    const QStringList paths = activeTab()->selectedPaths();
-    changeNotes(tr("Comment"), tr("Comment on %1").arg(paths.size() == 1 ? OperationLog::nameOf(paths.first()) : tr("%n items", nullptr, int(paths.size()))),
+    setComment(activeTab()->selectedPaths(), comment);
+}
+
+void MainWindow::setComment(const QStringList &paths, const QString &comment) {
+    changeNotes(paths, tr("Comment"), tr("Comment on %1").arg(paths.size() == 1 ? OperationLog::nameOf(paths.first()) : tr("%n items", nullptr, int(paths.size()))),
                 [comment](const FileNotes &) { return FileTags::Values{{"comment", comment.isEmpty() ? QStringList() : QStringList{comment}}}; });
 }
 
