@@ -1,5 +1,142 @@
 # Changelog
 
+## 1.7.0 (2026-12-27)
+
+The biggest release so far: what was planned for the next five Sundays came
+together in one week. Tags, ratings, labels and comments; a Rename Several
+that builds names from them; a picture viewer that edits; a sound player;
+and help that opens at the part about where you are.
+
+The Arch package needs two more packages, `taglib` and `qt6-svg`, which
+pacman installs with it. The AppImage has them inside. Settings carry
+forward.
+
+- **Tags, ratings and dates:**
+  - **Edit → Edit Tags…** (Ctrl+Shift+I) opens a Tags page for what the
+    selected files say about themselves, to read and to change. Music:
+    title, artist, album, track, year, genre and more, in MP3, FLAC, Ogg,
+    M4A, WAV and others. Pictures and PDFs too, when ExifTool is installed.
+    Several files at once, with Undo.
+  - **Nothing else in the file changes:** a change is made to a copy, and
+    the copy takes the file's place only if everything else in it is still
+    as it was. A file that can't be changed safely is left alone, and you're
+    told why.
+  - **A Rating column** with stars to click, for pictures. The rating is
+    kept in the picture, where other photo programs find it (needs
+    ExifTool).
+  - **Show on Map** on the Tags page opens a picture's position on
+    openstreetmap.org. Nothing is sent anywhere until you press it.
+  - **Properties** can move modified dates later or earlier by minutes,
+    hours or days, or set them to the date a picture was taken.
+- **Labels and comments:**
+  - **File → Label** puts coloured labels on files and folders, several to
+    an item. Each is a dot beside the name in every view, and a Labels
+    column sorts and groups by them. Rename, recolour, add and remove them
+    under **Edit Labels…**.
+  - **File → Comment…** keeps a note with an item, shown in a Comment
+    column.
+  - **View → Show Only** shows just the items with a label; filters have
+    rules for labels and comments, so Find and Select by Filter use them
+    too; and a folder format can keep a folder showing only certain labels.
+  - They're the same tags and comments KDE's Dolphin uses, so each program
+    shows the other's. They're kept with the file by the file system, so
+    they can be lost on drives that can't keep them, such as most USB
+    sticks. CargoHatch says so when you try to add one there.
+- **Renaming:**
+  - **Names from tags and dates** in Rename Several: Insert puts
+    `{artist}`, `{taken:yyyy-MM-dd}`, `{width}` and more into the new name.
+    `{artist|Unknown}` covers files that don't say.
+  - **Several steps in one go:** Add Step, and each step works on the names
+    the one before made, with the result in the preview. A preset keeps
+    them all.
+  - **Also rename what's in the selected folders**, files, folders or both,
+    and in Flat View too. **Keep files with one name together** renames
+    `a.jpg`, `a.cr2` and `a.jpg.xmp` as one.
+  - **While renaming in the list** (F2), type a path such as `../Old/` to
+    move the item there, with folders offered as you type. Two new choices
+    under Preferences → File lists, both off: add (2), (3)… when a name is
+    taken, and suggest names as you type.
+- **Pictures:**
+  - **Slideshow** (View → Slideshow, or S in the image viewer): full
+    screen, from a second to an hour each, in order or at random, fading if
+    you like.
+  - **Crop, turn and mirror** in the image viewer, saved with Ctrl+S in the
+    picture's place (the old one goes to the trash) or with Ctrl+Shift+S as
+    another file or kind. A turned JPEG loses nothing when its size allows.
+  - **Look Closer:** information (I), a histogram (H), a magnifier (Z), and
+    lighter and darker (G, Shift+G).
+  - **Mark pictures** with M as you go through them, then select them in
+    the list or add them to a collection.
+  - **Keep in Step with the List:** the list's cursor follows the picture
+    shown, and the viewer follows the cursor.
+  - **The mouse in the viewer**, under Preferences → Viewer: the wheel
+    steps or zooms, clicks at the edges step, and what a double-click and a
+    middle click do.
+  - **File → Convert Pictures…** makes the selected pictures another kind
+    or size: JPEG, PNG, WebP, TIFF or BMP (GIF, AVIF and JPEG XL with
+    ImageMagick), quality, size, turned or mirrored, beside each one or on
+    the other side. The date taken, camera and place are kept when ExifTool
+    is installed.
+  - **A phone's photo keeps its video.** Some phones save a short video
+    inside a photo. It stays in when the photo is turned, cropped or saved
+    again as a JPEG, and where it can't be kept the original is never
+    replaced.
+- **Sound, documents and text:**
+  - **View → Play Sounds** plays the selected sound files, or the list from
+    the cursor on, in a small window with the waveform. A double-click can
+    play there too (Preferences → Viewer).
+  - **Office documents in the viewer pane:** the first page of Word, Excel,
+    PowerPoint, OpenDocument and RTF files, when LibreOffice is installed.
+    It runs out of sight, with no macros.
+  - **Find in the viewer pane:** with the keyboard in the text, Ctrl+F
+    finds, F3 goes on and Ctrl+G goes to a line.
+  - **Text that no application opens** shows in QuickShow when you
+    double-click it.
+- **The clipboard and other file jobs:**
+  - **Paste makes a file** of a picture or text on the clipboard. **Edit →
+    Paste as New File** chooses the kind. **Edit → Copy Contents** does the
+    opposite: a file's picture or text, ready to paste into another
+    program.
+  - **File → Split File…** cuts a big file into parts, by number, by size
+    or to fit an e-mail, a CD, a DVD or a FAT32 drive. **File → Join
+    Files…** puts them together again, and names a part that's missing.
+  - **File → Save or Print List…** gives the list as the tab shows it, as
+    text, CSV or a web page, to a file, the clipboard or a printer.
+  - **File → Summary of File Types…** says what kinds of files take up the
+    room in a folder or a selection.
+- **Copying:**
+  - **Not enough room?** A copy or move that needs more than the drive has
+    free says so before anything is copied, with a choice to cancel or go
+    ahead. It follows the count of the files, so it needs **Count the files
+    first** left on.
+  - **Items from sub-folders in Flat View** ask whether to keep their
+    folders when pasted or dropped too, with a setting to always do one or
+    the other.
+- **Icons:**
+  - **Sharp at every size**, in every view, window and menu. Under
+    Omarchy's Qt theme they were small pictures enlarged, and archives,
+    documents, spreadsheets and disc images showed a blank page: each now
+    has its own.
+  - **Your own icon for a kind of file:** right-click → Change Icon…, or
+    Preferences → List appearance → Icons for Kinds of Files….
+  - **Retro computers' files** look right with nothing to set up: disks,
+    tapes, cartridges and programs for Commodore, Amiga, Atari, TI-99, NES,
+    SNES and Spectrum.
+- **Lists:** Shift and the mouse wheel scroll a list sideways, as in a
+  browser. **View → Group By → Groups of One Together** gathers items that
+  would each be alone in a group under one heading.
+- **Help:**
+  - **Shift+F1** opens the User Guide at the part about the window, panel
+    or Preferences page you're in.
+  - **Help → Search Help** (Ctrl+F1) answers a question such as "undo a
+    copy" with the menu commands to run and the parts of the guide to read.
+- **Optional programs:** ExifTool (`perl-image-exiftool`) for the tags in
+  pictures and PDFs, LibreOffice for previews of documents, `libjpeg-turbo`
+  for turning JPEGs without loss, and `cups` for printing lists. CargoHatch
+  uses each when it's installed, and the AppImage uses the system's own.
+
+All the new text is in every language CargoHatch speaks.
+
 ## 1.6.0 (2026-12-20)
 
 Two waves at once: big copying jobs, made faster and smarter, and folders
