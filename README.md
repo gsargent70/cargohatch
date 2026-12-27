@@ -55,10 +55,13 @@ on a real desktop, and settings carry forward from one version to the next.
 - Seven view modes: large icons, small icons, list, details, power, thumbnails
   and tiles.
 - Columns for name, extension, size, type, dates, permissions, owner, group,
-  link target and path. Show, hide, reorder and resize them.
+  link target, path, labels, comment and a picture's stars. Show, hide,
+  reorder and resize them.
 - Thumbnails of pictures, videos and PDFs, of folders (their cover or newest
   pictures), text files and music (its waveform), from 48 to 512 pixels with
   Ctrl and the mouse wheel.
+- Sharp icons for every kind of file, your own for any kind you choose, and
+  the disks, tapes and cartridges of old computers shown as what they are.
 - Lists your way: colours and headings for columns, graphs behind sizes and
   dates, grid lines, boxes to tick, Today and Yesterday for dates, and your
   own details in tiles and tips. Copy the columns as a table or CSV.
@@ -80,11 +83,13 @@ on a real desktop, and settings carry forward from one version to the next.
 - Hidden files stay hidden until you press Ctrl+H, and you can hide your own
   patterns too.
 - A viewer pane (F11), beside or below the files, previews what's under the
-  cursor: images, text, a hex dump of anything else, the first page of a
-  PDF, audio (with its tags and waveform) and video, and how much is in a
+  cursor: images, text (with find and go to line), a hex dump of anything
+  else, the first page of a PDF or, with LibreOffice, an office document,
+  audio (with its tags and waveform) and video, and how much is in a
   folder. 3D models (STL, OBJ, PLY and 3MF) turn with the mouse, and files
-  sliced for a 3D printer show their picture and print time. Lock it to keep a file
-  in view while you move on. Space shows the same, big, in QuickShow.
+  sliced for a 3D printer show their picture and print time. Lock it to
+  keep a file in view while you move on. Space shows the same, big, in
+  QuickShow.
 - Pictures of most kinds, camera RAW files included, by the preview the
   camera saved in them; your own converter commands handle the rest.
 - Archives open like folders: zip, 7z, rar, tar (compressed too), ISO
@@ -92,7 +97,11 @@ on a real desktop, and settings carry forward from one version to the next.
   extract files out of them, and make new zip, 7z and tar archives, with a
   password for a zip; changing an archive comes later.
 - An image viewer (Shift+Space) of its own: fit or zoom, full screen, and
-  the rest of the folder's pictures, or the selected ones, a key away.
+  the rest of the folder's pictures, or the selected ones, a key away. Crop,
+  turn and mirror a picture and save it, run a slideshow, look closer with
+  a histogram and a magnifier, and mark pictures to gather in a collection.
+- A small sound player, with the waveform, for the selected sounds or the
+  list from the cursor on.
 
 **Working with files**
 - Copy or move to the other side, to any folder you type or pick, or
@@ -113,6 +122,7 @@ on a real desktop, and settings carry forward from one version to the next.
 - A chime when a long job is done or has a problem, if you like, and
   CargoHatch can quit, put the computer to sleep or shut it down once every
   job is finished.
+- A copy that won't fit on the drive says so before it starts.
 - When a name is taken, CargoHatch asks and shows both items side by side.
   You can also have it always skip, replace, replace if newer, rename, or
   resume. Folders merge.
@@ -121,18 +131,29 @@ on a real desktop, and settings carry forward from one version to the next.
   links and Alt asks. Hold them over a folder, or a branch of
   the tree, and it opens, so you can go deeper before you drop them.
 - Cut, copy and paste with other file managers, paste as links, and copy
-  names or paths as text in several formats.
+  names or paths as text in several formats. A picture or text on the
+  clipboard pastes as a new file, and a file's picture or text copies out.
 - Delete moves to the trash; Shift+Delete deletes for good after asking. You
   choose what happens to folders that aren't empty.
 - F2 renames in place; press it again to select the whole name or the
-  extension. Shift+F2 renames several at once: find and replace by text,
-  wildcards or a regular expression, or from a list of replacements;
-  remove, add and move parts of names; change extensions; work out the
-  names with a short script or paste a list of them; number them and change
-  their capitalisation. It's all previewed before anything changes, with
-  presets.
+  extension, or type a path to move the item. Shift+F2 renames several at
+  once: find and replace by text, wildcards or a regular expression, or
+  from a list of replacements; remove, add and move parts of names; change
+  extensions; build names from tags and dates (`{artist} - {title}`,
+  `{taken}`); work them out with a short script or paste a list of them;
+  number them and change their capitalisation. It can take several steps
+  and go into the selected folders too, and it's all previewed before
+  anything changes, with presets.
   Ctrl+Z undoes the last copy, move, rename or trip to the trash, and
   Ctrl+Shift+Z redoes it.
+- Tags: change the title, artist, album and more in music, and the
+  keywords, date taken, stars and position in pictures and the title and
+  author of PDFs with ExifTool, for one file or many, with undo.
+- Coloured labels and comments on files and folders, the same ones KDE's
+  Dolphin uses, to sort, group, filter and find by.
+- Convert and resize pictures, many at once, keeping the camera's details.
+- Split a big file into parts and join it again; save, copy or print a
+  folder's list; and see which kinds of files fill a folder.
 - Create a folder, a path of folders, or many at once (`Disc {01..12}`).
 - Enter opens every selected item: files in their applications, folders in
   new tabs. Shift+F4 opens a terminal here.
@@ -164,11 +185,13 @@ on a real desktop, and settings carry forward from one version to the next.
 - Speaks the language picked in Omarchy, any of its 50, changing with it.
 - Uses the desktop's folder chooser, your terminal (through
   `xdg-terminal-exec`) and the standard trash.
-- Every key is listed under **Help → Keyboard Shortcuts** (F1, or ? in the
-  file list), with a search field.
+- Every key is listed under **Help → Keyboard Shortcuts** (F1), with a
+  search field.
 - The [user guide](docs/GUIDE.md) goes through every feature and how to use
-  it, and is also in CargoHatch under **Help → User Guide** (Shift+F1), with
-  a button to open it in your browser at the section you're reading.
+  it. In CargoHatch, Shift+F1 opens it at the part about where you are,
+  **Help → Search Help** (Ctrl+F1) finds the command or section for a
+  question, and a button opens it in your browser at the section you're
+  reading.
 
 ## Install
 

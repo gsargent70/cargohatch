@@ -50,16 +50,23 @@ aliases like `~downloads`, a folder tree with drives and network shares,
 and favourites. Press Ctrl+G and type a few letters to jump to any folder you
 use.
 
-**Seeing your files.** Seven view modes, columns you choose, a viewer pane
-for pictures, video, sound, PDFs and text, and a picture viewer. Each folder
-can keep its own look, saved by you or remembered as you go, and window
-styles arrange the panels in one go.
+**Seeing your files.** Seven view modes, columns you choose, and sharp icons
+for every kind of file, old computers' disks and tapes included. A viewer
+pane for pictures, video, sound, PDFs, office documents and text. A picture
+viewer that crops, turns and saves, with a slideshow, and a sound player.
+Each folder can keep its own look, saved by you or remembered as you go, and
+window styles arrange the panels in one go.
 
 **Doing things with them.** Fast copying and moving, with progress, pausing
 and undo: thousands of small files in a moment, backups brought up to date
 by copying only what changed, and the computer put to sleep when a long job
-is done. Renaming many files at once; archives opened like folders; finding
-files and duplicates; folder sync; checksums.
+is done. Renaming many files at once, with names built from their tags and
+dates; converting and resizing pictures; archives opened like folders;
+finding files and duplicates; folder sync; checksums.
+
+**Tags, labels and comments.** Change the tags in music, pictures and PDFs,
+a whole album at once, with undo. Give pictures stars. Put coloured labels
+and comments on files and folders, then sort, group and filter by them.
 
 **Which download?**
 - **AppImage** for any distribution from Ubuntu 22.04 or Debian 12 on:
