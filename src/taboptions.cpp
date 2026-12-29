@@ -67,6 +67,7 @@ TabOptions TabOptions::load(QSettings &settings) {
     o.sortSkipsWords = settings.value("sorting/skipWords", o.sortSkipsWords).toBool();
     o.sortSkippedWords = settings.value("sorting/skippedWords", o.sortSkippedWords).toString();
     o.copyHeadings = settings.value("names/copyHeadings", o.copyHeadings).toBool();
+    o.copyNoFormulas = settings.value("names/copyNoFormulas", o.copyNoFormulas).toBool();
     o.look = ListLook::load(settings);
     o.whenExists = settings.value("files/whenExists", o.whenExists).toString();
     if (const QString sub = settings.value("files/flatSubFolders").toString();
@@ -298,6 +299,7 @@ void TabOptions::save(QSettings &settings) const {
     settings.setValue("sorting/skipWords", sortSkipsWords);
     settings.setValue("sorting/skippedWords", sortSkippedWords);
     settings.setValue("names/copyHeadings", copyHeadings);
+    settings.setValue("names/copyNoFormulas", copyNoFormulas);
     look.save(settings);
     settings.setValue("files/whenExists", whenExists);
     settings.setValue("files/flatSubFolders", flatSubFolders);

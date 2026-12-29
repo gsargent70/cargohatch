@@ -27,7 +27,9 @@ struct Listing {
 
     // With `headings`, the columns' titles come first; with `top`, in Text
     // and WebPage, the folder and the date before that.
-    QString toText(Format format, bool headings, bool top) const;
+    // With `noFormulas` (VIEW-29), Tabs and Csv put a ' before a cell that a
+    // spreadsheet would take for a formula.
+    QString toText(Format format, bool headings, bool top, bool noFormulas = false) const;
     // Onto as many sheets as it takes, the headings again on each.
     void print(QPrinter *printer, bool headings, bool top) const;
 
@@ -50,6 +52,7 @@ public:
     QCheckBox *headingsBox() const { return m_headings; }
     QCheckBox *topBox() const { return m_top; }
     QCheckBox *selectedBox() const { return m_onlySelected; }
+    QCheckBox *noFormulasBox() const { return m_noFormulas; }
     QPlainTextEdit *preview() const { return m_preview; }
 
 private:
@@ -66,6 +69,7 @@ private:
     QCheckBox *m_headings;
     QCheckBox *m_top;
     QCheckBox *m_onlySelected;
+    QCheckBox *m_noFormulas;
     QPlainTextEdit *m_preview;
     QLabel *m_result;
 };

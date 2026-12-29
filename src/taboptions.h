@@ -346,6 +346,8 @@ struct TabOptions {
     bool copyNamesOneLine = false;
     // VIEW-23: copied columns start with a line of their headings.
     bool copyHeadings = true;
+    // VIEW-29: and a name such as =1+1 gets a mark in front.
+    bool copyNoFormulas = false;
     QStringList nameFormats;
 
     // The hue for `path` from the first matching rule, or empty.

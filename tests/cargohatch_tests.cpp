@@ -6441,11 +6441,12 @@ private slots:
         options.sortSkipsWords = true;
         options.sortSkippedWords = "Der, Die; Das";
         options.copyHeadings = false;
+        options.copyNoFormulas = true;
         options.save(settings);
         const TabOptions back = TabOptions::load(settings);
         QVERIFY(back.look == look);
         QCOMPARE(back.skippedWords(), (QStringList{"Der", "Die", "Das"}));
-        QVERIFY(!back.copyHeadings);
+        QVERIFY(!back.copyHeadings && back.copyNoFormulas && !TabOptions().copyNoFormulas);
         // Damaged values leave the defaults.
         settings.setValue("columns/looks", "{nonsense");
         settings.setValue("thumbnails/fit", "sideways");
@@ -7265,6 +7266,47 @@ private slots:
         QCOMPARE(QGuiApplication::clipboard()->text(), "Name,Size\nc\td," + none);
         w.copyColumns(tab, false, int(Column::Size));
         QCOMPARE(QGuiApplication::clipboard()->text(), none);
+    }
+
+    void namesArentReadAsFormulas()
+    {
+        using Format = Listing::Format;
+        Listing list;
+        list.headings = {"Name"};
+        list.right = {false};
+        list.rows = {{"=1+1.txt"}, {"-old, \"b\""}, {"+x"}, {"@y"}, {"a=b"}, {""}};
+        // As they are, unless asked.
+        QCOMPARE(list.toText(Format::Csv, false, false), QString("=1+1.txt\n\"-old, \"\"b\"\"\"\n+x\n@y\na=b\n\n"));
+        QCOMPARE(list.toText(Format::Csv, false, false, true),
+                 QString("'=1+1.txt\n\"'-old, \"\"b\"\"\"\n'+x\n'@y\na=b\n\n"));
+        QCOMPARE(list.toText(Format::Tabs, false, false, true), QString("'=1+1.txt\n'-old, \"b\"\n'+x\n'@y\na=b\n\n"));
+        // Text and a web page aren't read that way.
+        for (const Format f : {Format::Text, Format::WebPage})
+            QCOMPARE(list.toText(f, false, false, true), list.toText(f, false, false));
+
+        QTemporaryDir dir, kept;
+        QSettings settings(kept.path() + "/s.conf", QSettings::IniFormat);
+        {
+            ListingDialog dialog(list, {}, dir.path(), &settings);
+            QVERIFY(!dialog.noFormulasBox()->isChecked() && !dialog.noFormulasBox()->isEnabled());
+            dialog.formatBox()->setCurrentIndex(int(Format::Csv));
+            QVERIFY(dialog.noFormulasBox()->isEnabled() && dialog.text().contains("\n=1+1.txt"));
+            dialog.noFormulasBox()->setChecked(true);
+            QVERIFY(dialog.text().contains("\n'=1+1.txt") && dialog.preview()->toPlainText().contains("\n'=1+1.txt"));
+        }
+        QVERIFY(ListingDialog(list, {}, dir.path(), &settings).noFormulasBox()->isChecked());
+
+        write(dir.path() + "/=1+1", "");
+        MainWindow w(dir.path());
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        w.copyColumns(tab, true, 0);
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("=1+1"));
+        TabOptions options = w.tabOptions();
+        options.copyNoFormulas = true;
+        w.setTabOptions(options);
+        w.copyColumns(tab, true, 0);
+        QCOMPARE(QGuiApplication::clipboard()->text(), QString("'=1+1"));
     }
 
     void listsAreSavedAndPrinted()

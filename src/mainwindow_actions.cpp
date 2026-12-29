@@ -257,6 +257,7 @@ void MainWindow::createActions() {
     m_copyTable = action(m_copyNamesMenu, {}, [this] { copyColumns(activeTab(), false); });
     m_copyCsv = action(m_copyNamesMenu, {}, [this] { copyColumns(activeTab(), true); });
     choice(m_copyNamesMenu, &TabOptions::copyHeadings, QT_TR_NOOP("With Column Headings"));
+    choice(m_copyNamesMenu, &TabOptions::copyNoFormulas, QT_TR_NOOP("Keep a Spreadsheet from Reading Names as Formulas"));
     m_editMenu->addSeparator();
     m_copyToOther = action(m_editMenu, {QKeySequence(Qt::Key_F5)}, [this] {
         const bool move = std::exchange(m_shiftInMenu, false);

@@ -642,9 +642,9 @@ Listing FolderTab::listing(bool onlySelected, int only) const {
     return listing;
 }
 
-QString FolderTab::columnsText(bool csv, bool headings, int only) const {
+QString FolderTab::columnsText(bool csv, bool headings, int only, bool noFormulas) const {
     QString text = listing(selectedCount() > 0, only)
-                       .toText(csv ? Listing::Format::Csv : Listing::Format::Tabs, headings, false);
+                       .toText(csv ? Listing::Format::Csv : Listing::Format::Tabs, headings, false, noFormulas);
     text.chop(1); // the last line's end
     return text;
 }

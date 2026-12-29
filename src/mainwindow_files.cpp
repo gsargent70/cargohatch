@@ -1296,7 +1296,7 @@ void MainWindow::copyNames(const QString &format) {
 
 void MainWindow::copyColumns(FolderTab *tab, bool csv, int only) {
     // One column on its own is a plain list, without a heading.
-    const QString text = tab->columnsText(csv, only < 0 && m_options.copyHeadings, only);
+    const QString text = tab->columnsText(csv, only < 0 && m_options.copyHeadings, only, m_options.copyNoFormulas);
     if (text.isEmpty())
         return;
     FileClipboard::instance()->setText(text);

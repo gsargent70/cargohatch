@@ -34,6 +34,12 @@ QString onOneLine(QString text) {
     return text.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
 }
 
+// What a spreadsheet takes for the start of a formula.
+QString notAFormula(const QString &text) {
+    static const QString starts = QStringLiteral("=+-@\t\r\n");
+    return !text.isEmpty() && starts.contains(text.front()) ? '\'' + text : text;
+}
+
 QString csvCell(QString text) {
     static const QRegularExpression special(QStringLiteral("[\",\r\n]"));
     return text.contains(special) ? '"' + text.replace('"', QStringLiteral("\"\"")) + '"' : text;
@@ -105,7 +111,7 @@ QString Listing::extension(Format format) {
     return {};
 }
 
-QString Listing::toText(Format format, bool withHeadings, bool top) const {
+QString Listing::toText(Format format, bool withHeadings, bool top, bool noFormulas) const {
     const QString date = QLocale().toString(when, QLocale::ShortFormat);
     if (format == Format::WebPage) {
         const bool rtl = QGuiApplication::isRightToLeft();
@@ -142,8 +148,10 @@ QString Listing::toText(Format format, bool withHeadings, bool top) const {
     QString text;
     for (const QStringList &line : std::as_const(lines)) {
         QStringList cells;
-        for (const QString &cell : line)
+        for (const QString &raw : line) {
+            const QString cell = noFormulas ? notAFormula(raw) : raw;
             cells << (csv ? csvCell(cell) : onOneLine(cell));
+        }
         text += cells.join(csv ? ',' : '\t') + '\n';
     }
     return text;
@@ -165,7 +173,8 @@ ListingDialog::ListingDialog(const Listing &all, const Listing &selected, const 
     : QDialog(parent), m_all(all), m_selected(selected), m_saveIn(saveIn), m_settings(settings),
       m_format(new QComboBox(this)), m_headings(new QCheckBox(tr("Column &headings"), this)),
       m_top(new QCheckBox(tr("The &folder and the date at the top"), this)),
-      m_onlySelected(new QCheckBox(tr("Only the &selected items"), this)), m_preview(new QPlainTextEdit(this)),
+      m_onlySelected(new QCheckBox(tr("Only the &selected items"), this)),
+      m_noFormulas(new QCheckBox(tr("Keep a spreadsheet from reading names as formulas"), this)), m_preview(new QPlainTextEdit(this)),
       m_result(new QLabel(this)) {
     setObjectName(QStringLiteral("listingDialog"));
     setWindowTitle(tr("Save or Print List"));
@@ -181,6 +190,7 @@ ListingDialog::ListingDialog(const Listing &all, const Listing &selected, const 
     form->addRow(m_headings);
     form->addRow(m_top);
     form->addRow(m_onlySelected);
+    form->addRow(m_noFormulas);
     layout->addLayout(form);
 
     m_preview->setReadOnly(true);
@@ -211,11 +221,12 @@ ListingDialog::ListingDialog(const Listing &all, const Listing &selected, const 
                                        : 0);
     m_headings->setChecked(!settings || settings->value("listing/headings", true).toBool());
     m_top->setChecked(!settings || settings->value("listing/top", true).toBool());
+    m_noFormulas->setChecked(settings && settings->value("listing/noFormulas").toBool());
     m_onlySelected->setEnabled(!m_selected.rows.isEmpty());
     // One item is only where the cursor happens to be.
     m_onlySelected->setChecked(m_selected.rows.size() > 1);
     connect(m_format, &QComboBox::currentIndexChanged, this, [this] { update(); });
-    for (QCheckBox *box : {m_headings, m_top, m_onlySelected})
+    for (QCheckBox *box : {m_headings, m_top, m_onlySelected, m_noFormulas})
         connect(box, &QCheckBox::toggled, this, [this] { update(); });
     update();
 }
@@ -229,7 +240,7 @@ const Listing &ListingDialog::listing() const {
 }
 
 QString ListingDialog::text() const {
-    return listing().toText(format(), m_headings->isChecked(), m_top->isChecked());
+    return listing().toText(format(), m_headings->isChecked(), m_top->isChecked(), m_noFormulas->isChecked());
 }
 
 void ListingDialog::update() {
@@ -237,14 +248,17 @@ void ListingDialog::update() {
         m_settings->setValue("listing/format", m_format->currentIndex());
         m_settings->setValue("listing/headings", m_headings->isChecked());
         m_settings->setValue("listing/top", m_top->isChecked());
+        m_settings->setValue("listing/noFormulas", m_noFormulas->isChecked());
     }
+    // Only these two are for a spreadsheet.
+    m_noFormulas->setEnabled(format() == Listing::Format::Tabs || format() == Listing::Format::Csv);
     m_result->clear();
     Listing first = listing();
     const qsizetype more = first.rows.size() - kPreviewRows;
     first.rows = first.rows.mid(0, kPreviewRows);
     // A web page looks more like the text than like its own insides.
     const Listing::Format shown = format() == Listing::Format::WebPage ? Listing::Format::Text : format();
-    m_preview->setPlainText(first.toText(shown, m_headings->isChecked(), m_top->isChecked()) +
+    m_preview->setPlainText(first.toText(shown, m_headings->isChecked(), m_top->isChecked(), m_noFormulas->isChecked()) +
                             (more > 0 ? tr("… and %n more", "", int(more)) : QString()));
 }
 

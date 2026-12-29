@@ -134,7 +134,7 @@ public:
     QRect tickRect(const QModelIndex &index) const;
     // VIEW-23: the selected rows, or all when none are, as a table: the
     // columns showing, or just `only`, with tabs between them or as CSV.
-    QString columnsText(bool csv, bool headings, int only = -1) const;
+    QString columnsText(bool csv, bool headings, int only = -1, bool noFormulas = false) const;
     // FCMD-14: the same as a table, of every item or those selected.
     Listing listing(bool onlySelected, int only = -1) const;
     void setColumnVisible(Column column, bool visible);
