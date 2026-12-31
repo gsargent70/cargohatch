@@ -526,6 +526,8 @@ private:
     std::atomic<bool> m_skipCurrent{false};
     std::atomic<bool> m_unattended{false};
     QStringList m_skipped;
+    // What couldn't be read into the archive being written; a move keeps it.
+    QStringList m_notArchived;
     int m_files = 0;
     int m_fileNumber = 0;
     qint64 m_fileDone = 0;

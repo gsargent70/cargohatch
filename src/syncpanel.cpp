@@ -398,7 +398,7 @@ bool SyncPanel::setAction(const QString &path, SyncItem::Action action) {
                          : (action == SyncItem::Action::CopyLeft || action == SyncItem::Action::DeleteRight)
                              ? item.right.exists
                              : true;
-        if (!can || (item.left.exists && item.right.exists && item.left.isDir != item.right.isDir &&
+        if (!can || (item.left.exists && item.right.exists && (item.left.isDir || item.right.isDir) &&
                      action != SyncItem::Action::Conflict))
             return false;
         item.action = action;

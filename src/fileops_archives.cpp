@@ -216,6 +216,8 @@ void FileOperation::writeWithSevenZip(const QStringList &items, const QString &t
                           // Progress on the output, errors apart, names in UTF-8.
                           QStringLiteral("-bsp1"), QStringLiteral("-bso0"), QStringLiteral("-bse2"),
                           QStringLiteral("-sccUTF-8"), QStringLiteral("-scsUTF-8"),
+                          // A * or ? in a name is just that.
+                          QStringLiteral("-spd"),
                           // Links stay links.
                           QStringLiteral("-snl")};
     if (o.fullPaths)
@@ -419,6 +421,7 @@ bool FileOperation::addToArchive(Archives::Writer &writer, const QString &path, 
         const ssize_t length = ::readlink(QFile::encodeName(path).constData(), link.data(), link.size());
         if (length < 0) {
             fail(tr("Couldn't read the link %1: %2").arg(path, systemError()));
+            m_notArchived << path;
             return true;
         }
         link.truncate(length);
@@ -427,6 +430,7 @@ bool FileOperation::addToArchive(Archives::Writer &writer, const QString &path, 
     }
     if (!s.isFile()) {
         m_skipped << tr("%1 was left out, as it isn't a file, folder or link.").arg(path);
+        m_notArchived << path;
         return true;
     }
 
@@ -435,6 +439,7 @@ bool FileOperation::addToArchive(Archives::Writer &writer, const QString &path, 
     QFile in(path);
     if (!in.open(QIODevice::ReadOnly)) {
         fail(tr("Couldn't read %1: %2").arg(path, in.errorString()));
+        m_notArchived << path;
         advance(size, name);
         return true;
     }
@@ -701,11 +706,10 @@ void FileOperation::extractArchive(const QString &archive, const QStringList &wa
                     fail(tr("Couldn't extract %1, as the item it shares its contents with wasn't.").arg(display));
                     continue;
                 }
-                const QByteArray to = QFile::encodeName(file.target);
-                if (statOf(file.target).ok)
-                    ::unlink(to.constData());
-                if (::link(QFile::encodeName(from).constData(), to.constData()) != 0 &&
-                    !QFile::copy(from, file.target)) {
+                if (!putInPlace(file.target, [&](const QByteArray &to) {
+                        return ::link(QFile::encodeName(from).constData(), to.constData()) == 0 ||
+                               QFile::copy(from, QFile::decodeName(to));
+                    })) {
                     fail(tr("Couldn't extract %1.").arg(display));
                     continue;
                 }
@@ -750,10 +754,9 @@ void FileOperation::extractArchive(const QString &archive, const QStringList &wa
     }
 
     for (const auto &[target, pointsTo] : std::as_const(links)) {
-        const QByteArray path = QFile::encodeName(target);
-        if (statOf(target).ok)
-            ::unlink(path.constData());
-        if (::symlink(QFile::encodeName(pointsTo).constData(), path.constData()) != 0)
+        if (!putInPlace(target, [&](const QByteArray &path) {
+                return ::symlink(QFile::encodeName(pointsTo).constData(), path.constData()) == 0;
+            }))
             fail(tr("Couldn't create the link %1: %2").arg(target, systemError()));
     }
     // Last, as writing into a folder changes its date.
@@ -1173,6 +1176,26 @@ bool FileOperation::rewriteArchive(const Rewrite &r) {
         }
     };
 
+    // In a tar, hard links to one file have its contents once, with the
+    // first. If that one goes, the next that stays gets them in its place.
+    const QHash<QString, QString> shared = Archives::hardLinks(r.archive);
+    const auto holder = [&](QString inner) {
+        for (int steps = 0; steps < 100 && shared.contains(inner); ++steps)
+            inner = shared.value(inner);
+        return inner;
+    };
+    QHash<QString, QString> heirs; // the one that goes, to the one that gets them
+    QStringList links = shared.keys();
+    links.sort();
+    for (const QString &link : std::as_const(links)) {
+        const QString from = holder(link);
+        bool found = false;
+        Archives::entry(r.archive, from, &found);
+        if (found && !heirs.contains(from) && mappedPath(from, r.remove, r.renames).isEmpty() &&
+            !mappedPath(link, r.remove, r.renames).isEmpty())
+            heirs.insert(from, link);
+    }
+
     // What's there already, changed as asked.
     {
         Archives::Reader reader(r.archive, {}, &m_cancelled);
@@ -1185,12 +1208,21 @@ bool FileOperation::rewriteArchive(const Rewrite &r) {
             const QString to = mappedPath(inner, r.remove, r.renames);
             if (to.isEmpty()) {
                 const bool isFile = !reader.isDir() && !reader.isLink() && reader.hardLinkTarget().isEmpty();
+                if (isFile && heirs.contains(inner)) {
+                    if (!copyEntry(reader, inner, mappedPath(heirs.value(inner), r.remove, r.renames), {}))
+                        return abandon();
+                    continue;
+                }
                 advance(isFile ? reader.size() : 0, {});
                 continue;
             }
             QString hardLink;
             if (!reader.hardLinkTarget().isEmpty()) {
-                hardLink = mappedPath(reader.hardLinkTarget(), r.remove, r.renames);
+                const QString from = holder(inner);
+                const QString heir = heirs.value(from);
+                if (heir == inner)
+                    continue; // written already, in the place of the one that went
+                hardLink = mappedPath(heir.isEmpty() ? from : heir, r.remove, r.renames);
                 if (hardLink.isEmpty()) {
                     fail(tr("%1 shares its contents with an item being removed, so it can't be kept.").arg(inner));
                     continue;
@@ -1334,6 +1366,7 @@ void FileOperation::addIntoArchive(const QString &archive, const QString &inner)
     }
     if (m_cancelled || (r.adds.isEmpty() && r.remove.isEmpty() && r.renames.isEmpty()))
         return;
+    m_notArchived.clear();
     if (!rewriteArchive(r))
         return;
     for (const auto &item : std::as_const(placed))
@@ -1341,8 +1374,13 @@ void FileOperation::addIntoArchive(const QString &archive, const QString &inner)
     if (m_kind == Kind::Move) {
         // Only what went in whole leaves the disk.
         const qint64 done = m_done;
-        for (const auto &item : std::as_const(placed))
-            removeTree(item.first);
+        for (const auto &item : std::as_const(placed)) {
+            const bool whole = std::none_of(m_notArchived.cbegin(), m_notArchived.cend(), [&](const QString &path) {
+                return path == item.first || isInside(path, item.first);
+            });
+            if (whole)
+                removeTree(item.first);
+        }
         m_done = done;
     }
 }

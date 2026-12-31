@@ -17,6 +17,7 @@
 #include <QSaveFile>
 #include <QScopeGuard>
 #include <QProcess>
+#include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSet>
 #include <QStorageInfo>
@@ -111,17 +112,18 @@ FileOpsDetail::Waits &FileOpsDetail::waits() {
 }
 
 FileOpsDetail::NewFile::NewFile(const QString &target, bool safe)
-    : m_target(target), m_safe(safe || statOf(target).ok) {
+    : m_target(target), m_safe(safe || statOf(target).ok), m_overLink(statOf(target).isLink()) {
     // QSaveFile always waits for the drive. A temporary file doesn't, but
-    // can't take another's place, only a free one.
-    if (m_safe)
+    // can't take another's place, only a free one. QSaveFile writes through
+    // a link, to the file it points to, so it isn't for those.
+    if (m_safe && !m_overLink)
         m_file = std::make_unique<QSaveFile>(target);
     else
         m_file = std::make_unique<QTemporaryFile>(target + QStringLiteral(".XXXXXX"));
 }
 
 bool FileOpsDetail::NewFile::open() {
-    if (m_safe)
+    if (m_safe && !m_overLink)
         return m_file->open(QIODevice::WriteOnly);
     if (!static_cast<QTemporaryFile *>(m_file.get())->open())
         return false;
@@ -132,11 +134,22 @@ bool FileOpsDetail::NewFile::open() {
 }
 
 bool FileOpsDetail::NewFile::commit() {
-    if (m_safe) {
+    if (m_safe)
         ++waits().files;
+    if (m_safe && !m_overLink)
         return static_cast<QSaveFile *>(m_file.get())->commit();
-    }
     auto *file = static_cast<QTemporaryFile *>(m_file.get());
+    if (m_overLink) {
+        if (!file->flush() || ::fsync(file->handle()) != 0)
+            return false;
+        // Asking for its name gives it one, where it was made without.
+        const QByteArray path = QFile::encodeName(file->fileName());
+        if (path.isEmpty() || ::rename(path.constData(), QFile::encodeName(m_target).constData()) != 0)
+            return false;
+        file->setAutoRemove(false);
+        file->close();
+        return file->error() == QFileDevice::NoError;
+    }
     if (!file->flush() || !file->rename(m_target))
         return false;
     file->setAutoRemove(false);
@@ -145,9 +158,33 @@ bool FileOpsDetail::NewFile::commit() {
 }
 
 void FileOpsDetail::NewFile::cancelWriting() {
-    if (m_safe)
+    if (m_safe && !m_overLink)
         static_cast<QSaveFile *>(m_file.get())->cancelWriting();
     // A temporary file goes by itself.
+}
+
+bool FileOpsDetail::putInPlace(const QString &target, const std::function<bool(const QByteArray &)> &make) {
+    const QByteArray path = QFile::encodeName(target);
+    if (!statOf(target).ok)
+        return make(path);
+    const QString folder = QFileInfo(target).path();
+    for (int tries = 0; tries < 100; ++tries) {
+        const QByteArray beside = QFile::encodeName(
+            folder + QStringLiteral("/.cargohatch-%1").arg(QRandomGenerator::global()->generate(), 8, 16, QLatin1Char('0')));
+        if (!make(beside)) {
+            if (errno == EEXIST)
+                continue;
+            return false;
+        }
+        const bool placed = ::rename(beside.constData(), path.constData()) == 0;
+        const int error = errno;
+        // Still there if it failed, or if both were names of one file
+        // already, when renaming does nothing.
+        ::unlink(beside.constData());
+        errno = error;
+        return placed;
+    }
+    return false;
 }
 
 std::optional<QByteArray> FileOpsDetail::attribute(const QByteArray &path, const char *name) {
@@ -1371,9 +1408,12 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
     if (m_duplicate && topLevel)
         target = folder + '/' + duplicateName(folder, name, s.isDir());
 
-    if (target == source && m_kind == Kind::Copy && m_copyOntoItself)
+    // The same item, perhaps by another way there. Between two mounts of one
+    // drive a move would copy it onto itself, and then remove the only one.
+    const auto isItself = [&] { return target == source || isSameItem(source, s, target, statOf(target)); };
+    if (m_kind == Kind::Copy && m_copyOntoItself && isItself())
         target = folder + '/' + duplicateName(folder, name, s.isDir());
-    if (target == source) {
+    if (isItself()) {
         // Moving something to where it already is does nothing.
         if (m_kind == Kind::Copy)
             fail(tr("%1 is already in %2.").arg(name, folder));
@@ -1677,12 +1717,7 @@ bool FileOperation::copyLink(const QString &source, const QString &target) {
         return false;
     }
     link.truncate(length);
-    const QByteArray path = QFile::encodeName(target);
-    if (statOf(target).ok && ::unlink(path.constData()) != 0) {
-        fail(tr("Couldn't replace %1: %2").arg(target, systemError()));
-        return false;
-    }
-    if (::symlink(link.constData(), path.constData()) != 0) {
+    if (!putInPlace(target, [&](const QByteArray &path) { return ::symlink(link.constData(), path.constData()) == 0; })) {
         fail(tr("Couldn't create the link %1: %2").arg(target, systemError()));
         return false;
     }

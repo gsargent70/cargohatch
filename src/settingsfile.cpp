@@ -8,7 +8,6 @@
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QHash>
-#include <QList>
 #include <QSaveFile>
 #include <QSettings>
 #include <QStandardPaths>
@@ -47,18 +46,20 @@ public:
         if (!file.open(QIODevice::ReadOnly))
             return;
         const QByteArray bytes = file.readAll();
-        if (mine(bytes))
+        // Only the latest counts: a setting changed and changed back is a
+        // change to save again.
+        if (hash(bytes) == m_latest)
             return;
-        remember(bytes);
+        m_latest = hash(bytes);
         BackgroundSave::write(m_real, bytes);
     }
 
     bool takeIn() {
         const std::optional<QByteArray> bytes = BackgroundSave::read(m_real);
-        if (!bytes || mine(*bytes))
+        if (!bytes || hash(*bytes) == m_latest)
             return false;
         // Someone else's: into the copy, which isn't sent back unchanged.
-        remember(*bytes);
+        m_latest = hash(*bytes);
         QSaveFile file(m_copy);
         if (!file.open(QIODevice::WriteOnly))
             return false;
@@ -71,20 +72,15 @@ public:
 
 private:
     static QByteArray hash(const QByteArray &bytes) { return QCryptographicHash::hash(bytes, QCryptographicHash::Sha1); }
-    // The last few sent or taken in: the real file changing to one of them is
-    // this program's own save arriving, not someone else's.
-    bool mine(const QByteArray &bytes) const { return m_recent.contains(hash(bytes)); }
-    void remember(const QByteArray &bytes) {
-        m_recent.prepend(hash(bytes));
-        while (m_recent.size() > 16)
-            m_recent.removeLast();
-    }
 
     QString m_copy;
     QString m_real;
     QTimer m_send;
     QFileSystemWatcher m_watcher;
-    QList<QByteArray> m_recent;
+    // The last sent or taken in. The real file holding it is this program's
+    // own save arriving, not someone else's; earlier ones aren't seen there
+    // while a later one waits, as BackgroundSave::read() gives that one.
+    QByteArray m_latest;
 };
 
 QHash<const QSettings *, Copy *> &copies() {

@@ -20,6 +20,7 @@
 #include <cerrno>
 #include <cstring>
 #include <fcntl.h>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <sys/stat.h>
@@ -44,6 +45,18 @@ inline Stat statOf(const QString &path) {
     Stat s;
     s.ok = ::lstat(QFile::encodeName(path).constData(), &s.st) == 0;
     return s;
+}
+
+// Whether two paths, with what's there, are one item reached two ways:
+// through a link to its folder, or a drive mounted in two places. Another
+// name for the same file (a hard link) is another item.
+inline bool isSameItem(const QString &a, const Stat &atA, const QString &b, const Stat &atB) {
+    if (!atA.ok || !atB.ok || atA.st.st_dev != atB.st.st_dev || atA.st.st_ino != atB.st.st_ino)
+        return false;
+    const QFileInfo first(a), second(b);
+    struct stat x {}, y {};
+    return first.fileName() == second.fileName() && ::stat(QFile::encodeName(first.path()).constData(), &x) == 0 &&
+           ::stat(QFile::encodeName(second.path()).constData(), &y) == 0 && x.st_dev == y.st_dev && x.st_ino == y.st_ino;
 }
 
 inline QDateTime modified(const Stat &s) {
@@ -118,7 +131,8 @@ Waits &waits();
 
 // A file written beside `target` under a temporary name, or none, and put
 // in its place by commit(). One that replaces another, or is to be `safe`,
-// is on the drive before it does.
+// is on the drive before it does. A link at `target` is replaced itself;
+// what it points to stays as it was.
 class NewFile {
 public:
     NewFile(const QString &target, bool safe);
@@ -130,8 +144,15 @@ public:
 private:
     QString m_target;
     bool m_safe;
+    bool m_overLink;
     std::unique_ptr<QFileDevice> m_file;
 };
+
+// Makes something at `target`, in the place of what's there: `make` makes it
+// under the path it's given, beside `target`, and it's renamed over. So
+// what's there stays if it can't be made (on a drive without links, say).
+// False, with errno set, if it failed.
+bool putInPlace(const QString &target, const std::function<bool(const QByteArray &path)> &make);
 
 // COPY-05: an extended attribute's value; nothing if there's none.
 std::optional<QByteArray> attribute(const QByteArray &path, const char *name);

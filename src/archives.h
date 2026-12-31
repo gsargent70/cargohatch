@@ -151,6 +151,9 @@ private:
 // why not. Zip, 7z and tar (plain or with gzip, xz or zstd) can be, as
 // libarchive writes them, unless they're 7z or rar read through 7-Zip.
 bool canChange(const QString &archive, QString *why = nullptr, Format *format = nullptr);
+// The items of a tar that are hard links, each to the item whose contents it
+// shares, by their paths inside.
+QHash<QString, QString> hardLinks(const QString &archive);
 // Whether anything in the archive is protected by a password.
 bool isProtected(const QString &archive);
 // The password given for the archive, or empty.

@@ -8,7 +8,7 @@ TEMPLATE = app
 # threads. libarchive reads archives as folders (ARC-01) and writes new ones (ARC-02).
 # TagLib reads and changes the tags in music (FCMD-06).
 CONFIG += link_pkgconfig
-PKGCONFIG += libraw_r libarchive taglib
+PKGCONFIG += libraw_r libarchive taglib zlib
 
 HEADERS += \
     src/backgroundsave.h \

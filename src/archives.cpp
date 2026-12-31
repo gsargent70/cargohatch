@@ -40,6 +40,7 @@ struct Index {
     // Every item, by its path inside.
     QHash<QString, FileEntry> items;
     QSet<QString> encrypted;
+    QHash<QString, QString> hardLinks;
     QString error;
     // ARC-11: the names themselves are protected by the password.
     bool headerEncrypted = false;
@@ -234,6 +235,14 @@ bool listWithSevenZip(const QString &path, const QString &password, Index &index
     return true;
 }
 
+// The item an entry shares its contents with, for a hard link.
+QString hardLinkOf(archive_entry *e) {
+    if (const char *utf8 = archive_entry_hardlink_utf8(e))
+        return clean(QString::fromUtf8(utf8));
+    const char *target = archive_entry_hardlink(e);
+    return target ? clean(QFile::decodeName(target)) : QString();
+}
+
 std::shared_ptr<const Index> build(const QString &path, const QFileInfo &info) {
     auto index = std::make_shared<Index>();
     index->modified = info.lastModified();
@@ -295,6 +304,8 @@ std::shared_ptr<const Index> build(const QString &path, const QFileInfo &info) {
                                  : mimes.mimeTypeForFile(f.name, QMimeDatabase::MatchExtension).name();
             if (archive_entry_is_encrypted(e))
                 index->encrypted.insert(inner);
+            if (const QString shares = hardLinkOf(e); !shares.isEmpty())
+                index->hardLinks.insert(inner, shares);
             index->items.insert(inner, f);
         }
         archive_read_data_skip(a);
@@ -773,13 +784,7 @@ QString Reader::linkTarget() const {
 }
 
 QString Reader::hardLinkTarget() const {
-    if (!m_entry)
-        return {};
-    auto *e = static_cast<archive_entry *>(m_entry);
-    if (const char *utf8 = archive_entry_hardlink_utf8(e))
-        return clean(QString::fromUtf8(utf8));
-    const char *target = archive_entry_hardlink(e);
-    return target ? clean(QFile::decodeName(target)) : QString();
+    return m_entry ? hardLinkOf(static_cast<archive_entry *>(m_entry)) : QString();
 }
 
 bool Reader::isEncrypted() const {
@@ -887,6 +892,10 @@ bool canChange(const QString &archivePath, QString *why, Format *format) {
     if (format)
         *format = kind->second;
     return true;
+}
+
+QHash<QString, QString> hardLinks(const QString &archivePath) {
+    return indexOf(archivePath)->hardLinks;
 }
 
 bool isProtected(const QString &archivePath) {

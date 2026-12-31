@@ -9,7 +9,11 @@
 #include <QTimer>
 #include <QtConcurrent/QtConcurrentRun>
 
+#include <cerrno>
+#include <cstring>
+#include <dirent.h>
 #include <map>
+#include <unistd.h>
 
 namespace {
 
@@ -43,6 +47,25 @@ SyncItem::Side sideOf(const QFileInfo &info) {
     s.size = s.isDir ? 0 : info.size();
     s.modified = info.lastModified(QTimeZone::UTC);
     return s;
+}
+
+// Why what's in a folder can't be told; empty if it can. An empty list says
+// the same for a folder with nothing in it as for one that can't be read.
+QString whyUnreadable(const QString &folder) {
+    const QByteArray path = QFile::encodeName(folder);
+    errno = 0;
+    if (DIR *dir = ::opendir(path.constData())) {
+        // A share that has dropped may only say so now.
+        while (::readdir(dir)) {
+        }
+        const int error = errno;
+        ::closedir(dir);
+        errno = error;
+        // Its items can be named but not looked at without this.
+        if (error == 0 && ::access(path.constData(), X_OK) == 0)
+            return {};
+    }
+    return tr("Couldn't read %1: %2").arg(folder, QString::fromLocal8Bit(std::strerror(errno)));
 }
 
 } // namespace
@@ -137,6 +160,20 @@ QList<SyncItem> Sync::compare(const SyncQuery &query, const std::atomic<bool> &s
         for (const QFileInfo &info : QDir(rFolder).entryInfoList(filters))
             if (!skipped(info.fileName()))
                 names[info.fileName()].second = info;
+        // Asked after listing, so a drive that went away meanwhile counts. What
+        // one side doesn't have isn't known then, so nothing is planned here.
+        QString why = whyUnreadable(lFolder);
+        if (why.isEmpty())
+            why = whyUnreadable(rFolder);
+        if (!why.isEmpty()) {
+            SyncItem item;
+            item.path = relative.isEmpty() ? QStringLiteral(".") : relative;
+            item.isDir = true;
+            item.left.exists = item.left.isDir = item.right.exists = item.right.isDir = true;
+            item.why = why;
+            items << item;
+            return;
+        }
         QStringList below;
         for (const auto &[name, pair] : names) {
             if (stop)

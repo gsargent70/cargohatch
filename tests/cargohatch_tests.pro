@@ -5,7 +5,7 @@ TEMPLATE = app
 
 # Camera RAW files (VWR-08); the thread-safe build, as previews load on worker threads.
 CONFIG += link_pkgconfig
-PKGCONFIG += libraw_r libarchive taglib
+PKGCONFIG += libraw_r libarchive taglib zlib
 
 INCLUDEPATH += ../src
 

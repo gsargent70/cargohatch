@@ -2151,8 +2151,9 @@ what will happen to it (**Copy to the right →**, **Replace on the right
 →**, **Trash on the right** and the like) and what each side has. A
 folder on one side only is copied whole. A **conflict** is left alone
 unless you say otherwise: a file newer on the side being copied to, files
-that differ from the same time, or a file on one side where the other has
-a folder. Untick anything to leave it alone, or right-click to choose
+that differ from the same time, a file on one side where the other has
+a folder, or a folder that can't be read on one side, as what it's missing
+can't be told then. Untick anything to leave it alone, or right-click to choose
 **Copy to the Right**, **Copy to the Left**, **Trash on the Left**, **Trash
 on the Right** or **Leave Alone**; double-click shows an item in its
 folder.

@@ -130,18 +130,18 @@ bool moveItem(const QString &from, const QString &to, QString *error) {
         *error = tr("Couldn't move %1 back: %2").arg(shortPath(from), QString::fromLocal8Bit(std::strerror(errno)));
         return false;
     }
-    // Another drive: copied there, then removed here, under the name it
-    // had; the same name is free, as was checked.
+    // Another drive: copied there, straight to its own name, which is free,
+    // as was checked; then removed here. The name it has here may be
+    // another item's there. One taken since is left alone, and it stays.
     FileOperation op(FileOperation::Kind::Move, {from}, QFileInfo(to).path());
+    op.setTargets({QFileInfo(to).path()});
+    op.setTargetNames({QFileInfo(to).fileName()});
+    op.setWhenExists(WhenExists::Skip);
+    op.setAskBeforeMerging(true);
     op.setUnattended(true);
     op.run();
-    const QString landed = QFileInfo(to).path() + '/' + QFileInfo(from).fileName();
-    if (!op.errors().isEmpty() || !exists(landed)) {
+    if (!op.errors().isEmpty() || exists(from) || !exists(to)) {
         *error = op.errors().value(0, tr("Couldn't move %1 back.").arg(shortPath(from)));
-        return false;
-    }
-    if (landed != to && std::rename(QFile::encodeName(landed).constData(), QFile::encodeName(to).constData()) != 0) {
-        *error = tr("Couldn't give %1 its name back.").arg(shortPath(to));
         return false;
     }
     return true;

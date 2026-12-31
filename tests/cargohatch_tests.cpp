@@ -470,6 +470,17 @@ private:
     QString m_name;
 };
 
+// A drive that can't hold links, such as a FAT stick, for as long as this is on.
+static bool noLinksForTests = false;
+extern "C" int symlink(const char *to, const char *at) noexcept
+{
+    if (noLinksForTests) {
+        errno = EPERM;
+        return -1;
+    }
+    return ::symlinkat(to, AT_FDCWD, at);
+}
+
 class CargoHatchTests : public QObject {
     Q_OBJECT
 
@@ -24696,6 +24707,381 @@ private slots:
         QVERIFY(running.size() > 6);
         QTRY_VERIFY_WITH_TIMEOUT(!QFileInfo::exists(running), 5000);
         QVERIFY(timer.elapsed() < 10000);
+    }
+
+    static bool onTwoDrives(const QString &a, const QString &b)
+    {
+        struct stat x {}, y {};
+        return ::stat(QFile::encodeName(a).constData(), &x) == 0 && ::stat(QFile::encodeName(b).constData(), &y) == 0 &&
+               x.st_dev != y.st_dev;
+    }
+
+    // Replacing a link replaces the link, as a move within a drive does:
+    // written through it, the file it points to would be lost.
+    void replacingALinkLeavesWhatItPointsTo()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkpath("from") && QDir(d).mkpath("to"));
+        write(d + "/from/a.txt", "new");
+        write(d + "/other.txt", "other");
+        const auto replace = [&](FileOperation::Kind kind, const QString &source, const QString &to) {
+            FileOperation op(kind, {source}, to);
+            op.setWhenExists(WhenExists::Replace);
+            op.run();
+            return op.errors();
+        };
+        const auto isPlain = [](const QString &path) { return QFileInfo(path).isFile() && !QFileInfo(path).isSymLink(); };
+        for (const QString &pointsTo : {d + "/other.txt", d + "/nowhere"}) {
+            QFile::remove(d + "/to/a.txt");
+            QVERIFY(QFile::link(pointsTo, d + "/to/a.txt"));
+            QCOMPARE(replace(FileOperation::Kind::Copy, d + "/from/a.txt", d + "/to"), QStringList());
+            QVERIFY(isPlain(d + "/to/a.txt"));
+            QCOMPARE(read(d + "/to/a.txt"), QByteArray("new"));
+            QCOMPARE(QFileInfo(d + "/to/a.txt").permissions(), QFileInfo(d + "/from/a.txt").permissions());
+        }
+        QCOMPARE(read(d + "/other.txt"), QByteArray("other"));
+        QVERIFY(!QFileInfo::exists(d + "/nowhere"));
+        QCOMPARE(QDir(d + "/to").entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot),
+                 QStringList{"a.txt"});
+
+        // Taken out of an archive.
+        const QString zip = d + "/a.zip";
+        FileOperation pack(FileOperation::Kind::Archive, {d + "/from/a.txt"}, d);
+        ArchiveOptions options;
+        options.name = "a";
+        options.format = Archives::Format::Zip;
+        pack.setArchiveOptions(options);
+        pack.run();
+        QVERIFY(QFileInfo::exists(zip));
+        QFile::remove(d + "/to/a.txt");
+        QVERIFY(QFile::link(d + "/other.txt", d + "/to/a.txt"));
+        QCOMPARE(replace(FileOperation::Kind::Extract, zip, d + "/to"), QStringList());
+        QVERIFY(isPlain(d + "/to/a.txt"));
+        QCOMPARE(read(d + "/to/a.txt"), QByteArray("new"));
+        QCOMPARE(read(d + "/other.txt"), QByteArray("other"));
+
+        // Moved from another drive over a link to the very file: the only
+        // copy was lost.
+        QTemporaryDir other("/dev/shm/cargohatch-XXXXXX");
+        if (!other.isValid() || !onTwoDrives(d, other.path()))
+            QSKIP("No second drive here");
+        write(other.path() + "/a.txt", "the only one");
+        QFile::remove(d + "/to/a.txt");
+        QVERIFY(QFile::link(other.path() + "/a.txt", d + "/to/a.txt"));
+        QCOMPARE(replace(FileOperation::Kind::Move, other.path() + "/a.txt", d + "/to"), QStringList());
+        QVERIFY(isPlain(d + "/to/a.txt"));
+        QCOMPARE(read(d + "/to/a.txt"), QByteArray("the only one"));
+        QVERIFY(!QFileInfo::exists(other.path() + "/a.txt"));
+    }
+
+    // The same folder by another way (a link to it, or a drive mounted
+    // twice): the item is itself, not one in its own way.
+    void anItemIsNeverPutOverItself()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkpath("real/sub"));
+        write(d + "/real/a.txt", "a");
+        write(d + "/real/sub/b.txt", "b");
+        QVERIFY(QFile::link(d + "/real", d + "/way"));
+        for (const auto kind : {FileOperation::Kind::Move, FileOperation::Kind::Copy}) {
+            FileOperation op(kind, {d + "/real/a.txt", d + "/real/sub"}, d + "/way");
+            op.setWhenExists(WhenExists::Replace);
+            op.run();
+            QCOMPARE(op.errors().size(), kind == FileOperation::Kind::Copy ? 2 : 0);
+            QVERIFY(op.steps().isEmpty());
+            QCOMPARE(read(d + "/real/a.txt"), QByteArray("a"));
+            QCOMPARE(read(d + "/real/sub/b.txt"), QByteArray("b"));
+        }
+        // Another name for the same file is an item of its own.
+        QCOMPARE(::link(QFile::encodeName(d + "/real/a.txt").constData(), QFile::encodeName(d + "/a.txt").constData()), 0);
+        FileOperation op(FileOperation::Kind::Copy, {d + "/real/a.txt"}, d);
+        op.setWhenExists(WhenExists::Replace);
+        op.run();
+        QCOMPARE(op.errors(), QStringList());
+        QCOMPARE(read(d + "/a.txt"), QByteArray("a"));
+    }
+
+    void movingIntoAnArchiveKeepsWhatCouldNotBeRead()
+    {
+        if (::geteuid() == 0)
+            QSKIP("Root can read everything");
+        QTemporaryDir dir;
+        const QString d = dir.path(), zip = d + "/box.zip";
+        write(d + "/first.txt", "first");
+        FileOperation pack(FileOperation::Kind::Archive, {d + "/first.txt"}, d);
+        ArchiveOptions options;
+        options.name = "box";
+        options.format = Archives::Format::Zip;
+        pack.setArchiveOptions(options);
+        pack.run();
+        QVERIFY(QDir(d).mkpath("bad/deep") && QDir(d).mkpath("pipes") && QDir(d).mkpath("good"));
+        write(d + "/bad/ok.txt", "ok");
+        write(d + "/bad/deep/locked.txt", "locked");
+        // Writable, so nothing asks before it's deleted.
+        QVERIFY(QFile::setPermissions(d + "/bad/deep/locked.txt", QFileDevice::WriteOwner));
+        QCOMPARE(::mkfifo(QFile::encodeName(d + "/pipes/pipe").constData(), 0600), 0);
+        write(d + "/good/g.txt", "g");
+        write(d + "/bad.txt", "beside");
+        FileOperation op(FileOperation::Kind::Move, {d + "/bad", d + "/pipes", d + "/good", d + "/bad.txt"}, zip);
+        op.run();
+        QCOMPARE(op.errors().size(), 1);
+        QCOMPARE(op.skipped().size(), 1);
+        QVERIFY(QFileInfo::exists(d + "/bad/deep/locked.txt"));
+        QVERIFY(QFileInfo::exists(d + "/bad/ok.txt"));
+        QVERIFY(QFileInfo::exists(d + "/pipes/pipe"));
+        // What went in whole is gone from the disk.
+        QVERIFY(!QFileInfo::exists(d + "/good"));
+        QVERIFY(!QFileInfo::exists(d + "/bad.txt"));
+        QCOMPARE(inside(zip, "good/g.txt"), QByteArray("g"));
+    }
+
+    void undoAcrossDrivesNeverTakesAnotherFile()
+    {
+        QTemporaryDir dir;
+        QTemporaryDir other("/dev/shm/cargohatch-XXXXXX");
+        if (!other.isValid() || !onTwoDrives(dir.path(), other.path()))
+            QSKIP("No second drive here");
+        const QString home = dir.path() + "/home", stick = other.path() + "/stick";
+        QVERIFY(QDir().mkpath(home + "/sub") && QDir().mkpath(stick + "/sub") && QDir().mkpath(home + "/sub (2)"));
+        write(home + "/a.txt", "mine");
+        write(home + "/a (2).txt", "unrelated");
+        write(home + "/sub/x", "mine");
+        write(home + "/sub (2)/y", "unrelated");
+        write(stick + "/a.txt", "the stick's");
+        write(stick + "/sub/z", "the stick's");
+        FileOperation op(FileOperation::Kind::Move, {home + "/a.txt"}, stick);
+        op.setWhenExists(WhenExists::RenameNew);
+        op.run();
+        QCOMPARE(read(stick + "/a (2).txt"), QByteArray("mine"));
+        FileOperation folder(FileOperation::Kind::Move, {home + "/sub"}, stick);
+        folder.setWhenExists(WhenExists::RenameNew);
+        folder.setAskBeforeMerging(true);
+        folder.setResolver([](const FileOperation::Conflict &) {
+            FileOperation::Resolution r;
+            r.action = WhenExists::RenameNew;
+            return r;
+        });
+        folder.run();
+        QVERIFY(QFileInfo::exists(stick + "/sub (2)/x"));
+        QList<LoggedStep> back, again;
+        QStringList problems;
+        OperationLog::invert(op.steps() + folder.steps(), &back, &problems);
+        QCOMPARE(problems, QStringList());
+        QCOMPARE(read(home + "/a.txt"), QByteArray("mine"));
+        QCOMPARE(read(home + "/a (2).txt"), QByteArray("unrelated"));
+        QCOMPARE(read(home + "/sub/x"), QByteArray("mine"));
+        QCOMPARE(QDir(home + "/sub (2)").entryList(QDir::Files), QStringList{"y"});
+        QVERIFY(!QFileInfo::exists(stick + "/a (2).txt"));
+        QVERIFY(!QFileInfo::exists(stick + "/sub (2)"));
+        // And done again.
+        OperationLog::invert(back, &again, &problems);
+        QCOMPARE(problems, QStringList());
+        QCOMPARE(read(stick + "/a (2).txt"), QByteArray("mine"));
+        QCOMPARE(read(stick + "/a.txt"), QByteArray("the stick's"));
+        QCOMPARE(read(home + "/a (2).txt"), QByteArray("unrelated"));
+        QVERIFY(!QFileInfo::exists(home + "/a.txt"));
+    }
+
+    void aFileStaysWhenALinkCannotTakeItsPlace()
+    {
+        const auto back = qScopeGuard([] { noLinksForTests = false; });
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QVERIFY(QDir(d).mkpath("from") && QDir(d).mkpath("to"));
+        QVERIFY(QFile::link("elsewhere", d + "/from/a"));
+        const QString tar = d + "/links.tar";
+        QCOMPARE(QProcess::execute("bsdtar", {"-cf", tar, "-C", d + "/from", "a"}), 0);
+        write(d + "/to/a", "old");
+        const auto run = [&](FileOperation::Kind kind, const QString &source) {
+            FileOperation op(kind, {source}, d + "/to");
+            op.setWhenExists(WhenExists::Replace);
+            op.run();
+            return op.errors();
+        };
+        for (const bool extract : {false, true}) {
+            const auto kind = extract ? FileOperation::Kind::Extract : FileOperation::Kind::Copy;
+            const QString source = extract ? tar : d + "/from/a";
+            QFile::remove(d + "/to/a");
+            write(d + "/to/a", "old");
+            noLinksForTests = true;
+            const QStringList errors = run(kind, source);
+            noLinksForTests = false;
+            QCOMPARE(errors.size(), 1);
+            QCOMPARE(read(d + "/to/a"), QByteArray("old"));
+            QCOMPARE(run(kind, source), QStringList());
+            QCOMPARE(QFile::symLinkTarget(d + "/to/a"), d + "/to/elsewhere");
+            QCOMPARE(QDir(d + "/to").entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot),
+                     QStringList{"a"});
+        }
+    }
+
+    // In a tar, hard links to one file have its contents once, with the
+    // first. Taking that one out leaves them with the next.
+    void aTarKeepsHardLinksToWhatIsRemoved()
+    {
+        QTemporaryDir dir;
+        const QString d = dir.path(), tar = d + "/h.tar";
+        QVERIFY(QDir(d).mkpath("in/sub"));
+        write(d + "/in/a", "shared");
+        write(d + "/in/z", "alone");
+        for (const char *name : {"/in/b", "/in/sub/c"})
+            QCOMPARE(::link(QFile::encodeName(d + "/in/a").constData(), QFile::encodeName(d + name).constData()), 0);
+        const QStringList pack{"-cf", tar, "-C", d + "/in", "a", "b", "sub", "z"};
+        QCOMPARE(QProcess::execute("bsdtar", pack), 0);
+        const auto namesNow = [&] {
+            QProcess list;
+            list.start("bsdtar", {"-tf", tar});
+            list.waitForFinished();
+            QStringList names = QString::fromUtf8(list.readAllStandardOutput()).split('\n', Qt::SkipEmptyParts);
+            names.sort();
+            return names;
+        };
+        {
+            FileOperation op(FileOperation::Kind::Delete, {tar + "/a"});
+            op.run();
+            QCOMPARE(op.errors(), QStringList());
+            QCOMPARE(namesNow(), QStringList({"b", "sub/", "sub/c", "z"}));
+        }
+        QVERIFY(QDir(d).mkpath("out"));
+        QCOMPARE(QProcess::execute("bsdtar", {"-xf", tar, "-C", d + "/out"}), 0);
+        QCOMPARE(read(d + "/out/b"), QByteArray("shared"));
+        QCOMPARE(read(d + "/out/sub/c"), QByteArray("shared"));
+        QCOMPARE(read(d + "/out/z"), QByteArray("alone"));
+        // All of them: nothing is left over.
+        {
+            FileOperation op(FileOperation::Kind::Delete, {tar + "/b", tar + "/sub"});
+            op.run();
+            QCOMPARE(op.errors(), QStringList());
+            QCOMPARE(namesNow(), QStringList{"z"});
+        }
+        // Another put in its place: the others keep what they had.
+        QCOMPARE(QProcess::execute("bsdtar", pack), 0);
+        write(d + "/a", "new");
+        QCOMPARE(runInto(FileOperation::Kind::Copy, {d + "/a"}, tar, WhenExists::Replace), QStringList());
+        QCOMPARE(inside(tar, "a"), QByteArray("new"));
+        QCOMPARE(inside(tar, "b"), QByteArray("shared"));
+        QCOMPARE(namesNow(), QStringList({"a", "b", "sub/", "sub/c", "z"}));
+    }
+
+    void syncLeavesFoldersItCannotRead()
+    {
+        if (::geteuid() == 0)
+            QSKIP("Root can read everything");
+        QTemporaryDir dir;
+        const QString l = dir.path() + "/left", r = dir.path() + "/right";
+        for (const QString &side : {l, r}) {
+            QVERIFY(QDir().mkpath(side + "/sub/deep"));
+            write(side + "/sub/a.txt", "a");
+        }
+        write(r + "/extra.txt", "extra");
+        SyncQuery q;
+        q.left = l;
+        q.right = r;
+        q.deleteExtras = true;
+        const auto back = qScopeGuard([&] {
+            for (const QString &path : {l, l + "/sub", r + "/sub"})
+                ::chmod(QFile::encodeName(path).constData(), 0755);
+        });
+        // Not to be listed, or its items not to be looked at.
+        for (const mode_t mode : {mode_t(0), mode_t(0400)}) {
+            for (const QString &side : {l, r}) {
+                ::chmod(QFile::encodeName(side + "/sub").constData(), mode);
+                for (const auto direction : {SyncQuery::Direction::ToRight, SyncQuery::Direction::BothWays}) {
+                    q.direction = direction;
+                    const QList<SyncItem> items = Sync::compareAll(q);
+                    QCOMPARE(items.size(), 2);
+                    QCOMPARE(items.at(0).path, QString("extra.txt"));
+                    QCOMPARE(items.at(1).path, QString("sub"));
+                    QCOMPARE(items.at(1).action, SyncItem::Action::Conflict);
+                    QVERIFY2(items.at(1).why.contains(side + "/sub"), qPrintable(items.at(1).why));
+                }
+                ::chmod(QFile::encodeName(side + "/sub").constData(), 0755);
+            }
+        }
+        // The folder itself.
+        ::chmod(QFile::encodeName(l).constData(), 0);
+        q.direction = SyncQuery::Direction::ToRight;
+        const QList<SyncItem> items = Sync::compareAll(q);
+        QCOMPARE(items.size(), 1);
+        QCOMPARE(items.first().action, SyncItem::Action::Conflict);
+    }
+
+    void aSettingChangedBackIsSaved()
+    {
+        QTemporaryDir dir;
+        const QByteArray oldRuntime = qgetenv("XDG_RUNTIME_DIR");
+        const auto back = qScopeGuard([&] { qputenv("XDG_RUNTIME_DIR", oldRuntime); });
+        QVERIFY(QDir(dir.path()).mkpath("run"));
+        QFile::setPermissions(dir.path() + "/run", QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+        qputenv("XDG_RUNTIME_DIR", QFile::encodeName(dir.path() + "/run"));
+        const QString real = dir.path() + "/shared.ini";
+        write(real, "[a]\nb=0\n");
+        std::unique_ptr<QSettings> settings = SettingsFile::open(real);
+        for (const char *value : {"on", "off", "on", "off"}) {
+            settings->setValue("a/b", value);
+            settings->sync();
+            QTRY_VERIFY2(read(real).contains(QByteArray("b=") + value), value);
+            BackgroundSave::flush();
+            QVERIFY(!SettingsFile::takeIn(*settings));
+        }
+        // Someone else's changing it back is seen too.
+        write(real, "[a]\nb=on\n");
+        SettingsFile::takeIn(*settings);
+        settings->sync();
+        QCOMPARE(settings->value("a/b").toString(), QString("on"));
+        // And the last change, at the end.
+        settings->setValue("a/b", "off");
+        SettingsFile::close(std::move(settings));
+        QVERIFY(read(real).contains("b=off"));
+    }
+
+    void binaryGcodeUnpacksNoMoreThanItSays()
+    {
+        const auto file = [](quint32 says, const QByteArray &packed) {
+            return "GCDE" + little(1, 4) + little(0, 2) + little(2, 2) + little(1, 2) + little(says, 4) +
+                   little(packed.size(), 4) + little(0, 2) + packed;
+        };
+        const auto readIt = [](QByteArray bytes) {
+            QBuffer buffer(&bytes);
+            buffer.open(QIODevice::ReadOnly);
+            return SlicedFile::read(&buffer, "a.bgcode");
+        };
+        const QByteArray facts = "layer_height=0.15\n";
+        const auto good = readIt(file(facts.size(), qCompress(facts).mid(4)));
+        QVERIFY(good);
+        QCOMPARE(good->layerHeight, 0.15);
+        // It says little and holds much: that would fill the memory.
+        const auto bomb = readIt(file(facts.size(), qCompress(facts + QByteArray(64 << 20, '\n')).mid(4)));
+        QVERIFY(!bomb || bomb->layerHeight < 0);
+        // Cut short, or not packed at all.
+        QVERIFY(!readIt(file(facts.size(), qCompress(facts).mid(4).chopped(8))));
+        QVERIFY(!readIt(file(facts.size(), "nonsense")));
+        QVERIFY(!readIt(file(0, {})));
+    }
+
+    void sevenZipTakesNamesAsTheyAre()
+    {
+        if (Archives::sevenZip().isEmpty())
+            QSKIP("7-Zip isn't installed");
+        QTemporaryDir dir;
+        const QString d = dir.path();
+        QVERIFY(QDir(d).mkpath("in") && QDir(d).mkpath("out"));
+        for (const char *name : {"What?.txt", "Whats.txt", "a*.txt", "about.txt"})
+            write(d + "/in/" + name, name);
+        FileOperation op(FileOperation::Kind::Archive, {d + "/in/What?.txt", d + "/in/a*.txt"}, d + "/out");
+        ArchiveOptions options;
+        options.name = "x";
+        options.format = Archives::Format::SevenZip;
+        op.setArchiveOptions(options);
+        op.run();
+        QCOMPARE(op.errors(), QStringList());
+        QStringList names;
+        for (const FileEntry &entry : Archives::list(d + "/out/x.7z", {}).entries)
+            names << entry.name;
+        names.sort();
+        QCOMPARE(names, QStringList({"What?.txt", "a*.txt"}));
     }
 
     void convertingNeverWritesThroughALink()

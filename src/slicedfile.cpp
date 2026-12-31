@@ -11,6 +11,7 @@
 #include <QtEndian>
 
 #include <cmath>
+#include <zlib.h>
 
 namespace {
 
@@ -54,6 +55,19 @@ qint64 secondsIn(const QString &text) {
     if (!any)
         sum = text.toDouble(&any);
     return any && sum > 0 && sum < 1e9 ? qRound64(sum) : -1;
+}
+
+// Unpacks zlib data that says it holds `full` bytes; empty if it doesn't.
+// qUncompress() takes the size as a hint and goes on past it, so a small
+// file could fill the memory.
+QByteArray unpacked(const QByteArray &packed, qint64 full) {
+    if (full <= 0)
+        return {};
+    QByteArray out(full, Qt::Uninitialized);
+    uLongf size = uLongf(full);
+    const int result = ::uncompress(reinterpret_cast<Bytef *>(out.data()), &size,
+                                    reinterpret_cast<const Bytef *>(packed.constData()), uLong(packed.size()));
+    return result == Z_OK && qint64(size) == full ? out : QByteArray();
 }
 
 template <typename T> void keep(T *to, T value) {
@@ -231,11 +245,8 @@ void readBinaryGcode(QIODevice *device, SlicedFile *file) {
             return;
         if (size <= kMostBytes && full <= kMostBytes && packing <= 1) {
             QByteArray data = device->read(size);
-            if (packing) {
-                QByteArray sized(4, 0);
-                qToBigEndian(quint32(full), sized.data());
-                data = qUncompress(sized + data);
-            }
+            if (packing)
+                data = unpacked(data, full);
             if (type == 5)
                 takePicture(readPicture(data), file);
             else
