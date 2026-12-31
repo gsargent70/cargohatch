@@ -28,6 +28,7 @@
 #include <QScrollArea>
 #include <QSaveFile>
 #include <QSettings>
+#include <QSemaphore>
 #include <QSignalSpy>
 #include <QSplitter>
 #include <QStorageInfo>
@@ -131,6 +132,7 @@
 #include "folderhistory.h"
 #include "tabcolorsdialog.h"
 #include "foldersize.h"
+#include "networkplaces.h"
 #include "attributes.h"
 #include "checksumdialog.h"
 #include "typesummary.h"
@@ -20275,11 +20277,11 @@ private slots:
         // and case work the same; the folder and the words narrow the
         // index, the words with every accented form of their letters.
         QCOMPARE(foundNames(q, d + "/root"), QStringList({"docs/Plan.txt", "plan b.md"}));
-        QCOMPARE(args().mid(0, 2), QStringList({"-0", "--", d + "/root/"}));
-        QVERIFY(args().at(2).startsWith("*[pP][lLĹ"));
-        QVERIFY(args().at(2).contains("[aAÀÁ"));
-        QVERIFY(args().at(2).contains("ñ"));
-        QVERIFY(args().at(2).endsWith("]*"));
+        QCOMPARE(args().mid(0, 3), QStringList({"-0", "--", d + "/root/"}));
+        QVERIFY(args().at(3).startsWith("*[pP][lLĹ"));
+        QVERIFY(args().at(3).contains("[aAÀÁ"));
+        QVERIFY(args().at(3).contains("ñ"));
+        QVERIFY(args().at(3).endsWith("]*"));
         // Matching accents and case exactly, the words narrow it too.
         q.ignoreAccents = false;
         q.nameCase = true;
@@ -20294,6 +20296,10 @@ private slots:
         q.subfolders = false;
         QCOMPARE(foundNames(q, d + "/root"), QStringList({"plan b.md"}));
         QCOMPARE(args(), QStringList({"-0", "-i", "--", d + "/root/", "plan"}));
+        // A word can look like an option.
+        q.name = "-plan";
+        QCOMPARE(foundNames(q, d + "/root"), QStringList());
+        QCOMPARE(args(), QStringList({"-0", "-i", "--", d + "/root/", "-plan"}));
         q = {};
         q.useIndex = true;
         q.hidden = true;
@@ -25615,6 +25621,75 @@ private slots:
             }, [&](const QString &, const QString &error) { why = error; });
         QTRY_COMPARE_WITH_TIMEOUT(answers, 2, 8000);
         QTRY_VERIFY(!why.isEmpty());
+    }
+
+    // A share whose server is gone answers after minutes, if ever: nothing
+    // the window does may wait for that.
+    void aSilentShareHoldsNothingUp()
+    {
+        QTemporaryDir dir;
+        const QString d = canonical(dir.path());
+        QVERIFY(QDir(d).mkpath("share/photos") && QDir(d).mkpath("here") && QDir(d).mkpath("other share"));
+        QVERIFY(QFile::link(d + "/share", d + "/nas") && QFile::link("../nas/photos", d + "/here/pictures"));
+        NetworkPlaces::setDrives({d + "/share", d + "/other share"});
+        auto gone = std::make_shared<QSemaphore>();
+        const QString silent = d + "/share";
+        NetworkPlaces::setAsker([gone, silent](const QString &drive) {
+            if (drive == silent)
+                gone->acquire();
+        });
+        const auto back = qScopeGuard([gone] {
+            gone->release(100);
+            NetworkPlaces::setDrives({});
+            NetworkPlaces::setAsker({});
+        });
+        // Links are followed as far as the share, never into it.
+        for (const char *path : {"/share", "/share/photos", "/nas/photos", "/here/pictures", "/here/../nas/x"})
+            QCOMPARE(NetworkPlaces::driveOf(d + path), silent);
+        QCOMPARE(NetworkPlaces::driveOf(d + "/here"), QString());
+        QCOMPARE(NetworkPlaces::driveOf(d + "/share too"), QString());
+        QVERIFY(NetworkPlaces::isFolder(d + "/here"));
+        QVERIFY(NetworkPlaces::isFolder(d + "/other share"));
+
+        FolderHistory::setTransitMs(0);
+        FolderHistory::instance()->clear();
+        MainWindow w(d + "/here");
+        TabOptions options = w.tabOptions();
+        options.historyRecord = true;
+        w.setTabOptions(options);
+        w.show();
+        FolderTab *tab = w.activeTab();
+        QTRY_COMPARE(tab->itemCount(), 1);
+        QElapsedTimer clock;
+        clock.start();
+        QVERIFY(!NetworkPlaces::isFolder(d + "/nas/photos"));
+        QVERIFY(clock.elapsed() < 1500);
+        // Waited for once, however many places are on it.
+        clock.start();
+        for (int i = 0; i < 200; ++i)
+            QVERIFY(!NetworkPlaces::isFolder(d + "/share/photos"));
+        QVERIFY2(clock.elapsed() < 1000, qPrintable(QString::number(clock.elapsed())));
+        for (const char *path : {"/share/photos", "/other share"})
+            FolderHistory::instance()->visit(&w, d + path);
+        QStringList places;
+        for (const QuickGo::Place &p : w.quickGoPlaces())
+            places << p.path;
+        QVERIFY(places.contains(d + "/other share"));
+        QVERIFY(!places.contains(d + "/share/photos"));
+        // Going there says why not, and stays.
+        clock.start();
+        QVERIFY(!tab->openPath(d + "/nas/photos"));
+        QVERIFY(clock.elapsed() < NetworkPlaces::kVisitMs + 2000);
+        QVERIFY(tab->errorId());
+        QString why;
+        QVERIFY(FolderTab::checkFolder(d + "/nas/photos", &why).isEmpty());
+        QVERIFY2(why.contains("can't be reached"), qPrintable(why));
+        QCOMPARE(tab->currentPath(), d + "/here");
+        // Back again.
+        gone->release(100);
+        QTRY_VERIFY(NetworkPlaces::isFolder(d + "/share/photos"));
+        QVERIFY(tab->openPath(d + "/nas/photos"));
+        QCOMPARE(tab->currentPath(), d + "/share/photos");
     }
 
     void convertingNeverWritesThroughALink()

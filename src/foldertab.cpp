@@ -54,6 +54,7 @@
 #include "thumbdelegate.h"
 #include "tiledelegate.h"
 #include "listlook.h"
+#include "networkplaces.h"
 
 namespace {
 // REN-12 and SEL-15, from the settings.
@@ -483,6 +484,12 @@ QString FolderTab::checkFolder(const QString &rawPath, QString *error) {
     // Only ~ is filled in: anything else is a real path as it stands, spaces
     // and all. Where the user types one, more is understood.
     const QString path = rawPath.startsWith('~') ? FolderAliases::expand(rawPath) : rawPath;
+    if (!NetworkPlaces::answers(path, NetworkPlaces::kVisitMs)) {
+        if (error)
+            *error = QCoreApplication::translate(
+                "FileModel", "This folder can't be reached: the share or drive it's on may have gone away.");
+        return {};
+    }
     const QFileInfo info(path);
     QString message;
     // ARC-01: an archive, or a folder inside one. Whether that folder is
@@ -539,7 +546,7 @@ bool FolderTab::openPath(const QString &path) {
     }
     // IDEA-12: a file's path opens its folder with the file selected.
     const QFileInfo file(path.startsWith('~') ? FolderAliases::expand(path) : path);
-    if (file.exists() && !file.isDir() && !(browseArchives && Archives::isArchive(file.absoluteFilePath()))) {
+    if (NetworkPlaces::answers(file.filePath(), NetworkPlaces::kVisitMs) && file.exists() && !file.isDir() && !(browseArchives && Archives::isArchive(file.absoluteFilePath()))) {
         const QString folder = file.absolutePath();
         if (redirectIfLocked(folder, path))
             return false;

@@ -3,6 +3,7 @@
 #include "fileicons.h"
 #include "folderaliases.h"
 #include "namematch.h"
+#include "networkplaces.h"
 
 #include <QApplication>
 #include <QDir>
@@ -192,7 +193,7 @@ void QuickGo::refresh() {
     // A path or alias typed in full is offered first, if it's a folder.
     if (text.startsWith('/') || text.startsWith('~')) {
         const QString path = FolderAliases::expand(text);
-        if (!path.isEmpty() && QFileInfo(path).isDir())
+        if (!path.isEmpty() && NetworkPlaces::isFolder(path))
             places.prepend(Place{QDir::cleanPath(path), text, Kind::Typed});
     }
     m_shown = rank(places, text);

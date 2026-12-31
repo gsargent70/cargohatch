@@ -1,6 +1,7 @@
 #include "foldersize.h"
 
 #include "archives.h"
+#include "networkplaces.h"
 
 #include <QFile>
 #include <QSet>
@@ -139,6 +140,9 @@ void add(const QStringList &paths, Count &count, const Each &each) {
 }
 
 bool isNetwork(const QString &folder) {
+    // One that doesn't answer is on a network, and isn't asked what kind.
+    if (!NetworkPlaces::answers(folder))
+        return true;
     const QByteArray type = QStorageInfo(folder).fileSystemType().toLower();
     for (const char *name : {"nfs", "cifs", "smb", "sshfs", "rclone", "davfs", "ceph", "9p", "afs", "gvfs", "glusterfs"})
         if (type.contains(name))

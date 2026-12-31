@@ -97,6 +97,7 @@
 #include "thumbdelegate.h"
 #include "collections.h"
 #include "operationlog.h"
+#include "networkplaces.h"
 
 void MainWindow::fillColumnsMenu() {
     m_columnsMenu->clear();
@@ -754,7 +755,7 @@ void MainWindow::fillAliasMenu() {
         const QString folder = FolderAliases::expand(a.path);
         QAction *go = m_aliasMenu->addAction(QStringLiteral("~%1\t%2").arg(a.name, fontMetrics().elidedText(
             a.path, Qt::ElideMiddle, 300)).replace('&', "&&"));
-        go->setEnabled(QFileInfo(folder).isDir());
+        go->setEnabled(NetworkPlaces::isFolder(folder));
         connect(go, &QAction::triggered, this, [this, folder] { activeTab()->openPath(folder); });
     };
     QStringList own;

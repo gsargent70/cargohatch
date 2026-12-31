@@ -106,6 +106,7 @@
 #include "thumbdelegate.h"
 #include "collections.h"
 #include "operationlog.h"
+#include "networkplaces.h"
 
 MainWindow::MainWindow(const QString &startPath, QSettings *settings, QWidget *parent)
     : MainWindow(ListerState::startingIn(settings ? ListerState::load(*settings, "lister") : ListerState(), startPath),
@@ -1857,7 +1858,7 @@ void MainWindow::followLock(int side) {
         return;
     }
     QString problem;
-    if (!QFileInfo(target).isDir())
+    if (!NetworkPlaces::isFolder(target, NetworkPlaces::kVisitMs))
         problem = tr("The other side has no folder “%1”, so it stayed where it was.")
                       .arg(QDir(m_lockBase[1 - side]).relativeFilePath(target));
     else if (other->lock() == FolderTab::Lock::Locked || other->lock() == FolderTab::Lock::Reuse)
@@ -1876,7 +1877,7 @@ void MainWindow::followLock(int side) {
 
 bool MainWindow::showOnOtherSide(int side, const QString &folder) {
     FolderTab *here = m_displays[side]->currentTab();
-    if (!QFileInfo(folder).isDir()) {
+    if (!NetworkPlaces::isFolder(folder, NetworkPlaces::kVisitMs)) {
         if (here)
             here->showError(tr("The paired folder, “%1”, isn't there.").arg(FolderAliases::shorten(folder)));
         return false;

@@ -19,6 +19,7 @@
 #include "folderaliases.h"
 #include "foldersize.h"
 #include "namematch.h"
+#include "networkplaces.h"
 
 namespace {
 
@@ -305,7 +306,7 @@ bool PathCompleter::handleKey(QKeyEvent *key, bool inPopup) {
         const QString folder = FolderAliases::expand(m_edit->text(), m_base);
         const bool stepping = m_row >= 0 && m_row < m_model->rowCount() && m_edit->text() == rowText(m_row);
         // A whole path has nothing to complete, so Tab moves on as usual.
-        if (!popup && !stepping && (m_edit->text().isEmpty() || QFileInfo(folder).isDir()))
+        if (!popup && !stepping && (m_edit->text().isEmpty() || NetworkPlaces::isFolder(folder)))
             return false;
         if ((popup || stepping) && !m_reading)
             complete();

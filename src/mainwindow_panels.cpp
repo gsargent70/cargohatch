@@ -93,6 +93,7 @@
 #include "jobs.h"
 #include "thumbnails.h"
 #include "collections.h"
+#include "networkplaces.h"
 #include "operationlog.h"
 
 void MainWindow::addFavorite(const QString &path, bool onBar) {
@@ -178,9 +179,11 @@ QList<QuickGo::Place> MainWindow::quickGoPlaces() const {
     }
     for (const FolderAliases::Alias &a : FolderAliases::all())
         places << QuickGo::Place{FolderAliases::expand('~' + a.name), '~' + a.name, QuickGo::Kind::Alias};
-    // Only folders that are still there (or inside archives).
+    // Only folders that are still there (or inside archives), and whose
+    // server answers.
     places.removeIf([](const QuickGo::Place &p) {
-        return p.path.isEmpty() || (!Archives::isInside(p.path) && !QFileInfo(p.path).isDir());
+        return p.path.isEmpty() || !NetworkPlaces::answers(p.path) ||
+               (!Archives::isInside(p.path) && !QFileInfo(p.path).isDir());
     });
     return places;
 }
@@ -218,7 +221,7 @@ void MainWindow::fillRecentMenu() {
         for (const FolderHistory::Visit &v : FolderHistory::instance()->recent(m_options.recentSize + 1)) {
             if (v.path == here || shown >= m_options.recentSize)
                 continue;
-            if (!Archives::isInside(v.path) && !QFileInfo(v.path).isDir())
+            if (!NetworkPlaces::answers(v.path) || (!Archives::isInside(v.path) && !QFileInfo(v.path).isDir()))
                 continue;
             QAction *a = m_recentMenu->addAction(homeShortened(v.path).replace('&', "&&"));
             a->setToolTip(v.path);
@@ -242,7 +245,7 @@ void MainWindow::fillFrequentMenu() {
     if (m_options.historyRecord && m_options.frequentShow)
         for (const FolderHistory::Visit &v :
              FolderHistory::instance()->frequent(10, m_options.frequentMinimum, m_options.frequentExclusions, favorites)) {
-            if (!Archives::isInside(v.path) && !QFileInfo(v.path).isDir())
+            if (!NetworkPlaces::answers(v.path) || (!Archives::isInside(v.path) && !QFileInfo(v.path).isDir()))
                 continue;
             QAction *a = m_frequentMenu->addAction(homeShortened(v.path).replace('&', "&&"));
             a->setToolTip(tr("%1, visited %n times", "", v.count).arg(v.path));

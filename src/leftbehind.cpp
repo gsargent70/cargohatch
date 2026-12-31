@@ -1,5 +1,6 @@
 #include "leftbehind.h"
 #include "backgroundsave.h"
+#include "networkplaces.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -105,7 +106,7 @@ void LeftBehind::check() {
         bool changed = false;
         for (const Note &note : std::as_const(m_notes)) {
             const QString folder = QFileInfo(note.target).absolutePath();
-            if (!QFileInfo(folder).isDir()) {
+            if (!NetworkPlaces::isFolder(folder)) {
                 // Not back yet; given up on after a while.
                 if (note.when.daysTo(now) <= kForgetAfterDays)
                     still << note;

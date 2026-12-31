@@ -901,6 +901,11 @@ program, opens straight away. Its tab, the window title and the location
 bar call it by its name ("photos on nas"), not by the folder gio keeps it
 in under /run.
 
+A share whose server has gone away can take minutes to answer. CargoHatch
+doesn't wait for that: Quick Go and the folder menus leave its folders out
+until it answers again, and going to one says that it can't be reached. If
+the server was only waking up, try again a moment later.
+
 ### Ejecting drives
 
 To take out a USB stick or another drive, right-click it in the folder
@@ -909,6 +914,9 @@ Eject This Drive**. CargoHatch unmounts everything on the drive and, if it
 can, powers it off, then says it can be removed safely. A disk built into
 the computer is only unmounted. Tabs on the drive close, as long as **Close
 Tabs When Their Drive Is Removed** is on.
+
+A data partition on the disk the system is on is only unmounted, by itself:
+the disk's other partitions stay as they are.
 
 Editors usually read a file and let it go, so a drive can be ejected
 while an editor still has unsaved work from it. Before ejecting, CargoHatch
