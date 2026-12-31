@@ -740,24 +740,54 @@ void FindPanel::fillSendMenu(QMenu *menu) {
 
 // --- Saved searches (FIND-06) ----------------------------------------------
 
+namespace {
+
+// The name of the search saved in `group`. Those saved before names were
+// encoded have them as they are, "%" and all.
+QString presetName(const QString &group) {
+    const QString name = QUrl::fromPercentEncoding(group.toUtf8());
+    return QString::fromLatin1(QUrl::toPercentEncoding(name)) == group ? name : group;
+}
+
+} // namespace
+
 QStringList FindPanel::presets() const {
     if (!m_settings)
         return {};
     m_settings->beginGroup("findPresets");
-    QStringList names = m_settings->childGroups();
+    QStringList names;
+    for (const QString &group : m_settings->childGroups())
+        names << presetName(group);
     m_settings->endGroup();
+    names.removeDuplicates();
     std::sort(names.begin(), names.end(), [](const QString &a, const QString &b) {
         return QString::localeAwareCompare(a, b) < 0;
     });
     return names;
 }
 
+// The group a search is saved in, within "findPresets": its name with "/"
+// and the like encoded, as a "/" would make a group inside another. Those
+// saved before that was done are found under their plain names.
+QString FindPanel::presetGroup(const QString &name) const {
+    m_settings->beginGroup("findPresets");
+    const QStringList groups = m_settings->childGroups();
+    m_settings->endGroup();
+    const QString encoded = QString::fromLatin1(QUrl::toPercentEncoding(name));
+    if (!groups.contains(encoded))
+        for (const QString &group : groups)
+            if (presetName(group) == name)
+                return group;
+    return encoded;
+}
+
 void FindPanel::savePreset(const QString &name) {
     if (!m_settings || name.trimmed().isEmpty())
         return;
+    const QString group = presetGroup(name.trimmed());
     m_settings->beginGroup("findPresets");
-    m_settings->remove(name.trimmed());
-    m_settings->beginGroup(name.trimmed());
+    m_settings->remove(group);
+    m_settings->beginGroup(group);
     query().save(*m_settings);
     m_settings->endGroup();
     m_settings->endGroup();
@@ -766,8 +796,9 @@ void FindPanel::savePreset(const QString &name) {
 bool FindPanel::loadPreset(const QString &name) {
     if (!m_settings || !presets().contains(name))
         return false;
+    const QString group = presetGroup(name);
     m_settings->beginGroup("findPresets");
-    m_settings->beginGroup(name);
+    m_settings->beginGroup(group);
     setQuery(FindQuery::load(*m_settings));
     m_settings->endGroup();
     m_settings->endGroup();
@@ -777,8 +808,9 @@ bool FindPanel::loadPreset(const QString &name) {
 void FindPanel::deletePreset(const QString &name) {
     if (!m_settings)
         return;
+    const QString group = presetGroup(name);
     m_settings->beginGroup("findPresets");
-    m_settings->remove(name);
+    m_settings->remove(group);
     m_settings->endGroup();
 }
 

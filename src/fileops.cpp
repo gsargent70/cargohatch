@@ -157,6 +157,14 @@ bool FileOpsDetail::NewFile::commit() {
     return file->error() == QFileDevice::NoError;
 }
 
+bool FileOpsDetail::finishAppending(QFile &file, bool safe) {
+    // The last of it is only written now, and the drive may be full.
+    if (!file.flush() || (safe && ::fsync(file.handle()) != 0))
+        return false;
+    file.close();
+    return file.error() == QFileDevice::NoError;
+}
+
 void FileOpsDetail::NewFile::cancelWriting() {
     if (m_safe && !m_overLink)
         static_cast<QSaveFile *>(m_file.get())->cancelWriting();
@@ -641,6 +649,14 @@ QString FileOperation::duplicateName(const QString &folder, const QString &name,
                                 [&](const QString &candidate) { return statOf(folder + '/' + candidate).ok; });
 }
 
+QStringList FileOperation::childrenOf(const QString &folder) {
+    QStringList problems;
+    const QStringList names = entriesOf(folder, &problems);
+    for (const QString &problem : std::as_const(problems))
+        fail(problem);
+    return names;
+}
+
 void FileOperation::work() {
     m_started = QDateTime::currentDateTime();
     m_errors.clear();
@@ -672,6 +688,9 @@ void FileOperation::work() {
         return;
     }
     if (m_kind == Kind::NewFolderInArchive || m_kind == Kind::DuplicateInArchive) {
+        const ArchiveTurn turn(*this, archivesOf(m_sources));
+        if (!turn.taken())
+            return;
         if (m_kind == Kind::NewFolderInArchive)
             makeFoldersInArchive();
         else
@@ -680,6 +699,9 @@ void FileOperation::work() {
         return;
     }
     if (m_kind == Kind::RenameInArchive) {
+        const ArchiveTurn turn(*this, {m_renameArchive});
+        if (!turn.taken())
+            return;
         renameInArchive();
         emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
         return;
@@ -693,6 +715,9 @@ void FileOperation::work() {
             if (QString inner; Archives::split(source, nullptr, &inner) && !inner.isEmpty())
                 inside = true;
         if (inside) {
+            const ArchiveTurn turn(*this, archivesOf(m_sources));
+            if (!turn.taken())
+                return;
             removeFromArchives();
             emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
             return;
@@ -709,6 +734,11 @@ void FileOperation::work() {
             fail(tr("Items can't go straight from one archive into another yet. Copy them out first."));
             return;
         }
+        // Held from before they're read, so what's taken out of the archive
+        // is what came out of it.
+        const ArchiveTurn turn(*this, archivesOf(m_sources));
+        if (!turn.taken())
+            return;
         extract(QDir::cleanPath(m_destination));
         if (m_cancelled)
             return;
@@ -724,6 +754,9 @@ void FileOperation::work() {
         QString archive, inner;
         if (Archives::split(QDir::cleanPath(m_destination), &archive, &inner)) {
             m_files = 0;
+            const ArchiveTurn turn(*this, {archive});
+            if (!turn.taken())
+                return;
             addIntoArchive(archive, inner);
             emit progress(m_done, m_total, m_fileDone, m_fileSize, {});
             return;
@@ -1420,7 +1453,11 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         passBy(source, target);
         return;
     }
-    if (s.isDir() && isInside(target, source)) {
+    // Text alone doesn't say: the way there may be through a link.
+    if (topLevel)
+        m_madeHere.clear();
+    if (s.isDir() && (isInside(target, source) || (topLevel && isWithin(QFileInfo(target).path(), s)) ||
+                      m_madeHere.contains({s.st.st_dev, s.st.st_ino}))) {
         fail(tr("Couldn't put the folder %1 inside itself.").arg(name));
         passBy(source, target);
         return;
@@ -1443,7 +1480,7 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         if (append && statOf(target).isDir()) {
             // Folders merge, and their contents follow the policy.
             const int failuresBefore = int(m_errors.size());
-            for (const QString &child : entriesOf(source))
+            for (const QString &child : childrenOf(source))
                 transfer(source + '/' + child, target, false);
             if (m_kind == Kind::Move && int(m_errors.size()) == failuresBefore && !m_cancelled)
                 ::rmdir(QFile::encodeName(source).constData()); // left alone if something was skipped
@@ -1468,9 +1505,21 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
     // Within one filesystem a move is just a rename.
     if (m_kind == Kind::Move && !append) {
         bool renamed = false, otherDrive = false;
+        // Two names of one file (hard links): renaming one to the other
+        // does nothing, by design, so the old name is taken away after.
+        // Not a name in other capitals, which may be the only one.
+        const Stat there = statOf(target);
+        const bool otherName =
+            there.ok && !s.isDir() && s.st.st_nlink > 1 && there.st.st_dev == s.st.st_dev && there.st.st_ino == s.st.st_ino &&
+            target.compare(source, Qt::CaseInsensitive) != 0;
         attempt([&] {
-            if (::rename(QFile::encodeName(source).constData(), QFile::encodeName(target).constData()) == 0)
+            if (::rename(QFile::encodeName(source).constData(), QFile::encodeName(target).constData()) == 0) {
+                if (otherName && statOf(source).ok && ::unlink(QFile::encodeName(source).constData()) != 0) {
+                    fail(tr("Couldn't remove %1 after moving it: %2").arg(source, systemError()));
+                    return false;
+                }
                 return renamed = true;
+            }
             if (errno == EXDEV)
                 return otherDrive = true;
             fail(tr("Couldn't move %1: %2").arg(source, systemError()));
@@ -1522,11 +1571,15 @@ void FileOperation::transfer(const QString &source, const QString &folder, bool 
         }
         if (fresh) {
             m_newFolders.insert(target);
+            // Met again among what's being copied (by a drive mounted
+            // inside itself, say), it would go round for ever.
+            if (const Stat made = statOf(target); made.ok)
+                m_madeHere.insert({made.st.st_dev, made.st.st_ino});
             if (logged && m_kind == Kind::Copy)
                 m_steps << LoggedStep::created(target);
         }
         const int failuresBefore = int(m_errors.size());
-        for (const QString &child : entriesOf(source))
+        for (const QString &child : childrenOf(source))
             transfer(source + '/' + child, target, false);
         // A folder that turned up meanwhile is someone else's: its owner
         // and access lists stay as they are.
@@ -1586,7 +1639,8 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
     // A new or replaced file is written beside the target and renamed into
     // place at the end, so a failed copy never leaves half a file behind
     // or destroys the one it was replacing.
-    NewFile save(target, mustBeSafe(QFileInfo(target).path()));
+    const bool safe = mustBeSafe(QFileInfo(target).path());
+    NewFile save(target, safe);
     QFile appendFile(target);
     QIODevice *out = &save.device();
     qint64 skipped = 0;
@@ -1697,7 +1751,10 @@ bool FileOperation::copyFile(const QString &source, const QString &target, bool 
         advance(buffer.size(), name);
     }
     if (append) {
-        appendFile.close();
+        if (!finishAppending(appendFile, safe)) {
+            fail(tr("Couldn't write %1: %2").arg(target, writeError(appendFile, target)));
+            return false;
+        }
     } else if (!save.commit()) {
         fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
         return false;

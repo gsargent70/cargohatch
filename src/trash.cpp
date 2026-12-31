@@ -27,8 +27,26 @@ QString homeTrash() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/Trash");
 }
 
+bool isRealFolder(const QString &path) {
+    struct stat st;
+    return lstat(QFile::encodeName(path).constData(), &st) == 0 && S_ISDIR(st.st_mode);
+}
+
 bool isTrash(const QString &folder) {
-    return QFileInfo(folder + QStringLiteral("/files")).isDir();
+    if (!QFileInfo(folder + QStringLiteral("/files")).isDir())
+        return false;
+    // The home trash is the user's own, and may be a link to a bigger drive.
+    // On a drive that's plugged in, whoever made it could have linked any of
+    // these to a folder of the user's, which emptying would then empty.
+    if (folder == homeTrash())
+        return true;
+    const QString above = QFileInfo(folder).path();
+    if (QFileInfo(above).fileName() == QLatin1String(".Trash") && !isRealFolder(above))
+        return false;
+    const QString info = folder + QStringLiteral("/info");
+    struct stat st;
+    const bool noInfo = lstat(QFile::encodeName(info).constData(), &st) != 0;
+    return isRealFolder(folder) && isRealFolder(folder + QStringLiteral("/files")) && (noInfo || isRealFolder(info));
 }
 
 QString errorText(int error) {
@@ -121,9 +139,13 @@ QString Item::name() const {
 }
 
 QStringList folders() {
-    if (!s_folders.isEmpty())
-        return s_folders;
     QStringList found;
+    if (!s_folders.isEmpty()) {
+        for (const QString &folder : std::as_const(s_folders))
+            if (isTrash(folder))
+                found << folder;
+        return found;
+    }
     if (isTrash(homeTrash()))
         found << homeTrash();
     const QString uid = QString::number(getuid());

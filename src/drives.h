@@ -18,6 +18,11 @@ bool isSystemFolder(const QString &mountPoint);
 // mounted under /run/media or /media.
 bool isEjectable(const QString &mountPoint, const QString &device, const QString &homeMount);
 
+// Whether a drive with filesystems mounted at `mountPoints` has one among
+// them that must stay: the system's, or `homeMount`. A data partition on such
+// a drive is unmounted by itself, and the drive left on.
+bool holdsSystem(const QStringList &mountPoints, const QString &homeMount);
+
 // The mount point of the drive `path` is on, if it can be ejected; empty
 // otherwise. `device`, if given, is set to its device.
 QString ejectableMount(const QString &path, QString *device = nullptr);

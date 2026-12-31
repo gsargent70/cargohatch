@@ -51,10 +51,17 @@ QByteArray checksum(const FindResult &file, bool whole, const std::atomic<bool> 
         // Small files are read whole either way, so the two sums match.
         const QByteArray head = f.read(kQuickPart);
         hash.addData(head);
+        qint64 got = head.size();
         if (size > kQuickPart) {
-            f.seek(qMax(kQuickPart, size - kQuickPart));
-            hash.addData(f.read(kQuickPart));
+            if (!f.seek(qMax(kQuickPart, size - kQuickPart)))
+                return {};
+            const QByteArray tail = f.read(kQuickPart);
+            hash.addData(tail);
+            got += tail.size();
         }
+        // Files that can't be read would all have the sum of nothing.
+        if (f.error() != QFile::NoError || got < qMin(size, 2 * kQuickPart))
+            return {};
         if (read)
             *read += qMin(size, 2 * kQuickPart);
     } else {
@@ -166,6 +173,11 @@ QList<DuplicateGroup> Duplicates::find(const DuplicateQuery &query, const std::a
     // Hard links, by the file they share: the first path in order stays,
     // whatever order the folders list them in.
     QHash<QPair<quint64, quint64>, qsizetype> seenFiles;
+    // And one name of a file, reached by another way: through a link to its
+    // folder, or a drive mounted twice. Deleting the "copy" would delete the
+    // only one, so it's never listed twice, whatever's chosen for links.
+    QHash<QString, qsizetype> seenNames;
+    QHash<QString, QPair<quint64, quint64>> parents;
     Finder::search(
         walk,
         [&](const FindResult &r) {
@@ -175,17 +187,33 @@ QList<DuplicateGroup> Duplicates::find(const DuplicateQuery &query, const std::a
             if (seenPaths.contains(path))
                 return;
             seenPaths.insert(path);
-            if (query.linksOnce) {
-                struct stat st;
-                if (::lstat(QFile::encodeName(path).constData(), &st) == 0 && st.st_nlink > 1) {
-                    const QPair<quint64, quint64> id(st.st_dev, st.st_ino);
-                    const auto it = seenFiles.constFind(id);
-                    if (it != seenFiles.constEnd()) {
-                        if (path < files.at(*it).path())
-                            files[*it] = r;
-                        return;
+            // Some network drives number nothing: there, no telling.
+            struct stat st;
+            if (::lstat(QFile::encodeName(path).constData(), &st) == 0 && st.st_ino != 0) {
+                const QPair<quint64, quint64> id(st.st_dev, st.st_ino);
+                const auto again = [&](auto &seen, const auto &key) {
+                    const auto it = seen.constFind(key);
+                    if (it == seen.constEnd()) {
+                        seen.insert(key, files.size());
+                        return false;
                     }
-                    seenFiles.insert(id, files.size());
+                    if (path < files.at(*it).path())
+                        files[*it] = r;
+                    return true;
+                };
+                if (st.st_nlink <= 1 || query.linksOnce) {
+                    if (again(seenFiles, id))
+                        return;
+                } else {
+                    const QString folder = r.folder;
+                    auto parent = parents.constFind(folder);
+                    if (parent == parents.constEnd()) {
+                        struct stat at {};
+                        ::stat(QFile::encodeName(folder).constData(), &at);
+                        parent = parents.insert(folder, {at.st_dev, at.st_ino});
+                    }
+                    if (again(seenNames, QStringLiteral("%1 %2 %3").arg(parent->first).arg(parent->second).arg(r.entry.name)))
+                        return;
                 }
             }
             files << r;

@@ -1165,7 +1165,12 @@ OperationRunner *MainWindow::pasteFiles(const QString &folder) {
         connect(runner, &OperationRunner::finished, this, [this, guard, files, fromArchive](FileOperation *op) {
             for (const QString &path : files.paths)
                 s_cutFromArchive.remove(path);
-            if (op->isCancelled() || !op->errors().isEmpty() || !op->skipped().isEmpty()) {
+            // A copy still in the private folder was left out by the paste,
+            // for its name being taken, say.
+            const bool left = std::any_of(files.paths.cbegin(), files.paths.cend(), [](const QString &path) {
+                return QFileInfo::exists(path) || QFileInfo(path).isSymLink();
+            });
+            if (left || op->isCancelled() || !op->errors().isEmpty() || !op->skipped().isEmpty()) {
                 if (guard)
                     guard->showError(tr("Not everything was pasted, so nothing was taken out of the archive."));
                 return;
@@ -1358,7 +1363,7 @@ void MainWindow::copyNamesAs() {
 void MainWindow::openSelection(FolderTab *tab) {
     const QStringList paths = tab->selectedPaths();
     if (paths.size() == 1)
-        tab->openName(QFileInfo(paths.first()).fileName());
+        tab->openName(tab->itemName(paths.first()));
     if (paths.size() < 2)
         return;
     if (paths.size() > kOpenWithoutAsking) {
@@ -1657,7 +1662,8 @@ void MainWindow::setMailer(Mailer mailer) {
 
 OperationRunner *MainWindow::archiveAndEmail() {
     FolderTab *tab = activeTab();
-    const QStringList items = tab->selectedPaths();
+    // From a collection, the items themselves, not its links to them.
+    const QStringList items = Collections::resolve(tab->selectedPaths());
     if (items.isEmpty()) {
         tab->showError(tr("Select the items to email first."));
         return nullptr;
@@ -1700,7 +1706,7 @@ OperationRunner *MainWindow::archiveAndEmail() {
 
 OperationRunner *MainWindow::createArchive(const ArchiveOptions *chosen) {
     FolderTab *tab = activeTab();
-    const QStringList items = tab->selectedPaths();
+    const QStringList items = Collections::resolve(tab->selectedPaths());
     if (items.isEmpty()) {
         tab->showError(tr("Select the items to put in an archive first."));
         return nullptr;

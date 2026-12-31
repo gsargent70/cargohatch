@@ -77,6 +77,7 @@ public:
     void editFilter();
     void savePreset(const QString &name);
     bool loadPreset(const QString &name);
+    QString presetGroup(const QString &name) const;
     void deletePreset(const QString &name);
 
     // The results: their full paths, in the order shown, and those selected.

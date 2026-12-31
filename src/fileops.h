@@ -391,6 +391,27 @@ private:
     // there and resolving taken names; false if any of it was left out.
     bool planAdd(const QString &archive, const QString &source, const QString &inner, Rewrite &rewrite);
     void removeFromArchives();
+    // Changes to one archive take turns: each writes it whole again, from
+    // what was there when it began, so of two at once the last to finish
+    // would undo the other. Held while planning too.
+    class ArchiveTurn {
+    public:
+        ArchiveTurn(FileOperation &operation, QStringList archives);
+        ~ArchiveTurn();
+        ArchiveTurn(const ArchiveTurn &) = delete;
+        ArchiveTurn &operator=(const ArchiveTurn &) = delete;
+        // False if stopped while waiting.
+        bool taken() const { return m_taken; }
+
+    private:
+        QStringList m_archives;
+        bool m_taken = false;
+    };
+    // The archives the items at `paths` are in.
+    static QStringList archivesOf(const QStringList &paths);
+    // Takes what's at `path` off the disk, now that it's in an archive;
+    // what isn't as it was then, or wasn't there, stays.
+    bool takeAway(const QString &path);
     // DEL-03: sorts out the folders that have something in them; false if
     // nothing is to be deleted.
     bool sortOutFullFolders();
@@ -460,6 +481,10 @@ private:
     QList<LoggedStep> m_steps;
     // Folders this operation made: what goes into them needs no steps of its own.
     QSet<QString> m_newFolders;
+    // Those made while copying the item in hand, by device and inode.
+    QSet<QPair<quint64, quint64>> m_madeHere;
+    // What's in a folder, saying what of it can't be read.
+    QStringList childrenOf(const QString &folder);
     ErrorResolver m_errorResolver;
     bool m_skipIdentical = false;
     bool m_skipAllErrors = false;
@@ -528,6 +553,9 @@ private:
     QStringList m_skipped;
     // What couldn't be read into the archive being written; a move keeps it.
     QStringList m_notArchived;
+    // What went in, as it was found then: a move takes away only that.
+    struct Found;
+    QHash<QString, std::shared_ptr<const Found>> m_archived;
     int m_files = 0;
     int m_fileNumber = 0;
     qint64 m_fileDone = 0;

@@ -147,7 +147,7 @@ void MainWindow::createActions() {
         if (paths.size() > 1)
             openSelection(tab);
         else if (paths.size() == 1)
-            tab->openName(QFileInfo(paths.first()).fileName());
+            tab->openName(tab->itemName(paths.first()));
     });
     m_openInNewTab = action(m_fileMenu, {QKeySequence(Qt::CTRL | Qt::Key_Return), QKeySequence(Qt::CTRL | Qt::Key_Enter)},
                             [this] { openInNewTab(); });

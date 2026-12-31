@@ -20,6 +20,7 @@
 #include <QPointer>
 #include <QStorageInfo>
 
+#include <algorithm>
 #include <memory>
 
 #include <unistd.h>
@@ -50,13 +51,18 @@ QString bytesPath(const QVariant &value) {
     return QFile::decodeName(bytes);
 }
 
-bool hasMountPoints(const QVariant &value) {
+QStringList mountPoints(const QVariant &value) {
+    QStringList paths;
     if (value.canConvert<QDBusArgument>()) {
         QList<QByteArray> points;
         qvariant_cast<QDBusArgument>(value) >> points;
-        return !points.isEmpty();
+        for (const QByteArray &point : std::as_const(points))
+            paths << bytesPath(point);
+    } else {
+        for (const QVariant &point : value.toList())
+            paths << bytesPath(point);
     }
-    return !value.toList().isEmpty();
+    return paths;
 }
 
 QString objectPath(const QVariant &value) {
@@ -141,19 +147,26 @@ private:
         if (m_drive.isEmpty() || m_drive == "/") {
             m_unmount << block;
         } else {
+            QStringList mounted;
+            for (auto it = objects.cbegin(); it != objects.cend(); ++it)
+                if (it.value().contains(kBlock) && driveOf(it.key().path()) == m_drive)
+                    mounted << mountPoints(it.value().value(kFilesystem).value("MountPoints"));
+            // Beside the system, only the one asked for goes.
+            const bool alone = Drives::holdsSystem(mounted, QStorageInfo(QDir::homePath()).rootPath());
             for (auto it = objects.cbegin(); it != objects.cend(); ++it) {
-                if (!it.value().contains(kBlock) || driveOf(it.key().path()) != m_drive)
+                if (!it.value().contains(kBlock) || driveOf(it.key().path()) != m_drive ||
+                    (alone && it.key().path() != block))
                     continue;
                 const QVariantMap fs = it.value().value(kFilesystem);
-                if (it.value().contains(kFilesystem) && hasMountPoints(fs.value("MountPoints")))
+                if (it.value().contains(kFilesystem) && !mountPoints(fs.value("MountPoints")).isEmpty())
                     m_unmount << it.key().path();
                 const QString backing = objectPath(it.value().value(kBlock).value("CryptoBackingDevice"));
                 if (!backing.isEmpty() && backing != "/" && objects.value(QDBusObjectPath(backing)).contains(kEncrypted))
                     m_lock << backing;
             }
             const QVariantMap drive = objects.value(QDBusObjectPath(m_drive)).value(kDrive);
-            m_powerOff = drive.value("CanPowerOff").toBool();
-            m_eject = drive.value("Ejectable").toBool() && drive.value("MediaRemovable").toBool();
+            m_powerOff = !alone && drive.value("CanPowerOff").toBool();
+            m_eject = !alone && drive.value("Ejectable").toBool() && drive.value("MediaRemovable").toBool();
         }
         if (m_unmount.isEmpty())
             m_unmount << block;
@@ -243,6 +256,12 @@ bool Drives::isEjectable(const QString &mountPoint, const QString &device, const
     // Places drives are put for the user are fine, even under /run.
     const bool forUser = isUnder(mountPoint, "/run/media") || isUnder(mountPoint, "/media") || isUnder(mountPoint, "/mnt");
     return mountPoint != homeMount && (forUser || (!isSystemFolder(mountPoint) && !isUnder(mountPoint, "/run")));
+}
+
+bool Drives::holdsSystem(const QStringList &mountPoints, const QString &homeMount) {
+    return std::any_of(mountPoints.cbegin(), mountPoints.cend(), [&](const QString &mountPoint) {
+        return !isEjectable(mountPoint, QStringLiteral("/dev/"), homeMount);
+    });
 }
 
 QString Drives::ejectableMount(const QString &path, QString *device) {

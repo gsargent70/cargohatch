@@ -448,7 +448,8 @@ void Finder::search(const FindQuery &query, const std::function<void(const FindR
                 patterns << (query.ignoreAccents ? '*' + accentGlob(word) + '*' : globEscaped(word));
         }
         QProcess locate;
-        locate.start(program, args + patterns);
+        // A word can start with "-" and isn't an option.
+        locate.start(program, args + QStringList{QStringLiteral("--")} + patterns);
         if (!locate.waitForStarted())
             return;
         if (entering)

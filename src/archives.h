@@ -154,6 +154,9 @@ bool canChange(const QString &archive, QString *why = nullptr, Format *format = 
 // The items of a tar that are hard links, each to the item whose contents it
 // shares, by their paths inside.
 QHash<QString, QString> hardLinks(const QString &archive);
+// How often a file or link is in the archive under this one name: more than
+// once in a tar added to with a newer version, where the last one counts.
+int timesIn(const QString &archive, const QString &inner);
 // Whether anything in the archive is protected by a password.
 bool isProtected(const QString &archive);
 // The password given for the archive, or empty.

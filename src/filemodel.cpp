@@ -742,6 +742,9 @@ void FileModel::expand(const QString &name, bool allLevels) {
     if (m_expanded.contains(name) && !allLevels)
         return;
     m_expanded.insert(name);
+    // A read under way began without it, and would take its items out again.
+    if (m_loading)
+        m_rereadWanted = true;
     emit dataChanged(index(row, 0), index(row, 0));
     struct Result {
         QList<FileEntry> entries;

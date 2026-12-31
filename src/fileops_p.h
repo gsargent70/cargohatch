@@ -16,9 +16,11 @@
 #include "fileops.h"
 #include "leftbehind.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cerrno>
 #include <cstring>
+#include <dirent.h>
 #include <fcntl.h>
 #include <functional>
 #include <memory>
@@ -107,9 +109,43 @@ inline QString writeError(const QIODevice &device, const QString &target) {
     return orGone(writeError(device), target);
 }
 
-inline QStringList entriesOf(const QString &folder) {
-    return QDir(folder).entryList(QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
-                                  QDir::Name);
+inline QString tr(const char *text) {
+    return QCoreApplication::translate("FileOperation", text);
+}
+
+// What's in a folder. What can't be read, all of it or a name that isn't
+// valid text (which Qt can't name), is said in `problems`: left out without
+// a word, a copy would look whole and not be.
+inline QStringList entriesOf(const QString &folder, QStringList *problems = nullptr) {
+    QStringList names;
+    const auto problem = [&](const QString &path, int error) {
+        if (problems)
+            *problems << tr("Couldn't read %1: %2").arg(path, QString::fromLocal8Bit(std::strerror(error)));
+    };
+    DIR *dir = ::opendir(QFile::encodeName(folder).constData());
+    if (!dir) {
+        problem(folder, errno);
+        return names;
+    }
+    for (;;) {
+        errno = 0;
+        const dirent *d = ::readdir(dir);
+        if (!d) {
+            if (errno != 0)
+                problem(folder, errno);
+            break;
+        }
+        if (!std::strcmp(d->d_name, ".") || !std::strcmp(d->d_name, ".."))
+            continue;
+        const QString name = QFile::decodeName(d->d_name);
+        if (QFile::encodeName(name) == d->d_name)
+            names << name;
+        else
+            problem(folder + '/' + name, EILSEQ);
+    }
+    ::closedir(dir);
+    std::sort(names.begin(), names.end());
+    return names;
 }
 
 // IDEA-48: when what's written has to be on the drive, not only on its way
@@ -148,6 +184,10 @@ private:
     std::unique_ptr<QFileDevice> m_file;
 };
 
+// Ends writing at the end of a file: false, with errno set, if not all of it
+// could be written. `safe` waits for the drive.
+bool finishAppending(QFile &file, bool safe);
+
 // Makes something at `target`, in the place of what's there: `make` makes it
 // under the path it's given, beside `target`, and it's renamed over. So
 // what's there stays if it can't be made (on a drive without links, say).
@@ -178,9 +218,26 @@ inline bool isInside(const QString &path, const QString &folder) {
     return path == folder || path.startsWith(folder.endsWith('/') ? folder : folder + '/');
 }
 
-inline QString tr(const char *text) {
-    return QCoreApplication::translate("FileOperation", text);
+// Whether `folder` is the folder `outer` was found to be, or inside it, by
+// whatever way: through links, or a drive mounted twice.
+inline bool isWithin(const QString &folder, const Stat &outer) {
+    for (QString at = QFileInfo(folder).canonicalFilePath(); !at.isEmpty(); at = QFileInfo(at).path()) {
+        struct stat st {};
+        if (::stat(QFile::encodeName(at).constData(), &st) == 0 && st.st_dev == outer.st.st_dev &&
+            st.st_ino == outer.st.st_ino)
+            return true;
+        if (at == QLatin1String("/"))
+            break;
+    }
+    return false;
 }
 
+// Whether what's at a path is still what it was found to be: the same file,
+// not written to since.
+inline bool isUnchanged(const Stat &before, const Stat &now) {
+    return before.ok && now.ok && before.st.st_dev == now.st.st_dev && before.st.st_ino == now.st.st_ino &&
+           before.st.st_size == now.st.st_size && before.st.st_mtim.tv_sec == now.st.st_mtim.tv_sec &&
+           before.st.st_mtim.tv_nsec == now.st.st_mtim.tv_nsec;
+}
 
 } // namespace FileOpsDetail

@@ -916,7 +916,7 @@ QMenu *MainWindow::contextMenu(bool onItems) {
         QAction *open = menu->addAction(tr("Open"));
         connect(open, &QAction::triggered, this, [guard, path] {
             if (guard)
-                guard->openName(QFileInfo(path).fileName());
+                guard->openName(guard->itemName(path));
         });
         // Double-clicking does the same, so it stands out.
         menu->setDefaultAction(open);

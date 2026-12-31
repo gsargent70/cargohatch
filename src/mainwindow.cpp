@@ -2412,7 +2412,7 @@ void MainWindow::addUpFolders() {
     QStringList names;
     FileModel *model = tab->model();
     for (const QString &path : tab->selectedPaths()) {
-        const int row = model->rowOf(QFileInfo(path).fileName());
+        const int row = model->rowOf(tab->itemName(path));
         if (row >= 0 && model->entry(row).isDir)
             names << model->entry(row).name;
     }

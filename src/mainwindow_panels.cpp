@@ -1279,7 +1279,13 @@ void MainWindow::runSync(const QStringList &sources, const QStringList &targets,
     OperationRunner *runner = OperationRunner::start(op, this);
     m_lastSync = runner;
     connect(runner, &OperationRunner::finished, this,
-            [trashThen](FileOperation *done) { trashThen(done->errors()); });
+            [trashThen, panel](FileOperation *done) {
+                // Stopped means stopped: the extras stay too.
+                if (!done->isCancelled())
+                    trashThen(done->errors());
+                else if (panel)
+                    panel->synchronised(done->errors());
+            });
 }
 
 OperationRunner *MainWindow::lastSync() const {

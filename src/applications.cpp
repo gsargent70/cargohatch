@@ -477,6 +477,12 @@ bool setDefault(const QString &appId, const QString &mimeName, QString *error) {
         QFile file(path);
         if (file.open(QIODevice::ReadOnly | QIODevice::Text))
             lines = QString::fromUtf8(file.readAll()).split('\n');
+        // There, but unreadable: written again, all it says would be lost.
+        if (file.error() != QFileDevice::NoError && file.exists()) {
+            if (error)
+                *error = file.errorString();
+            return false;
+        }
         while (!lines.isEmpty() && lines.last().isEmpty())
             lines.removeLast();
     }

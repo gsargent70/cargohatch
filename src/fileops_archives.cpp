@@ -14,12 +14,15 @@
 #include <QFileInfo>
 #include <QHash>
 #include <QMimeDatabase>
+#include <QMutex>
 #include <QSaveFile>
 #include <QProcess>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QSet>
 #include <QTemporaryDir>
 #include <QThread>
+#include <QWaitCondition>
 
 #include <cerrno>
 #include <cstring>
@@ -32,6 +35,54 @@
 #include "zipdirectory.h"
 
 using namespace FileOpsDetail;
+
+struct FileOperation::Found {
+    Stat stat;
+};
+
+namespace {
+
+QMutex s_turnsLock;
+QWaitCondition s_turnOver;
+QSet<QString> s_beingChanged;
+
+} // namespace
+
+FileOperation::ArchiveTurn::ArchiveTurn(FileOperation &operation, QStringList archives) {
+    // By their real names, as one may be reached in two ways.
+    for (QString &archive : archives)
+        if (const QString real = QFileInfo(archive).canonicalFilePath(); !real.isEmpty())
+            archive = real;
+    archives.removeDuplicates();
+    QMutexLocker lock(&s_turnsLock);
+    // All of them or none, so two operations never each wait for the other.
+    while (std::any_of(archives.cbegin(), archives.cend(), [](const QString &a) { return s_beingChanged.contains(a); })) {
+        if (operation.m_cancelled)
+            return;
+        s_turnOver.wait(&s_turnsLock, 50);
+    }
+    for (const QString &archive : std::as_const(archives))
+        s_beingChanged.insert(archive);
+    m_archives = archives;
+    m_taken = true;
+}
+
+FileOperation::ArchiveTurn::~ArchiveTurn() {
+    if (!m_taken)
+        return;
+    QMutexLocker lock(&s_turnsLock);
+    for (const QString &archive : std::as_const(m_archives))
+        s_beingChanged.remove(archive);
+    s_turnOver.wakeAll();
+}
+
+QStringList FileOperation::archivesOf(const QStringList &paths) {
+    QStringList archives;
+    for (const QString &path : paths)
+        if (QString archive, inner; Archives::split(path, &archive, &inner) && !inner.isEmpty() && !archives.contains(archive))
+            archives << archive;
+    return archives;
+}
 
 QString FileOperation::archiveNameFor(const QStringList &items) {
     if (items.size() == 1) {
@@ -59,7 +110,7 @@ void FileOperation::createArchives(const QString &destination) {
     m_total = total.bytes;
     m_files = total.files;
     emit progress(0, m_total, 0, 0, {});
-    if (!statOf(destination).isDir()) {
+    if (!QFileInfo(destination).isDir()) {
         fail(tr("The folder %1 is no longer there.").arg(destination));
         return;
     }
@@ -70,7 +121,7 @@ void FileOperation::createArchives(const QString &destination) {
             return;
         }
         // It would take in the archive as it was being written.
-        if (statOf(source).isDir() && isInside(destination, source)) {
+        if (const Stat s = statOf(source); s.isDir() && (isInside(destination, source) || isWithin(destination, s))) {
             fail(tr("An archive can't be made inside a folder that goes into it: %1").arg(source));
             return;
         }
@@ -331,21 +382,23 @@ void FileOperation::writeArchive(const QStringList &items, const QString &target
     m_newestSeconds = -1;
     // Written beside the target and renamed over it at the end, so a
     // failure never leaves half an archive, or destroys the one replaced.
-    QSaveFile save(target);
-    save.setDirectWriteFallback(false);
-    if (!save.open(QIODevice::WriteOnly)) {
-        fail(tr("Couldn't write %1: %2").arg(target, writeError(save, target)));
+    // A link there is replaced itself: the file it goes to isn't this one's
+    // to write over.
+    NewFile save(target, true);
+    if (!save.open()) {
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
         finish();
         return;
     }
     Archives::Writer writer;
-    if (!writer.open(save.handle(), m_archiveOptions.format, m_archiveOptions.level, m_archiveOptions.password)) {
+    if (!writer.open(save.device().handle(), m_archiveOptions.format, m_archiveOptions.level, m_archiveOptions.password)) {
         fail(tr("Couldn't create %1: %2").arg(target, orGone(writer.error(), target)));
         save.cancelWriting();
         finish();
         return;
     }
     bool ok = true;
+    QSet<QString> names;
     for (const QString &item : items) {
         QString inner;
         if (m_archiveOptions.fullPaths)
@@ -354,6 +407,14 @@ void FileOperation::writeArchive(const QStringList &items, const QString &target
             inner.clear();
         else
             inner = QFileInfo(item).fileName();
+        // From a collection, two can have one name; inside, each has its own.
+        if (!inner.isEmpty() && !m_archiveOptions.fullPaths) {
+            const int dot = statOf(item).isDir() ? 0 : int(inner.lastIndexOf('.'));
+            const QString stem = dot > 0 ? inner.left(dot) : inner, extension = dot > 0 ? inner.mid(dot) : QString();
+            for (int n = 2; names.contains(inner); ++n)
+                inner = QStringLiteral("%1 (%2)%3").arg(stem).arg(n).arg(extension);
+            names.insert(inner);
+        }
         if (!(ok = addToArchive(writer, item, inner)))
             break;
     }
@@ -372,7 +433,7 @@ void FileOperation::writeArchive(const QStringList &items, const QString &target
         return;
     }
     if (!save.commit()) {
-        fail(tr("Couldn't write %1: %2").arg(target, writeError(save, target)));
+        fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
         finish();
         return;
     }
@@ -409,7 +470,11 @@ bool FileOperation::addToArchive(Archives::Writer &writer, const QString &path, 
             return writeFailed();
         if (!recurse)
             return true;
-        for (const QString &name : entriesOf(path))
+        QStringList problems;
+        const QStringList names = entriesOf(path, &problems);
+        for (const QString &problem : std::as_const(problems))
+            fail(problem);
+        for (const QString &name : names)
             if (!addToArchive(writer, path + '/' + name, inner.isEmpty() ? name : inner + '/' + name))
                 return false;
         return true;
@@ -426,7 +491,11 @@ bool FileOperation::addToArchive(Archives::Writer &writer, const QString &path, 
         }
         link.truncate(length);
         noteDate();
-        return writer.add(inner, s.st, QFile::decodeName(link)) || writeFailed();
+        if (!writer.add(inner, s.st, QFile::decodeName(link)))
+            return writeFailed();
+        if (m_kind == Kind::Move)
+            m_archived.insert(path, std::make_shared<const Found>(Found{s}));
+        return true;
     }
     if (!s.isFile()) {
         m_skipped << tr("%1 was left out, as it isn't a file, folder or link.").arg(path);
@@ -467,6 +536,8 @@ bool FileOperation::addToArchive(Archives::Writer &writer, const QString &path, 
         advance(buffer.size(), name);
     }
     noteDate();
+    if (m_kind == Kind::Move)
+        m_archived.insert(path, std::make_shared<const Found>(Found{s}));
     return true;
 }
 
@@ -606,7 +677,7 @@ void FileOperation::extract(const QString &destination) {
         fail(tr("Couldn't create the folder %1.").arg(destination));
         return;
     }
-    if (d.ok && !d.isDir()) {
+    if (d.ok && !QFileInfo(destination).isDir()) {
         fail(tr("%1 is not a folder.").arg(destination));
         return;
     }
@@ -676,23 +747,47 @@ void FileOperation::extractArchive(const QString &archive, const QStringList &wa
 
     QHash<QString, QString> written;
     QList<QPair<QString, QString>> links;
+    QHash<QString, QString> linked; // where each link in the archive goes
     if (!planned.files.isEmpty() && !m_cancelled) {
         Archives::Reader reader(archive, planned.files.keys(), &m_cancelled);
         const mode_t umask = currentUmask();
-        while (!planned.files.isEmpty() && reader.next()) {
+        // A tar added to can have a name more than once, and the last is the
+        // one that counts. Each is written in turn, as tar does, since an
+        // item between them may share the contents of an earlier one.
+        QHash<QString, int> seen;
+        qsizetype left = planned.files.size();
+        while (left > 0 && reader.next()) {
             if (!waitWhilePaused())
                 break;
             const QString inner = reader.inner();
-            const auto it = planned.files.constFind(inner);
-            if (it == planned.files.cend() || reader.isDir())
+            const auto it = planned.files.find(inner);
+            if (it == planned.files.end() || reader.isDir())
                 continue;
-            const Planned::File file = *it;
-            planned.files.erase(it);
+            const int times = Archives::timesIn(archive, inner);
+            const int now = ++seen[inner];
+            if (now > times)
+                continue;
+            // Only the last is counted, and only one is carried on from.
+            const qint64 doneBefore = m_done;
+            const auto uncount = qScopeGuard([&, this] {
+                if (now < times)
+                    m_done = doneBefore;
+            });
+            Planned::File file = *it;
+            if (times > 1) {
+                file.append = false;
+                links.removeIf([&](const auto &link) { return link.first == file.target; });
+                linked.remove(inner);
+                file.topLevel = file.topLevel && now == times;
+            }
+            if (now == times)
+                --left;
             const QString display = archive + '/' + inner;
             const QString name = nameIn(inner);
             if (reader.isLink()) {
                 startFile(display, 0);
                 links.append({file.target, reader.linkTarget()});
+                linked.insert(inner, reader.linkTarget());
                 if (file.topLevel)
                     m_created << file.target;
                 advance(0, name);
@@ -701,6 +796,14 @@ void FileOperation::extractArchive(const QString &archive, const QStringList &wa
             if (const QString shared = reader.hardLinkTarget(); !shared.isEmpty()) {
                 // The same contents as an item already written.
                 startFile(display, 0);
+                if (linked.contains(shared)) {
+                    // What it shares is a link, made at the end.
+                    links.append({file.target, linked.value(shared)});
+                    linked.insert(inner, linked.value(shared));
+                    if (file.topLevel)
+                        m_created << file.target;
+                    continue;
+                }
                 const QString from = written.value(shared);
                 if (from.isEmpty()) {
                     fail(tr("Couldn't extract %1, as the item it shares its contents with wasn't.").arg(display));
@@ -741,6 +844,8 @@ void FileOperation::extractArchive(const QString &archive, const QStringList &wa
             if (file.topLevel)
                 m_created << file.target;
         }
+        for (auto it = seen.cbegin(); it != seen.cend(); ++it)
+            planned.files.remove(it.key());
         if (!planned.files.isEmpty() && !m_cancelled) {
             const QString why = reader.error();
             for (auto it = planned.files.cbegin(); it != planned.files.cend(); ++it) {
@@ -821,7 +926,8 @@ bool FileOperation::writeEntry(Archives::Reader &reader, const QString &display,
     startFile(display, size);
     // As with copying, a new file is written beside the target and renamed
     // into place at the end.
-    NewFile save(target, mustBeSafe(QFileInfo(target).path()));
+    const bool safe = mustBeSafe(QFileInfo(target).path());
+    NewFile save(target, safe);
     QFile appendFile(target);
     QIODevice *out = &save.device();
     qint64 skip = 0;
@@ -879,7 +985,10 @@ bool FileOperation::writeEntry(Archives::Reader &reader, const QString &display,
         advance(got, name);
     }
     if (append) {
-        appendFile.close();
+        if (!finishAppending(appendFile, safe)) {
+            fail(tr("Couldn't write %1: %2").arg(target, writeError(appendFile, target)));
+            return false;
+        }
     } else if (!save.commit()) {
         fail(tr("Couldn't write %1: %2").arg(target, writeError(save.device(), target)));
         return false;
@@ -979,8 +1088,11 @@ bool FileOperation::planAdd(const QString &archive, const QString &source, const
     auto taken = [&](const QString &path, FileEntry *entry) { return takenIn(archive, path, r, entry); };
     auto free = [&](const QString &folder, const QString &name) { return freeIn(archive, folder, name, r); };
     auto children = [&](const QString &at) {
-        bool all = true;
-        for (const QString &name : entriesOf(source))
+        const int failures = int(m_errors.size());
+        const QStringList names = childrenOf(source);
+        // Whatever couldn't be read isn't in the archive, so it's kept.
+        bool all = int(m_errors.size()) == failures;
+        for (const QString &name : names)
             all = planAdd(archive, source + '/' + name, at + '/' + name, r) && all;
         return all;
     };
@@ -1105,6 +1217,13 @@ bool FileOperation::rewriteArchive(const Rewrite &r) {
     emit progress(m_done, m_total, 0, 0, {});
     auto finish = [&] { advance(qMax<qint64>(0, doneBefore + bytes - m_done), {}); };
 
+    // As it is now, through any link: another program may change it too.
+    const auto archiveNow = [&] {
+        Stat s;
+        s.ok = ::stat(QFile::encodeName(r.archive).constData(), &s.st) == 0;
+        return s;
+    };
+    const Stat before = archiveNow();
     const QFile::Permissions permissions = QFile::permissions(r.archive);
     // A zip's comment isn't carried by the writer: read now, put back after.
     const QString comment = r.archive.endsWith(QLatin1String(".zip"), Qt::CaseInsensitive)
@@ -1208,7 +1327,8 @@ bool FileOperation::rewriteArchive(const Rewrite &r) {
             const QString to = mappedPath(inner, r.remove, r.renames);
             if (to.isEmpty()) {
                 const bool isFile = !reader.isDir() && !reader.isLink() && reader.hardLinkTarget().isEmpty();
-                if (isFile && heirs.contains(inner)) {
+                // A link can be shared as a file can.
+                if ((isFile || reader.isLink()) && heirs.contains(inner)) {
                     if (!copyEntry(reader, inner, mappedPath(heirs.value(inner), r.remove, r.renames), {}))
                         return abandon();
                     continue;
@@ -1294,6 +1414,11 @@ bool FileOperation::rewriteArchive(const Rewrite &r) {
     }
     if (m_cancelled)
         return abandon();
+    if (!isUnchanged(before, archiveNow())) {
+        fail(tr("%1 was changed by another program, so it was left alone.").arg(r.archive));
+        Archives::forget(r.archive);
+        return abandon();
+    }
     if (!save.commit()) {
         fail(tr("Couldn't write %1: %2").arg(r.archive, writeError(save, r.archive)));
         finish();
@@ -1336,7 +1461,7 @@ void FileOperation::addIntoArchive(const QString &archive, const QString &inner)
             fail(tr("Items can't go straight from one archive into another yet. Copy them out first: %1").arg(source));
             continue;
         }
-        if (isInside(archive, source)) {
+        if (const Stat s = statOf(source); isInside(archive, source) || (s.isDir() && isWithin(QFileInfo(archive).path(), s))) {
             fail(tr("%1 can't go into an archive inside itself.").arg(source));
             continue;
         }
@@ -1367,6 +1492,7 @@ void FileOperation::addIntoArchive(const QString &archive, const QString &inner)
     if (m_cancelled || (r.adds.isEmpty() && r.remove.isEmpty() && r.renames.isEmpty()))
         return;
     m_notArchived.clear();
+    m_archived.clear();
     if (!rewriteArchive(r))
         return;
     for (const auto &item : std::as_const(placed))
@@ -1379,10 +1505,34 @@ void FileOperation::addIntoArchive(const QString &archive, const QString &inner)
                 return path == item.first || isInside(path, item.first);
             });
             if (whole)
-                removeTree(item.first);
+                takeAway(item.first);
         }
         m_done = done;
     }
+}
+
+bool FileOperation::takeAway(const QString &path) {
+    const Stat s = statOf(path);
+    if (!s.ok)
+        return true;
+    if (!s.isDir()) {
+        const auto went = m_archived.constFind(path);
+        if (went == m_archived.cend() || !isUnchanged((*went)->stat, s)) {
+            m_skipped << tr("%1 was changed by another program, so it was left alone.").arg(path);
+            return false;
+        }
+        return removeTree(path);
+    }
+    QStringList problems;
+    const QStringList names = entriesOf(path, &problems);
+    bool all = problems.isEmpty();
+    for (const QString &name : names)
+        all = takeAway(path + '/' + name) && all;
+    if (all && ::rmdir(QFile::encodeName(path).constData()) != 0) {
+        fail(tr("Couldn't remove %1 after moving it: %2").arg(path, systemError()));
+        return false;
+    }
+    return all;
 }
 
 void FileOperation::removeFromArchives() {

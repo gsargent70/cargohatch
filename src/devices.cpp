@@ -374,13 +374,17 @@ void Watcher::connectTo(const QString &rawUri, QObject *context, Answerer answer
         prompt.label = label;
         prompt.secret = label.contains(QLatin1String("Password"), Qt::CaseInsensitive);
         said->clear();
+        // The question can stay open for long, and gio give up meanwhile.
+        const QPointer<QProcess> alive = process;
         const std::optional<QString> reply = answer ? answer(prompt) : std::nullopt;
+        if (!alive)
+            return;
         if (!reply) {
             *cancelled = true;
-            process->kill();
+            alive->kill();
             return;
         }
-        process->write((*reply + '\n').toUtf8());
+        alive->write((*reply + '\n').toUtf8());
     });
     connect(process, &QProcess::finished, this, [this, process, guard, done, uri, cancelled] {
         process->deleteLater();

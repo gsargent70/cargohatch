@@ -41,6 +41,8 @@ struct Index {
     QHash<QString, FileEntry> items;
     QSet<QString> encrypted;
     QHash<QString, QString> hardLinks;
+    // Files and links named more than once, and how often: the last counts.
+    QHash<QString, int> repeats;
     QString error;
     // ARC-11: the names themselves are protected by the password.
     bool headerEncrypted = false;
@@ -306,6 +308,10 @@ std::shared_ptr<const Index> build(const QString &path, const QFileInfo &info) {
                 index->encrypted.insert(inner);
             if (const QString shares = hardLinkOf(e); !shares.isEmpty())
                 index->hardLinks.insert(inner, shares);
+            else
+                index->hardLinks.remove(inner);
+            if (const auto before = index->items.constFind(inner); !f.isDir && before != index->items.cend() && !before->isDir)
+                index->repeats[inner] = index->repeats.value(inner, 1) + 1;
             index->items.insert(inner, f);
         }
         archive_read_data_skip(a);
@@ -330,6 +336,7 @@ std::shared_ptr<const Index> build(const QString &path, const QFileInfo &info) {
             if (!password.isEmpty()) {
                 index->items.clear();
                 index->encrypted.clear();
+                index->repeats.clear();
                 QString error;
                 if (listWithSevenZip(path, password, *index, &error))
                     index->error.clear();
@@ -545,8 +552,10 @@ QByteArray read(const QString &archivePath, const QString &inner, qint64 maxByte
     const QString wanted = clean(inner);
     const QString name = nameOf(wanted);
     const QString password = passwordFor(archivePath);
+    int earlier = 0; // of the same name, before the one that counts
     {
         const std::shared_ptr<const Index> index = indexOf(archivePath);
+        earlier = index->repeats.value(wanted, 1) - 1;
         if (!index->error.isEmpty() && index->items.isEmpty()) {
             if (error)
                 *error = index->error;
@@ -579,7 +588,7 @@ QByteArray read(const QString &archivePath, const QString &inner, qint64 maxByte
             failed = true;
             break;
         }
-        if (clean(entryName(e)) == wanted && archive_entry_filetype(e) != AE_IFDIR) {
+        if (clean(entryName(e)) == wanted && archive_entry_filetype(e) != AE_IFDIR && earlier-- <= 0) {
             found = true;
             break;
         }
@@ -896,6 +905,10 @@ bool canChange(const QString &archivePath, QString *why, Format *format) {
 
 QHash<QString, QString> hardLinks(const QString &archivePath) {
     return indexOf(archivePath)->hardLinks;
+}
+
+int timesIn(const QString &archivePath, const QString &inner) {
+    return indexOf(archivePath)->repeats.value(clean(inner), 1);
 }
 
 bool isProtected(const QString &archivePath) {
